@@ -20,7 +20,8 @@ interest_database = test_interest_postgres.interest_database
 def test_cleanup_preserves_a_fresh_replacement_email_confirmation(interest_database):
     assert test_interest_postgres.save_registration()
     with db.get_connection() as conn, conn.cursor() as cur:
-        cur.execute("UPDATE buildings SET registered_at = NOW() - INTERVAL '400 days'")
+        cur.execute("""UPDATE buildings SET registered_at = NOW() - INTERVAL '400 days',
+            verification_requested_at = NOW() - INTERVAL '400 days'""")
     token = str(uuid.uuid4())
     assert test_interest_postgres.save_registration(
         "replacement@example.ch", verification_token=token
