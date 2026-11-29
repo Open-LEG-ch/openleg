@@ -11271,7 +11271,7 @@ msgstr ""
 
 #: templates/datenschutz.html:61
 msgid ""
-"Nicht bestätigte Interessenmeldungen löschen wir nach 30 Tagen. Bestätigte Meldungen zu einer "
+"Nicht bestätigte Interessenmeldungen löschen wir nach 365 Tagen. Bestätigte Meldungen zu einer "
 "nicht aufgelösten Adresse löschen wir nach zwölf Monaten.\n"
 "      Ein bestätigtes Adressprofil bleibt bis zur Abmeldung bestehen. Gesetzliche "
 "Aufbewahrungspflichten für spätere Abrechnungsdaten bleiben vorbehalten."
