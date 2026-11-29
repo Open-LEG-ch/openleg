@@ -23,9 +23,9 @@ def test_retention_horizons_are_named_and_used():
         result = interest.cleanup_expired_interest()
 
     sql = " ".join(call.args[0] for call in cursor.execute.call_args_list)
-    assert interest.UNVERIFIED_INTEREST_RETENTION_DAYS == 30
+    assert interest.UNVERIFIED_INTEREST_RETENTION_DAYS == 365
     assert interest.VERIFIED_COVERAGE_RETENTION_MONTHS == 12
-    assert "30 days" in sql
+    assert "365 days" in sql
     assert "12 months" in sql
     assert "NOT EXISTS (SELECT 1 FROM communities" in sql
     assert result == {"coverage_requests_deleted": 2, "buildings_deleted": 2}

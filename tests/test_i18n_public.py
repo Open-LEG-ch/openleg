@@ -112,6 +112,25 @@ def test_legal_dynamic_names_are_escaped(public_language_app):
     )
 
 
+@pytest.mark.parametrize(
+    ("language", "sentence"),
+    [
+        ("de-CH", "Nicht bestätigte Interessenmeldungen löschen wir nach {} Tagen."),
+        ("fr-CH", "les manifestations d’intérêt non confirmées après {} jours."),
+        ("en", "We delete unconfirmed interest messages after {} days."),
+        ("it-CH", "di interesse non confermati vengono cancellati dopo {} giorni."),
+    ],
+)
+def test_privacy_notice_states_the_unconfirmed_interest_horizon(
+    public_language_app, language, sentence
+):
+    from store.interest import UNVERIFIED_INTEREST_RETENTION_DAYS
+
+    public_language_app.config["SITE_RELEASE_ENABLED"] = True
+    rendered = render_public(public_language_app, "datenschutz", language=language)
+    assert sentence.format(UNVERIFIED_INTEREST_RETENTION_DAYS) in rendered
+
+
 def test_install_console_supplies_translated_clipboard_feedback(public_language_app):
     rendered = render_public(public_language_app, "self_host")
     assert 'data-copy-success="Commande copiée."' in rendered
