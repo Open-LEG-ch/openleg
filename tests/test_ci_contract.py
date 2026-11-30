@@ -394,6 +394,118 @@ def test_ctl_release_checks_installed_version(tmp_path, tag):
         assert "--help" not in completed.stdout
 
 
+@pytest.mark.parametrize(
+    ("ref", "exit_code"),
+    [("refs/tags/v1.2.3", 0), ("refs/heads/main", 1), ("refs/tags/v1.2.4", 1)],
+)
+def test_ctl_release_requires_the_workflow_to_run_at_the_release_tag(ref, exit_code):
+    workflow = yaml.safe_load((WORKFLOWS_DIR / "release-ctl.yml").read_text())
+    check = next(
+        step
+        for step in workflow["jobs"]["build"]["steps"]
+        if step.get("name") == "Verify release ref"
+    )
+    result = subprocess.run(
+        ["bash", "-e", "-c", check["run"]],
+        env={**os.environ, "GITHUB_REF": ref, "RELEASE_TAG": "v1.2.3"},
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == exit_code, result.stdout
+
+
+def test_ctl_release_scopes_attestation_permissions_to_build():
+    workflow = yaml.safe_load((WORKFLOWS_DIR / "release-ctl.yml").read_text())
+    build = workflow["jobs"]["build"]
+    assert workflow["permissions"] == {}
+    assert build["permissions"] == {
+        "contents": "read",
+        "id-token": "write",
+        "attestations": "write",
+    }
+    assert workflow["jobs"]["attach"]["permissions"] == {"contents": "write"}
+
+    (attest,) = (
+        step
+        for step in build["steps"]
+        if step.get("uses", "").startswith("actions/attest-build-provenance@")
+    )
+    assert re.fullmatch(r"actions/attest-build-provenance@[0-9a-f]{40}", attest["uses"])
+    assert attest["with"]["subject-path"].split() == ["dist/*.whl", "dist/*.tar.gz"]
+
+
+def test_ctl_release_uploads_the_bundle_with_the_checked_distributions(tmp_path):
+    workflow = yaml.safe_load((WORKFLOWS_DIR / "release-ctl.yml").read_text())
+    jobs = workflow["jobs"]
+    checksums = next(
+        step
+        for step in jobs["build"]["steps"]
+        if step.get("name") == "Generate checksums"
+    )
+    copy = next(
+        step
+        for step in jobs["build"]["steps"]
+        if step.get("name") == "Stage Sigstore bundle"
+    )
+    build_steps = jobs["build"]["steps"]
+    artifact = next(
+        step
+        for step in build_steps
+        if step.get("uses", "").startswith("actions/upload-artifact@")
+    )
+    assert build_steps.index(copy) < build_steps.index(artifact)
+    assert artifact["with"]["path"] == "dist/"
+    assert copy["env"]["BUNDLE_PATH"] == "${{ steps.attest.outputs.bundle-path }}"
+    upload = next(step for step in jobs["attach"]["steps"] if "run" in step)
+
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    wheel = "openleg_ctl-1.2.3-py3-none-any.whl"
+    sdist = "openleg_ctl-1.2.3.tar.gz"
+    for name in (wheel, sdist):
+        (dist / name).write_text(name)
+    bundle = tmp_path / "bundle output.json"
+    bundle.write_text("{}\n")
+    gh = tmp_path / "gh"
+    gh.write_text('#!/bin/bash\nprintf "%s\\n" "$@" > "$UPLOAD_ARGS"\n')
+    gh.chmod(0o755)
+    upload_args = tmp_path / "upload-args"
+    env = {
+        **os.environ,
+        "PATH": f"{tmp_path}:{os.environ['PATH']}",
+        "RELEASE_TAG": "v1.2.3",
+        "GITHUB_REPOSITORY": "Open-LEG-ch/openleg",
+        "BUNDLE_PATH": str(bundle),
+        "UPLOAD_ARGS": str(upload_args),
+    }
+    for step in (checksums, copy, upload):
+        subprocess.run(
+            ["bash", "-e", "-c", step["run"]],
+            cwd=tmp_path / step.get("working-directory", "."),
+            env=env,
+            check=True,
+            timeout=10,
+        )
+
+    bundle_name = "openleg_ctl-1.2.3.sigstore.json"
+    assert (dist / bundle_name).read_bytes() == bundle.read_bytes()
+    assert upload_args.read_text().splitlines() == [
+        "release",
+        "upload",
+        "v1.2.3",
+        "--repo",
+        "Open-LEG-ch/openleg",
+        "--clobber",
+        "--",
+        wheel,
+        sdist,
+        "SHA256SUMS",
+        bundle_name,
+    ]
+
+
 def test_external_actions_are_pinned_to_full_commit_shas():
     """A truncated or mistyped pin only fails when the workflow runs, so check it here."""
     pin = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
