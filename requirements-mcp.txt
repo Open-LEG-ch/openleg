@@ -2,7 +2,7 @@ mcp==2.3.0
 httpx==0.29.0
 # The SDK's HTTP client; tests build MCP clients with it.
 httpx2==2.16.2
-PyYAML==6.0.3
+PyYAML==6.0.4
 jsonschema==4.26.0
 uvicorn==0.54.0
 starlette==1.10.0
