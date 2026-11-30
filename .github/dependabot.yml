@@ -26,3 +26,23 @@ updates:
     directory: /
     schedule:
       interval: monthly
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels:
+      - dependencies
+    ignore:
+      # CI, both images and the docs target Python 3.11. Keep digest refreshes
+      # on 3.11 and move to a newer minor together with that migration.
+      - dependency-name: python
+        versions:
+          - ">=3.12"
+    groups:
+      docker-base-images:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "chore(deps)"

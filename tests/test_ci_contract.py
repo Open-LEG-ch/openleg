@@ -574,6 +574,95 @@ def test_dependabot_keeps_python_and_actions_updates():
     assert {"pip", "github-actions"} <= ecosystems
 
 
+def test_dependabot_updates_docker_base_images_from_the_repository_root():
+    data = yaml.safe_load(DEPENDABOT_CONFIG.read_text(encoding="utf-8"))
+    assert any(
+        update["package-ecosystem"] == "docker" and update.get("directory") == "/"
+        for update in data["updates"]
+    )
+
+
+def _dockerfile_from_images(text):
+    """Return each FROM image the way BuildKit joins continued lines.
+
+    A single trailing backslash, optionally followed by spaces or tabs,
+    continues the instruction; an escaped backslash does not. Comment lines
+    never continue or end an instruction, blank lines inside a continuation
+    are skipped, and the next line is appended without an inserted space.
+    A pending instruction at end of file still counts. Heredoc bodies are not
+    skipped, so FROM text inside one fails the check instead of hiding a stage.
+    """
+    images = []
+    logical = None
+
+    def collect(instruction):
+        match = re.match(
+            r"^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)", instruction, re.IGNORECASE
+        )
+        if match:
+            images.append(match.group(1))
+
+    for line in text.removeprefix("\ufeff").splitlines():
+        stripped = line.strip()
+        if stripped.startswith("#") or (logical is not None and not stripped):
+            continue
+        continuation = re.search(r"(?<!\\)\\[ \t]*$", line)
+        if continuation:
+            logical = (logical or "") + line[: continuation.start()]
+            continue
+        collect((logical or "") + line)
+        logical = None
+    if logical is not None:
+        collect(logical)
+    return images
+
+
+@pytest.mark.parametrize(
+    ("dockerfile", "images"),
+    [
+        ("FROM python:3.11-slim\n", ["python:3.11-slim"]),
+        ("FR\\\nOM python:3.11-slim\n", ["python:3.11-slim"]),
+        ("FR\\ \t\nOM python:3.11-slim\n", ["python:3.11-slim"]),
+        ("FR\\\n# comment\n\nOM python:3.11-slim\n", ["python:3.11-slim"]),
+        (
+            "FROM \\\n  --platform=linux/amd64 \\\n  python:3.11-slim\n",
+            ["python:3.11-slim"],
+        ),
+        ("# FROM python:3.11-slim\nRUN true\n", []),
+        ("# note \\\nFROM python:3.11-slim\n", ["python:3.11-slim"]),
+        ("FR\\\n\u00a0# comment\nOM python:3.11-slim\n", ["python:3.11-slim"]),
+        ("\ufeffFROM python:3.11-slim\n", ["python:3.11-slim"]),
+        ("FROM python:3.11-slim \\\n", ["python:3.11-slim"]),
+        (
+            "FROM base:1\nRUN echo \\\\\nFROM python:3.11-slim\n",
+            ["base:1", "python:3.11-slim"],
+        ),
+    ],
+)
+def test_dockerfile_from_parser_follows_buildkit_continuations(dockerfile, images):
+    assert _dockerfile_from_images(dockerfile) == images
+
+
+def test_dockerfile_base_images_are_pinned_to_sha256():
+    result = subprocess.run(
+        ["git", "ls-files", "-z", "--", ":(glob,icase)**/*Dockerfile*"],
+        cwd=PROJECT_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    filenames = result.stdout.rstrip("\0").split("\0")
+    assert filenames
+    for filename in filenames:
+        dockerfile = (PROJECT_ROOT / filename).read_text(encoding="utf-8")
+        images = _dockerfile_from_images(dockerfile)
+        assert images, f"{filename}: no FROM instruction found"
+        for image in images:
+            assert re.fullmatch(r"[^@]+@sha256:[0-9a-f]{64}", image), (
+                f"{filename}: {image} requires a SHA-256 digest"
+            )
+
+
 def test_release_image_is_immutable_and_attested():
     path = WORKFLOWS_DIR / "image.yml"
     text = path.read_text(encoding="utf-8")
