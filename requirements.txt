@@ -29,5 +29,5 @@ qrcode==8.2
 # Optional: For production
 gunicorn==27.0.1
 requests==2.34.2
-svix==2.10.0
+svix==2.11.1
 werkzeug==3.1.9
