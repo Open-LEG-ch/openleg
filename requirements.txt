@@ -15,7 +15,7 @@ tzdata==2026.6
 bleach==6.4.0
 defusedxml==0.7.1
 email-validator==2.4.0
-redis==8.1.0
+redis==8.2.0
 
 # Database
 psycopg2-binary==2.9.13
