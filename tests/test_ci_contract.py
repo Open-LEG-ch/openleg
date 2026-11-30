@@ -84,6 +84,7 @@ def test_ci_test_runs_six_shards_and_reports_their_joint_result():
     assert run["env"]["SHARD"] == "${{ matrix.shard }}"
     assert "--shard" not in run["env"]["PYTEST_ADDOPTS"]
     assert run["run"] == 'bash scripts/test.sh full --shard="${SHARD}/6"'
+    assert run["env"]["OPENLEG_REQUIRE_ATHERIS"] == "1"
 
     assert required["needs"] == "shard"
     assert required["if"] == "always()"
@@ -94,6 +95,22 @@ def test_ci_test_runs_six_shards_and_reports_their_joint_result():
     assert check["env"]["RUN"] == "${{ github.run_id }}"
     assert check["env"]["RUN_ATTEMPT"] == "${{ github.run_attempt }}"
     assert "${{" not in check["run"]
+
+
+def test_ci_test_installs_the_pinned_fuzzing_engine_before_the_tests():
+    """Every shard can draw the bounded Atheris run, so every shard installs it."""
+    jobs, _ = _ci_test_jobs()
+    steps = jobs["shard"]["steps"]
+    names = [step.get("name") for step in steps]
+    install = steps[names.index("Install fuzzing engine")]
+    assert install["run"] == "pip install --only-binary=atheris atheris==3.0.0"
+    assert names.index("Install dependencies") < names.index("Install fuzzing engine")
+    assert names.index("Install fuzzing engine") < names.index("Run tests")
+    python = next(s for s in steps if "actions/setup-python@" in s.get("uses", ""))
+    assert python["with"]["python-version"] == "3.11"
+    assert jobs["shard"]["runs-on"].startswith("ubuntu-")
+    requirements = (PROJECT_ROOT / "requirements-dev.txt").read_text(encoding="utf-8")
+    assert "atheris" not in requirements
 
 
 RUN_ATTEMPT = 2

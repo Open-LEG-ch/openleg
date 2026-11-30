@@ -63,6 +63,12 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
 
+      # Not in requirements-dev.txt: atheris 3.0.0 has wheels only for CPython
+      # 3.11 to 3.13 on glibc x86_64, and its source build needs Clang/libFuzzer.
+      # --only-binary keeps a missing wheel from turning into that build.
+      - name: Install fuzzing engine
+        run: pip install --only-binary=atheris atheris==3.0.0
+
       - name: Install PDF inspection dependency
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
 
@@ -79,6 +85,8 @@ jobs:
           OPENLEG_TEST_VEREIN_DATABASE_URL: postgresql://openleg:testpass@localhost:5432/openleg
           OPENLEG_TEST_FORECAST_REDIS_URL: redis://127.0.0.1:6379/15
           SHARD: ${{ matrix.shard }}
+          # tests/test_e66_fuzz.py fails instead of skipping without atheris.
+          OPENLEG_REQUIRE_ATHERIS: "1"
         # Pass the shard as an argument: child pytest runs inherit PYTEST_ADDOPTS.
         run: bash scripts/test.sh full --shard="${SHARD}/6"
 

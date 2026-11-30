@@ -17,6 +17,7 @@ Dieses Modul bleibt bewusst getrennt von `meter_data`: jenes speichert pro
 Gebäude, dieses pro Messpunkt.
 """
 
+import decimal
 import logging
 import re
 import xml.etree.ElementTree as ET
@@ -287,7 +288,8 @@ def parse_e66_xml(xml_content, *, include_evidence_metadata=False):
         return {}, [f"SDAT E66: Datei zu gross (max. {limit_mb} MB)."]
 
     try:
-        root = _safe_xml_fromstring(xml_content)
+        # E66 is defined by an XML schema; a DTD in a delivery is refused.
+        root = _safe_xml_fromstring(xml_content, forbid_dtd=True)
     except _PARSE_ERRORS:
         return {}, ["SDAT E66: Ungültiges Dateiformat."]
 
@@ -295,7 +297,16 @@ def parse_e66_xml(xml_content, *, include_evidence_metadata=False):
         return _parse_document(
             root, include_evidence_metadata=include_evidence_metadata
         )
-    except _PARSE_ERRORS + (InvalidOperation,):
+    # InvalidOperation and Overflow come from Decimal (malformed or huge
+    # volumes), OverflowError from out-of-range dates and sequences,
+    # ZeroDivisionError from a resolution of 0. Other arithmetic errors are not
+    # caught, so a new defect still surfaces.
+    except _PARSE_ERRORS + (
+        InvalidOperation,
+        decimal.Overflow,
+        OverflowError,
+        ZeroDivisionError,
+    ):
         logger.warning("[SDAT] E66 konnte nicht gelesen werden")
         return {}, ["SDAT E66: Ungültiges Dateiformat."]
 

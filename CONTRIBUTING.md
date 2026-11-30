@@ -117,6 +117,32 @@ Never use a production database for tests.
   results say `PASSED`, not `SKIPPED`. See the onboarding guide for the database
   privileges, cleanup and additional CI checks.
 
+#### Parser fuzzing
+
+`tests/test_e66_fuzz.py` runs `tests/fuzz_e66.py` with
+[Atheris](https://github.com/google/atheris) for a bounded number of inputs
+against the E66 parsers and the meter-data upload parsers. Atheris is not in
+`requirements-dev.txt`: version 3.0.0 has wheels only for CPython 3.11 to 3.13
+on Linux x86_64 (glibc). Without it, the tests that need Atheris are skipped
+locally. CI installs it and sets `OPENLEG_REQUIRE_ATHERIS=1`, so there they fail
+instead.
+
+To run a longer campaign on a supported platform:
+
+```bash
+pip install --only-binary=atheris atheris==3.0.0
+mkdir -p /tmp/e66-crashes
+PYTHONPATH=. python tests/fuzz_e66.py -max_total_time=600 \
+  -artifact_prefix=/tmp/e66-crashes/
+```
+
+Given only options, the harness seeds a temporary corpus from the valid
+fixtures and `tests/fixtures/e66_fuzz/`. To replay a failure, pass the saved
+input file: `PYTHONPATH=. python tests/fuzz_e66.py /tmp/e66-crashes/crash-<hash>`.
+Runs with the same `-seed` can produce different corpora, so keep the input.
+Add it to `tests/fixtures/e66_fuzz/` with a regression test in
+`tests/test_e66_fuzz.py`.
+
 ### Security vulnerabilities
 
 Follow [SECURITY.md](SECURITY.md) to report vulnerabilities privately. Do not
