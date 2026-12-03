@@ -90,11 +90,14 @@ class ReadingCounts:
     """How storage classified written readings.
 
     ``samples`` holds unmasked ``(metering_point_id, direction, measured_at)``
-    keys of corrected readings; mask them before display.
+    keys of corrected readings; mask them before display. ``source_only``
+    counts readings whose values stayed the same and that only moved to a newer
+    source document, as overlapping daily deliveries do.
     """
 
     new: int = 0
     corrected: int = 0
+    source_only: int = 0
     unchanged: int = 0
     samples: tuple[tuple[Any, ...], ...] = ()
 
@@ -127,6 +130,7 @@ class ImportReport:
         return ReadingCounts(
             new=sum(item.new for item in written),
             corrected=sum(item.corrected for item in written),
+            source_only=sum(item.source_only for item in written),
             unchanged=sum(item.unchanged for item in written),
         )
 
@@ -444,7 +448,12 @@ def _import_file(
     )
     # Storage must account for every parsed row. One missing row means the
     # delivery is not stored: no ledger entry, no success, no packing.
-    persisted = result["new"] + result["corrected"] + result["unchanged"]
+    persisted = (
+        result["new"]
+        + result["corrected"]
+        + result.get("source_only", 0)
+        + result["unchanged"]
+    )
     if persisted != len(document["rows"]):
         return outcome(FAILED, Diagnostic(INCOMPLETE_PERSISTENCE), document=summary)
 
@@ -470,6 +479,7 @@ def _import_file(
     readings = ReadingCounts(
         new=result["new"],
         corrected=result["corrected"],
+        source_only=result.get("source_only", 0),
         unchanged=result["unchanged"],
         samples=tuple(tuple(sample) for sample in result.get("samples", ())),
     )

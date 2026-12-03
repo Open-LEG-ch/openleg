@@ -62,7 +62,29 @@ _READING_UPSERT_SQL = f"""
               IS DISTINCT FROM EXCLUDED.resolution_minutes
        OR metering_point_readings.source_document_id
               IS DISTINCT FROM EXCLUDED.source_document_id
-    RETURNING metering_point_id, direction, measured_at, (xmax = 0) AS inserted
+    RETURNING metering_point_id, direction, measured_at, (xmax = 0) AS inserted,
+        -- The subquery reads the statement's snapshot, so it sees the row as it
+        -- was before this upsert. Matching values there mean only the source
+        -- document moved (overlapping deliveries), not a corrected reading.
+        -- Postgres 16 has no RETURNING OLD; a row it cannot see counts as a
+        -- correction, the conservative side.
+        EXISTS (
+            SELECT 1 FROM metering_point_readings AS previous
+            WHERE previous.metering_point_id
+                      = metering_point_readings.metering_point_id
+              AND previous.direction = metering_point_readings.direction
+              AND previous.measured_at = metering_point_readings.measured_at
+              AND previous.total_kwh
+                      IS NOT DISTINCT FROM metering_point_readings.total_kwh
+              AND previous.grid_kwh
+                      IS NOT DISTINCT FROM metering_point_readings.grid_kwh
+              AND previous.community_kwh
+                      IS NOT DISTINCT FROM metering_point_readings.community_kwh
+              AND previous.condition_code
+                      IS NOT DISTINCT FROM metering_point_readings.condition_code
+              AND previous.resolution_minutes
+                      IS NOT DISTINCT FROM metering_point_readings.resolution_minutes
+        ) AS source_only
 """
 
 _POINT_UPSERT_SQL = """
@@ -228,9 +250,19 @@ def save_metering_point_readings(
     """E66 Zeilen schreiben, unveränderte überspringen.
 
     Returns:
-        dict mit written, new, corrected, unchanged und samples.
+        dict mit written, new, corrected, source_only, unchanged und samples.
+        ``source_only`` zählt Zeilen, deren Werte gleich blieben und die nur
+        das neuere Quelldokument erhielten (überlappende Lieferungen).
+        ``samples`` enthält nur korrigierte Werte.
     """
-    empty = {"written": 0, "new": 0, "corrected": 0, "unchanged": 0, "samples": []}
+    empty = {
+        "written": 0,
+        "new": 0,
+        "corrected": 0,
+        "source_only": 0,
+        "unchanged": 0,
+        "samples": [],
+    }
     rows = _dedupe(rows)
     if not rows:
         return empty
@@ -267,7 +299,9 @@ def save_metering_point_readings(
                     changed.extend(returned or [])
 
                 new = sum(1 for row in changed if row["inserted"])
-                corrected = len(changed) - new
+                source_only = sum(
+                    1 for row in changed if not row["inserted"] and row["source_only"]
+                )
                 samples = [
                     (
                         row["metering_point_id"],
@@ -275,12 +309,13 @@ def save_metering_point_readings(
                         row["measured_at"],
                     )
                     for row in changed
-                    if not row["inserted"]
+                    if not row["inserted"] and not row["source_only"]
                 ][:20]
                 return {
                     "written": len(values),
                     "new": new,
-                    "corrected": corrected,
+                    "corrected": len(changed) - new - source_only,
+                    "source_only": source_only,
                     "unchanged": len(values) - len(changed),
                     "samples": samples,
                 }

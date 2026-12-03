@@ -75,6 +75,7 @@ def _report_document(document, readings, quiet):
     if readings is not None:
         print(
             f"  neu {readings.new}   korrigiert {readings.corrected}   "
+            f"Quelle aktualisiert {readings.source_only}   "
             f"unverändert {readings.unchanged}"
         )
         if readings.samples and not quiet:
@@ -159,6 +160,7 @@ def main(argv=None) -> int:
         totals = report.readings
         print(
             f"Zeilen: neu {totals.new}, korrigiert {totals.corrected}, "
+            f"Quelle aktualisiert {totals.source_only}, "
             f"unverändert {totals.unchanged}"
         )
     return 0 if report.succeeded else 1
