@@ -183,6 +183,13 @@ def test_another_arithmetic_error_still_escapes(monkeypatch):
         sdat_e66.parse_e66_xml(SAMPLE)
 
 
+def test_the_saved_negative_resolution_reproducer_is_an_invalid_format():
+    """It parsed into rows that ran backwards in time before #1057."""
+    data = (FIXTURES / "e66_fuzz" / "negative_resolution.xml").read_bytes()
+    assert sdat_e66.parse_e66_xml(data.decode("utf-8")) == ({}, [INVALID])
+    assert _evidence_code(data) == "invalid_e66"
+
+
 def test_the_saved_atheris_reproducer_is_an_invalid_format():
     data = (FIXTURES / "e66_fuzz" / "zero_resolution.xml").read_bytes()
     text = data.decode("utf-8", errors="replace")
@@ -410,6 +417,8 @@ E66_ROW = {
 E66_ROWS_OUTSIDE_THE_CONTRACT = {
     "infinite-volume": {**E66_ROW, "total_kwh": decimal.Decimal("Infinity")},
     "nan-volume": {**E66_ROW, "grid_kwh": decimal.Decimal("NaN")},
+    "negative-resolution": {**E66_ROW, "resolution_minutes": -15},
+    "zero-resolution": {**E66_ROW, "resolution_minutes": 0},
 }
 
 

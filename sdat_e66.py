@@ -210,7 +210,11 @@ def _resolution_minutes(block):
     factor = _RESOLUTION_UNIT_MINUTES.get(unit.upper())
     if factor is None:
         return None
-    return int(raw) * factor
+    minutes = int(raw) * factor
+    if minutes <= 0:
+        # A negative resolution would run the timestamps backwards.
+        raise ValueError("non-positive E66 resolution")
+    return minutes
 
 
 def _block_identity(block):
@@ -325,9 +329,10 @@ def parse_e66_xml(xml_content, *, include_evidence_metadata=False):
             root, include_evidence_metadata=include_evidence_metadata
         )
     # InvalidOperation and Overflow come from Decimal (malformed or huge
-    # volumes), OverflowError from out-of-range dates and sequences,
-    # ZeroDivisionError from a resolution of 0. Other arithmetic errors are not
-    # caught, so a new defect still surfaces.
+    # volumes), OverflowError from out-of-range dates and sequences.
+    # ZeroDivisionError came from a resolution of 0, which _resolution_minutes
+    # now refuses first; it stays as a backstop. Other arithmetic errors are
+    # not caught, so a new defect still surfaces.
     except _PARSE_ERRORS + (
         InvalidOperation,
         decimal.Overflow,

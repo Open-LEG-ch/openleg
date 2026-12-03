@@ -198,6 +198,60 @@ def test_one_series_cannot_mix_interval_definitions():
     assert errors and "widersprüchliche Intervalle" in errors[0]
 
 
+INVALID_FORMAT = "SDAT E66: Ungültiges Dateiformat."
+
+
+@pytest.mark.parametrize(
+    ("resolution", "unit"),
+    [("-15", "MIN"), ("-1", "MIN"), ("-1", "HOUR"), ("0", "MIN"), ("-0", "HOUR")],
+    ids=["minus-15-min", "minus-1-min", "minus-1-hour", "zero-min", "minus-zero-hour"],
+)
+def test_a_resolution_of_zero_or_less_is_an_invalid_format(resolution, unit):
+    """A negative resolution ran the timestamps backwards before #1057."""
+    xml = _sample().replace(
+        "<rsm:Resolution>15</rsm:Resolution>\n      <rsm:Unit>MIN</rsm:Unit>",
+        f"<rsm:Resolution>{resolution}</rsm:Resolution>\n"
+        f"      <rsm:Unit>{unit}</rsm:Unit>",
+    )
+    assert xml != _sample()
+    for include_evidence_metadata in (False, True):
+        assert sdat_e66.parse_e66_xml(
+            xml, include_evidence_metadata=include_evidence_metadata
+        ) == ({}, [INVALID_FORMAT])
+
+
+def test_one_negative_block_refuses_the_whole_document():
+    xml = _sample().replace(
+        "<rsm:Resolution>15</rsm:Resolution>",
+        "<rsm:Resolution>-15</rsm:Resolution>",
+        1,
+    )
+    assert sdat_e66.parse_e66_xml(xml) == ({}, [INVALID_FORMAT])
+
+
+def test_a_block_with_an_unsupported_resolution_unit_is_skipped_and_flagged():
+    """E66 resolutions here are MIN or HOUR; another unit drops only its block."""
+    xml = _sample().replace(
+        "<rsm:Unit>MIN</rsm:Unit>",
+        "<rsm:Unit>DAY</rsm:Unit>",
+        1,
+    )
+
+    document, errors = sdat_e66.parse_e66_xml(xml)
+
+    assert errors == []
+    assert (
+        "Messpunkt ...000001: Intervall oder Auflösung fehlt, Block übersprungen."
+        in (document["warnings"])
+    )
+    assert (
+        "Messpunkt ...000001 (consumption): Kanal total fehlt."
+        in (document["warnings"])
+    )
+    assert all(row["total_kwh"] is None for row in document["rows"][:3])
+    assert all(row["resolution_minutes"] == 15 for row in document["rows"])
+
+
 def test_empty_input_returns_an_error():
     document, errors = sdat_e66.parse_e66_xml("")
     assert document == {}
