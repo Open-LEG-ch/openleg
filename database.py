@@ -18,6 +18,8 @@ try:
     from psycopg2 import pool  # type: ignore
     from psycopg2.extras import RealDictCursor  # type: ignore
 
+    from store.schema_migrations import DatabaseStartupError, prepare_runtime
+
     HAS_POSTGRES = True
 except ImportError:
     HAS_POSTGRES = False
@@ -52,22 +54,34 @@ def init_db():
         logger.warning("[DB] DATABASE_URL not set, using fallback JSON storage")
         return False
 
+    previous_pool, previous_pid = _connection_pool, _pool_pid
+    new_pool = None
+    ready = False
     try:
-        _connection_pool = pool.ThreadedConnectionPool(
+        new_pool = pool.ThreadedConnectionPool(
             DB_POOL_MIN, DB_POOL_MAX, DATABASE_URL, cursor_factory=RealDictCursor
         )
+        _connection_pool = new_pool
         _pool_pid = os.getpid()
         logger.info(
             f"[DB] Connection pool created (min={DB_POOL_MIN}, max={DB_POOL_MAX})"
         )
 
-        # Release validation uses a separately migrated schema.
-        if not read_only:
-            _create_tables()
+        with get_connection() as conn:
+            prepare_runtime(conn, read_only=read_only)
+        ready = True
+        if previous_pool is not None and previous_pid == _pool_pid:
+            previous_pool.closeall()
         return True
+    except DatabaseStartupError:
+        raise
     except Exception as e:
         logger.error(f"[DB] Failed to initialize database: {e}")
         return False
+    finally:
+        if not ready and new_pool is not None:
+            new_pool.closeall()
+            _connection_pool, _pool_pid = previous_pool, previous_pid
 
 
 @contextmanager

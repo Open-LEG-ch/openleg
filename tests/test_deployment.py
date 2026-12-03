@@ -49,9 +49,35 @@ class TestDockerCompose:
         with open(path) as f:
             self.config = yaml.safe_load(f)
 
-    def test_four_services(self):
-        assert len(self.config["services"]) == 4
-        assert "openclaw" not in self.config["services"]
+    def test_services(self):
+        assert set(self.config["services"]) == {
+            "flask",
+            "migrate",
+            "postgres",
+            "redis",
+            "caddy",
+        }
+
+    def test_app_waits_for_owner_migration_without_owner_credentials(self):
+        services = self.config["services"]
+        flask = services["flask"]
+        migrate = services["migrate"]
+        assert (
+            flask["depends_on"]["migrate"]["condition"]
+            == "service_completed_successfully"
+        )
+        assert migrate["depends_on"]["postgres"]["condition"] == "service_healthy"
+        assert "MIGRATION_DATABASE_URL=" in flask["environment"]
+        assert "OPENLEG_DB_OWNER_PASSWORD=" in flask["environment"]
+        assert "POSTGRES_PASSWORD=" in flask["environment"]
+        assert any(
+            e.startswith("DATABASE_URL=postgresql://openleg_app:")
+            for e in flask["environment"]
+        )
+        assert any(
+            e.startswith("MIGRATION_DATABASE_URL=postgresql://openleg_owner:")
+            for e in migrate["environment"]
+        )
 
     def test_flask_healthcheck(self):
         flask = self.config["services"]["flask"]

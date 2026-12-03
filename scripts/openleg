@@ -35,6 +35,8 @@ case "${1:-}" in
     }
     add_default POSTGRES_USER openleg
     add_default POSTGRES_PASSWORD "$(openssl rand -hex 24)"
+    add_default OPENLEG_DB_OWNER_PASSWORD "$(openssl rand -hex 24)"
+    add_default OPENLEG_APP_DB_PASSWORD "$(openssl rand -hex 24)"
     add_default POSTGRES_DB openleg
     add_default SECRET_KEY "$(openssl rand -hex 32)"
     add_default ADMIN_TOKEN "$(openssl rand -hex 32)"
@@ -43,7 +45,7 @@ case "${1:-}" in
     add_default APP_BASE_URL "http://localhost:$OPENLEG_HTTP_PORT"
     add_default ALLOWED_HOSTS localhost,127.0.0.1
 
-    for key in POSTGRES_PASSWORD SECRET_KEY ADMIN_TOKEN INTERNAL_TOKEN CRON_SECRET; do
+    for key in POSTGRES_PASSWORD OPENLEG_DB_OWNER_PASSWORD OPENLEG_APP_DB_PASSWORD SECRET_KEY ADMIN_TOKEN INTERNAL_TOKEN CRON_SECRET; do
       if ! grep -Eq "^$key=.+" .env; then
         echo "Error: $key exists in .env but is empty." >&2
         exit 1
@@ -77,7 +79,7 @@ case "${1:-}" in
   backup)
     mkdir -p backups
     out="backups/openleg-$(date +%Y%m%d-%H%M%S).sql"
-    $COMPOSE exec -T postgres pg_dump -U openleg openleg > "$out"
+    $COMPOSE exec -T postgres pg_dump -w -U openleg_backup --no-owner --no-privileges openleg > "$out"
     echo "$out"
     ;;
   restore)
@@ -85,7 +87,7 @@ case "${1:-}" in
       echo "Error: restore requires an existing .sql file." >&2
       exit 1
     fi
-    $COMPOSE exec -T postgres psql -U openleg -d openleg < "$2"
+    $COMPOSE exec -T postgres psql -w -v ON_ERROR_STOP=1 -U openleg_owner -d openleg < "$2"
     ;;
   stop)
     $COMPOSE stop

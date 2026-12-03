@@ -1,3 +1,4 @@
+# Inherits the database roles and migration dependency from docker-compose.yml.
 services:
   flask:
     ports:

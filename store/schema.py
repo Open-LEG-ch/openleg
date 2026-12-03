@@ -2,6 +2,7 @@
 """Database schema creation and inline migrations."""
 
 import logging
+from contextlib import nullcontext
 
 from locale_policy import extended_locales_enabled
 from store import (
@@ -24,9 +25,9 @@ def _get_connection():
     return database.get_connection()
 
 
-def create_tables():
+def create_tables(connection=None):
     """Create tables and indexes, then run inline idempotent migrations."""
-    with _get_connection() as conn:
+    with _get_connection() if connection is None else nullcontext(connection) as conn:
         with conn.cursor() as cur:
             # Users/Buildings table
             cur.execute("""
