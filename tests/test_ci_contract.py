@@ -601,7 +601,7 @@ def _dockerfile_from_images(text):
         escape = re.fullmatch(r"\s*#\s*escape\s*=\s*(.*?)\s*", line, re.IGNORECASE)
         if escape and escape[1] != "\\":
             raise ValueError("only the default backslash escape is supported")
-        if re.search(r"<<-?\s*[\"']?[A-Za-z_]", line):
+        if re.search(r"<<-?\s*\S", line):
             raise ValueError("heredocs are not supported")
 
     images = []
@@ -680,6 +680,8 @@ def test_dockerfile_from_parser_rejects_another_escape_character(dockerfile):
     [
         "FROM a\nCOPY <<EOF /x\nhello \\\nEOF\nFROM python:3.11-slim\n",
         "FROM a\nRUN <<-'END' sh\necho hi\nEND\n",
+        "FROM a\nCOPY <<'#END' /tmp/data\nhello \\\n#END\nFROM python:3.11-slim\n",
+        'FROM a\nRUN <<"1" sh\necho hi\n1\n',
     ],
 )
 def test_dockerfile_from_parser_rejects_heredocs(dockerfile):
