@@ -671,6 +671,19 @@ def test_dockerfile_from_parser_accepts_the_default_escape_directive():
     assert _dockerfile_from_images("# escape=\\\nFROM a\n") == ["a"]
 
 
+def _read_dockerfile(path):
+    # Keep carriage returns: BuildKit treats a lone CR as whitespace, while
+    # text-mode reading would turn it into a line break.
+    return path.read_bytes().decode("utf-8")
+
+
+def test_dockerfile_reader_keeps_a_lone_carriage_return(tmp_path):
+    dockerfile = tmp_path / "Dockerfile"
+    dockerfile.write_bytes(b"#\rescape=`\nFROM a@sha256:" + b"0" * 64 + b"\n")
+    with pytest.raises(ValueError, match="backslash escape"):
+        _dockerfile_from_images(_read_dockerfile(dockerfile))
+
+
 def test_dockerfile_base_images_are_pinned_to_sha256():
     result = subprocess.run(
         ["git", "ls-files", "-z", "--", ":(glob,icase)**/*Dockerfile*"],
@@ -682,8 +695,7 @@ def test_dockerfile_base_images_are_pinned_to_sha256():
     filenames = [name for name in result.stdout.split("\0") if name]
     assert filenames, "no tracked Dockerfile found"
     for filename in filenames:
-        dockerfile = (PROJECT_ROOT / filename).read_text(encoding="utf-8")
-        images = _dockerfile_from_images(dockerfile)
+        images = _dockerfile_from_images(_read_dockerfile(PROJECT_ROOT / filename))
         assert images, f"{filename}: no FROM instruction found"
         for image in images:
             assert re.fullmatch(r"[^@]+@sha256:[0-9a-f]{64}", image), (
