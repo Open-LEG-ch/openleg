@@ -672,8 +672,8 @@ def test_dockerfile_base_images_are_pinned_to_sha256():
         capture_output=True,
         text=True,
     )
-    filenames = result.stdout.rstrip("\0").split("\0")
-    assert filenames
+    filenames = [name for name in result.stdout.split("\0") if name]
+    assert filenames, "no tracked Dockerfile found"
     for filename in filenames:
         dockerfile = (PROJECT_ROOT / filename).read_text(encoding="utf-8")
         images = _dockerfile_from_images(dockerfile)
