@@ -77,7 +77,9 @@ def confirm(community_id, request_id, building_id):
         # Requests stored before #1064 can lack facts. An admin cannot have
         # reviewed them, so they are never confirmed.
         if row["canonical_payload"] is None:
-            raise db.VnbSubmissionConflict("No facts to confirm; preview again")
+            raise db.VnbSubmissionConflict(
+                "No facts to confirm; the mutation is already recorded"
+            )
         command_type, submit = (
             (vnb_exchange.FormationSubmission, vnb_exchange.submit_formation)
             if row["kind"] == "formation"
