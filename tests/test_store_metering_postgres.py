@@ -4,6 +4,7 @@
 import os
 import secrets
 import threading
+import time
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -243,6 +244,81 @@ def test_reading_counts_and_corrections_are_transaction_visible():
     assert by_time[MEASURED_AT + timedelta(minutes=15)][
         "community_kwh"
     ] == pytest.approx(0.04)
+
+
+def _wait_for_lock_wait(url, pid, timeout=10):
+    deadline = time.monotonic() + timeout
+    with psycopg2.connect(url) as conn, conn.cursor() as cur:
+        while time.monotonic() < deadline:
+            cur.execute(
+                "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid = %s AND NOT granted)",
+                (pid,),
+            )
+            if cur.fetchone()[0]:
+                return
+            conn.rollback()
+            time.sleep(0.05)
+    raise AssertionError("the second import never waited for the first")
+
+
+@pytest.mark.integration
+def test_a_concurrent_import_cannot_pass_a_correction_off_as_a_source_change():
+    """The second import compares against the value it actually overwrites.
+
+    The first import changes a reading and keeps its transaction open. The
+    second restores the original value under a third document and has to wait.
+    Once the first commits, the second overwrites 0.041 with 0.040. That is a
+    correction, even though 0.040 is what the row held when the second began.
+    """
+    if not os.environ.get("DATABASE_URL"):
+        pytest.skip("needs a live database")
+
+    with _temporary_database() as url, _pool_against(url):
+        _setup_schema()
+        database.save_metering_point_readings([_reading(1)], source_document_id="DOC-1")
+
+        first = psycopg2.connect(url, cursor_factory=psycopg2.extras.RealDictCursor)
+        second = psycopg2.connect(url, cursor_factory=psycopg2.extras.RealDictCursor)
+        outcome = {}
+
+        def restore():
+            try:
+                with second:
+                    outcome["counts"] = store.metering.save_metering_point_readings(
+                        [_reading(1)], source_document_id="DOC-3", connection=second
+                    )
+            except Exception as error:  # surfaced by the assertion below
+                outcome["error"] = error
+
+        try:
+            store.metering.save_metering_point_readings(
+                [_reading(1, community_kwh="0.041")],
+                source_document_id="DOC-2",
+                connection=first,
+            )
+            writer = threading.Thread(target=restore)
+            writer.start()
+            _wait_for_lock_wait(url, second.get_backend_pid())
+            first.commit()
+            writer.join(timeout=30)
+            assert not writer.is_alive(), "the second import did not finish"
+        finally:
+            first.close()
+            second.close()
+
+        stored = database.get_metering_point_readings(POINT)
+
+    assert "error" not in outcome, outcome.get("error")
+    assert outcome["counts"] == {
+        "written": 1,
+        "new": 0,
+        "corrected": 1,
+        "source_only": 0,
+        "unchanged": 0,
+        "samples": [(POINT, "consumption", MEASURED_AT)],
+    }
+    assert stored[0]["source_document_id"] == "DOC-3"
+    assert stored[0]["community_kwh"] == pytest.approx(0.04)
 
 
 @pytest.mark.integration

@@ -35,10 +35,23 @@ _POINT_STUB_SQL = """
     ON CONFLICT (metering_point_id) DO NOTHING
 """
 
-# The WHERE guard does double duty: it keeps the ~80 percent of rows that an
-# overlapping delivery repeats verbatim from churning the table, and it makes
-# RETURNING report exactly the rows that moved. xmax = 0 marks a fresh insert,
-# so anything else returned is a correction of an earlier delivery.
+# Every reading write locks its metering points until commit. source_only below
+# compares against the statement snapshot, so a concurrent import of the same
+# series must not commit between that snapshot and the row update. Locks are
+# taken in key order to avoid deadlocks; the two-key form keeps them apart from
+# the one-key advisory locks used elsewhere.
+_READING_LOCK_SQL = """
+    SELECT pg_advisory_xact_lock(hashtext('metering_point_readings'), key)
+    FROM (
+        SELECT DISTINCT hashtext(point) AS key FROM unnest(%s::text[]) AS point
+    ) AS keys
+    ORDER BY key
+"""
+
+# The WHERE guard does double duty: it skips rows whose values and source
+# document are both unchanged, which keeps the table from churning, and it makes
+# RETURNING report exactly the rows it wrote. xmax = 0 marks a fresh insert;
+# any other returned row is either a corrected value or a source-only rewrite.
 _READING_UPSERT_SQL = f"""
     INSERT INTO metering_point_readings ({", ".join(_READING_COLUMNS)})
     VALUES %s
@@ -66,8 +79,9 @@ _READING_UPSERT_SQL = f"""
         -- The subquery reads the statement's snapshot, so it sees the row as it
         -- was before this upsert. Matching values there mean only the source
         -- document moved (overlapping deliveries), not a corrected reading.
-        -- Postgres 16 has no RETURNING OLD; a row it cannot see counts as a
-        -- correction, the conservative side.
+        -- Postgres 16 has no RETURNING OLD; _READING_LOCK_SQL keeps that
+        -- snapshot current. A row it cannot see counts as a correction, the
+        -- conservative side.
         EXISTS (
             SELECT 1 FROM metering_point_readings AS previous
             WHERE previous.metering_point_id
@@ -275,6 +289,7 @@ def save_metering_point_readings(
         ) as conn:
             with conn.cursor() as cur:
                 points = sorted({row["metering_point_id"] for row in rows})
+                cur.execute(_READING_LOCK_SQL, (points,))
                 execute_values(cur, _POINT_STUB_SQL, [(point,) for point in points])
 
                 values = [

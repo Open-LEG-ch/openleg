@@ -196,6 +196,9 @@ def test_readings_upsert_registers_points_before_readings(monkeypatch):
 
     metering.save_metering_point_readings([_row()])
 
+    assert cur.executed == [(metering._READING_LOCK_SQL, ([POINT],))], (
+        "a reading write must lock its metering points until commit"
+    )
     assert len(calls) == 2, "expected a point stub insert then the readings insert"
     assert "INSERT INTO metering_points" in calls[0]["sql"]
     assert "ON CONFLICT (metering_point_id) DO NOTHING" in calls[0]["sql"]
