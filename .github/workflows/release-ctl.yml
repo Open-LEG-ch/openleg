@@ -50,22 +50,22 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /requirements-build.txt
+            /requirements-ctl-legacy.in
+            /requirements-ctl-legacy.txt
             /requirements-ctl.in
             /requirements-ctl.txt
 
-      - name: Select dependency locks
+      - name: Select build lock
         run: |
-          for entry in BUILD_LOCK:requirements-build.txt CTL_LOCK:requirements-ctl.txt; do
-            lock="${entry#*:}"
-            if [[ ! -f "$lock" ]]; then
-              lock=".release-workflow/$lock"
-            fi
-            if [[ ! -f "$lock" ]]; then
-              printf '::error::Dependency lock %s is missing\n' "$lock" >&2
-              exit 1
-            fi
-            printf '%s=%s\n' "${entry%%:*}" "$lock" >> "$GITHUB_ENV"
-          done
+          lock=requirements-build.txt
+          if [[ ! -f "$lock" ]]; then
+            lock=".release-workflow/$lock"
+          fi
+          if [[ ! -f "$lock" ]]; then
+            printf '::error::Dependency lock %s is missing\n' "$lock" >&2
+            exit 1
+          fi
+          printf 'BUILD_LOCK=%s\n' "$lock" >> "$GITHUB_ENV"
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -76,12 +76,14 @@ jobs:
           python -m pip install --require-hashes -r "$BUILD_LOCK"
           python -m build --no-isolation --outdir dist
 
-      - name: Verify fallback CLI lock
+      - name: Select CLI lock
         run: |
-          if [[ "$CTL_LOCK" == requirements-ctl.txt ]]; then
+          if [[ -f requirements-ctl.txt ]]; then
+            printf 'CTL_LOCK=requirements-ctl.txt\n' >> "$GITHUB_ENV"
             exit 0
           fi
-          python - "$CTL_LOCK" dist/*.whl <<'PY'
+          python - dist/*.whl <<'PY'
+          import os
           import sys
           from email.parser import BytesParser
           from pathlib import Path
@@ -89,32 +91,37 @@ jobs:
 
           from packaging.requirements import Requirement
 
-          lock, wheel = map(Path, sys.argv[1:])
+          wheel, = map(Path, sys.argv[1:])
           with ZipFile(wheel) as archive:
               metadata, = (name for name in archive.namelist() if name.endswith(".dist-info/METADATA"))
               declared = {
                   Requirement(pin)
                   for pin in BytesParser().parsebytes(archive.read(metadata)).get_all("Requires-Dist", [])
               }
-          expected = {
-              Requirement(pin)
-              for line in lock.with_suffix(".in").read_text().splitlines()
-              if (pin := line.partition("#")[0].strip())
-          }
-          locked = {
-              Requirement(line.split()[0])
-              for line in lock.read_text().splitlines()
-              if line and not line[0].isspace() and not line.startswith(("-", "#"))
-          }
-          if declared != expected or not declared <= locked:
-              print(
-                  "::error::Tagged wheel CLI dependency pins do not match the workflow lock "
-                  f"(wheel: {', '.join(sorted(map(str, declared)))}; "
-                  f"workflow input: {', '.join(sorted(map(str, expected)))}; "
-                  f"missing from lock: {', '.join(sorted(map(str, declared - locked)))})",
-                  file=sys.stderr,
+
+          workflow = Path(".release-workflow")
+          for lock in (workflow / "requirements-ctl.txt", workflow / "requirements-ctl-legacy.txt"):
+              if not lock.is_file() or not lock.with_suffix(".in").is_file():
+                  continue
+              expected = {
+                  Requirement(pin)
+                  for line in lock.with_suffix(".in").read_text().splitlines()
+                  if (pin := line.partition("#")[0].strip())
+              }
+              locked = {
+                  Requirement(line.split()[0])
+                  for line in lock.read_text().splitlines()
+                  if line and not line[0].isspace() and not line.startswith(("-", "#"))
+              }
+              if declared == expected and declared <= locked:
+                  with Path(os.environ["GITHUB_ENV"]).open("a") as env:
+                      print(f"CTL_LOCK={lock}", file=env)
+                  break
+          else:
+              sys.exit(
+                  "::error::Tagged wheel CLI dependency pins do not match any workflow lock "
+                  f"(wheel: {', '.join(sorted(map(str, declared)))})"
               )
-              sys.exit(1)
           PY
 
       - name: Install wheel in a clean virtualenv

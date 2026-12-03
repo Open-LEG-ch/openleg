@@ -88,7 +88,7 @@ will be revisited when a second person gets write access.
 
 #### Code Style
 
-- Python 3.11+
+- Python 3.11 syntax. Contributor setup supports CPython 3.11, 3.12 and 3.13.
 - Follow PEP 8 (enforced by ruff)
 - Add type hints where helpful
 - All `.py` files must have `# SPDX-License-Identifier: AGPL-3.0-or-later` header
@@ -103,12 +103,9 @@ Start with the [contributor onboarding guide](docs/contributor-onboarding.md) if
 git clone https://github.com/Open-LEG-ch/openleg.git
 cd openleg
 
-# Create virtual environment
-python3 -m venv .venv
+# Create a virtual environment and install the matching lock
+scripts/contribute setup
 source .venv/bin/activate
-
-# Install dependencies
-python -m pip install --require-hashes -r requirements-dev.txt
 
 # Run local tests, lint, formatting, and strict typing checks
 scripts/tdd_cycle.sh gate
@@ -134,28 +131,34 @@ reason for any non-obvious pin beside it. The development input includes the
 app, MCP and telemetry inputs. Setuptools reads the CLI package dependencies
 from `requirements-ctl.in`, which Dependabot uses to regenerate the CLI lock.
 
-Regenerate the locks on Linux x86_64 with CPython 3.11. Use a separate virtual
-environment for the compiler so its dependencies stay out of the app environment.
+Regenerate the locks on Linux x86_64. CPython 3.11 compiles the shared
+locks and its development lock, `requirements-dev.txt`. CPython 3.12 and
+3.13 each compile their own development lock from the same inputs. Use
+separate virtual environments for the compiler.
 
 ```bash
 (
-  lock_venv="$(mktemp -d)"
-  trap 'rm -rf -- "$lock_venv"' EXIT
-  python3.11 -m venv "$lock_venv"
-  "$lock_venv/bin/python" -m pip install --require-hashes -r requirements-pip-tools.txt
-  PATH="$lock_venv/bin:$PATH" bash scripts/compile_requirements.sh
+  lock_tools="$(mktemp -d)"
+  trap 'rm -rf -- "$lock_tools"' EXIT
+  for version in 3.11 3.12 3.13; do
+    "python$version" -m venv "$lock_tools/$version"
+    "$lock_tools/$version/bin/python" -m pip install --require-hashes -r requirements-pip-tools.txt
+    PATH="$lock_tools/$version/bin:$PATH" bash scripts/compile_requirements.sh
+  done
 )
 ```
 
-`.pip-tools.toml` sets the compiler flags, including `--generate-hashes`
-and `--allow-unsafe`. The locks allow wheels only, so pip never needs to
-fetch build dependencies during installation. The compiler keeps existing
-versions where the inputs still allow them. Review the diff and commit the
-changed `.in` and `.txt` files together. The lint job recompiles into a
-temporary directory using the committed pins and fetches fresh hashes. The
-check fails if the graph no longer resolves, the resolved packages, versions
-or install options differ, or a pin lacks a committed hash. Every committed
-hash must still be available for its pin. Newly available hashes are allowed.
+`.pip-tools.toml` configures pip-tools to emit hashes and use wheels only.
+The compiler starts from the committed versions and fetches fresh hashes.
+It replaces the locks after compilation succeeds. Review changes to pins
+and hashes before committing the inputs and outputs together.
+
+CI runs the same loop with `--check`. It compares the resolved packages,
+versions and install options, and requires every committed hash to remain
+available. The index can have additional hashes for the same pins.
+
+`requirements-ctl-legacy.in` records the dependencies declared by CLI
+tags `v0.2.0` through `v0.2.3`. Keep its direct pins matched to those tags.
 
 ### Testing
 

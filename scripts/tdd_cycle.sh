@@ -46,7 +46,7 @@ require_pinned_ruff() {
   py_cmd="$(python_cmd || true)"
   if [[ -z "${py_cmd}" ]]; then
     printf 'Ruff %s required; found missing\n' "${required_version:-unknown}" >&2
-    printf 'Install Python first, then run pip install --require-hashes -r requirements-dev.txt\n' >&2
+    printf 'Install Python 3.11, 3.12 or 3.13, then run scripts/contribute setup\n' >&2
     exit 2
   fi
 
@@ -55,7 +55,7 @@ require_pinned_ruff() {
 
   if [[ -z "${required_version}" || -z "${found_version}" || "${found_version}" != "${required_version}" ]]; then
     printf 'Ruff %s required; found %s\n' "${required_version:-unknown}" "${found_version:-missing}" >&2
-    printf '%s -m pip install --require-hashes -r requirements-dev.txt\n' "${py_cmd}" >&2
+    printf 'Run scripts/contribute setup and activate .venv\n' >&2
     exit 2
   fi
 }

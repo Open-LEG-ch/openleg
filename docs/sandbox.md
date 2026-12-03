@@ -84,7 +84,7 @@ requests to an arbitrary URL. Production webhook validation remains unchanged.
 ## Run locally
 
 Use Linux, PostgreSQL 16 binaries, `libseccomp.so.2` and the normal Python
-dependencies from `requirements-dev.txt`. The sandbox starts its own scratch
+dependencies installed by `scripts/contribute setup`. The sandbox starts its own scratch
 PostgreSQL cluster. It uses no existing database or Redis service.
 
 From the activated project environment, run:

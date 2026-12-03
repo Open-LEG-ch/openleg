@@ -23,21 +23,43 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Python
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - run: python -m venv "${RUNNER_TEMP}/lock-tools-312"
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - run: python -m venv "${RUNNER_TEMP}/lock-tools-313"
+
+      - name: Set up Python 3.11
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
 
       - name: Check Python dependency locks
         run: |
-          python -m venv "${RUNNER_TEMP}/lock-tools"
-          "${RUNNER_TEMP}/lock-tools/bin/python" -m pip install --require-hashes -r requirements-pip-tools.txt
-          PATH="${RUNNER_TEMP}/lock-tools/bin:${PATH}" bash scripts/compile_requirements.sh --check
+          python -m venv "${RUNNER_TEMP}/lock-tools-311"
+          for minor in 311 312 313; do
+            bin="${RUNNER_TEMP}/lock-tools-${minor}/bin"
+            "${bin}/python" -m pip install --require-hashes -r requirements-pip-tools.txt
+            PATH="${bin}:${PATH}" bash scripts/compile_requirements.sh --check
+          done
 
       - name: Install dependencies
         run: |
           python -m pip install --require-hashes -r requirements-bootstrap.txt
           python -m pip install --require-hashes -r requirements-dev.txt
+
+      - name: Test lock regeneration with a replaced wheel
+        env:
+          LOCK_TOOLS_PYTHON: ${{ runner.temp }}/lock-tools-311/bin/python
+        run: python -m pytest tests/test_ci_contract.py -k replaced_wheel
 
       - name: Verify frontend build
         run: |

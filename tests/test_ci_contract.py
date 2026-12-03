@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Contract tests for public CI workflow shape."""
 
+import hashlib
 import json
 import os
 import re
@@ -1235,7 +1236,10 @@ def test_pip_installs_verify_hashes():
 
 def test_contributor_setup_installs_with_hashes(tmp_path):
     (tmp_path / ".venv").mkdir()
-    with patch("scripts.contributor_workbench.subprocess.run") as run:
+    with (
+        patch("scripts.contributor_workbench.detect_python", return_value=(3, 11)),
+        patch("scripts.contributor_workbench.subprocess.run") as run,
+    ):
         run.return_value.returncode = 0
         assert setup_environment(tmp_path, dry_run=False) == 0
 
@@ -1255,16 +1259,17 @@ def test_contributor_setup_installs_with_hashes(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("source_pin", "workflow_pin", "lock_pin", "tagged_locks", "status"),
+    ("source_pin", "workflow_pin", "lock_pin", "tagged_locks", "legacy", "status"),
     [
-        ("6.0.4", "6.0.4", "6.0.4", False, 0),
-        ("6.0.3", "6.0.4", "6.0.4", False, 1),
-        ("6.0.4", "6.0.4", "6.0.3", False, 1),
-        ("6.0.3", "6.0.4", "6.0.4", True, 0),
+        ("6.0.4", "6.0.4", "6.0.4", False, True, 0),
+        ("6.0.3", "6.0.4", "6.0.4", False, False, 1),
+        ("6.0.3", "6.0.4", "6.0.4", False, True, 0),
+        ("6.0.4", "6.0.4", "6.0.3", False, True, 1),
+        ("6.0.3", "6.0.4", "6.0.4", True, True, 0),
     ],
 )
 def test_ctl_release_selects_compatible_locks(
-    tmp_path, source_pin, workflow_pin, lock_pin, tagged_locks, status
+    tmp_path, source_pin, workflow_pin, lock_pin, tagged_locks, legacy, status
 ):
     workflow = yaml.safe_load((WORKFLOWS_DIR / "release-ctl.yml").read_text())
     steps = {
@@ -1274,8 +1279,16 @@ def test_ctl_release_selects_compatible_locks(
     }
     fallback = tmp_path / ".release-workflow"
     fallback.mkdir()
-    (fallback / "requirements-ctl.in").write_text(f"PyYAML=={workflow_pin}\n")
-    (fallback / "requirements-ctl.txt").write_text(f"pyyaml=={lock_pin}\n")
+    (fallback / "requirements-ctl.in").write_text(
+        f"PyYAML=={workflow_pin}\njsonschema==4.26.0\n"
+    )
+    (fallback / "requirements-ctl.txt").write_text(
+        f"pyyaml=={lock_pin}\njsonschema==4.26.0\n"
+    )
+    if legacy:
+        for suffix in (".in", ".txt"):
+            name = f"requirements-ctl-legacy{suffix}"
+            shutil.copyfile(PROJECT_ROOT / name, fallback / name)
     (fallback / "requirements-build.txt").touch()
     if tagged_locks:
         (tmp_path / "requirements-ctl.txt").touch()
@@ -1286,12 +1299,12 @@ def test_ctl_release_selects_compatible_locks(
     with ZipFile(dist / "openleg_ctl-0.2.3-py3-none-any.whl", "w") as wheel:
         wheel.writestr(
             "openleg_ctl-0.2.3.dist-info/METADATA",
-            f"Requires-Dist: PyYAML=={source_pin}\n",
+            f"Requires-Dist: PyYAML=={source_pin}\nRequires-Dist: jsonschema==4.26.0\n",
         )
 
     github_env = tmp_path / "github-env"
     result = subprocess.run(
-        ["bash", "-e", "-c", steps["Select dependency locks"]],
+        ["bash", "-e", "-c", steps["Select build lock"]],
         cwd=tmp_path,
         env={**os.environ, "GITHUB_ENV": str(github_env)},
         capture_output=True,
@@ -1300,19 +1313,15 @@ def test_ctl_release_selects_compatible_locks(
         check=False,
     )
     assert result.returncode == 0, result.stderr
-    locks = dict(line.split("=", 1) for line in github_env.read_text().splitlines())
     prefix = "" if tagged_locks else ".release-workflow/"
-    assert locks == {
-        "BUILD_LOCK": f"{prefix}requirements-build.txt",
-        "CTL_LOCK": f"{prefix}requirements-ctl.txt",
-    }
+    assert github_env.read_text() == f"BUILD_LOCK={prefix}requirements-build.txt\n"
 
     result = subprocess.run(
-        ["bash", "-e", "-c", steps["Verify fallback CLI lock"]],
+        ["bash", "-e", "-c", steps["Select CLI lock"]],
         cwd=tmp_path,
         env={
             **os.environ,
-            **locks,
+            "GITHUB_ENV": str(github_env),
             "PATH": f"{Path(sys.executable).parent}:{os.environ['PATH']}",
         },
         capture_output=True,
@@ -1322,7 +1331,13 @@ def test_ctl_release_selects_compatible_locks(
     )
     assert result.returncode == status, result.stderr
     if status:
-        assert "CLI dependency pins" in result.stderr
+        assert "CLI dependency pins do not match any workflow lock" in result.stderr
+        assert "CTL_LOCK=" not in github_env.read_text()
+    else:
+        label = "-legacy" if not tagged_locks and source_pin == "6.0.3" else ""
+        assert (
+            f"CTL_LOCK={prefix}requirements-ctl{label}.txt\n" in github_env.read_text()
+        )
 
 
 @pytest.mark.parametrize(
@@ -1342,8 +1357,9 @@ def test_requirements_check_compares_pins_and_committed_hashes(
     script = scripts / "compile_requirements.sh"
     shutil.copyfile(PROJECT_ROOT / "scripts" / script.name, script)
     (tmp_path / ".pip-tools.toml").touch()
-    (tmp_path / "requirements.in").write_text(f"demo=={input_version}\n")
-    lock = tmp_path / "requirements.txt"
+    suffix = "" if sys.version_info.minor == 11 else f"-py3{sys.version_info.minor}"
+    lock = tmp_path / f"requirements-dev{suffix}.txt"
+    lock.with_suffix(".in").write_text(f"demo=={input_version}\n")
     committed = "demo==1.0"
     if committed_hash:
         committed += f" \\\n    --hash=sha256:{committed_hash * 64}"
@@ -1386,6 +1402,63 @@ Path(args[args.index("--output-file") + 1]).write_text(
     assert result.returncode == status, result.stdout + result.stderr
     assert diagnostic in result.stderr
     assert lock.read_text() == committed + "\n"
+
+
+@pytest.mark.parametrize("replacement_available", [True, False])
+def test_regenerate_requirements_with_replaced_wheel(tmp_path, replacement_available):
+    lock_python = os.environ.get("LOCK_TOOLS_PYTHON")
+    if lock_python is None:
+        pytest.skip("Set LOCK_TOOLS_PYTHON to a requirements-pip-tools.txt environment")
+
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    script = scripts / "compile_requirements.sh"
+    shutil.copyfile(PROJECT_ROOT / "scripts" / script.name, script)
+    shutil.copyfile(PROJECT_ROOT / ".pip-tools.toml", tmp_path / ".pip-tools.toml")
+    (tmp_path / "requirements.in").write_text("demo==1.0\n")
+    lock = tmp_path / "requirements.txt"
+    old_hash = "a" * 64
+    committed = f"demo==1.0 --hash=sha256:{old_hash}\n"
+    lock.write_text(committed)
+
+    index = tmp_path / "index"
+    index.mkdir()
+    wheel_path = index / "demo-1.0-py3-none-any.whl"
+    if replacement_available:
+        with ZipFile(wheel_path, "w") as wheel:
+            wheel.writestr(
+                "demo-1.0.dist-info/METADATA",
+                "Metadata-Version: 2.1\nName: demo\nVersion: 1.0\n",
+            )
+            wheel.writestr(
+                "demo-1.0.dist-info/WHEEL",
+                "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+            )
+
+    result = subprocess.run(
+        ["bash", script],
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            "PATH": f"{Path(lock_python).parent}:{os.environ['PATH']}",
+            "PIP_NO_INDEX": "1",
+            "PIP_NO_CACHE_DIR": "1",
+            "PIP_FIND_LINKS": str(index),
+        },
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    if replacement_available:
+        assert result.returncode == 0, result.stderr
+        replacement_hash = hashlib.sha256(wheel_path.read_bytes()).hexdigest()
+        assert "demo==1.0" in lock.read_text()
+        assert f"--hash=sha256:{replacement_hash}" in lock.read_text()
+        assert old_hash not in lock.read_text()
+    else:
+        assert result.returncode != 0
+        assert lock.read_text() == committed
 
 
 def test_ctl_package_metadata_uses_the_lock_input():

@@ -10,22 +10,41 @@ cd "$(dirname "$0")/.."
 repo_root="$PWD"
 
 case "${1:-}" in
-  "") ;;
-  --check)
-    scratch="$(mktemp -d)"
-    trap 'rm -rf -- "$scratch"' EXIT
-    # Seed the resolver with the committed pins so new releases do not
-    # change unrelated versions. Fetch hashes independently of the seed.
-    cp -- .pip-tools.toml requirements*.in requirements*.txt "$scratch/"
-    cd "$scratch"
-    # pip-tools can pass seed hashes to pip even with --no-reuse-hashes.
-    sed -zEi 's/\\\n[[:blank:]]*/ /g; s/[[:blank:]]+--hash=[^[:space:]]+//g' requirements*.txt
-    ;;
+  ""|--check) ;;
   *)
     echo "Usage: bash scripts/compile_requirements.sh [--check]" >&2
     exit 2
     ;;
 esac
+
+python_minor="$(python -c 'import sys; print(f"{sys.version_info.major}{sys.version_info.minor}")')"
+case "$python_minor" in
+  311)
+    sources=()
+    for source in requirements*.in; do
+      [[ "$source" == requirements-dev-py*.in ]] || sources+=("$source")
+    done
+    ;;
+  312|313) sources=("requirements-dev-py${python_minor}.in") ;;
+  *)
+    echo "Use Python 3.11, 3.12 or 3.13 to compile dependency locks." >&2
+    exit 2
+    ;;
+esac
+
+# Keep temporary outputs on the same filesystem as the committed locks
+# so regeneration can replace them atomically once compilation succeeds.
+scratch="$(mktemp -d "$repo_root/.requirements.XXXXXXXX")"
+trap 'rm -rf -- "$scratch"' EXIT
+
+# Keep the committed pins as resolver seeds without passing their hashes
+# back to pip. --no-reuse-hashes alone does not strip hashes from the seeds.
+shopt -s nullglob
+cp -- .pip-tools.toml requirements*.in requirements*.txt "$scratch/"
+cd "$scratch"
+for lock in requirements*.txt; do
+  sed -zEi 's/\\\n[[:blank:]]*/ /g; s/[[:blank:]]+--hash=[^[:space:]]+//g' "$lock"
+done
 
 status=0
 if [[ "${1:-}" == --check ]]; then
@@ -36,7 +55,7 @@ if [[ "${1:-}" == --check ]]; then
     fi
   done
 fi
-for source in requirements*.in; do
+for source in "${sources[@]}"; do
   output="${source%.in}.txt"
   python -m piptools compile --quiet --no-reuse-hashes --output-file "$output" "$source"
   if [[ "${1:-}" == --check ]]; then
@@ -78,4 +97,9 @@ for pin in sorted(old):
 PY
   fi
 done
+if [[ "${1:-}" != --check ]]; then
+  for source in "${sources[@]}"; do
+    mv -- "${source%.in}.txt" "$repo_root/"
+  done
+fi
 exit "$status"

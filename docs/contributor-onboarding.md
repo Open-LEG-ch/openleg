@@ -40,12 +40,14 @@ Reported only
 INFO .venv: absent
 ```
 
-Create `.venv` and install the development dependencies:
+Create `.venv` and install the development dependencies. Setup supports
+CPython 3.11, 3.12 and 3.13 and selects the hashed lock for the interpreter
+in `.venv`.
 
 ```console
 $ scripts/contribute setup
 python3 -m venv .venv
-.venv/bin/python -m pip install --require-hashes -r requirements-dev.txt
+.venv/bin/python -m pip install --require-hashes -r requirements-dev-py312.txt
 The current shell is unchanged. Activate the virtual environment now:
 source .venv/bin/activate
 ```
@@ -291,6 +293,6 @@ Match the line from `doctor` exactly, then apply the fix.
 | Exact diagnostic | What to do |
 | --- | --- |
 | `FAIL Python: 3.9, need 3.11 or newer` | Install Python 3.11 or newer, then rerun `scripts/contribute doctor`. |
-| `FAIL pytest: not found. Next: python3 -m pip install --require-hashes -r requirements-dev.txt` | Run `scripts/contribute setup`, activate `.venv`, then rerun `doctor`. |
-| `FAIL ruff executable: required 0.17.6, found 0.15.20. Next: python3 -m pip install --require-hashes -r requirements-dev.txt` | Reinstall the development requirements in the active environment. |
-| `FAIL ruff sources: ruff executable 0.15.20; python3 -m ruff 0.17.6; versions disagree. Next: python3 -m pip install --require-hashes -r requirements-dev.txt` | Remove the stale executable from `PATH`, reinstall the development requirements, and rerun `doctor`. |
+| `FAIL pytest: not found. Next: python3 -m pip install --require-hashes -r requirements-dev-py312.txt` | Run `scripts/contribute setup`, activate `.venv`, then rerun `doctor`. |
+| `FAIL ruff executable: required 0.17.6, found 0.15.20. Next: python3 -m pip install --require-hashes -r requirements-dev-py312.txt` | Reinstall the development requirements in the active environment. |
+| `FAIL ruff sources: ruff executable 0.15.20; python3 -m ruff 0.17.6; versions disagree. Next: python3 -m pip install --require-hashes -r requirements-dev-py312.txt` | Remove the stale executable from `PATH`, reinstall the development requirements, and rerun `doctor`. |

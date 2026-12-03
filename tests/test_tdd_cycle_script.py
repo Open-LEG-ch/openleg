@@ -92,7 +92,4 @@ def test_gate_uses_the_selected_python_in_ruff_install_guidance(tmp_path):
 
     assert result.returncode == 2
     assert "Ruff 0.17.6 required; found 0.15.20" in result.stderr
-    assert (
-        "python -m pip install --require-hashes -r requirements-dev.txt"
-        in result.stderr
-    )
+    assert "Run scripts/contribute setup and activate .venv" in result.stderr
