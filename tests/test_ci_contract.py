@@ -592,6 +592,14 @@ def _dockerfile_from_images(text):
     A pending instruction at end of file still counts. Heredoc bodies are not
     skipped, so FROM text inside one fails the check instead of hiding a stage.
     """
+    text = text.removeprefix("\ufeff")
+    for line in text.splitlines():
+        directive = re.fullmatch(r"\s*#\s*([A-Za-z]+)\s*=\s*(\S+)\s*", line)
+        if directive is None:
+            break
+        if directive[1].lower() == "escape" and directive[2] != "\\":
+            raise ValueError("only the default backslash escape is supported")
+
     images = []
     logical = None
 
@@ -602,7 +610,7 @@ def _dockerfile_from_images(text):
         if match:
             images.append(match.group(1))
 
-    for line in text.removeprefix("\ufeff").splitlines():
+    for line in text.splitlines():
         stripped = line.strip()
         if stripped.startswith("#") or (logical is not None and not stripped):
             continue
@@ -641,6 +649,19 @@ def _dockerfile_from_images(text):
 )
 def test_dockerfile_from_parser_follows_buildkit_continuations(dockerfile, images):
     assert _dockerfile_from_images(dockerfile) == images
+
+
+@pytest.mark.parametrize(
+    "dockerfile",
+    ["# escape=`\nFROM python:3.11-slim\n", "# syntax=x\n#ESCAPE = `\nFROM a\n"],
+)
+def test_dockerfile_from_parser_rejects_another_escape_character(dockerfile):
+    with pytest.raises(ValueError, match="backslash escape"):
+        _dockerfile_from_images(dockerfile)
+
+
+def test_dockerfile_from_parser_accepts_the_default_escape_directive():
+    assert _dockerfile_from_images("# escape=\\\nFROM a\n") == ["a"]
 
 
 def test_dockerfile_base_images_are_pinned_to_sha256():
