@@ -824,7 +824,7 @@ msgstr ""
 msgid "Ablauf der Abrechnung"
 msgstr ""
 
-#: templates/admin/ops.html:178 templates/contact_requests.html:52 templates/oauth_consent.html:20
+#: templates/admin/ops.html:178 templates/contact_requests.html:52 templates/oauth_consent.html:26
 #: templates/verein/application.html:17
 msgid "Ablehnen"
 msgstr ""
@@ -890,7 +890,7 @@ msgstr ""
 msgid "Abrechnungen %(year)s"
 msgstr ""
 
-#: oauth_server.py:329
+#: oauth_server.py:333
 msgid "Abrechnungen lesen"
 msgstr ""
 
@@ -6060,7 +6060,7 @@ msgstr ""
 msgid "Erinnerung tatsächlich versendet am"
 msgstr ""
 
-#: templates/oauth_consent.html:19
+#: templates/oauth_consent.html:25
 msgid "Erlauben"
 msgstr ""
 
@@ -7714,11 +7714,11 @@ msgstr ""
 msgid "Gründungsanmeldung"
 msgstr ""
 
-#: oauth_server.py:324
+#: oauth_server.py:328
 msgid "Gründungsanmeldungen einreichen"
 msgstr ""
 
-#: oauth_server.py:323
+#: oauth_server.py:327
 msgid "Gründungsanmeldungen lesen"
 msgstr ""
 
@@ -10005,6 +10005,10 @@ msgid ""
 "Widerruf ergibt derselbe Schlüssel 401."
 msgstr ""
 
+#: templates/oauth_consent.html:15
+msgid "Leserechte"
+msgstr ""
+
 #: templates/telemetry_dashboard.html:96
 msgid "Letzte Gerätemeldung: Störung"
 msgstr ""
@@ -10471,11 +10475,11 @@ msgstr ""
 msgid "Messdaten, Tarifversionen, Rechnungsprüfung und die Voraussetzungen für den Betrieb."
 msgstr ""
 
-#: oauth_server.py:327
+#: oauth_server.py:331
 msgid "Messdatenläufe lesen"
 msgstr ""
 
-#: oauth_server.py:328
+#: oauth_server.py:332
 msgid "Messdatenläufe wiederholen"
 msgstr ""
 
@@ -10707,11 +10711,11 @@ msgstr ""
 msgid "Mitgliedermutation"
 msgstr ""
 
-#: oauth_server.py:326
+#: oauth_server.py:330
 msgid "Mitgliedermutationen einreichen"
 msgstr ""
 
-#: oauth_server.py:325
+#: oauth_server.py:329
 msgid "Mitgliedermutationen lesen"
 msgstr ""
 
@@ -13106,11 +13110,11 @@ msgstr ""
 msgid "Rechnungen öffnen"
 msgstr ""
 
-#: oauth_server.py:331
+#: oauth_server.py:335
 msgid "Rechnungsanfragen beantworten"
 msgstr ""
 
-#: oauth_server.py:330
+#: oauth_server.py:334
 msgid "Rechnungsanfragen lesen"
 msgstr ""
 
@@ -13503,6 +13507,10 @@ msgid ""
 "Schreiben Sie bei Fragen zum Projekt, zur Mitgliedschaft oder zur Mitarbeit an %(contact)s. "
 "Nennen Sie Ihr Anliegen und eine Rückfragemöglichkeit. Senden Sie keine Passwörter oder privaten "
 "Messdaten."
+msgstr ""
+
+#: templates/oauth_consent.html:18
+msgid "Schreibrechte"
 msgstr ""
 
 #: templates/gemeinde/dashboard.html:122
@@ -16334,6 +16342,14 @@ msgid ""
 "auch einen fehlgeschlagenen geplanten Abruf und seinen Wiederholungsversuch aus."
 msgstr ""
 
+#: templates/oauth_consent.html:19
+msgid ""
+"Wählen Sie Schreibrechte nur, wenn der Agent Änderungen vornehmen soll. Die Rechte "
+"formation.mutate und membership.mutate schalten auch die Vorschau von Einreichungen an den VNB "
+"frei. Einreichungen an den VNB gehen erst weiter, wenn eine Administratorin oder ein "
+"Administrator der LEG sie im Dashboard bestätigt."
+msgstr ""
+
 #: templates/sandbox/archive.html:42
 msgid ""
 "Wählen Sie anschliessend das beschädigte Manifest und nehmen Sie den Export erneut auf. Die "
@@ -16439,11 +16455,11 @@ msgstr ""
 msgid "Zahlungsabgleich prüfen"
 msgstr ""
 
-#: oauth_server.py:333
+#: oauth_server.py:337
 msgid "Zahlungsabgleiche bestätigen"
 msgstr ""
 
-#: oauth_server.py:332
+#: oauth_server.py:336
 msgid "Zahlungsabgleiche lesen"
 msgstr ""
 

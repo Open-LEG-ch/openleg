@@ -1100,3 +1100,108 @@ def test_operator_tools_default_to_the_grant_community(oauth, monkeypatch):
         asyncio.run(check())
     assert oauth.operator_requests
     assert all("/communities/contract-leg/" in p for p in oauth.operator_requests)
+
+
+def _consent_form(page):
+    """Return the fields a browser submits for the page as rendered."""
+    from html.parser import HTMLParser
+
+    from werkzeug.datastructures import MultiDict
+
+    class Form(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.fields = MultiDict()
+            self.boxes = {}
+            self.select = None
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == "input" and attrs.get("type") == "hidden":
+                self.fields.add(attrs["name"], attrs["value"])
+            elif tag == "input" and attrs.get("type") == "checkbox":
+                self.boxes[attrs["value"]] = "checked" in attrs
+                if "checked" in attrs:
+                    self.fields.add(attrs["name"], attrs["value"])
+            elif tag == "select":
+                self.select = attrs["name"]
+            elif tag == "option" and self.select and "selected" in attrs:
+                self.fields.add(self.select, attrs["value"])
+
+        def handle_endtag(self, tag):
+            if tag == "select":
+                self.select = None
+
+    form = Form()
+    form.feed(page)
+    return form.fields, form.boxes
+
+
+WRITE_NOTE = (
+    "Die Rechte formation.mutate und membership.mutate schalten auch die "
+    "Vorschau von Einreichungen an den VNB frei."
+)
+
+
+@pytest.mark.integration
+def test_unchanged_consent_grants_only_requested_reads(oauth):
+    data = authorize(
+        oauth,
+        scope="community:contract-leg billing.read payments.mutate "
+        "payments.read membership.mutate",
+    )
+    page = oauth.client.get("/oauth/authorize", query_string=data)
+    assert page.status_code == 200
+    assert WRITE_NOTE in page.text
+    assert "im Dashboard" in page.text
+    fields, boxes = _consent_form(page.text)
+    assert boxes == {
+        "billing.read": True,
+        "payments.read": True,
+        "payments.mutate": False,
+        "membership.mutate": False,
+    }
+    fields.add("decision", "approve")
+    response = oauth.client.post("/oauth/authorize", data=fields)
+    assert response.status_code == 302
+    code = parse_qs(urlsplit(response.location).query)["code"][0]
+    assert (
+        exchange(oauth, code).json["scope"]
+        == "community:contract-leg billing.read payments.read"
+    )
+
+
+@pytest.mark.integration
+def test_write_only_consent_needs_an_explicit_tick(oauth):
+    data = authorize(
+        oauth, scope="community:contract-leg payments.mutate membership.mutate"
+    )
+    page = oauth.client.get("/oauth/authorize", query_string=data)
+    assert page.status_code == 200
+    assert WRITE_NOTE in page.text
+    fields, boxes = _consent_form(page.text)
+    assert boxes == {"payments.mutate": False, "membership.mutate": False}
+    fields.add("decision", "approve")
+    response = oauth.client.post("/oauth/authorize", data=fields)
+    assert response.status_code == 302
+    assert parse_qs(urlsplit(response.location).query) == {
+        "error": ["invalid_scope"],
+        "state": ["state"],
+        "iss": ["https://auth.example"],
+    }
+    fields.add("capabilities", "membership.mutate")
+    response = oauth.client.post("/oauth/authorize", data=fields)
+    assert response.status_code == 302
+    code = parse_qs(urlsplit(response.location).query)["code"][0]
+    assert (
+        exchange(oauth, code).json["scope"]
+        == "community:contract-leg membership.mutate"
+    )
+
+
+@pytest.mark.integration
+def test_read_only_consent_has_no_write_note(oauth):
+    page = oauth.client.get("/oauth/authorize", query_string=authorize(oauth))
+    assert page.status_code == 200
+    assert WRITE_NOTE not in page.text
+    assert _consent_form(page.text)[1] == {"billing.read": True}

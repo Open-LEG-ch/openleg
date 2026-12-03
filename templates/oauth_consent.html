@@ -12,7 +12,13 @@
 {% endfor %}</select></label>
 <input type="hidden" name="capabilities_present" value="1">
 <fieldset><legend>{{ _('Rechte auswählen') }}</legend>
-{% for code, label in capabilities %}<label><input type="checkbox" name="capabilities" value="{{ code }}" checked>{{ label }} ({{ code }})</label>{% endfor %}
+{% if read_capabilities %}<fieldset><legend>{{ _('Leserechte') }}</legend>
+{% for code, label in read_capabilities %}<label><input type="checkbox" name="capabilities" value="{{ code }}" checked>{{ label }} ({{ code }})</label>{% endfor %}
+</fieldset>{% endif %}
+{% if write_capabilities %}<fieldset><legend>{{ _('Schreibrechte') }}</legend>
+<p>{{ _('Wählen Sie Schreibrechte nur, wenn der Agent Änderungen vornehmen soll. Die Rechte formation.mutate und membership.mutate schalten auch die Vorschau von Einreichungen an den VNB frei. Einreichungen an den VNB gehen erst weiter, wenn eine Administratorin oder ein Administrator der LEG sie im Dashboard bestätigt.') }}</p>
+{% for code, label in write_capabilities %}<label><input type="checkbox" name="capabilities" value="{{ code }}">{{ label }} ({{ code }})</label>{% endfor %}
+</fieldset>{% endif %}
 </fieldset>
 {% for key, value in fields.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
 <input type="hidden" name="csrf_token" value="{{ csrf }}">

@@ -341,6 +341,13 @@ aus der Autorisierungsanfrage. Query-Parameter steuern keine Checkboxen oder
 LEG-Auswahl. Der POST akzeptiert nur Protokollfelder und Formular-Steuerelemente.
 Die bewilligten Capabilities müssen im angefragten Scope liegen; nur eine
 aktuell bestätigte Administration kann sie für ihre LEG delegieren.
+Angefragte Leserechte (`*.read`) sind vorausgewählt, Schreibrechte
+(`*.mutate`) nicht. Wer eine gemischte Anfrage unverändert bestätigt, gibt dem
+Host also nur die Leserechte. Bei einer Anfrage nur mit Schreibrechten muss die
+Administration mindestens ein Recht auswählen; eine leere Auswahl ergibt
+`invalid_scope`. `formation.mutate` und `membership.mutate` schalten auch die
+Vorschau der jeweiligen Einreichung an den VNB frei. Einreichungen an den VNB
+brauchen weiterhin eine Bestätigung im Dashboard.
 
 Bestehende Freigaben ohne gespeicherten Downstream-Hash können nicht erneuert
 werden und benötigen neue Zustimmung. Die Migration übernimmt keine aktuellen

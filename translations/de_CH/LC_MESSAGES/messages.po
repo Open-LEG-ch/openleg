@@ -19857,3 +19857,23 @@ msgstr "Einwohnerklasse: small < 5000, medium < 20000, large < 100000, xl ab 100
 #: templates/api_docs.html:96
 msgid "Density band in inhabitants per km²: low < 250, mid < 1000, high < 3000, very_high from 3000"
 msgstr "Dichteklasse in Einwohnern pro km²: low < 250, mid < 1000, high < 3000, very_high ab 3000"
+
+#: templates/oauth_consent.html:15
+msgid "Leserechte"
+msgstr "Leserechte"
+
+#: templates/oauth_consent.html:18
+msgid "Schreibrechte"
+msgstr "Schreibrechte"
+
+#: templates/oauth_consent.html:19
+msgid ""
+"Wählen Sie Schreibrechte nur, wenn der Agent Änderungen vornehmen soll. Die Rechte "
+"formation.mutate und membership.mutate schalten auch die Vorschau von Einreichungen an den VNB "
+"frei. Einreichungen an den VNB gehen erst weiter, wenn eine Administratorin oder ein "
+"Administrator der LEG sie im Dashboard bestätigt."
+msgstr ""
+"Wählen Sie Schreibrechte nur, wenn der Agent Änderungen vornehmen soll. Die Rechte "
+"formation.mutate und membership.mutate schalten auch die Vorschau von Einreichungen an den VNB "
+"frei. Einreichungen an den VNB gehen erst weiter, wenn eine Administratorin oder ein "
+"Administrator der LEG sie im Dashboard bestätigt."
