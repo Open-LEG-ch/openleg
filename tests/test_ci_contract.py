@@ -109,7 +109,12 @@ def test_ci_test_installs_the_pinned_fuzzing_engine_before_the_tests():
     steps = jobs["shard"]["steps"]
     names = [step.get("name") for step in steps]
     install = steps[names.index("Install fuzzing engine")]
-    assert install["run"] == "pip install --only-binary=atheris atheris==3.0.0"
+    assert install["run"] == (
+        "python -m pip install --require-hashes -r requirements-fuzz.txt"
+    )
+    lock = (PROJECT_ROOT / "requirements-fuzz.txt").read_text(encoding="utf-8")
+    assert lock.startswith("--only-binary :all:\n")
+    assert re.search(r"^atheris==3\.0\.0 \\\n\s+--hash=sha256:", lock, re.MULTILINE)
     assert names.index("Install dependencies") < names.index("Install fuzzing engine")
     assert names.index("Install fuzzing engine") < names.index("Run tests")
     python = next(s for s in steps if "actions/setup-python@" in s.get("uses", ""))

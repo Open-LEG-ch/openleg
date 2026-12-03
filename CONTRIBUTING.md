@@ -188,14 +188,14 @@ pins matched to those tags. The Python 3.11 drift check still covers the lock.
 [Atheris](https://github.com/google/atheris) for a bounded number of inputs
 against the E66 parsers and the meter-data upload parsers. Atheris is not in
 `requirements-dev.txt`: version 3.0.0 has wheels only for CPython 3.11 to 3.13
-on Linux x86_64 (glibc). Without it, the tests that need Atheris are skipped
-locally. CI installs it and sets `OPENLEG_REQUIRE_ATHERIS=1`, so there they fail
-instead.
+on Linux x86_64 (glibc). Its hashed lock is `requirements-fuzz.txt`. Without it,
+the tests that need Atheris are skipped locally. CI installs it and sets
+`OPENLEG_REQUIRE_ATHERIS=1`, so there they fail instead.
 
 To run a longer campaign on a supported platform:
 
 ```bash
-pip install --only-binary=atheris atheris==3.0.0
+python -m pip install --require-hashes -r requirements-fuzz.txt
 mkdir -p /tmp/e66-crashes
 PYTHONPATH=. python tests/fuzz_e66.py -max_total_time=600 \
   -artifact_prefix=/tmp/e66-crashes/
