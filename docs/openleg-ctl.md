@@ -22,15 +22,18 @@ sha256sum --check SHA256SUMS && python -m pip install ./openleg_ctl-0.2.0-py3-no
 
 For a Release with a Sigstore bundle, verify the build provenance with the
 GitHub CLI. Replace `X.Y.Z` with the release version. The signer workflow and
-source ref make the check reject provenance from any other workflow or tag.
+source ref make the check reject provenance from any other workflow or tag. The
+subshell stops at the first failed check and returns a non-zero status.
 
 ```sh
 version=X.Y.Z
-for file in "openleg_ctl-${version}-py3-none-any.whl" "openleg_ctl-${version}.tar.gz"; do
-  gh attestation verify "$file" --repo Open-LEG-ch/openleg \
-    --signer-workflow Open-LEG-ch/openleg/.github/workflows/release-ctl.yml \
-    --source-ref "refs/tags/v${version}"
-done
+(
+  for file in "openleg_ctl-${version}-py3-none-any.whl" "openleg_ctl-${version}.tar.gz"; do
+    gh attestation verify "$file" --repo Open-LEG-ch/openleg \
+      --signer-workflow Open-LEG-ch/openleg/.github/workflows/release-ctl.yml \
+      --source-ref "refs/tags/v${version}" || exit 1
+  done
+)
 ```
 
 For offline verification, save `openleg_ctl-X.Y.Z.sigstore.json` from the same
