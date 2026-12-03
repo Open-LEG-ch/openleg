@@ -131,8 +131,8 @@ Never use a production database for tests.
 
 Add or update the pin in the matching `requirements*.in` file. Keep the
 reason for any non-obvious pin beside it. The development input includes the
-app, MCP and telemetry inputs. Keep `requirements-ctl.in` in sync with
-`openleg-ctl`'s dependencies in `pyproject.toml`.
+app, MCP and telemetry inputs. Setuptools reads the CLI package dependencies
+from `requirements-ctl.in`, which Dependabot uses to regenerate the CLI lock.
 
 Regenerate the locks on Linux x86_64 with CPython 3.11. Use a separate virtual
 environment for the compiler so its dependencies stay out of the app environment.
@@ -152,8 +152,10 @@ and `--allow-unsafe`. The locks allow wheels only, so pip never needs to
 fetch build dependencies during installation. The compiler keeps existing
 versions where the inputs still allow them. Review the diff and commit the
 changed `.in` and `.txt` files together. The lint job recompiles into a
-temporary directory, fetches fresh hashes and diffs each result against the
-committed lock.
+temporary directory using the committed pins and fetches fresh hashes. The
+check fails if the graph no longer resolves, the resolved packages, versions
+or install options differ, or a pin lacks a committed hash. Every committed
+hash must still be available for its pin. Newly available hashes are allowed.
 
 ### Testing
 

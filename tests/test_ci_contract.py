@@ -7,10 +7,15 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
+from unittest.mock import patch
+from zipfile import ZipFile
 
 import pytest
 import yaml
+
+from scripts.contributor_workbench import setup_environment
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS_DIR = PROJECT_ROOT / ".github" / "workflows"
@@ -1226,3 +1231,168 @@ def test_pip_installs_verify_hashes():
                         f"{path.relative_to(PROJECT_ROOT)}: {line.strip()}"
                     )
     assert not offenders, offenders
+
+
+def test_contributor_setup_installs_with_hashes(tmp_path):
+    (tmp_path / ".venv").mkdir()
+    with patch("scripts.contributor_workbench.subprocess.run") as run:
+        run.return_value.returncode = 0
+        assert setup_environment(tmp_path, dry_run=False) == 0
+
+    run.assert_called_once_with(
+        [
+            ".venv/bin/python",
+            "-m",
+            "pip",
+            "install",
+            "--require-hashes",
+            "-r",
+            "requirements-dev.txt",
+        ],
+        cwd=tmp_path,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize(
+    ("source_pin", "workflow_pin", "lock_pin", "tagged_locks", "status"),
+    [
+        ("6.0.4", "6.0.4", "6.0.4", False, 0),
+        ("6.0.3", "6.0.4", "6.0.4", False, 1),
+        ("6.0.4", "6.0.4", "6.0.3", False, 1),
+        ("6.0.3", "6.0.4", "6.0.4", True, 0),
+    ],
+)
+def test_ctl_release_selects_compatible_locks(
+    tmp_path, source_pin, workflow_pin, lock_pin, tagged_locks, status
+):
+    workflow = yaml.safe_load((WORKFLOWS_DIR / "release-ctl.yml").read_text())
+    steps = {
+        step["name"]: step["run"]
+        for step in workflow["jobs"]["build"]["steps"]
+        if "run" in step
+    }
+    fallback = tmp_path / ".release-workflow"
+    fallback.mkdir()
+    (fallback / "requirements-ctl.in").write_text(f"PyYAML=={workflow_pin}\n")
+    (fallback / "requirements-ctl.txt").write_text(f"pyyaml=={lock_pin}\n")
+    (fallback / "requirements-build.txt").touch()
+    if tagged_locks:
+        (tmp_path / "requirements-ctl.txt").touch()
+        (tmp_path / "requirements-build.txt").touch()
+
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    with ZipFile(dist / "openleg_ctl-0.2.3-py3-none-any.whl", "w") as wheel:
+        wheel.writestr(
+            "openleg_ctl-0.2.3.dist-info/METADATA",
+            f"Requires-Dist: PyYAML=={source_pin}\n",
+        )
+
+    github_env = tmp_path / "github-env"
+    result = subprocess.run(
+        ["bash", "-e", "-c", steps["Select dependency locks"]],
+        cwd=tmp_path,
+        env={**os.environ, "GITHUB_ENV": str(github_env)},
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    locks = dict(line.split("=", 1) for line in github_env.read_text().splitlines())
+    prefix = "" if tagged_locks else ".release-workflow/"
+    assert locks == {
+        "BUILD_LOCK": f"{prefix}requirements-build.txt",
+        "CTL_LOCK": f"{prefix}requirements-ctl.txt",
+    }
+
+    result = subprocess.run(
+        ["bash", "-e", "-c", steps["Verify fallback CLI lock"]],
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            **locks,
+            "PATH": f"{Path(sys.executable).parent}:{os.environ['PATH']}",
+        },
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == status, result.stderr
+    if status:
+        assert "CLI dependency pins" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("input_version", "committed_hash", "status", "diagnostic"),
+    [
+        ("1.0", "a", 0, ""),
+        ("2.0", "a", 1, "compiled requirements differ"),
+        ("1.0", "c", 1, "no longer available"),
+        ("1.0", "", 1, "missing a committed hash"),
+    ],
+)
+def test_requirements_check_compares_pins_and_committed_hashes(
+    tmp_path, input_version, committed_hash, status, diagnostic
+):
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    script = scripts / "compile_requirements.sh"
+    shutil.copyfile(PROJECT_ROOT / "scripts" / script.name, script)
+    (tmp_path / ".pip-tools.toml").touch()
+    (tmp_path / "requirements.in").write_text(f"demo=={input_version}\n")
+    lock = tmp_path / "requirements.txt"
+    committed = "demo==1.0"
+    if committed_hash:
+        committed += f" \\\n    --hash=sha256:{committed_hash * 64}"
+    lock.write_text(committed + "\n")
+
+    # Stand in for the compiler's freshly resolved output, including a second
+    # wheel hash. The real compiler is exercised by the lint job.
+    compiler = tmp_path / "piptools.py"
+    compiler.write_text(
+        """
+import sys
+from pathlib import Path
+
+args = sys.argv[1:]
+assert "compile" in args and "--no-reuse-hashes" in args
+seed = Path(args[args.index("--output-file") + 1])
+assert seed.read_text().strip() == "demo==1.0"
+pin = Path(args[-1]).read_text().strip()
+hashes = ["--hash=sha256:" + digit * 64 for digit in "ab"]
+separator = " " + chr(92) + "\\n    "
+Path(args[args.index("--output-file") + 1]).write_text(
+    separator.join([pin, *hashes]) + "\\n"
+)
+"""
+    )
+
+    result = subprocess.run(
+        ["bash", script, "--check"],
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            "PATH": f"{Path(sys.executable).parent}:{os.environ['PATH']}",
+            "PYTHONPATH": str(tmp_path),
+        },
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == status, result.stdout + result.stderr
+    assert diagnostic in result.stderr
+    assert lock.read_text() == committed + "\n"
+
+
+def test_ctl_package_metadata_uses_the_lock_input():
+    with (PROJECT_ROOT / "pyproject.toml").open("rb") as file:
+        config = tomllib.load(file)
+    assert "dependencies" not in config["project"]
+    assert "dependencies" in config["project"]["dynamic"]
+    assert config["tool"]["setuptools"]["dynamic"]["dependencies"]["file"] == [
+        "requirements-ctl.in"
+    ]

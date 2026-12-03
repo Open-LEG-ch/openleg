@@ -40,20 +40,88 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      - name: Check out workflow locks for older tags
+        if: ${{ github.event_name == 'workflow_dispatch' && (hashFiles('requirements-build.txt') == '' || hashFiles('requirements-ctl.txt') == '') }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-workflow
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /requirements-build.txt
+            /requirements-ctl.in
+            /requirements-ctl.txt
+
+      - name: Select dependency locks
+        run: |
+          for entry in BUILD_LOCK:requirements-build.txt CTL_LOCK:requirements-ctl.txt; do
+            lock="${entry#*:}"
+            if [[ ! -f "$lock" ]]; then
+              lock=".release-workflow/$lock"
+            fi
+            if [[ ! -f "$lock" ]]; then
+              printf '::error::Dependency lock %s is missing\n' "$lock" >&2
+              exit 1
+            fi
+            printf '%s=%s\n' "${entry%%:*}" "$lock" >> "$GITHUB_ENV"
+          done
+
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
 
       - name: Build wheel and sdist
         run: |
-          python -m pip install --require-hashes -r requirements-build.txt
+          python -m pip install --require-hashes -r "$BUILD_LOCK"
           python -m build --no-isolation --outdir dist
+
+      - name: Verify fallback CLI lock
+        run: |
+          if [[ "$CTL_LOCK" == requirements-ctl.txt ]]; then
+            exit 0
+          fi
+          python - "$CTL_LOCK" dist/*.whl <<'PY'
+          import sys
+          from email.parser import BytesParser
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          from packaging.requirements import Requirement
+
+          lock, wheel = map(Path, sys.argv[1:])
+          with ZipFile(wheel) as archive:
+              metadata, = (name for name in archive.namelist() if name.endswith(".dist-info/METADATA"))
+              declared = {
+                  Requirement(pin)
+                  for pin in BytesParser().parsebytes(archive.read(metadata)).get_all("Requires-Dist", [])
+              }
+          expected = {
+              Requirement(pin)
+              for line in lock.with_suffix(".in").read_text().splitlines()
+              if (pin := line.partition("#")[0].strip())
+          }
+          locked = {
+              Requirement(line.split()[0])
+              for line in lock.read_text().splitlines()
+              if line and not line[0].isspace() and not line.startswith(("-", "#"))
+          }
+          if declared != expected or not declared <= locked:
+              print(
+                  "::error::Tagged wheel CLI dependency pins do not match the workflow lock "
+                  f"(wheel: {', '.join(sorted(map(str, declared)))}; "
+                  f"workflow input: {', '.join(sorted(map(str, expected)))}; "
+                  f"missing from lock: {', '.join(sorted(map(str, declared - locked)))})",
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+          PY
 
       - name: Install wheel in a clean virtualenv
         run: |
           python -m venv "${RUNNER_TEMP}/ctl-smoke"
           smoke_python="${RUNNER_TEMP}/ctl-smoke/bin/python"
-          "${smoke_python}" -m pip install --require-hashes -r requirements-ctl.txt
+          "${smoke_python}" -m pip install --require-hashes -r "$CTL_LOCK"
           wheels=(dist/*.whl)
           test "${#wheels[@]}" -eq 1
           checksum="$(sha256sum -- "${wheels[0]}")"
