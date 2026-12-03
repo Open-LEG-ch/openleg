@@ -360,11 +360,26 @@ Confirmation requests have separate durable states: `awaiting_confirmation`,
 canonical payload, adapter and fingerprint. Formation identity is the fingerprint;
 membership identity is `mutation_id`. Neither route uses `Idempotency-Key`.
 A different membership payload or originating credential for the same identity
-returns 409. Replays do not extend the 72-hour lifetime.
+returns 409. Replays do not extend the 72-hour lifetime. An agent's exact replay
+of a membership mutation already recorded outside this flow sends nothing new,
+so it creates no confirmation request and returns the recorded `state`,
+`case_id` and `event_id`, read without any write. If the replayed mutation came
+from this flow, its confirmation request answers instead, with the usual checks:
+only the originating credential with the same command gets its state and link;
+any other credential gets 409.
 
 `GET /leg/community/{community_id}/operator-api/confirmations/{request_id}`
-shows the action, recipient, fingerprint and limited payload summary to a
-session-authenticated community administrator. `POST` to the same URL requires
+shows a session-authenticated community administrator the action, the requesting
+agent's label (or "Agent ohne Bezeichnung") and credential ID, recipient,
+fingerprint and every fact of the canonical manifest the VNB receives except
+`adapter_key` and `contract_version`. For a membership mutation these are the
+community, participant, mutation ID and type, effective date,
+`source_agreement_id` (marked as unchecked agent input) and the full `before`
+and `after` facts, including the status that `join` and `exit` derive. For a
+formation they are the community and each document's ID, type, filename and
+SHA-256. The page never renders the agent's raw input. A stored request without
+a canonical payload, possible before #1064, shows no confirm action, and `POST`
+refuses it with 409. `POST` to the same URL requires
 that session and dashboard CSRF token. Without a dashboard session, `GET`
 returns 403 with a German page explaining how to sign in, and `POST` returns
 403 JSON, in both cases identical whether or not the request exists. Signed-in

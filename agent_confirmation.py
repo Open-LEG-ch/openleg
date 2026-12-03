@@ -74,6 +74,10 @@ def confirm(community_id, request_id, building_id):
     with db.agent_confirmation(community_id, request_id, building_id) as row:
         if row["state"] != "awaiting_confirmation":
             return {"state": row["state"], "result": row["result"]}
+        # Requests stored before #1064 can lack facts. An admin cannot have
+        # reviewed them, so they are never confirmed.
+        if row["canonical_payload"] is None:
+            raise db.VnbSubmissionConflict("No facts to confirm; preview again")
         command_type, submit = (
             (vnb_exchange.FormationSubmission, vnb_exchange.submit_formation)
             if row["kind"] == "formation"
