@@ -61,6 +61,25 @@ AI-assisted or not, you own every hunk. Before opening the PR:
 - For dependency replacements, compare randomized outputs against the replaced library before removing it.
 - Do not report success unless the tested production path performed the work.
 
+#### Review before merge
+
+`main` does not require an approving review. OpenLEG has one maintainer with
+write access, and GitHub does not let authors approve their own pull requests,
+so a required approval would block every change the maintainer writes. These
+controls apply to every change instead, including the maintainer's own:
+
+- Branch protection requires the `ci/lint`, `ci/test` and `ci/security` checks
+  on a branch that is up to date with `main`, linear history, and resolved
+  review conversations. Administrators are not exempt.
+- Maintainer changes get an independent AI review of the whole diff, and
+  CodeRabbit comments when its rate limit allows. Every finding is fixed or
+  answered with a reason before its conversation is resolved.
+- Security and privacy tests are checked by mutation, as described in the
+  [engineering contract](docs/engineering-contract.md).
+
+The maintainer reviews every outside contribution before it merges. This rule
+will be revisited when a second person gets write access.
+
 #### Commit Messages
 
 - Use present tense: "Add feature" not "Added feature"
