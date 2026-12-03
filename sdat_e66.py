@@ -62,6 +62,13 @@ MAX_E66_BYTES = 64 * 1024 * 1024
 
 _RESOLUTION_UNIT_MINUTES = {"MIN": 1, "HOUR": 60}
 
+# Profil C40 (Lastgänge / Einspeisegänge an LEG-Vertreter) liefert jeden Block
+# mit "Resolution = 15min": VSE SDAT-CH 2025 V2, §1.12.3, S. 53,
+# https://www.strom.ch/de/media/13628/download#page=53. Eine andere Auflösung
+# in einem C40 Dokument ist ein Formatfehler (#1057). Andere Profile prüft der
+# Parser nicht.
+_PROFILE_RESOLUTION_MINUTES = {"C40": 15}
+
 _PARSE_ERRORS = (
     ET.ParseError,
     DefusedXmlException,
@@ -150,13 +157,39 @@ def is_e31_document(xml_content) -> bool:
 # Beispiel neun Stück, drei davon noch in den ersten 4096 Zeichen. Ein Griff
 # nach der ersten DocumentID im Text trifft heute zufällig richtig, darum wird
 # hier erst das InstanceDocument eingegrenzt und dann darin gesucht.
-_INSTANCE_DOCUMENT_RE = re.compile(
-    r"<(?!/)[^>]*\bInstanceDocument\b[^>]*>(.*?)</[^>]*\bInstanceDocument\b[^>]*>",
-    re.DOTALL,
-)
-_DOCUMENT_ID_RE = re.compile(
-    r"<[^>]*\bDocumentID\b[^>]*>([^<]+)</[^>]*\bDocumentID\b[^>]*>"
-)
+#
+# Bis #1058 suchten zwei Muster: erst das InstanceDocument,
+#   <(?!/)[^>]*\bInstanceDocument\b[^>]*>(.*?)</[^>]*\bInstanceDocument\b[^>]*>
+# dann darin die erste DocumentID,
+#   <[^>]*\bDocumentID\b[^>]*>([^<]+)</[^>]*\bDocumentID\b[^>]*>
+# Ein Kopf voller "<" kostete damit quadratische Zeit. Die Funktionen unten
+# liefern für jede Eingabe dasselbe wie diese Muster, laufen aber linear: Ein
+# "[^>]*" endet immer am nächsten ">", darum wird der Text an jedem ">"
+# geteilt, und pro Abschnitt zählt nur das früheste passende "<", denn dessen
+# Rest enthält den aller späteren. Ein "<" im Tag oder in einem Kommentar
+# bleibt so wirksam wie im alten Muster; der Importeur übersprang sonst eine
+# Datei unter einer ID, die das alte Muster nie gelesen hätte.
+_INSTANCE_DOCUMENT_NAME_RE = re.compile(r"\bInstanceDocument\b")
+_DOCUMENT_ID_NAME_RE = re.compile(r"\bDocumentID\b")
+
+
+def _find_tag(text, start, prefix, name_re, *, skip_closing=False):
+    """Find the first ``prefix[^>]*name[^>]*>`` at or after ``start``.
+
+    With ``skip_closing`` a tag may not start with "</", as "<(?!/)" did.
+    Returns the index of the tag's first character and of its ">", or
+    ``(-1, -1)``.
+    """
+    while True:
+        end = text.find(">", start)
+        if end == -1:
+            return -1, -1
+        tag = text.find(prefix, start, end)
+        while skip_closing and tag != -1 and text[tag + 1] == "/":
+            tag = text.find(prefix, tag + 1, end)
+        if tag != -1 and name_re.search(text, tag + len(prefix), end):
+            return tag, end
+        start = end + 1
 
 
 def extract_document_id(xml_content):
@@ -165,19 +198,39 @@ def extract_document_id(xml_content):
     Nimmt auch einen abgeschnittenen Anfang der Datei. Gibt ``None`` zurück,
     wenn die ID nicht sicher bestimmbar ist; der Aufrufer muss dann die volle
     Arbeit machen und darf die Datei nicht überspringen.
+
+    Gilt nur die erste DocumentID innerhalb des ersten InstanceDocument, und
+    nur, wenn das InstanceDocument im Kopf auch schliesst.
     """
     if not xml_content:
         return None
-    instance = _INSTANCE_DOCUMENT_RE.search(xml_content)
-    if not instance:
+    _, opened = _find_tag(
+        xml_content, 0, "<", _INSTANCE_DOCUMENT_NAME_RE, skip_closing=True
+    )
+    if opened == -1:
         return None
-    match = _DOCUMENT_ID_RE.search(instance.group(1))
-    if not match:
+    closed, _ = _find_tag(xml_content, opened + 1, "</", _INSTANCE_DOCUMENT_NAME_RE)
+    if closed == -1:
         return None
-    return match.group(1).strip() or None
+    instance = xml_content[opened + 1 : closed]
+
+    start = 0
+    while True:
+        _, opened = _find_tag(instance, start, "<", _DOCUMENT_ID_NAME_RE)
+        if opened == -1:
+            return None
+        # "([^<]+)" runs to the next "<", which has to open the closing tag.
+        closing = instance.find("<", opened + 1)
+        if closing == -1:
+            return None
+        if closing > opened + 1 and instance.startswith("</", closing):
+            end = instance.find(">", closing + 2)
+            if end != -1 and _DOCUMENT_ID_NAME_RE.search(instance, closing + 2, end):
+                return instance[opened + 1 : closing].strip() or None
+        start = opened + 1
 
 
-def _resolution_minutes(block):
+def _resolution_minutes(block, required=None):
     resolution = _child(block, "Resolution")
     raw = _text(resolution, "Resolution")
     unit = _text(resolution, "Unit") or "MIN"
@@ -186,7 +239,13 @@ def _resolution_minutes(block):
     factor = _RESOLUTION_UNIT_MINUTES.get(unit.upper())
     if factor is None:
         return None
-    return int(raw) * factor
+    minutes = int(raw) * factor
+    if minutes <= 0:
+        # A negative resolution would run the timestamps backwards.
+        raise ValueError("non-positive E66 resolution")
+    if required is not None and minutes != required:
+        raise ValueError("E66 resolution outside its profile")
+    return minutes
 
 
 def _block_identity(block):
@@ -234,7 +293,10 @@ def _observations(block):
         sequence = int(sequence)
         if sequence in values:
             raise _DuplicateSequence(sequence)
-        values[sequence] = (Decimal(volume), _text(observation, "Condition"))
+        volume = Decimal(volume)
+        if not volume.is_finite():
+            raise ValueError("non-finite E66 volume")
+        values[sequence] = (volume, _text(observation, "Condition"))
     return values
 
 
@@ -298,9 +360,10 @@ def parse_e66_xml(xml_content, *, include_evidence_metadata=False):
             root, include_evidence_metadata=include_evidence_metadata
         )
     # InvalidOperation and Overflow come from Decimal (malformed or huge
-    # volumes), OverflowError from out-of-range dates and sequences,
-    # ZeroDivisionError from a resolution of 0. Other arithmetic errors are not
-    # caught, so a new defect still surfaces.
+    # volumes), OverflowError from out-of-range dates and sequences.
+    # ZeroDivisionError came from a resolution of 0, which _resolution_minutes
+    # now refuses first; it stays as a backstop. Other arithmetic errors are
+    # not caught, so a new defect still surfaces.
     except _PARSE_ERRORS + (
         InvalidOperation,
         decimal.Overflow,
@@ -364,7 +427,12 @@ def _parse_document(root, *, include_evidence_metadata=False):
             "blocks": [],
         }
 
-    groups, warnings, hard_error = _collect_groups(root, document)
+    reason_code = _text(
+        header, "BusinessScopeProcess", "BusinessReasonType", "VSENationalCode"
+    )
+    groups, warnings, hard_error = _collect_groups(
+        root, document, _PROFILE_RESOLUTION_MINUTES.get(reason_code)
+    )
     if hard_error:
         return {}, [hard_error]
     if not groups:
@@ -379,7 +447,7 @@ def _parse_document(root, *, include_evidence_metadata=False):
     return document, []
 
 
-def _collect_groups(root, document):
+def _collect_groups(root, document, required_resolution=None):
     """Blöcke nach (Messpunkt, Richtung) gruppieren."""
     groups = {}
     warnings = []
@@ -391,6 +459,9 @@ def _collect_groups(root, document):
         document["block_count"] += 1
 
         direction, point_id = _block_identity(block)
+        # Checked before any skip, so a skipped block cannot hide a resolution
+        # the document must refuse (#1057).
+        resolution = _resolution_minutes(block, required_resolution)
         if "evidence_metadata" in document:
             product = _path(block, "Product", "ID")
             document["evidence_metadata"]["blocks"].append(
@@ -434,7 +505,7 @@ def _collect_groups(root, document):
                     "channel": _channel(block),
                     "start": _text(block, "Interval", "StartDateTime"),
                     "end": _text(block, "Interval", "EndDateTime"),
-                    "resolution": _resolution_minutes(block),
+                    "resolution": resolution,
                     "observations": [
                         {
                             "sequence": _text(obs, "Position", "Sequence"),
@@ -471,7 +542,6 @@ def _collect_groups(root, document):
             )
             continue
 
-        resolution = _resolution_minutes(block)
         interval_start = _utc(_text(block, "Interval", "StartDateTime"))
         if resolution is None or interval_start is None:
             warnings.append(

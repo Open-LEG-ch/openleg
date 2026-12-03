@@ -9,8 +9,13 @@ refusing the file.
 """
 
 import os
+import random
+import re
+import time
 from datetime import UTC, datetime
 from decimal import Decimal
+
+import pytest
 
 import sdat_e66
 
@@ -182,17 +187,223 @@ def test_unexpected_measure_unit_is_a_hard_error():
     assert errors and "Masseinheit" in errors[0]
 
 
-def test_one_series_cannot_mix_interval_definitions():
-    xml = _sample().replace(
-        "<rsm:Resolution>15</rsm:Resolution>",
-        "<rsm:Resolution>30</rsm:Resolution>",
-        1,
-    )
+@pytest.mark.parametrize(
+    ("profile", "old", "new"),
+    [
+        (
+            "C40",
+            "\n      <rsm:StartDateTime>2026-01-05T23:00:00Z",
+            "\n      <rsm:StartDateTime>2026-01-05T23:15:00Z",
+        ),
+        # C40 allows only 15 minutes, so a mixed resolution needs another code.
+        (
+            "E44",
+            "<rsm:Resolution>15</rsm:Resolution>",
+            "<rsm:Resolution>30</rsm:Resolution>",
+        ),
+    ],
+    ids=["start", "resolution"],
+)
+def test_one_series_cannot_mix_interval_definitions(profile, old, new):
+    xml = _sample().replace(">C40<", f">{profile}<").replace(old, new, 1)
+    assert old in _sample() and new in xml
 
     document, errors = sdat_e66.parse_e66_xml(xml)
 
     assert document == {}
     assert errors and "widersprüchliche Intervalle" in errors[0]
+
+
+INVALID_FORMAT = "SDAT E66: Ungültiges Dateiformat."
+
+
+@pytest.mark.parametrize(
+    ("resolution", "unit"),
+    [("-15", "MIN"), ("-1", "MIN"), ("-1", "HOUR"), ("0", "MIN"), ("-0", "HOUR")],
+    ids=["minus-15-min", "minus-1-min", "minus-1-hour", "zero-min", "minus-zero-hour"],
+)
+def test_a_resolution_of_zero_or_less_is_an_invalid_format(resolution, unit):
+    """A negative resolution ran the timestamps backwards before #1057."""
+    xml = _sample().replace(
+        "<rsm:Resolution>15</rsm:Resolution>\n      <rsm:Unit>MIN</rsm:Unit>",
+        f"<rsm:Resolution>{resolution}</rsm:Resolution>\n"
+        f"      <rsm:Unit>{unit}</rsm:Unit>",
+    )
+    assert xml != _sample()
+    for include_evidence_metadata in (False, True):
+        assert sdat_e66.parse_e66_xml(
+            xml, include_evidence_metadata=include_evidence_metadata
+        ) == ({}, [INVALID_FORMAT])
+
+
+def test_one_negative_block_refuses_the_whole_document():
+    xml = _sample().replace(
+        "<rsm:Resolution>15</rsm:Resolution>",
+        "<rsm:Resolution>-15</rsm:Resolution>",
+        1,
+    )
+    assert sdat_e66.parse_e66_xml(xml) == ({}, [INVALID_FORMAT])
+
+
+def _with_resolution(resolution, unit, end, profile="C40"):
+    xml = (
+        _sample()
+        .replace(
+            "<rsm:Resolution>15</rsm:Resolution>\n      <rsm:Unit>MIN</rsm:Unit>",
+            f"<rsm:Resolution>{resolution}</rsm:Resolution>\n"
+            f"      <rsm:Unit>{unit}</rsm:Unit>",
+        )
+        .replace(
+            "<rsm:EndDateTime>2026-01-05T23:45:00Z</rsm:EndDateTime>",
+            f"<rsm:EndDateTime>{end}</rsm:EndDateTime>",
+        )
+        .replace(
+            "<rsm:VSENationalCode>C40</rsm:VSENationalCode>",
+            f"<rsm:VSENationalCode>{profile}</rsm:VSENationalCode>",
+        )
+    )
+    assert xml.count(f"<rsm:Resolution>{resolution}</rsm:Resolution>") == 9
+    return xml
+
+
+@pytest.mark.parametrize(
+    ("resolution", "unit", "end"),
+    [
+        ("5", "MIN", "2026-01-05T23:15:00Z"),
+        ("60", "MIN", "2026-01-06T02:00:00Z"),
+        ("1", "HOUR", "2026-01-06T02:00:00Z"),
+    ],
+    ids=["5-min", "60-min", "1-hour"],
+)
+def test_a_c40_document_needs_a_quarter_hour_resolution(resolution, unit, end):
+    """VSE SDAT-CH 2025 V2 §1.12.3 fixes C40 at 15 minutes (#1057)."""
+    xml = _with_resolution(resolution, unit, end)
+    for include_evidence_metadata in (False, True):
+        assert sdat_e66.parse_e66_xml(
+            xml, include_evidence_metadata=include_evidence_metadata
+        ) == ({}, [INVALID_FORMAT])
+
+
+@pytest.mark.parametrize("unit", ["MIN", "min"])
+def test_a_c40_document_with_a_quarter_hour_resolution_parses(unit):
+    xml = _with_resolution("15", unit, "2026-01-05T23:45:00Z")
+    for include_evidence_metadata in (False, True):
+        document, errors = sdat_e66.parse_e66_xml(
+            xml, include_evidence_metadata=include_evidence_metadata
+        )
+        assert errors == []
+        assert len(document["rows"]) == 9
+        assert {row["resolution_minutes"] for row in document["rows"]} == {15}
+
+
+def test_other_profiles_keep_their_resolution():
+    """Only C40 is checked; other E66 codes parse as before."""
+    xml = _with_resolution("5", "MIN", "2026-01-05T23:15:00Z", profile="E44")
+
+    document, errors = sdat_e66.parse_e66_xml(xml)
+
+    assert errors == []
+    assert len(document["rows"]) == 9
+    assert {row["resolution_minutes"] for row in document["rows"]} == {5}
+
+
+def test_a_block_with_an_unsupported_resolution_unit_is_skipped_and_flagged():
+    """E66 resolutions here are MIN or HOUR; another unit drops only its block."""
+    xml = _sample().replace(
+        "<rsm:Unit>MIN</rsm:Unit>",
+        "<rsm:Unit>DAY</rsm:Unit>",
+        1,
+    )
+
+    document, errors = sdat_e66.parse_e66_xml(xml)
+
+    assert errors == []
+    assert (
+        "Messpunkt ...000001: Intervall oder Auflösung fehlt, Block übersprungen."
+        in (document["warnings"])
+    )
+    assert (
+        "Messpunkt ...000001 (consumption): Kanal total fehlt."
+        in (document["warnings"])
+    )
+    assert all(row["total_kwh"] is None for row in document["rows"][:3])
+    assert all(row["resolution_minutes"] == 15 for row in document["rows"])
+
+
+_FIRST_RESOLUTION = (
+    "    <rsm:Resolution>\n"
+    "      <rsm:Resolution>15</rsm:Resolution>\n"
+    "      <rsm:Unit>MIN</rsm:Unit>\n"
+    "    </rsm:Resolution>\n"
+)
+_UNKNOWN_PRODUCT = "Messpunkt ...000001: unbekannter Produktcode übersprungen."
+_NO_RESOLUTION = (
+    "Messpunkt ...000001: Intervall oder Auflösung fehlt, Block übersprungen."
+)
+
+
+def _first_block(resolution, *, unknown_product):
+    """Change the resolution of the first block, and maybe its product code."""
+    xml = _sample().replace(_FIRST_RESOLUTION, resolution, 1)
+    if unknown_product:
+        xml = xml.replace(">8716867000030<", ">9999999999999<", 1)
+    first_block = xml.split("</rsm:MeteringData>", 1)[0]
+    assert resolution in first_block
+    assert unknown_product == (">9999999999999<" in first_block)
+    return xml
+
+
+def _resolution(value, unit):
+    return (
+        "    <rsm:Resolution>\n"
+        f"      <rsm:Resolution>{value}</rsm:Resolution>\n"
+        f"      <rsm:Unit>{unit}</rsm:Unit>\n"
+        "    </rsm:Resolution>\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "resolution",
+    [_resolution("-15", "MIN"), _resolution("30", "MIN")],
+    ids=["non-positive", "c40-not-15-min"],
+)
+def test_an_unknown_product_does_not_hide_a_bad_resolution(resolution):
+    """A skipped block cannot let a partial delivery through (#1057)."""
+    xml = _first_block(resolution, unknown_product=True)
+    for include_evidence_metadata in (False, True):
+        assert sdat_e66.parse_e66_xml(
+            xml, include_evidence_metadata=include_evidence_metadata
+        ) == ({}, [INVALID_FORMAT])
+
+
+@pytest.mark.parametrize(
+    ("resolution", "unknown_product", "warning"),
+    [
+        ("", True, _UNKNOWN_PRODUCT),
+        (_resolution("1", "DAY"), True, _UNKNOWN_PRODUCT),
+        ("", False, _NO_RESOLUTION),
+        (_resolution("1", "DAY"), False, _NO_RESOLUTION),
+    ],
+    ids=[
+        "missing-unknown-product",
+        "day-unknown-product",
+        "missing",
+        "day",
+    ],
+)
+def test_an_absent_or_unsupported_resolution_skips_only_its_block(
+    resolution, unknown_product, warning
+):
+    """VSE marks Resolution [0..1], so such a block drops with a warning."""
+    xml = _first_block(resolution, unknown_product=unknown_product)
+    for include_evidence_metadata in (False, True):
+        document, errors = sdat_e66.parse_e66_xml(
+            xml, include_evidence_metadata=include_evidence_metadata
+        )
+        assert errors == []
+        assert warning in document["warnings"]
+        assert len(document["rows"]) == 9
+        assert all(row["total_kwh"] is None for row in document["rows"][:3])
 
 
 def test_empty_input_returns_an_error():
@@ -319,6 +530,248 @@ def test_ignores_a_document_id_outside_the_instance_document():
         "</rsm:MeteringData></rsm:ValidatedMeteredData_16>"
     )
     assert sdat_e66.extract_document_id(orphan) is None
+
+
+DOCUMENT_ID_CASES = {
+    "unprefixed": (
+        "<InstanceDocument><DocumentID>PLAIN-1</DocumentID></InstanceDocument>",
+        "PLAIN-1",
+    ),
+    "attributes-and-whitespace": (
+        (
+            '<rsm:InstanceDocument a="1">\n  <rsm:DocumentID schemeID="x">'
+            "  ID-2\n</rsm:DocumentID ></rsm:InstanceDocument>"
+        ),
+        "ID-2",
+    ),
+    "first-id-in-the-instance-wins": (
+        (
+            "<rsm:InstanceDocument><rsm:Creation>2026</rsm:Creation>"
+            "<rsm:DocumentID>FIRST</rsm:DocumentID><rsm:DocumentID>SECOND</rsm:DocumentID>"
+            "</rsm:InstanceDocument>"
+        ),
+        "FIRST",
+    ),
+    "blank-id": (
+        (
+            "<rsm:InstanceDocument><rsm:DocumentID>  </rsm:DocumentID>"
+            "<rsm:DocumentID>LATER</rsm:DocumentID></rsm:InstanceDocument>"
+        ),
+        None,
+    ),
+    "empty-id": (
+        (
+            "<rsm:InstanceDocument><rsm:DocumentID></rsm:DocumentID>"
+            "<rsm:DocumentID>LATER</rsm:DocumentID></rsm:InstanceDocument>"
+        ),
+        "LATER",
+    ),
+    "id-after-the-instance-closes": (
+        (
+            "<rsm:InstanceDocument></rsm:InstanceDocument>"
+            "<rsm:DocumentID>BLOCK@1</rsm:DocumentID>"
+        ),
+        None,
+    ),
+    "instance-never-closes": (
+        "<rsm:InstanceDocument><rsm:DocumentID>OPEN</rsm:DocumentID>",
+        None,
+    ),
+    "nested-element-in-the-id": (
+        (
+            "<rsm:InstanceDocument><rsm:DocumentID>A<b/>B</rsm:DocumentID>"
+            "<rsm:DocumentID>NEXT</rsm:DocumentID></rsm:InstanceDocument>"
+        ),
+        "NEXT",
+    ),
+    "similar-names-do-not-match": (
+        (
+            "<rsm:InstanceDocumentX><rsm:DocumentIDs>NO</rsm:DocumentIDs>"
+            "</rsm:InstanceDocumentX>"
+        ),
+        None,
+    ),
+    "self-closing-instance-then-a-real-one": (
+        (
+            "<rsm:InstanceDocument/><rsm:DocumentID>AFTER-EMPTY</rsm:DocumentID>"
+            "</rsm:InstanceDocument>"
+        ),
+        "AFTER-EMPTY",
+    ),
+    # The old patterns let "[^>]*" run over "<", so markup that is not an
+    # element still ends or opens a tag. Comments, CDATA and processing
+    # instructions must not change that (#1058 review).
+    "comment-closes-the-instance-early": (
+        (
+            "<rsm:InstanceDocument><!-- </InstanceDocument <example> "
+            "<rsm:DocumentID>EXAMPLE</rsm:DocumentID> -->"
+            "<rsm:DocumentID>REAL</rsm:DocumentID></rsm:InstanceDocument>"
+        ),
+        None,
+    ),
+    "cdata-closes-the-instance-early": (
+        (
+            "<rsm:InstanceDocument><![CDATA[ </InstanceDocument <x> "
+            "<DocumentID>EXAMPLE</DocumentID> ]]>"
+            "<rsm:DocumentID>REAL</rsm:DocumentID></rsm:InstanceDocument>"
+        ),
+        None,
+    ),
+    "processing-instruction-closes-the-instance-early": (
+        (
+            "<rsm:InstanceDocument><?pi </InstanceDocument <x> "
+            "<DocumentID>EXAMPLE</DocumentID> ?>"
+            "<rsm:DocumentID>REAL</rsm:DocumentID></rsm:InstanceDocument>"
+        ),
+        None,
+    ),
+    "closing-name-after-an-open-angle-bracket-opens": (
+        (
+            "<x </rsm:InstanceDocument><DocumentID>AFTER</DocumentID>"
+            "</rsm:InstanceDocument>"
+        ),
+        "AFTER",
+    ),
+    "opening-name-after-a-closing-angle-bracket-opens": (
+        (
+            "</x <rsm:InstanceDocument><DocumentID>IN</DocumentID>"
+            "</rsm:InstanceDocument>"
+        ),
+        "IN",
+    ),
+    "open-angle-bracket-before-the-id-tag": (
+        "<InstanceDocument><x <DocumentID>ID</DocumentID></InstanceDocument>",
+        "ID",
+    ),
+    "open-angle-bracket-inside-the-id-tag": (
+        "<InstanceDocument><DocumentID <x>ID</DocumentID></InstanceDocument>",
+        "ID",
+    ),
+    "open-angle-bracket-before-the-closing-id-name": (
+        "<InstanceDocument><DocumentID>ID</x <DocumentID></InstanceDocument>",
+        "ID",
+    ),
+    "close-angle-bracket-inside-the-id": (
+        "<InstanceDocument><DocumentID>A>B</DocumentID></InstanceDocument>",
+        "A>B",
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    ("head", "expected"), DOCUMENT_ID_CASES.values(), ids=DOCUMENT_ID_CASES.keys()
+)
+def test_document_id_extraction_rules(head, expected):
+    """The rules the importer's skip decision has relied on since #586."""
+    assert sdat_e66.extract_document_id(head) == expected
+
+
+def test_a_comment_that_ends_the_instance_early_leaves_the_id_unknown():
+    """Review of #1058: a comment could hand the importer a false ledger key."""
+    xml = _sample().replace(
+        "<rsm:InstanceDocument>",
+        "<rsm:InstanceDocument>\n      <!-- </InstanceDocument <example>\n"
+        "      <rsm:DocumentID>EXAMPLE</rsm:DocumentID> -->",
+        1,
+    )
+    assert xml != _sample()
+
+    assert sdat_e66.extract_document_id(xml) is None
+    document, errors = sdat_e66.parse_e66_xml(xml)
+    assert errors == []
+    assert document["document_id"] == "TESTDOC-1"
+    assert len(document["rows"]) == 9
+
+
+# The patterns extract_document_id replaced (#1058). They stay here as the
+# oracle: the linear scan must return exactly what they returned.
+_OLD_INSTANCE_DOCUMENT_RE = re.compile(
+    r"<(?!/)[^>]*\bInstanceDocument\b[^>]*>(.*?)</[^>]*\bInstanceDocument\b[^>]*>",
+    re.DOTALL,
+)
+_OLD_DOCUMENT_ID_RE = re.compile(
+    r"<[^>]*\bDocumentID\b[^>]*>([^<]+)</[^>]*\bDocumentID\b[^>]*>"
+)
+
+
+def _old_extract_document_id(xml_content):
+    if not xml_content:
+        return None
+    instance = _OLD_INSTANCE_DOCUMENT_RE.search(xml_content)
+    if not instance:
+        return None
+    match = _OLD_DOCUMENT_ID_RE.search(instance.group(1))
+    if not match:
+        return None
+    return match.group(1).strip() or None
+
+
+_ORACLE_TOKENS = (
+    "<",
+    ">",
+    "</",
+    "/>",
+    "<!--",
+    "-->",
+    "<![CDATA[",
+    "]]>",
+    "<?",
+    "?>",
+    "InstanceDocument",
+    "DocumentID",
+    "rsm:",
+    "IDs",
+    "<InstanceDocument>",
+    "</InstanceDocument>",
+    "<DocumentID>",
+    "</DocumentID>",
+    " ",
+    "x",
+    "\u00e9",
+)
+
+
+def test_document_id_extraction_matches_the_old_patterns():
+    rng = random.Random(1058)
+    heads = [_sample()[:length] for length in range(0, HEAD_LIMIT, 97)]
+    heads += [
+        "".join(rng.choice(_ORACLE_TOKENS) for _ in range(rng.randint(0, 30)))
+        for _ in range(20000)
+    ]
+    mismatches = [
+        head
+        for head in heads
+        if sdat_e66.extract_document_id(head) != _old_extract_document_id(head)
+    ]
+    assert mismatches == []
+
+
+HEAD_LIMIT = 16384
+# Heads that made the backtracking patterns quadratic (#1058). The worst took
+# close to two seconds; a linear scan takes a few milliseconds.
+PATHOLOGICAL_HEADS = {
+    "angle-brackets": "<" * HEAD_LIMIT,
+    "open-instance-then-angle-brackets": "<InstanceDocument>" + "<" * HEAD_LIMIT,
+    "unclosed-instance-tags": "<InstanceDocument " * HEAD_LIMIT,
+    "unclosed-tags": "<a" * HEAD_LIMIT,
+    "spaced-angle-brackets": "< " * HEAD_LIMIT,
+    "open-instance-then-unclosed-id-tags": "<InstanceDocument>"
+    + "<DocumentID " * HEAD_LIMIT,
+    "repeated-unclosed-instances": "<InstanceDocument><DocumentID>X</DocumentID>"
+    * HEAD_LIMIT,
+}
+SCAN_BUDGET_SECONDS = 0.25
+
+
+@pytest.mark.parametrize(
+    "head", PATHOLOGICAL_HEADS.values(), ids=PATHOLOGICAL_HEADS.keys()
+)
+def test_document_id_extraction_is_fast_on_a_worst_case_head(head):
+    head = head[:HEAD_LIMIT]
+    started = time.perf_counter()
+    assert sdat_e66.extract_document_id(head) is None
+    elapsed = time.perf_counter() - started
+    assert elapsed < SCAN_BUDGET_SECONDS, f"{elapsed:.3f} s for a 16 KB head"
 
 
 # ==== Masking ====
