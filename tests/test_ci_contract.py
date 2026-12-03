@@ -589,8 +589,9 @@ def _dockerfile_from_images(text):
     continues the instruction; an escaped backslash does not. Comment lines
     never continue or end an instruction, blank lines inside a continuation
     are skipped, and the next line is appended without an inserted space.
-    A pending instruction at end of file still counts. Heredoc bodies are not
-    skipped, so FROM text inside one fails the check instead of hiding a stage.
+    A pending instruction at end of file still counts. Heredocs and a
+    non-backslash escape character are rejected outright, since this parser
+    does not model them and could otherwise miss a stage.
     """
     text = text.removeprefix("\ufeff")
     # This parser only knows backslash continuations. Rather than mirror
@@ -600,6 +601,8 @@ def _dockerfile_from_images(text):
         escape = re.fullmatch(r"\s*#\s*escape\s*=\s*(.*?)\s*", line, re.IGNORECASE)
         if escape and escape[1] != "\\":
             raise ValueError("only the default backslash escape is supported")
+        if re.search(r"<<-?\s*[\"']?[A-Za-z_]", line):
+            raise ValueError("heredocs are not supported")
 
     images = []
     logical = None
@@ -613,7 +616,7 @@ def _dockerfile_from_images(text):
 
     # BuildKit splits on LF only; a lone CR inside a line is whitespace.
     for line in text.split("\n"):
-        line = line.removesuffix("\r")
+        line = line.rstrip("\r")
         stripped = line.strip()
         if stripped.startswith("#") or (logical is not None and not stripped):
             continue
@@ -646,6 +649,7 @@ def _dockerfile_from_images(text):
         ("FROM python:3.11-slim \\\n", ["python:3.11-slim"]),
         ("FR\\\r\nOM python:3.11-slim\r\n", ["python:3.11-slim"]),
         ("FROM base:1\nFROM\rpython:3.11-slim\n", ["base:1", "python:3.11-slim"]),
+        ("FR\\\r\r\nOM python:3.11-slim\n", ["python:3.11-slim"]),
         (
             "FROM base:1\nRUN echo \\\\\nFROM python:3.11-slim\n",
             ["base:1", "python:3.11-slim"],
@@ -668,6 +672,18 @@ def test_dockerfile_from_parser_follows_buildkit_continuations(dockerfile, image
 )
 def test_dockerfile_from_parser_rejects_another_escape_character(dockerfile):
     with pytest.raises(ValueError, match="backslash escape"):
+        _dockerfile_from_images(dockerfile)
+
+
+@pytest.mark.parametrize(
+    "dockerfile",
+    [
+        "FROM a\nCOPY <<EOF /x\nhello \\\nEOF\nFROM python:3.11-slim\n",
+        "FROM a\nRUN <<-'END' sh\necho hi\nEND\n",
+    ],
+)
+def test_dockerfile_from_parser_rejects_heredocs(dockerfile):
+    with pytest.raises(ValueError, match="heredocs"):
         _dockerfile_from_images(dockerfile)
 
 
