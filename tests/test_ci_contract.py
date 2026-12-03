@@ -611,7 +611,9 @@ def _dockerfile_from_images(text):
         if match:
             images.append(match.group(1))
 
-    for line in text.splitlines():
+    # BuildKit splits on LF only; a lone CR inside a line is whitespace.
+    for line in text.split("\n"):
+        line = line.removesuffix("\r")
         stripped = line.strip()
         if stripped.startswith("#") or (logical is not None and not stripped):
             continue
@@ -642,6 +644,8 @@ def _dockerfile_from_images(text):
         ("FR\\\n\u00a0# comment\nOM python:3.11-slim\n", ["python:3.11-slim"]),
         ("\ufeffFROM python:3.11-slim\n", ["python:3.11-slim"]),
         ("FROM python:3.11-slim \\\n", ["python:3.11-slim"]),
+        ("FR\\\r\nOM python:3.11-slim\r\n", ["python:3.11-slim"]),
+        ("FROM base:1\nFROM\rpython:3.11-slim\n", ["base:1", "python:3.11-slim"]),
         (
             "FROM base:1\nRUN echo \\\\\nFROM python:3.11-slim\n",
             ["base:1", "python:3.11-slim"],
