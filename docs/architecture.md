@@ -12,7 +12,8 @@ Domain vocabulary and seam names: `CONTEXT.md`.
 - Flask serves product dashboards, forms, health checks, and JSON API routes. `app.py`
   provides the app factory `create_app(config=None, *, load_environment=True,
   check_database=True)`, which builds one configured `Flask` app and registers
-  the blueprints on it. `wsgi.py` is the production entry point.
+  the blueprints on it. The container starts Gunicorn with `wsgi:app`, which
+  loads the application from `wsgi.py`.
 - PostgreSQL stores registrations, municipality profiles, tariffs, PV ranking
   data, metering data, consent records, and operational app state.
 - Redis backs rate limiting, the tenant config cache, and short lived state.
