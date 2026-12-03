@@ -347,6 +347,8 @@ def test_workflow_permissions_are_explicit_and_read_only(path):
 
     assert "permissions" in workflow
     permissions = workflow["permissions"]
+    if permissions == "read-all":
+        return
     assert isinstance(permissions, dict), permissions
     assert all(level in ("read", "none") for level in permissions.values()), permissions
 
