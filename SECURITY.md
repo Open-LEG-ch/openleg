@@ -15,9 +15,9 @@ through the channels below. See the [repository boundary](docs/repo-boundary.md)
 
 ## Reporting a vulnerability
 
-Use **Report a vulnerability** in the repository's
-[Security tab](https://github.com/Open-LEG-ch/openleg/security) when private
-vulnerability reporting is enabled. If the option is unavailable, email
+Report it privately with **Report a vulnerability** in the repository's
+[Security tab](https://github.com/Open-LEG-ch/openleg/security). This is the
+preferred channel. If you can't use GitHub, email
 [hallo@openleg.ch](mailto:hallo@openleg.ch).
 
 Describe what you found, how to reproduce it, and what impact it could have.
