@@ -289,8 +289,10 @@ def save_metering_point_readings(
         ) as conn:
             with conn.cursor() as cur:
                 points = sorted({row["metering_point_id"] for row in rows})
-                cur.execute(_READING_LOCK_SQL, (points,))
                 execute_values(cur, _POINT_STUB_SQL, [(point,) for point in points])
+                # After the stubs: a stub insert can wait on another meter
+                # registration, and holding reading locks then could deadlock.
+                cur.execute(_READING_LOCK_SQL, (points,))
 
                 values = [
                     tuple(

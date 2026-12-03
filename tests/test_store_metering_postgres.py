@@ -322,6 +322,72 @@ def test_a_concurrent_import_cannot_pass_a_correction_off_as_a_source_change():
 
 
 @pytest.mark.integration
+def test_a_reading_write_waiting_on_a_new_point_holds_no_reading_lock():
+    """Waiting for another transaction's meter registration locks no series.
+
+    A register import inserts a new point and waits, for example behind a
+    calculated-values import that holds the community row. An SDAT import for
+    an existing point and the new one waits on that insert. If it already held
+    the existing point's reading lock, the calculated-values import would wait
+    for it in turn and PostgreSQL would abort one of the three.
+    """
+    if not os.environ.get("DATABASE_URL"):
+        pytest.skip("needs a live database")
+
+    new_point = "CH000000000000000000000000000002"
+    with _temporary_database() as url, _pool_against(url):
+        _setup_schema()
+        database.save_metering_point_readings([_reading(1)], source_document_id="DOC-1")
+
+        register = psycopg2.connect(url)
+        sdat = psycopg2.connect(url, cursor_factory=psycopg2.extras.RealDictCursor)
+        e66 = psycopg2.connect(url, cursor_factory=psycopg2.extras.RealDictCursor)
+        outcome = {}
+
+        def import_both_points():
+            try:
+                with sdat:
+                    outcome["counts"] = store.metering.save_metering_point_readings(
+                        [_reading(1), {**_reading(1), "metering_point_id": new_point}],
+                        source_document_id="DOC-2",
+                        connection=sdat,
+                    )
+            except Exception as error:  # surfaced by the assertion below
+                outcome["error"] = error
+
+        try:
+            with register.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO metering_points (metering_point_id) VALUES (%s)",
+                    (new_point,),
+                )
+            importer = threading.Thread(target=import_both_points)
+            importer.start()
+            _wait_for_lock_wait(url, sdat.get_backend_pid())
+
+            with e66.cursor() as cur:
+                cur.execute("SET lock_timeout = '2s'")
+            counts = store.metering.save_metering_point_readings(
+                [_reading(1, community_kwh="0.041")],
+                source_document_id="DOC-3",
+                connection=e66,
+            )
+            e66.commit()
+            register.commit()
+            importer.join(timeout=30)
+            assert not importer.is_alive(), "the SDAT import did not finish"
+        finally:
+            register.close()
+            sdat.close()
+            e66.close()
+
+    assert counts["corrected"] == 1
+    assert "error" not in outcome, outcome.get("error")
+    assert outcome["counts"]["new"] == 1
+    assert outcome["counts"]["corrected"] == 1
+
+
+@pytest.mark.integration
 def test_sdat_ledger_conflict_updates_audit_fields_without_replacing_identity():
     if not os.environ.get("DATABASE_URL"):
         pytest.skip("needs a live database")
