@@ -277,6 +277,11 @@ names a community. Its sections are:
 - `latest_billing_period`: the period with the latest `period_end`, or null;
   requires `billing.read`.
 
+The sidecar orders `created_at` and `period_end` given as ISO 8601 with an
+offset or as HTTP dates, so it works before and after the operator API's
+switch to ISO 8601 (#1075). A value without an offset makes its section
+unavailable.
+
 The sidecar follows all collection pages before computing a section. A denied
 or failed source, including a failure on a later page, returns
 `available: false` and a `reason` for that section. It never returns a partial
