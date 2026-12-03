@@ -153,12 +153,20 @@ The compiler starts from the committed versions and fetches fresh hashes.
 It replaces the locks after compilation succeeds. Review changes to pins
 and hashes before committing the inputs and outputs together.
 
-CI runs the same loop with `--check`. It compares the resolved packages,
-versions and install options, and requires every committed hash to remain
-available. The index can have additional hashes for the same pins.
+Required CI checks the Python 3.11 locks with `--check`. The check compares
+resolved packages, versions and install options, and verifies that every
+committed hash is still available. The index can have additional hashes for
+the same pins.
+
+Dependabot compiles with Python 3.11 and skips the 3.12 and 3.13 pairs. The
+daily **Derived Python locks** workflow checks those pairs on their matching
+interpreters. It fails if a shared input changes and leaves either lock stale.
+Regenerate both locks with the loop above to clear a failure. You can also
+run the workflow manually after updating a lock.
 
 `requirements-ctl-legacy.in` records the dependencies declared by CLI
-tags `v0.2.0` through `v0.2.3`. Keep its direct pins matched to those tags.
+tags `v0.2.0` through `v0.2.3`. Dependabot skips this pair. Keep its direct
+pins matched to those tags. The Python 3.11 drift check still covers the lock.
 
 ### Testing
 

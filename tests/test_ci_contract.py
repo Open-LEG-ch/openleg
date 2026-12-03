@@ -353,6 +353,7 @@ def test_public_repo_never_deploys_production():
 def test_workflow_set_changes_require_contract_review():
     assert {path.name for path in WORKFLOWS_DIR.glob("*.y*ml")} == {
         "deploy.yml",
+        "derived-python-locks.yml",
         "image.yml",
         "lint.yml",
         "announce-release.yml",
@@ -778,6 +779,64 @@ def test_dockerfile_base_images_are_pinned_to_sha256():
             assert re.fullmatch(r"[^@]+@sha256:[0-9a-f]{64}", image), (
                 f"{filename}: {image} requires a SHA-256 digest"
             )
+
+
+def test_dependabot_excludes_frozen_and_interpreter_specific_lock_pairs():
+    data = yaml.safe_load(DEPENDABOT_CONFIG.read_text(encoding="utf-8"))
+    (pip_update,) = [
+        update for update in data["updates"] if update["package-ecosystem"] == "pip"
+    ]
+    assert pip_update["directory"] == "/"
+    assert set(pip_update["exclude-paths"]) == {
+        f"requirements-{name}.{suffix}"
+        for name in ("ctl-legacy", "dev-py312", "dev-py313")
+        for suffix in ("in", "txt")
+    }
+
+
+def test_required_lint_checks_python_311_locks():
+    lint = yaml.safe_load((WORKFLOWS_DIR / "lint.yml").read_text())
+    steps = lint["jobs"]["lint"]["steps"]
+    assert [
+        step["with"]["python-version"]
+        for step in steps
+        if step.get("uses", "").startswith("actions/setup-python@")
+    ] == ["3.11"]
+    check = next(
+        step for step in steps if step.get("name") == "Check Python dependency locks"
+    )
+    assert "pip install --require-hashes -r requirements-pip-tools.txt" in check["run"]
+    assert "bash scripts/compile_requirements.sh --check" in check["run"]
+
+
+def test_derived_python_locks_have_a_scheduled_check():
+    workflow = yaml.safe_load((WORKFLOWS_DIR / "derived-python-locks.yml").read_text())
+    triggers = _on_section(workflow)
+    assert set(triggers) == {"schedule", "workflow_dispatch"}
+    assert triggers["schedule"]
+    assert workflow["permissions"] == {"contents": "read"}
+
+    job = workflow["jobs"]["check"]
+    assert job["strategy"]["fail-fast"] is False
+    assert job["strategy"]["matrix"] == {"python-version": ["3.12", "3.13"]}
+    checkout, setup, check = job["steps"]
+    assert checkout["uses"].startswith("actions/checkout@")
+    assert checkout["with"] == {"persist-credentials": False}
+    assert setup["uses"].startswith("actions/setup-python@")
+    assert setup["with"]["python-version"] == "${{ matrix.python-version }}"
+    assert "pip install --require-hashes -r requirements-pip-tools.txt" in check["run"]
+    assert "bash scripts/compile_requirements.sh --check" in check["run"]
+
+
+def test_legacy_ctl_input_matches_immutable_release_pins():
+    # v0.2.0 through v0.2.3 all declare these pins in their pyproject.toml.
+    # Keep a snapshot so the contract also runs in shallow checkouts.
+    source = PROJECT_ROOT / "requirements-ctl-legacy.in"
+    assert {
+        pin.casefold()
+        for line in source.read_text().splitlines()
+        if (pin := line.partition("#")[0].strip())
+    } == {"pyyaml==6.0.3", "jsonschema==4.26.0"}
 
 
 def test_release_image_is_immutable_and_attested():

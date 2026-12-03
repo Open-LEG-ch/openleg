@@ -3,6 +3,15 @@ updates:
   # The pip updater updates the paired requirements*.in and hashed .txt files.
   - package-ecosystem: pip
     directory: /
+    exclude-paths:
+      # The legacy pins match immutable CLI release tags.
+      - requirements-ctl-legacy.in
+      - requirements-ctl-legacy.txt
+      # The pip updater compiles with Python 3.11. Check these on their own runtimes.
+      - requirements-dev-py312.in
+      - requirements-dev-py312.txt
+      - requirements-dev-py313.in
+      - requirements-dev-py313.txt
     schedule:
       interval: weekly
       day: monday
