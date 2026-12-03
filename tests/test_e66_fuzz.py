@@ -283,6 +283,38 @@ def test_out_of_range_meter_sdat_timestamps_are_an_invalid_format(xml):
     assert meter_data.parse_sdat_xml(xml) == ([], [METER_INVALID])
 
 
+NON_FINITE_VOLUMES = ["inf", "-inf", "nan", "Infinity", "-Infinity", "NaN"]
+
+
+@pytest.mark.parametrize("volume", NON_FINITE_VOLUMES)
+def test_a_non_finite_meter_sdat_volume_is_an_invalid_format(volume):
+    """float() reads these; they reached ingest_file as readings before #1059."""
+    xml = METER_SDAT.format(resolution=15, sequence=1).replace(
+        "<Volume>1.5</Volume>", f"<Volume>{volume}</Volume>"
+    )
+    assert meter_data.parse_sdat_xml(xml) == ([], [METER_INVALID])
+
+
+@pytest.mark.parametrize("volume", NON_FINITE_VOLUMES)
+def test_a_non_finite_e66_volume_is_an_invalid_format(volume):
+    """Decimal reads these; the strict evidence profile already refused them."""
+    xml = SAMPLE.replace(
+        "<rsm:Volume>0.300</rsm:Volume>", f"<rsm:Volume>{volume}</rsm:Volume>", 1
+    )
+    assert xml != SAMPLE
+    for include_evidence_metadata in (False, True):
+        assert sdat_e66.parse_e66_xml(
+            xml, include_evidence_metadata=include_evidence_metadata
+        ) == ({}, [INVALID])
+
+
+def test_the_saved_non_finite_reproducers_are_an_invalid_format():
+    e66 = (FIXTURES / "e66_fuzz" / "e66_infinite_volume.xml").read_text("utf-8")
+    assert sdat_e66.parse_e66_xml(e66) == ({}, [INVALID])
+    meter = (FIXTURES / "e66_fuzz" / "meter_sdat_nan_volume.xml").read_text("utf-8")
+    assert meter_data.parse_sdat_xml(meter) == ([], [METER_INVALID])
+
+
 def test_the_saved_meter_sdat_reproducer_is_an_invalid_format():
     data = (FIXTURES / "e66_fuzz" / METER_SDAT_REPRODUCER).read_bytes()
     text = data.decode("utf-8", errors="replace")
@@ -345,6 +377,8 @@ NOON = datetime.fromisoformat("2026-01-01T12:00")
         ("parse_meter_csv", ([(NOON, "1,0", 0.0, 0.0)], [])),
         ("parse_meter_csv", ([], [None])),
         ("parse_meter_csv", ([(NOON, 1.0, 0.0)], [])),
+        ("parse_sdat_xml", ([(NOON, float("nan"), 0.0, 0.0)], [])),
+        ("parse_meter_csv", ([(NOON, 1.0, float("inf"), 0.0)], [])),
     ],
     ids=[
         "unknown-sdat-message",
@@ -353,6 +387,8 @@ NOON = datetime.fromisoformat("2026-01-01T12:00")
         "csv-text-value",
         "csv-empty-error",
         "csv-three-field-reading",
+        "sdat-nan-volume",
+        "csv-infinite-value",
     ],
 )
 def test_the_harness_rejects_a_meter_result_outside_the_contract(
@@ -360,6 +396,34 @@ def test_the_harness_rejects_a_meter_result_outside_the_contract(
 ):
     harness = _load_harness()
     monkeypatch.setattr(harness.meter_data, parser, lambda _text: result)
+    with pytest.raises(AssertionError):
+        harness.check_contract(SAMPLE.encode())
+
+
+E66_ROW = {
+    "measured_at": NOON,
+    "resolution_minutes": 15,
+    "total_kwh": decimal.Decimal("0.300"),
+    "grid_kwh": decimal.Decimal("0.200"),
+    "community_kwh": None,
+}
+E66_ROWS_OUTSIDE_THE_CONTRACT = {
+    "infinite-volume": {**E66_ROW, "total_kwh": decimal.Decimal("Infinity")},
+    "nan-volume": {**E66_ROW, "grid_kwh": decimal.Decimal("NaN")},
+}
+
+
+@pytest.mark.parametrize(
+    "row",
+    E66_ROWS_OUTSIDE_THE_CONTRACT.values(),
+    ids=E66_ROWS_OUTSIDE_THE_CONTRACT.keys(),
+)
+def test_the_harness_rejects_an_e66_row_outside_the_contract(monkeypatch, row):
+    harness = _load_harness()
+    document = {"rows": [row], "warnings": []}
+    monkeypatch.setattr(
+        harness.sdat_e66, "parse_e66_xml", lambda _text, **_: (document, [])
+    )
     with pytest.raises(AssertionError):
         harness.check_contract(SAMPLE.encode())
 

@@ -234,7 +234,10 @@ def _observations(block):
         sequence = int(sequence)
         if sequence in values:
             raise _DuplicateSequence(sequence)
-        values[sequence] = (Decimal(volume), _text(observation, "Condition"))
+        volume = Decimal(volume)
+        if not volume.is_finite():
+            raise ValueError("non-finite E66 volume")
+        values[sequence] = (volume, _text(observation, "Condition"))
     return values
 
 

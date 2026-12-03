@@ -13,6 +13,8 @@ Every input, however malformed, must end in one of the documented results:
 * ``meter_data.parse_meter_csv`` returns ``(readings, errors)`` with
   ``(timestamp, consumption, production, feed_in)`` readings and text errors.
 
+E66 row volumes and meter readings are finite numbers.
+
 ``meter_data.ingest_file`` picks one of the last two by the first character;
 the harness gives every input to both.
 
@@ -26,6 +28,7 @@ Without a corpus directory the harness seeds itself from the valid fixtures.
 To replay a saved input, pass its file instead of a directory.
 """
 
+import math
 import sys
 import tempfile
 from datetime import datetime
@@ -79,6 +82,9 @@ def _check_parse_result(result):
             assert isinstance(error, str) and error.startswith(ERROR_PREFIX), error
     else:
         assert "rows" in document and "warnings" in document
+        for row in document["rows"]:
+            for field in ("total_kwh", "grid_kwh", "community_kwh"):
+                assert row[field] is None or row[field].is_finite(), row[field]
 
 
 def _check_readings(readings):
@@ -88,6 +94,7 @@ def _check_readings(readings):
         timestamp, *values = reading
         assert isinstance(timestamp, datetime) and timestamp.tzinfo is None
         assert all(isinstance(value, int | float) for value in values), reading
+        assert all(math.isfinite(value) for value in values), reading
 
 
 def _check_meter_sdat_result(result):
