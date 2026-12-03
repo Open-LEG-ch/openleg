@@ -339,6 +339,20 @@ def test_workflow_set_changes_require_contract_review():
     }
 
 
+@pytest.mark.parametrize(
+    "path", sorted(WORKFLOWS_DIR.glob("*.y*ml")), ids=lambda path: path.name
+)
+def test_workflow_permissions_are_explicit_and_read_only(path):
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+
+    assert "permissions" in workflow
+    permissions = workflow["permissions"]
+    if permissions == "read-all":
+        return
+    assert isinstance(permissions, dict), permissions
+    assert all(level in ("read", "none") for level in permissions.values()), permissions
+
+
 @pytest.mark.parametrize("tag", ["v0.2.0", "v0.2.1", "0.2.0"])
 def test_ctl_release_checks_installed_version(tmp_path, tag):
     workflow = yaml.safe_load((WORKFLOWS_DIR / "release-ctl.yml").read_text())
@@ -407,7 +421,10 @@ def test_release_announcement_is_manual_or_release_driven():
 
     assert on["release"]["types"] == ["published"]
     assert "workflow_dispatch" in on
-    assert data["permissions"] == {"contents": "read", "discussions": "write"}
+    assert data["jobs"]["announce"]["permissions"] == {
+        "contents": "read",
+        "discussions": "write",
+    }
     assert "https://openleg.ch/community" in text
     assert "createDiscussion" in text
     assert '"${DRY_RUN}" = "true"' in text
@@ -568,7 +585,7 @@ def test_release_announcement_watchdog_contract():
     on = _on_section(data)
     assert set(on) == {"push", "release", "schedule", "workflow_dispatch"}
     assert on["schedule"] == [{"cron": "17 * * * *"}]
-    assert data["permissions"] == {
+    assert data["jobs"]["watchdog"]["permissions"] == {
         "contents": "read",
         "discussions": "read",
         "issues": "write",
@@ -580,7 +597,6 @@ def test_release_announcement_watchdog_contract():
         "cancel-in-progress": False,
     }
     for job in data["jobs"].values():
-        assert "permissions" not in job
         for step in job["steps"]:
             assert "${{" not in step.get("run", "")
     script = data["jobs"]["watchdog"]["steps"][0]["run"]

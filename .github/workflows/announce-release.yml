@@ -14,14 +14,15 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: read
-  discussions: write
+permissions: {}
 
 jobs:
   announce:
     name: announce-release
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      discussions: write
     env:
       GH_TOKEN: ${{ github.token }}
       RELEASE_NAME: ${{ github.event.release.name || github.event.release.tag_name || inputs.release_name }}
