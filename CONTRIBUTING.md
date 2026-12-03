@@ -64,8 +64,9 @@ AI-assisted or not, you own every hunk. Before opening the PR:
 #### Review before merge
 
 `main` does not require an approving review. OpenLEG has one maintainer with
-write access, so a required approval would block every merge. These controls
-apply to every change instead, including the maintainer's own:
+write access, and GitHub does not let authors approve their own pull requests,
+so a required approval would block every change the maintainer writes. These
+controls apply to every change instead, including the maintainer's own:
 
 - Branch protection requires the `ci/lint`, `ci/test` and `ci/security` checks
   on a branch that is up to date with `main`, linear history, and resolved
