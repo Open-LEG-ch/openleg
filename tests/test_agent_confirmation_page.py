@@ -55,13 +55,14 @@ class Facts(HTMLParser):
             ("data-manifest-field", name) for name in ("before", "after", "documents")
         }
         # Values sit in <pre>: it never wraps, so no space hangs at a break.
-        # Each scrolls with a tab stop and a name for keyboard users.
+        # Each scrolls with a tab stop and is a named group for keyboard users.
         if (
             mark
             and not container
             and (
                 tag != "pre"
                 or attrs.get("tabindex") != "0"
+                or attrs.get("role") != "group"
                 or not (attrs.get("aria-label") or "").strip()
             )
         ):

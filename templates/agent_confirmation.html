@@ -2,9 +2,10 @@
 {# Every manifest value renders as an escaped JSON literal in a <pre>, which
    never wraps: null, "-", [], ["a, b"], "a  b" and " a" all stay distinct for
    the admin, and no space can hang at a line break. Long values scroll. #}
-{# A tab stop and a name let keyboard users scroll long values (WebKit bug 277290). #}
-{% macro value(field, raw, label) %}<dd><pre class="overflow-x-auto" tabindex="0" aria-label="{{ label }}" data-manifest-field="{{ field }}">{{ raw | tojson }}</pre></dd>{% endmacro %}
-{% macro facts(field, values, label) %}<dd data-manifest-field="{{ field }}"><dl class="ml-4">{% for key, raw in values | dictsort %}<dt class="font-mono">{{ key }}</dt><dd><pre class="overflow-x-auto" tabindex="0" aria-label="{{ label }}: {{ key }}" data-fact="{{ key }}">{{ raw | tojson }}</pre></dd>{% endfor %}</dl></dd>{% endmacro %}
+{# A tab stop and a name let keyboard users scroll long values (WebKit bug 277290).
+   A <pre> is generic and cannot carry a name, so each value is a named group. #}
+{% macro value(field, raw, label) %}<dd><pre class="overflow-x-auto" tabindex="0" role="group" aria-label="{{ label }}" data-manifest-field="{{ field }}">{{ raw | tojson }}</pre></dd>{% endmacro %}
+{% macro facts(field, values, label) %}<dd data-manifest-field="{{ field }}"><dl class="ml-4">{% for key, raw in values | dictsort %}<dt class="font-mono">{{ key }}</dt><dd><pre class="overflow-x-auto" tabindex="0" role="group" aria-label="{{ label }}: {{ key }}" data-fact="{{ key }}">{{ raw | tojson }}</pre></dd>{% endfor %}</dl></dd>{% endmacro %}
 {% set payload = pending.canonical_payload %}
 {% block content %}
 <section class="mx-auto max-w-3xl px-4 py-8">
@@ -25,10 +26,10 @@
     <dt>{{ _('Dokumente') }}</dt>
     <dd data-manifest-field="documents"><ul class="ml-4 space-y-2">{% for document in payload.documents %}<li data-document>
       <dl>
-        <dt>{{ _('Dokument-ID') }}</dt><dd><pre class="overflow-x-auto" tabindex="0" aria-label="{{ _('Dokument-ID') }}" data-document-field="document_id">{{ document.document_id | tojson }}</pre></dd>
-        <dt>{{ _('Dokumenttyp') }}</dt><dd><pre class="overflow-x-auto" tabindex="0" aria-label="{{ _('Dokumenttyp') }}" data-document-field="document_type">{{ document.document_type | tojson }}</pre></dd>
-        <dt>{{ _('Dateiname') }}</dt><dd><pre class="overflow-x-auto" tabindex="0" aria-label="{{ _('Dateiname') }}" data-document-field="filename">{{ document.filename | tojson }}</pre></dd>
-        <dt>SHA-256</dt><dd><pre class="overflow-x-auto" tabindex="0" aria-label="{{ 'SHA-256' }}" data-document-field="sha256">{{ document.sha256 | tojson }}</pre></dd>
+        <dt>{{ _('Dokument-ID') }}</dt><dd><pre class="overflow-x-auto" tabindex="0" role="group" aria-label="{{ _('Dokument-ID') }}" data-document-field="document_id">{{ document.document_id | tojson }}</pre></dd>
+        <dt>{{ _('Dokumenttyp') }}</dt><dd><pre class="overflow-x-auto" tabindex="0" role="group" aria-label="{{ _('Dokumenttyp') }}" data-document-field="document_type">{{ document.document_type | tojson }}</pre></dd>
+        <dt>{{ _('Dateiname') }}</dt><dd><pre class="overflow-x-auto" tabindex="0" role="group" aria-label="{{ _('Dateiname') }}" data-document-field="filename">{{ document.filename | tojson }}</pre></dd>
+        <dt>SHA-256</dt><dd><pre class="overflow-x-auto" tabindex="0" role="group" aria-label="{{ 'SHA-256' }}" data-document-field="sha256">{{ document.sha256 | tojson }}</pre></dd>
       </dl>
     </li>{% endfor %}</ul></dd>
     {% else %}
