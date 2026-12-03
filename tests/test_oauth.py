@@ -736,3 +736,102 @@ def test_upstream_calls_pass_the_https_redirect_behind_tls(monkeypatch):
                     assert not result.is_error, result
 
         asyncio.run(check())
+
+
+# "auto" probes server/discover; a pinned version would skip the probe and
+# synthesize empty capabilities.
+@pytest.mark.parametrize("mode", ["legacy", "auto"])
+def test_resources_are_declared_and_list_only_the_grant_summary(monkeypatch, mode):
+    """Hosts that trust declared capabilities find the grant's summary."""
+    import asyncio
+    import json
+    import time
+
+    import httpx2
+    from flask import Flask, jsonify
+    from mcp import Client, MCPError
+    from mcp.client.streamable_http import streamable_http_client
+    from mcp_types.version import MODERN_PROTOCOL_VERSIONS
+
+    from mcp_sidecar.server import create_app
+    from tests.test_mcp_sidecar_postgres import operator_server
+
+    upstream = Flask(__name__)
+    identity = {
+        "active": True,
+        "iss": "https://auth.example",
+        "aud": "https://mcp.example/mcp",
+        "exp": time.time() + 300,
+        "community_id": "leg",
+        "scope": "community:leg billing.read",
+        "downstream_token": "olk_separate",
+    }
+
+    @upstream.post("/oauth/introspect")
+    def introspect():
+        return jsonify(identity)
+
+    @upstream.get("/api/operator/v1/communities/leg/billing/periods")
+    def periods():
+        return jsonify(items=[], next_cursor=None)
+
+    monkeypatch.setenv("OPENLEG_MCP_ENABLED", "true")
+    monkeypatch.setenv("OPENLEG_OAUTH_ISSUER", identity["iss"])
+    monkeypatch.setenv("OPENLEG_MCP_RESOURCE", identity["aud"])
+    monkeypatch.setenv("OPENLEG_OAUTH_INTROSPECTION_SECRET", "s" * 64)
+    with operator_server(upstream) as origin:
+        monkeypatch.setenv("OPENLEG_OPERATOR_ORIGIN", origin)
+        app = create_app()
+
+        def client(http):
+            return Client(
+                streamable_http_client("http://localhost/mcp", http_client=http),
+                mode=mode,
+            )
+
+        async def check():
+            async with app.router.lifespan_context(app):
+                async with (
+                    httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app)) as http,
+                    client(http) as anonymous,
+                ):
+                    modern = anonymous.protocol_version in MODERN_PROTOCOL_VERSIONS
+                    assert modern == (mode == "auto"), anonymous.protocol_version
+                    assert anonymous.server_capabilities.resources is not None
+                    assert (await anonymous.list_resources()).resources == []
+                    # Anonymous reads still stop at the HTTP 401 challenge.
+                    with pytest.raises(MCPError):
+                        await anonymous.read_resource(
+                            "openleg://communities/leg/summary"
+                        )
+                async with (
+                    httpx2.AsyncClient(
+                        transport=httpx2.ASGITransport(app=app),
+                        headers={"Authorization": "Bearer ola_access"},
+                    ) as http,
+                    client(http) as granted,
+                ):
+                    assert granted.server_capabilities.resources is not None
+                    listed = (await granted.list_resources()).resources
+                    assert [str(r.uri) for r in listed] == [
+                        "openleg://communities/leg/summary"
+                    ]
+                    assert listed[0].mime_type == "application/json"
+                    # The listed URI reads with today's per-section checks:
+                    # only billing.read is granted.
+                    result = await granted.read_resource(str(listed[0].uri))
+                    summary = json.loads(result.contents[0].text)
+                    assert summary["formation"] == {
+                        "available": False,
+                        "reason": "forbidden",
+                    }
+                    assert summary["open_invoice_cases"] == {
+                        "available": False,
+                        "reason": "forbidden",
+                    }
+                    assert summary["latest_billing_period"] == {
+                        "available": True,
+                        "item": None,
+                    }
+
+        asyncio.run(check())

@@ -740,14 +740,35 @@ def create_app():
             raise MCPError(-32603, "Operator transport unavailable", details)
         return result
 
+    summary_description = (
+        "Latest formation submission, open invoice cases, and latest billing period. "
+        "Each section requires its source read capability; unavailable sources are explicit."
+    )
+
     async def list_resource_templates(ctx, params):
         return types.ListResourceTemplatesResult(
             resource_templates=[
                 types.ResourceTemplate(
                     uri_template="openleg://communities/{community_id}/summary",
                     name="community_summary",
-                    description="Latest formation submission, open invoice cases, and latest billing period. "
-                    "Each section requires its source read capability; unavailable sources are explicit.",
+                    description=summary_description,
+                    mime_type="application/json",
+                )
+            ]
+        )
+
+    async def list_resources(ctx, params):
+        # Only an OAuth grant names its community. Anonymous callers and
+        # static development credentials get no concrete URI.
+        identity = ctx.request.scope.get("oauth_identity") if ctx.request else None
+        if identity is None:
+            return types.ListResourcesResult(resources=[])
+        return types.ListResourcesResult(
+            resources=[
+                types.Resource(
+                    uri=f"openleg://communities/{identity['community_id']}/summary",
+                    name="community_summary",
+                    description=summary_description,
                     mime_type="application/json",
                 )
             ]
@@ -850,6 +871,7 @@ def create_app():
         version=version,
         on_list_tools=list_tools,
         on_call_tool=call_tool,
+        on_list_resources=list_resources,
         on_list_resource_templates=list_resource_templates,
         on_read_resource=read_resource,
     )
