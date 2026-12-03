@@ -12,11 +12,42 @@ copy the wheel's download URL. For example, to install version 0.2.0:
 python -m pip install https://github.com/Open-LEG-ch/openleg/releases/download/v0.2.0/openleg_ctl-0.2.0-py3-none-any.whl
 ```
 
-To verify the download before installing, save the wheel, source distribution
-and `SHA256SUMS` from the same Release to one directory:
+To check the downloads before installing, save the wheel, source distribution
+and `SHA256SUMS` from the same Release to one directory. The checksum file
+covers both distributions.
 
 ```sh
 sha256sum --check SHA256SUMS && python -m pip install ./openleg_ctl-0.2.0-py3-none-any.whl
+```
+
+For a Release with a Sigstore bundle, verify the build provenance with the
+GitHub CLI. Replace `X.Y.Z` with the release version. The signer workflow and
+source ref make the check reject provenance from any other workflow or tag. The
+subshell stops at the first failed check and returns a non-zero status.
+
+```sh
+version=X.Y.Z
+(
+  for file in "openleg_ctl-${version}-py3-none-any.whl" "openleg_ctl-${version}.tar.gz"; do
+    gh attestation verify "$file" --repo Open-LEG-ch/openleg \
+      --signer-workflow Open-LEG-ch/openleg/.github/workflows/release-ctl.yml \
+      --source-ref "refs/tags/v${version}" || exit 1
+  done
+)
+```
+
+For offline verification, save `openleg_ctl-X.Y.Z.sigstore.json` from the same
+Release. While online, fetch the verification trust roots with
+`gh attestation trusted-root > trusted_root.jsonl`. Then use the bundle and
+trusted roots for either distribution.
+
+```sh
+gh attestation verify "openleg_ctl-${version}-py3-none-any.whl" \
+  --repo Open-LEG-ch/openleg \
+  --signer-workflow Open-LEG-ch/openleg/.github/workflows/release-ctl.yml \
+  --source-ref "refs/tags/v${version}" \
+  --bundle "openleg_ctl-${version}.sigstore.json" \
+  --custom-trusted-root trusted_root.jsonl
 ```
 
 From a source checkout, run:
@@ -28,6 +59,13 @@ python -m pip install .
 Before tagging a release, set `[project].version` in `pyproject.toml` to the
 tag's version without the leading `v`. Wait for the asset upload to finish
 before publishing the draft Release.
+
+For a manual retry, use the release tag as both the workflow ref and the tag
+input so the attestation identifies the source used for the build.
+
+```sh
+gh workflow run release-ctl.yml --ref "v${version}" -f "tag=v${version}"
+```
 
 ## Usage
 
