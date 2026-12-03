@@ -583,6 +583,10 @@ def test_release_announcement_watchdog_contract():
         assert "permissions" not in job
         for step in job["steps"]:
             assert "${{" not in step.get("run", "")
+    # Forks have no production releases and often disable issues.
+    assert (
+        data["jobs"]["watchdog"]["if"] == "github.repository == 'Open-LEG-ch/openleg'"
+    )
     script = data["jobs"]["watchdog"]["steps"][0]["run"]
     assert script.startswith("set -euo pipefail")
     assert "https://openleg.ch/health" in script
