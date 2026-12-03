@@ -1,16 +1,22 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Contract tests for public CI workflow shape."""
 
+import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
+from unittest.mock import patch
+from zipfile import ZipFile
 
 import pytest
 import yaml
+
+from scripts.contributor_workbench import setup_environment
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS_DIR = PROJECT_ROOT / ".github" / "workflows"
@@ -103,7 +109,12 @@ def test_ci_test_installs_the_pinned_fuzzing_engine_before_the_tests():
     steps = jobs["shard"]["steps"]
     names = [step.get("name") for step in steps]
     install = steps[names.index("Install fuzzing engine")]
-    assert install["run"] == "pip install --only-binary=atheris atheris==3.0.0"
+    assert install["run"] == (
+        "python -m pip install --require-hashes -r requirements-fuzz.txt"
+    )
+    lock = (PROJECT_ROOT / "requirements-fuzz.txt").read_text(encoding="utf-8")
+    assert lock.startswith("--only-binary :all:\n")
+    assert re.search(r"^atheris==3\.0\.0 \\\n\s+--hash=sha256:", lock, re.MULTILINE)
     assert names.index("Install dependencies") < names.index("Install fuzzing engine")
     assert names.index("Install fuzzing engine") < names.index("Run tests")
     python = next(s for s in steps if "actions/setup-python@" in s.get("uses", ""))
@@ -347,6 +358,7 @@ def test_public_repo_never_deploys_production():
 def test_workflow_set_changes_require_contract_review():
     assert {path.name for path in WORKFLOWS_DIR.glob("*.y*ml")} == {
         "deploy.yml",
+        "derived-python-locks.yml",
         "image.yml",
         "lint.yml",
         "announce-release.yml",
@@ -432,6 +444,58 @@ def test_ctl_release_requires_the_workflow_to_run_at_the_release_tag(ref, exit_c
         check=False,
     )
     assert result.returncode == exit_code, result.stdout
+
+
+def test_ctl_release_installs_hashed_locks_from_the_tag():
+    text = (WORKFLOWS_DIR / "release-ctl.yml").read_text()
+    steps = yaml.safe_load(text)["jobs"]["build"]["steps"]
+    (checkout,) = (
+        step for step in steps if step.get("uses", "").startswith("actions/checkout@")
+    )
+    assert checkout["with"] == {
+        "ref": "${{ github.sha }}",
+        "persist-credentials": False,
+    }
+    assert ".release-workflow" not in text
+    assert "workflow_sha" not in text
+    commands = {step["name"]: step["run"] for step in steps if "run" in step}
+    assert (
+        "python -m pip install --require-hashes -r requirements-build.txt"
+        in commands["Build wheel and sdist"]
+    )
+    assert (
+        '"${smoke_python}" -m pip install --require-hashes -r requirements-ctl.txt'
+        in commands["Install wheel in a clean virtualenv"]
+    )
+
+
+@pytest.mark.parametrize(
+    "missing_lock", ["requirements-build.txt", "requirements-ctl.txt", None]
+)
+def test_ctl_release_checks_tag_dependency_locks(tmp_path, missing_lock):
+    workflow = yaml.safe_load((WORKFLOWS_DIR / "release-ctl.yml").read_text())
+    check = next(
+        step
+        for step in workflow["jobs"]["build"]["steps"]
+        if step.get("name") == "Verify release locks"
+    )
+    for lock in ("requirements-build.txt", "requirements-ctl.txt"):
+        if lock != missing_lock:
+            (tmp_path / lock).touch()
+
+    result = subprocess.run(
+        ["bash", "-e", "-c", check["run"]],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    if missing_lock:
+        assert result.returncode == 1
+        assert f"::error::Dependency lock {missing_lock} is missing" in result.stderr
+    else:
+        assert result.returncode == 0, result.stderr
 
 
 def test_ctl_release_scopes_attestation_permissions_to_build():
@@ -772,6 +836,53 @@ def test_dockerfile_base_images_are_pinned_to_sha256():
             assert re.fullmatch(r"[^@]+@sha256:[0-9a-f]{64}", image), (
                 f"{filename}: {image} requires a SHA-256 digest"
             )
+
+
+def test_dependabot_excludes_interpreter_specific_lock_pairs():
+    data = yaml.safe_load(DEPENDABOT_CONFIG.read_text(encoding="utf-8"))
+    (pip_update,) = [
+        update for update in data["updates"] if update["package-ecosystem"] == "pip"
+    ]
+    assert pip_update["directory"] == "/"
+    assert set(pip_update["exclude-paths"]) == {
+        f"requirements-{name}.{suffix}"
+        for name in ("dev-py312", "dev-py313")
+        for suffix in ("in", "txt")
+    }
+
+
+def test_required_lint_checks_python_311_locks():
+    lint = yaml.safe_load((WORKFLOWS_DIR / "lint.yml").read_text())
+    steps = lint["jobs"]["lint"]["steps"]
+    assert [
+        step["with"]["python-version"]
+        for step in steps
+        if step.get("uses", "").startswith("actions/setup-python@")
+    ] == ["3.11"]
+    check = next(
+        step for step in steps if step.get("name") == "Check Python dependency locks"
+    )
+    assert "pip install --require-hashes -r requirements-pip-tools.txt" in check["run"]
+    assert "bash scripts/compile_requirements.sh --check" in check["run"]
+
+
+def test_derived_python_locks_have_a_scheduled_check():
+    workflow = yaml.safe_load((WORKFLOWS_DIR / "derived-python-locks.yml").read_text())
+    triggers = _on_section(workflow)
+    assert set(triggers) == {"schedule", "workflow_dispatch"}
+    assert triggers["schedule"]
+    assert workflow["permissions"] == {"contents": "read"}
+
+    job = workflow["jobs"]["check"]
+    assert job["strategy"]["fail-fast"] is False
+    assert job["strategy"]["matrix"] == {"python-version": ["3.12", "3.13"]}
+    checkout, setup, check = job["steps"]
+    assert checkout["uses"].startswith("actions/checkout@")
+    assert checkout["with"] == {"persist-credentials": False}
+    assert setup["uses"].startswith("actions/setup-python@")
+    assert setup["with"]["python-version"] == "${{ matrix.python-version }}"
+    assert "pip install --require-hashes -r requirements-pip-tools.txt" in check["run"]
+    assert "bash scripts/compile_requirements.sh --check" in check["run"]
 
 
 def test_release_image_is_immutable_and_attested():
@@ -1200,3 +1311,246 @@ else:
     if scenario in ("bare", "enriched"):
         assert release_url in report
         assert thread_url in report
+
+
+def test_pip_installs_verify_hashes():
+    scripts = PROJECT_ROOT / "scripts"
+    paths = [
+        *PROJECT_ROOT.glob("Dockerfile*"),
+        *WORKFLOWS_DIR.glob("*.y*ml"),
+        *(
+            path
+            for path in scripts.rglob("*")
+            if path.is_file() and path.suffix in ("", ".sh")
+        ),
+    ]
+    offenders = []
+    for path in paths:
+        text = path.read_text(encoding="utf-8").replace("\\\n", " ")
+        for line in text.splitlines():
+            if line.lstrip().startswith("#"):
+                continue
+            for command in re.split(r"&&|[;|]", line.partition(" #")[0]):
+                install = re.search(r"\bpip(?:3(?:\.\d+)?)?\s+install\b(.*)", command)
+                if install and "--require-hashes" not in install[1].split():
+                    offenders.append(
+                        f"{path.relative_to(PROJECT_ROOT)}: {line.strip()}"
+                    )
+    assert not offenders, offenders
+
+
+def test_contributor_setup_installs_with_hashes(tmp_path):
+    (tmp_path / ".venv").mkdir()
+    with (
+        patch("scripts.contributor_workbench.detect_python", return_value=(3, 11)),
+        patch("scripts.contributor_workbench.subprocess.run") as run,
+    ):
+        run.return_value.returncode = 0
+        assert setup_environment(tmp_path, dry_run=False) == 0
+
+    run.assert_called_once_with(
+        [
+            ".venv/bin/python",
+            "-m",
+            "pip",
+            "install",
+            "--require-hashes",
+            "-r",
+            "requirements-dev.txt",
+        ],
+        cwd=tmp_path,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize(
+    ("input_version", "committed_hash", "status", "diagnostic"),
+    [
+        ("1.0", "a", 0, ""),
+        ("2.0", "a", 1, "compiled requirements differ"),
+        ("1.0", "c", 1, "no longer available"),
+        ("1.0", "", 1, "missing a committed hash"),
+    ],
+)
+def test_requirements_check_compares_pins_and_committed_hashes(
+    tmp_path, input_version, committed_hash, status, diagnostic
+):
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    script = scripts / "compile_requirements.sh"
+    shutil.copyfile(PROJECT_ROOT / "scripts" / script.name, script)
+    (tmp_path / ".pip-tools.toml").touch()
+    suffix = "" if sys.version_info.minor == 11 else f"-py3{sys.version_info.minor}"
+    lock = tmp_path / f"requirements-dev{suffix}.txt"
+    lock.with_suffix(".in").write_text(f"demo=={input_version}\n")
+    committed = "demo==1.0"
+    if committed_hash:
+        committed += f" \\\n    --hash=sha256:{committed_hash * 64}"
+    lock.write_text(committed + "\n")
+    if suffix:
+        (tmp_path / "requirements-dev.txt").write_text(f"demo=={input_version}\n")
+        (tmp_path / "requirements-dev.in").touch()
+
+    # Stand in for the compiler's freshly resolved output, including a second
+    # wheel hash. The real compiler is exercised by the lint job.
+    compiler = tmp_path / "piptools.py"
+    compiler.write_text(
+        """
+import sys
+from pathlib import Path
+
+args = sys.argv[1:]
+assert "compile" in args and "--no-reuse-hashes" in args
+seed = Path(args[args.index("--output-file") + 1])
+assert seed.read_text().strip() == "demo==1.0"
+pin = Path(args[-1]).read_text().strip()
+hashes = ["--hash=sha256:" + digit * 64 for digit in "ab"]
+separator = " " + chr(92) + "\\n    "
+Path(args[args.index("--output-file") + 1]).write_text(
+    separator.join([pin, *hashes]) + "\\n"
+)
+"""
+    )
+
+    result = subprocess.run(
+        ["bash", script, "--check"],
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            "PATH": f"{Path(sys.executable).parent}:{os.environ['PATH']}",
+            "PYTHONPATH": str(tmp_path),
+        },
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == status, result.stdout + result.stderr
+    assert diagnostic in result.stderr
+    assert lock.read_text() == committed + "\n"
+
+
+@pytest.fixture
+def local_lock_compiler(tmp_path):
+    lock_python = os.environ.get("LOCK_TOOLS_PYTHON")
+    if lock_python is None:
+        pytest.skip("Set LOCK_TOOLS_PYTHON to a requirements-pip-tools.txt environment")
+    minor = subprocess.check_output(
+        [lock_python, "-c", "import sys; print(sys.version_info.minor)"],
+        text=True,
+        timeout=10,
+    ).strip()
+
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    script = scripts / "compile_requirements.sh"
+    shutil.copyfile(PROJECT_ROOT / "scripts" / script.name, script)
+    shutil.copyfile(PROJECT_ROOT / ".pip-tools.toml", tmp_path / ".pip-tools.toml")
+    primary = tmp_path / "requirements-dev.txt"
+    lock = primary if minor == "11" else tmp_path / f"requirements-dev-py3{minor}.txt"
+    primary.with_suffix(".in").touch()
+    primary.touch()
+    index = tmp_path / "index"
+    index.mkdir()
+
+    def compile_locks(*args):
+        return subprocess.run(
+            ["bash", script, *args],
+            cwd=tmp_path,
+            env={
+                **os.environ,
+                "PATH": f"{Path(lock_python).parent}:{os.environ['PATH']}",
+                "PIP_NO_INDEX": "1",
+                "PIP_NO_CACHE_DIR": "1",
+                "PIP_FIND_LINKS": str(index),
+            },
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+
+    return primary, lock, index, compile_locks
+
+
+def _write_test_wheel(index, name, version):
+    dist = f"{name}-{version}"
+    wheel_path = index / f"{dist}-py3-none-any.whl"
+    with ZipFile(wheel_path, "w") as wheel:
+        wheel.writestr(
+            f"{dist}.dist-info/METADATA",
+            f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n",
+        )
+        wheel.writestr(
+            f"{dist}.dist-info/WHEEL",
+            "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+        )
+    return hashlib.sha256(wheel_path.read_bytes()).hexdigest()
+
+
+@pytest.mark.parametrize("replacement_available", [True, False])
+def test_regenerate_requirements_with_replaced_wheel(
+    local_lock_compiler, replacement_available
+):
+    _, lock, index, compile_locks = local_lock_compiler
+    lock.with_suffix(".in").write_text("demo==1.0\n")
+    old_hash = "a" * 64
+    committed = f"demo==1.0 --hash=sha256:{old_hash}\n"
+    lock.write_text(committed)
+    if replacement_available:
+        replacement_hash = _write_test_wheel(index, "demo", "1.0")
+
+    result = compile_locks()
+    if replacement_available:
+        assert result.returncode == 0, result.stderr
+        assert "demo==1.0" in lock.read_text()
+        assert f"--hash=sha256:{replacement_hash}" in lock.read_text()
+        assert old_hash not in lock.read_text()
+    else:
+        assert result.returncode != 0
+        assert "No matching distribution found for demo==1.0" in result.stderr
+        assert lock.read_text() == committed
+
+
+def test_derived_requirements_follow_primary_lock_only_bump(local_lock_compiler):
+    primary, lock, index, compile_locks = local_lock_compiler
+    if lock == primary:
+        pytest.skip("Requires Python 3.12 or 3.13 lock tools")
+
+    shared_input = primary.with_suffix(".in")
+    shared_input.write_text("demo\nextra; python_version >= '3.12'\n")
+    lock.with_suffix(".in").write_text(f"-r {shared_input.name}\n")
+    _write_test_wheel(index, "extra", "1.0")
+    old_hash = _write_test_wheel(index, "demo", "1.0")
+    primary_only = 'primary-only==1.0 ; python_version == "3.11"\n'
+    primary.write_text(f"demo==1.0 --hash=sha256:{old_hash}\n{primary_only}")
+    result = compile_locks()
+    assert result.returncode == 0, result.stderr
+    result = compile_locks("--check")
+    assert result.returncode == 0, result.stderr
+    old_lock = lock.read_text()
+    assert "demo==1.0" in old_lock and "extra==1.0" in old_lock
+
+    new_hash = _write_test_wheel(index, "demo", "2.0")
+    primary.write_text(f"demo==2.0 --hash=sha256:{new_hash}\n{primary_only}")
+    result = compile_locks("--check")
+    assert result.returncode == 1, result.stderr
+    assert "committed only: demo==1.0" in result.stderr
+    assert "compiled only: demo==2.0" in result.stderr
+    assert lock.read_text() == old_lock
+
+    result = compile_locks()
+    assert result.returncode == 0, result.stderr
+    assert "demo==2.0" in lock.read_text() and "extra==1.0" in lock.read_text()
+    result = compile_locks("--check")
+    assert result.returncode == 0, result.stderr
+
+
+def test_ctl_package_metadata_uses_the_lock_input():
+    with (PROJECT_ROOT / "pyproject.toml").open("rb") as file:
+        config = tomllib.load(file)
+    assert "dependencies" not in config["project"]
+    assert "dependencies" in config["project"]["dynamic"]
+    assert config["tool"]["setuptools"]["dynamic"]["dependencies"]["file"] == [
+        "requirements-ctl.in"
+    ]

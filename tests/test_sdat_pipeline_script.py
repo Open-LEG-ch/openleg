@@ -285,6 +285,7 @@ def test_stale_venv_fails_before_any_step(fake_python):
         "-m",
         "pip",
         "install",
+        "--require-hashes",
         "-r",
         requirements,
     ]

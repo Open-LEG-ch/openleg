@@ -18,9 +18,13 @@ GATE = "gate"
 CI = "ci"
 INFO = "info"
 MINIMUM_PYTHON = (3, 11)
-PIP_INSTALL = "python3 -m pip install -r requirements-dev.txt"
+DEV_LOCKS = {
+    (3, 11): "requirements-dev.txt",
+    (3, 12): "requirements-dev-py312.txt",
+    (3, 13): "requirements-dev-py313.txt",
+}
+SUPPORTED_PYTHON = "Python 3.11, 3.12 or 3.13"
 VENV_CREATE = "python3 -m venv .venv"
-VENV_INSTALL = ".venv/bin/python -m pip install -r requirements-dev.txt"
 HEADINGS = {
     GATE: "Required to run the gate",
     CI: "Required to match CI",
@@ -95,6 +99,12 @@ def evaluate(environment: Environment) -> Report:
             GATE, "Python", True, ".".join(map(str, environment.python))
         )
 
+    lock = DEV_LOCKS.get(environment.python[:2]) if environment.python else None
+    pip_install = (
+        f"python3 -m pip install --require-hashes -r {lock}"
+        if lock
+        else f"install {SUPPORTED_PYTHON}, then run scripts/contribute setup"
+    )
     checks = [python_check]
     checks.append(
         Check(
@@ -102,7 +112,7 @@ def evaluate(environment: Environment) -> Report:
             "pytest",
             environment.pytest,
             "importable" if environment.pytest else "not found",
-            "" if environment.pytest else PIP_INSTALL,
+            "" if environment.pytest else pip_install,
         )
     )
     if environment.ruff_executable is None:
@@ -112,7 +122,7 @@ def evaluate(environment: Environment) -> Report:
                 f"; python3 -m ruff {environment.ruff_module} works, but "
                 "scripts/test.sh requires the executable"
             )
-        checks.append(Check(GATE, "ruff executable", False, detail, PIP_INSTALL))
+        checks.append(Check(GATE, "ruff executable", False, detail, pip_install))
     elif environment.ruff_executable != environment.ruff_pin:
         checks.append(
             Check(
@@ -120,7 +130,7 @@ def evaluate(environment: Environment) -> Report:
                 "ruff executable",
                 False,
                 f"required {environment.ruff_pin}, found {environment.ruff_executable}",
-                PIP_INSTALL,
+                pip_install,
             )
         )
     else:
@@ -144,11 +154,11 @@ def evaluate(environment: Environment) -> Report:
                 False,
                 f"ruff executable {environment.ruff_executable}; "
                 f"python3 -m ruff {environment.ruff_module}; versions disagree",
-                PIP_INSTALL,
+                pip_install,
             )
         )
     if environment.ruff_module is None:
-        checks.append(Check(GATE, "python3 -m ruff", False, "not found", PIP_INSTALL))
+        checks.append(Check(GATE, "python3 -m ruff", False, "not found", pip_install))
     elif environment.ruff_module != environment.ruff_pin:
         checks.append(
             Check(
@@ -156,7 +166,7 @@ def evaluate(environment: Environment) -> Report:
                 "python3 -m ruff",
                 False,
                 f"required {environment.ruff_pin}, found {environment.ruff_module}",
-                PIP_INSTALL,
+                pip_install,
             )
         )
     else:
@@ -203,17 +213,23 @@ def evaluate(environment: Environment) -> Report:
     return Report(checks, 1 if failed_gate else 0)
 
 
-def detect_python() -> tuple[int, ...] | None:
-    command = shutil.which("python3")
+def detect_python(python: str = "python3") -> tuple[int, ...] | None:
+    command = shutil.which(python)
     if command is None:
         return None
-    result = subprocess.run(
-        [command, "--version"], capture_output=True, text=True, check=False
-    )
+    try:
+        result = subprocess.run(
+            [command, "--version"], capture_output=True, text=True, check=False
+        )
+    except OSError:
+        return None
     output = f"{result.stdout} {result.stderr}".strip()
     if result.returncode != 0 or not output.startswith("Python "):
         return None
-    return tuple(int(part) for part in output.removeprefix("Python ").split("."))
+    try:
+        return tuple(int(part) for part in output.removeprefix("Python ").split("."))
+    except ValueError:
+        return None
 
 
 def detect_pytest() -> bool:
@@ -261,7 +277,7 @@ def detect_ruff_module() -> str | None:
 
 def read_ruff_pin(requirements_file: Path) -> str:
     pins = [
-        line.removeprefix("ruff==")
+        line.split(maxsplit=1)[0].removeprefix("ruff==")
         for line in requirements_file.read_text(encoding="utf-8").splitlines()
         if line.startswith("ruff==")
     ]
@@ -513,13 +529,28 @@ def read_store_modules(context_file: Path) -> dict[str, str]:
 
 
 def setup_environment(repo_root: Path, dry_run: bool) -> int:
+    has_venv = (repo_root / ".venv").exists()
+    python = str(repo_root / ".venv/bin/python") if has_venv else "python3"
+    version = detect_python(python)
+    if version is None:
+        operation = "install" if has_venv else "virtual environment creation"
+        print(f"FAIL setup: {operation} failed: cannot read the version of {python}")
+        return 1
+
+    lock = DEV_LOCKS.get(version[:2])
+    if lock is None:
+        found = ".".join(map(str, version))
+        print(f"FAIL setup: found Python {found}. Use {SUPPORTED_PYTHON}.")
+        return 1
+
+    install = f".venv/bin/python -m pip install --require-hashes -r {lock}"
     if dry_run:
-        if not (repo_root / ".venv").exists():
+        if not has_venv:
             print(VENV_CREATE)
-        print(VENV_INSTALL)
+        print(install)
         return 0
 
-    if not (repo_root / ".venv").exists():
+    if not has_venv:
         print(VENV_CREATE)
         try:
             result = subprocess.run(
@@ -537,10 +568,10 @@ def setup_environment(repo_root: Path, dry_run: bool) -> int:
             )
             return result.returncode
 
-    print(VENV_INSTALL)
+    print(install)
     try:
         result = subprocess.run(
-            [".venv/bin/python", "-m", "pip", "install", "-r", "requirements-dev.txt"],
+            install.split(),
             cwd=repo_root,
             check=False,
         )

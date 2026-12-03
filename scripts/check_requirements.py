@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Prüfen, ob der laufende Interpreter alle fest gepinnten Abhängigkeiten hat.
 
-Liest die Zeilen ``name==version`` aus einer requirements-Datei und vergleicht
-sie mit den installierten Paketen. Fehlt ein Paket oder weicht die Version ab,
-listet das Skript die Abweichungen auf und endet mit Code 1. Lässt sich die
-Datei nicht lesen, endet es mit Code 2.
+Liest die Pins ``name==version`` aus einer requirements-Datei, auch vor
+Hash-Fortsetzungszeilen, und vergleicht sie mit den installierten Paketen.
+Fehlt ein Paket oder weicht die Version ab, listet das Skript die Abweichungen
+auf und endet mit Code 1. Lässt sich die Datei nicht lesen, endet es mit Code 2.
 
 So bricht ein veraltetes .venv ab, bevor die Arbeit beginnt, statt mitten im
 Import mit ModuleNotFoundError.
@@ -50,8 +50,9 @@ def _satisfies(installed, wanted):
 def pinned_requirements(text):
     """Liefert (name, version) für jede einfache ``name==version``-Zeile."""
     pins = []
-    for raw in text.splitlines():
-        line = raw.split("#", 1)[0].strip()
+    for raw in re.sub(r"\\\r?\n", "", text).splitlines():
+        requirement = raw.partition("#")[0]
+        line = re.split(r"\s+--hash=", requirement, maxsplit=1)[0].strip()
         match = PIN.match(line)
         if match:
             pins.append((match.group(1), match.group(2)))

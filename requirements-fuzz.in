@@ -1,0 +1,5 @@
+# Fuzzing engine for tests/fuzz_e66.py and tests/test_e66_fuzz.py.
+# Kept out of requirements-dev.in: atheris 3.0.0 ships wheels only for
+# CPython 3.11 to 3.13 on glibc x86_64, and its source build needs
+# Clang/libFuzzer. CI installs it from this lock; see CONTRIBUTING.md.
+atheris==3.0.0

@@ -88,7 +88,7 @@ will be revisited when a second person gets write access.
 
 #### Code Style
 
-- Python 3.11+
+- Python 3.11 syntax. Contributor setup supports CPython 3.11, 3.12 and 3.13.
 - Follow PEP 8 (enforced by ruff)
 - Add type hints where helpful
 - All `.py` files must have `# SPDX-License-Identifier: AGPL-3.0-or-later` header
@@ -103,12 +103,9 @@ Start with the [contributor onboarding guide](docs/contributor-onboarding.md) if
 git clone https://github.com/Open-LEG-ch/openleg.git
 cd openleg
 
-# Create virtual environment
-python3 -m venv .venv
+# Create a virtual environment and install the matching lock
+scripts/contribute setup
 source .venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt -r requirements-dev.txt
 
 # Run local tests, lint, formatting, and strict typing checks
 scripts/tdd_cycle.sh gate
@@ -127,6 +124,51 @@ is unset. Follow the [disposable PostgreSQL 16 setup](docs/contributor-onboardin
 to execute them. SQL query doubles do not validate PostgreSQL parsing or behavior.
 Never use a production database for tests.
 
+### Updating Python dependencies
+
+Add or update the pin in the matching `requirements*.in` file. Keep the
+reason for any non-obvious pin beside it. The development input includes the
+app, MCP and telemetry inputs. Setuptools reads the CLI package dependencies
+from `requirements-ctl.in`, which Dependabot uses to regenerate the CLI lock.
+
+Regenerate the locks on Linux x86_64. CPython 3.11 compiles the shared
+locks and its development lock, `requirements-dev.txt`. CPython 3.12 and
+3.13 each compile their own development lock from the same inputs. Use
+separate virtual environments for the compiler.
+
+```bash
+(
+  set -e
+  lock_tools="$(mktemp -d)"
+  trap 'rm -rf -- "$lock_tools"' EXIT
+  for version in 3.11 3.12 3.13; do
+    if ! command -v "python$version" >/dev/null; then
+      printf 'Python %s is required to regenerate dependency locks.\n' "$version" >&2
+      exit 1
+    fi
+    "python$version" -m venv "$lock_tools/$version"
+    "$lock_tools/$version/bin/python" -m pip install --require-hashes -r requirements-pip-tools.txt
+    PATH="$lock_tools/$version/bin:$PATH" bash scripts/compile_requirements.sh
+  done
+)
+```
+
+`.pip-tools.toml` configures pip-tools to emit hashes and use wheels only.
+The compiler starts from the committed versions and fetches fresh hashes.
+It replaces the locks after compilation succeeds. Review changes to pins
+and hashes before committing the inputs and outputs together.
+
+Required CI checks the Python 3.11 locks with `--check`. The check compares
+resolved packages, versions and install options, and verifies that every
+committed hash is still available. The index can have additional hashes for
+the same pins.
+
+Dependabot compiles with Python 3.11 and skips the 3.12 and 3.13 pairs. The
+daily **Derived Python locks** workflow checks those pairs on their matching
+interpreters. Packages shared with the 3.11 development lock use its versions,
+so a lock-only bump can also make a derived lock stale. Regenerate both locks
+with the loop above. You can also run the workflow manually after updating a lock.
+
 ### Testing
 
 - Use small red, green, refactor slices
@@ -142,14 +184,14 @@ Never use a production database for tests.
 [Atheris](https://github.com/google/atheris) for a bounded number of inputs
 against the E66 parsers and the meter-data upload parsers. Atheris is not in
 `requirements-dev.txt`: version 3.0.0 has wheels only for CPython 3.11 to 3.13
-on Linux x86_64 (glibc). Without it, the tests that need Atheris are skipped
-locally. CI installs it and sets `OPENLEG_REQUIRE_ATHERIS=1`, so there they fail
-instead.
+on Linux x86_64 (glibc). Its hashed lock is `requirements-fuzz.txt`. Without it,
+the tests that need Atheris are skipped locally. CI installs it and sets
+`OPENLEG_REQUIRE_ATHERIS=1`, so there they fail instead.
 
 To run a longer campaign on a supported platform:
 
 ```bash
-pip install --only-binary=atheris atheris==3.0.0
+python -m pip install --require-hashes -r requirements-fuzz.txt
 mkdir -p /tmp/e66-crashes
 PYTHONPATH=. python tests/fuzz_e66.py -max_total_time=600 \
   -artifact_prefix=/tmp/e66-crashes/

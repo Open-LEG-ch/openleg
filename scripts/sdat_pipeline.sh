@@ -91,7 +91,7 @@ if [[ -n "$PYTHON" && "$PYTHON" != /* ]]; then
 fi
 if [[ ! -x "$PYTHON" ]]; then
   echo "Virtualenv fehlt: $REQUESTED_PYTHON" >&2
-  echo "Anlegen mit: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt" >&2
+  echo "Anlegen mit: python3 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements.txt" >&2
   exit 2
 fi
 
@@ -105,7 +105,7 @@ check_status=0
 "$PYTHON" scripts/check_requirements.py requirements.txt || check_status=$?
 if [[ "$check_status" -ne 0 ]]; then
   if [[ "$check_status" -eq 1 ]]; then
-    printf 'Aktualisieren mit: %q -m pip install -r %q\n' "$PYTHON" "$REPO_ROOT/requirements.txt" >&2
+    printf 'Aktualisieren mit: %q -m pip install --require-hashes -r %q\n' "$PYTHON" "$REPO_ROOT/requirements.txt" >&2
   fi
   exit 2
 fi

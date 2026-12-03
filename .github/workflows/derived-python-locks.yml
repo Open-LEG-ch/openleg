@@ -1,0 +1,33 @@
+name: Derived Python locks
+
+on:
+  schedule:
+    - cron: '37 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check Python ${{ matrix.python-version }} development lock
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Check development lock
+        run: |
+          python -m venv "${RUNNER_TEMP}/lock-tools"
+          bin="${RUNNER_TEMP}/lock-tools/bin"
+          "${bin}/python" -m pip install --require-hashes -r requirements-pip-tools.txt
+          PATH="${bin}:${PATH}" bash scripts/compile_requirements.sh --check

@@ -53,9 +53,9 @@ def _mutmut_config():
 def test_the_mutation_tools_are_pinned_as_dev_dependencies():
     requirements = _requirements_dev().splitlines()
 
-    assert "mutmut==3.7.0" in requirements, (
-        "the mutation-testing skill supports exactly 3.7.0"
-    )
+    assert any(
+        line.split()[0] == "mutmut==3.7.0" for line in requirements if line.strip()
+    ), "the mutation-testing skill supports exactly 3.7.0"
     assert any(line.startswith("coverage==") for line in requirements)
 
 

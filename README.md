@@ -148,9 +148,8 @@ describes approval checks and unsupported cases.
 ### Quick start
 
 ```bash
-python3 -m venv .venv
+scripts/contribute setup
 source .venv/bin/activate
-pip install -r requirements-dev.txt
 cp .env.example .env
 pytest tests/ -q
 python app.py
@@ -342,9 +341,8 @@ Siehe [E-Mail-Sprache](docs/internationalization.md#recipient-language).
 ### Schnellstart
 
 ```bash
-python3 -m venv .venv
+scripts/contribute setup
 source .venv/bin/activate
-pip install -r requirements-dev.txt
 cp .env.example .env
 pytest tests/ -q
 python app.py
