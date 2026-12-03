@@ -6,6 +6,10 @@ from dataclasses import asdict, dataclass
 
 from flask import current_app
 
+# The MCP sidecar image has no Flask code and keeps a copy of this pattern
+# (mcp_sidecar.server.RELEASE_TAG_PATTERN); a test keeps the two equal.
+TAG_PATTERN = r"v[0-9]+\.[0-9]+\.[0-9]+"
+
 
 @dataclass(frozen=True)
 class ReleaseIdentity:
@@ -36,7 +40,7 @@ def from_config(config):
     ]
     if not any(values):
         return None
-    patterns = (r"v[0-9]+\.[0-9]+\.[0-9]+", r"[0-9a-f]{40}", r"sha256:[0-9a-f]{64}")
+    patterns = (TAG_PATTERN, r"[0-9a-f]{40}", r"sha256:[0-9a-f]{64}")
     if not all(
         isinstance(value, str) and re.fullmatch(pattern, value)
         for pattern, value in zip(patterns, values)
