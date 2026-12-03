@@ -352,6 +352,7 @@ def test_workflow_set_changes_require_contract_review():
         "announce-release.yml",
         "release-announcement-watchdog.yml",
         "release-ctl.yml",
+        "scorecard.yml",
         "secret-scan.yml",
     }
 
@@ -521,6 +522,54 @@ def test_ctl_release_uploads_the_bundle_with_the_checked_distributions(tmp_path)
         "SHA256SUMS",
         bundle_name,
     ]
+
+
+def test_scorecard_publishes_from_the_default_branch():
+    path = WORKFLOWS_DIR / "scorecard.yml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+
+    assert _on_section(data) == {
+        "push": {"branches": ["main"]},
+        "schedule": [{"cron": "30 1 * * 6"}],
+        "branch_protection_rule": None,
+    }
+    assert data["permissions"] == {}
+    assert not {"env", "defaults"} & data.keys()
+    assert set(data["jobs"]) == {"analysis"}
+    job = data["jobs"]["analysis"]
+    assert job["permissions"] == {"security-events": "write", "id-token": "write"}
+    assert job["runs-on"] == "ubuntu-latest"
+    assert (
+        job["if"] == "${{ github.event.repository.default_branch == github.ref_name }}"
+    )
+    assert not {"env", "defaults", "container", "services"} & job.keys()
+
+    checkout, scorecard, artifact, sarif = job["steps"]
+    assert checkout["uses"].split("@")[0] == "actions/checkout"
+    assert checkout["with"]["persist-credentials"] is False
+    assert scorecard["uses"] == (
+        "ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5"
+    )
+    assert scorecard["with"] == {
+        "results_file": "results.sarif",
+        "results_format": "sarif",
+        "publish_results": True,
+        "fail_on_publish_error": True,
+    }
+    assert checkout["uses"] == (
+        "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+    )
+    assert artifact["uses"] == (
+        "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+    )
+    assert sarif["uses"] == (
+        "github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934"
+    )
+    uploaded = "always() && hashFiles('results.sarif') != ''"
+    assert artifact["if"] == uploaded
+    assert sarif["if"] == uploaded
+    assert artifact["with"]["path"] == "results.sarif"
+    assert sarif["with"]["sarif_file"] == "results.sarif"
 
 
 def test_external_actions_are_pinned_to_full_commit_shas():

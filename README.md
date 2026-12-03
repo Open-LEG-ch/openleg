@@ -11,6 +11,7 @@
 
 [![Test status](https://github.com/Open-LEG-ch/openleg/actions/workflows/deploy.yml/badge.svg)](https://github.com/Open-LEG-ch/openleg/actions/workflows/deploy.yml)
 [![Lint status](https://github.com/Open-LEG-ch/openleg/actions/workflows/lint.yml/badge.svg)](https://github.com/Open-LEG-ch/openleg/actions/workflows/lint.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Open-LEG-ch/openleg/badge)](https://scorecard.dev/viewer/?uri=github.com/Open-LEG-ch/openleg)
 [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.html)
 
 </div>
