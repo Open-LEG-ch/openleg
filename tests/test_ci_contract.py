@@ -574,6 +574,157 @@ def test_dependabot_keeps_python_and_actions_updates():
     assert {"pip", "github-actions"} <= ecosystems
 
 
+def test_dependabot_updates_docker_base_images_from_the_repository_root():
+    data = yaml.safe_load(DEPENDABOT_CONFIG.read_text(encoding="utf-8"))
+    assert any(
+        update["package-ecosystem"] == "docker" and update.get("directory") == "/"
+        for update in data["updates"]
+    )
+
+
+def _dockerfile_from_images(text):
+    """Return each FROM image the way BuildKit joins continued lines.
+
+    A single trailing backslash, optionally followed by spaces or tabs,
+    continues the instruction; an escaped backslash does not. Comment lines
+    never continue or end an instruction, blank lines inside a continuation
+    are skipped, and the next line is appended without an inserted space.
+    A pending instruction at end of file still counts. Heredocs and a
+    non-backslash escape character are rejected outright, since this parser
+    does not model them and could otherwise miss a stage.
+    """
+    text = text.removeprefix("\ufeff")
+    # This parser only knows backslash continuations. Rather than mirror
+    # BuildKit's directive rules, reject any escape-like comment line that
+    # names another character, wherever it appears.
+    for line in text.split("\n"):
+        escape = re.fullmatch(r"\s*#\s*escape\s*=\s*(.*?)\s*", line, re.IGNORECASE)
+        if escape and escape[1] != "\\":
+            raise ValueError("only the default backslash escape is supported")
+        if re.search(r"<<-?\s*\S", line):
+            raise ValueError("heredocs are not supported")
+
+    images = []
+    logical = None
+
+    def collect(instruction):
+        match = re.match(
+            r"^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)", instruction, re.IGNORECASE
+        )
+        if match:
+            images.append(match.group(1))
+
+    # BuildKit splits on LF only; a lone CR inside a line is whitespace.
+    for line in text.split("\n"):
+        line = line.rstrip("\r")
+        stripped = line.strip()
+        if stripped.startswith("#") or (logical is not None and not stripped):
+            continue
+        continuation = re.search(r"(?<!\\)\\[ \t]*$", line)
+        if continuation:
+            logical = (logical or "") + line[: continuation.start()]
+            continue
+        collect((logical or "") + line)
+        logical = None
+    if logical is not None:
+        collect(logical)
+    return images
+
+
+@pytest.mark.parametrize(
+    ("dockerfile", "images"),
+    [
+        ("FROM python:3.11-slim\n", ["python:3.11-slim"]),
+        ("FR\\\nOM python:3.11-slim\n", ["python:3.11-slim"]),
+        ("FR\\ \t\nOM python:3.11-slim\n", ["python:3.11-slim"]),
+        ("FR\\\n# comment\n\nOM python:3.11-slim\n", ["python:3.11-slim"]),
+        (
+            "FROM \\\n  --platform=linux/amd64 \\\n  python:3.11-slim\n",
+            ["python:3.11-slim"],
+        ),
+        ("# FROM python:3.11-slim\nRUN true\n", []),
+        ("# note \\\nFROM python:3.11-slim\n", ["python:3.11-slim"]),
+        ("FR\\\n\u00a0# comment\nOM python:3.11-slim\n", ["python:3.11-slim"]),
+        ("\ufeffFROM python:3.11-slim\n", ["python:3.11-slim"]),
+        ("FROM python:3.11-slim \\\n", ["python:3.11-slim"]),
+        ("FR\\\r\nOM python:3.11-slim\r\n", ["python:3.11-slim"]),
+        ("FROM base:1\nFROM\rpython:3.11-slim\n", ["base:1", "python:3.11-slim"]),
+        ("FR\\\r\r\nOM python:3.11-slim\n", ["python:3.11-slim"]),
+        (
+            "FROM base:1\nRUN echo \\\\\nFROM python:3.11-slim\n",
+            ["base:1", "python:3.11-slim"],
+        ),
+    ],
+)
+def test_dockerfile_from_parser_follows_buildkit_continuations(dockerfile, images):
+    assert _dockerfile_from_images(dockerfile) == images
+
+
+@pytest.mark.parametrize(
+    "dockerfile",
+    [
+        "# escape=`\nFROM python:3.11-slim\n",
+        "# syntax=x\n#ESCAPE = `\nFROM a\n",
+        "# note=value\n# escape=`\nFROM a\n",
+        "# check=skip=JSONArgsRecommended; error=true\n# escape=`\nFROM a\n",
+        "#\vescape=`\r\nFROM a\n",
+    ],
+)
+def test_dockerfile_from_parser_rejects_another_escape_character(dockerfile):
+    with pytest.raises(ValueError, match="backslash escape"):
+        _dockerfile_from_images(dockerfile)
+
+
+@pytest.mark.parametrize(
+    "dockerfile",
+    [
+        "FROM a\nCOPY <<EOF /x\nhello \\\nEOF\nFROM python:3.11-slim\n",
+        "FROM a\nRUN <<-'END' sh\necho hi\nEND\n",
+        "FROM a\nCOPY <<'#END' /tmp/data\nhello \\\n#END\nFROM python:3.11-slim\n",
+        'FROM a\nRUN <<"1" sh\necho hi\n1\n',
+    ],
+)
+def test_dockerfile_from_parser_rejects_heredocs(dockerfile):
+    with pytest.raises(ValueError, match="heredocs"):
+        _dockerfile_from_images(dockerfile)
+
+
+def test_dockerfile_from_parser_accepts_the_default_escape_directive():
+    assert _dockerfile_from_images("# escape=\\\nFROM a\n") == ["a"]
+
+
+def _read_dockerfile(path):
+    # Keep carriage returns: BuildKit treats a lone CR as whitespace, while
+    # text-mode reading would turn it into a line break.
+    return path.read_bytes().decode("utf-8")
+
+
+def test_dockerfile_reader_keeps_a_lone_carriage_return(tmp_path):
+    dockerfile = tmp_path / "Dockerfile"
+    dockerfile.write_bytes(b"#\rescape=`\nFROM a@sha256:" + b"0" * 64 + b"\n")
+    with pytest.raises(ValueError, match="backslash escape"):
+        _dockerfile_from_images(_read_dockerfile(dockerfile))
+
+
+def test_dockerfile_base_images_are_pinned_to_sha256():
+    result = subprocess.run(
+        ["git", "ls-files", "-z", "--", ":(glob,icase)**/*Dockerfile*"],
+        cwd=PROJECT_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    filenames = [name for name in result.stdout.split("\0") if name]
+    assert filenames, "no tracked Dockerfile found"
+    for filename in filenames:
+        images = _dockerfile_from_images(_read_dockerfile(PROJECT_ROOT / filename))
+        assert images, f"{filename}: no FROM instruction found"
+        for image in images:
+            assert re.fullmatch(r"[^@]+@sha256:[0-9a-f]{64}", image), (
+                f"{filename}: {image} requires a SHA-256 digest"
+            )
+
+
 def test_release_image_is_immutable_and_attested():
     path = WORKFLOWS_DIR / "image.yml"
     text = path.read_text(encoding="utf-8")
