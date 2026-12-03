@@ -258,8 +258,10 @@ budget are released in the same way and can be claimed by a later run.
 The opt-in sidecar generates one read-only tool for each GET operation in the
 OpenAPI contract. Names use snake_case operation IDs; the existing
 `list_billing_periods` name remains the alias for `listPeriods`.
-Tool metadata records the operation ID and its required capability. Descriptions
-and input schemas come from the contract. Formation and membership reads have
+Tool metadata records the operation ID and its required capability. Titles
+(`summary`), descriptions and input schemas, including every parameter's
+description, come from the contract. A test fails when a tool or parameter has
+no description. Formation and membership reads have
 no pagination or status filter. Formation returns at most the latest 20 cases;
 membership returns at most the latest 100. Older cases cannot be fetched through
 these reads.

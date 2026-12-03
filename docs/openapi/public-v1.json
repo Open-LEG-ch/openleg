@@ -37,6 +37,7 @@
           "Municipalities"
         ],
         "summary": "List all municipalities",
+        "description": "Returns Swiss municipality energy profiles: population, solar potential, EV share, renewable heating, electricity consumption and production, LEG value gap and energy transition score. Filter by canton or part of the name; to find one municipality, search instead.",
         "parameters": [
           {
             "name": "kanton",
@@ -58,14 +59,16 @@
                 "energy_transition_score",
                 "leg_value_gap_chf"
               ]
-            }
+            },
+            "description": "Sort order: name, population, energy_transition_score or leg_value_gap_chf"
           },
           {
             "name": "search",
             "in": "query",
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Part of the municipality name"
           }
         ],
         "responses": {
@@ -119,6 +122,7 @@
           "Municipalities"
         ],
         "summary": "Get municipality profile",
+        "description": "Returns the energy profile of one municipality by BFS number: population, solar potential and installed capacity, EV share, renewable heating, electricity consumption and renewable production, LEG value gap and energy transition score.",
         "parameters": [
           {
             "name": "bfs",
@@ -171,6 +175,7 @@
           "Municipalities"
         ],
         "summary": "ElCom tariffs",
+        "description": "Returns ElCom electricity tariffs for one municipality by BFS number: grid operator, year, consumer category and the total, energy, grid, municipal fee and KEV components in Rp./kWh. Without a year it returns all years, newest first.",
         "parameters": [
           {
             "name": "bfs",
@@ -178,14 +183,16 @@
             "required": true,
             "schema": {
               "type": "integer"
-            }
+            },
+            "description": "BFS municipality number"
           },
           {
             "name": "year",
             "in": "query",
             "schema": {
               "type": "integer"
-            }
+            },
+            "description": "Tariff year; omit for all years"
           }
         ],
         "responses": {
@@ -239,6 +246,7 @@
           "Municipalities"
         ],
         "summary": "Sonnendach solar data",
+        "description": "Returns Sonnendach roof solar potential for one municipality by BFS number: total and suitable roof area, potential yearly production and capacity, and the share already in use.",
         "parameters": [
           {
             "name": "bfs",
@@ -246,7 +254,8 @@
             "required": true,
             "schema": {
               "type": "integer"
-            }
+            },
+            "description": "BFS municipality number"
           }
         ],
         "responses": {
@@ -469,6 +478,7 @@
           "Municipalities"
         ],
         "summary": "Tariffs across municipalities",
+        "description": "Returns ElCom electricity tariffs for one year across all municipalities or one canton, with the same fields as a single municipality's tariffs. Use it to compare tariffs between municipalities.",
         "parameters": [
           {
             "name": "kanton",
@@ -476,7 +486,8 @@
             "schema": {
               "type": "string",
               "default": "all"
-            }
+            },
+            "description": "Canton code (e.g. ZH) or all"
           },
           {
             "name": "year",
@@ -484,7 +495,8 @@
             "schema": {
               "type": "integer",
               "default": 2026
-            }
+            },
+            "description": "Tariff year"
           }
         ],
         "responses": {
@@ -542,6 +554,7 @@
           "Municipalities"
         ],
         "summary": "Ranked municipalities",
+        "description": "Returns municipality profiles ranked by energy transition score, LEG value gap or population (highest first) or by name, optionally within one canton.",
         "parameters": [
           {
             "name": "kanton",
@@ -549,7 +562,8 @@
             "schema": {
               "type": "string",
               "default": "all"
-            }
+            },
+            "description": "Canton code (e.g. ZH) or all"
           },
           {
             "name": "metric",
@@ -562,7 +576,8 @@
                 "population",
                 "name"
               ]
-            }
+            },
+            "description": "Ranking metric"
           },
           {
             "name": "limit",
@@ -570,7 +585,8 @@
             "schema": {
               "type": "integer",
               "default": 20
-            }
+            },
+            "description": "Max number of results"
           }
         ],
         "responses": {
@@ -717,6 +733,7 @@
           "Municipalities"
         ],
         "summary": "Search municipalities",
+        "description": "Searches municipalities by part of their name and returns matching energy profiles with their BFS numbers. Use it to find the BFS number that other municipality queries need.",
         "parameters": [
           {
             "name": "q",
@@ -1700,6 +1717,7 @@
     "/site/rankings": {
       "get": {
         "summary": "Solarnutzungs-Rangliste",
+        "description": "Returns the OpenLEG solar use ranking: municipalities ranked by how much of their roof solar potential is installed, with rank, population, score and untapped capacity. Filter by canton, population band or density band.",
         "responses": {
           "200": {
             "description": "Erfolgreiche Antwort",
@@ -1749,7 +1767,8 @@
             "in": "query",
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Canton code (e.g. ZH) or all"
           },
           {
             "name": "size",
@@ -1762,7 +1781,8 @@
                 "large",
                 "xl"
               ]
-            }
+            },
+            "description": "Population band: small < 5000, medium < 20000, large < 100000, xl from 100000"
           },
           {
             "name": "density",
@@ -1775,7 +1795,8 @@
                 "high",
                 "very_high"
               ]
-            }
+            },
+            "description": "Density band in inhabitants per km²: low < 250, mid < 1000, high < 3000, very_high from 3000"
           },
           {
             "name": "limit",
@@ -1785,7 +1806,8 @@
               "default": 250,
               "minimum": 1,
               "maximum": 3000
-            }
+            },
+            "description": "Max number of results"
           }
         ]
       }
@@ -1793,6 +1815,7 @@
     "/site/rankings/movers": {
       "get": {
         "summary": "Veränderung der Solarnutzung",
+        "description": "Returns how each municipality's solar use score changed from the year before the latest panel year to that year: both scores and the difference, largest gain first. Only municipalities with data in both years appear; there are no rank fields. Filter by canton, population band or density band.",
         "responses": {
           "200": {
             "description": "Erfolgreiche Antwort",
@@ -1842,7 +1865,8 @@
             "in": "query",
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Canton code (e.g. ZH) or all"
           },
           {
             "name": "size",
@@ -1855,7 +1879,8 @@
                 "large",
                 "xl"
               ]
-            }
+            },
+            "description": "Population band: small < 5000, medium < 20000, large < 100000, xl from 100000"
           },
           {
             "name": "density",
@@ -1868,7 +1893,8 @@
                 "high",
                 "very_high"
               ]
-            }
+            },
+            "description": "Density band in inhabitants per km²: low < 250, mid < 1000, high < 3000, very_high from 3000"
           },
           {
             "name": "limit",
@@ -1878,7 +1904,8 @@
               "default": 100,
               "minimum": 1,
               "maximum": 3000
-            }
+            },
+            "description": "Max number of results"
           }
         ]
       }

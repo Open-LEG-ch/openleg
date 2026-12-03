@@ -81,6 +81,9 @@ def parser(spec):
                     if kind in ("object", "array", "boolean")
                     else str
                 )
+                # The contract's description, as MCP tools show it. argparse
+                # formats help with %, so a literal % must be doubled.
+                text = field.get("description") or schema.get("description")
                 # Flags are lowercase with hyphens (Idempotency-Key becomes
                 # --idempotency-key); dest keeps the contract name for lookup.
                 command.add_argument(
@@ -88,6 +91,7 @@ def parser(spec):
                     dest=field["name"],
                     type=convert,
                     required=field.get("required", False),
+                    help=text.replace("%", "%%") if text else None,
                 )
             command.set_defaults(
                 path=path, method=method, preview=preview, fields=fields

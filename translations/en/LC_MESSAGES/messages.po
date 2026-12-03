@@ -23341,3 +23341,38 @@ msgstr "There are no overdue invoices on this page."
 #: templates/leg_payments.html:100
 msgid "Alle offenen Buchungen"
 msgstr "All open bank entries"
+
+#. Draft translation; native language and domain review pending.
+#: templates/api_docs.html:90
+msgid "Sort order: name, population, energy_transition_score or leg_value_gap_chf"
+msgstr "Sort order: name, population, energy_transition_score or leg_value_gap_chf"
+
+#. Draft translation; native language and domain review pending.
+#: templates/api_docs.html:91
+msgid "Part of the municipality name"
+msgstr "Part of the municipality name"
+
+#. Draft translation; native language and domain review pending.
+#: templates/api_docs.html:92
+msgid "Tariff year; omit for all years"
+msgstr "Tariff year; omit for all years"
+
+#. Draft translation; native language and domain review pending.
+#: templates/api_docs.html:93
+msgid "Tariff year"
+msgstr "Tariff year"
+
+#. Draft translation; native language and domain review pending.
+#: templates/api_docs.html:94
+msgid "Ranking metric"
+msgstr "Ranking metric"
+
+#. Draft translation; native language and domain review pending.
+#: templates/api_docs.html:95
+msgid "Population band: small < 5000, medium < 20000, large < 100000, xl from 100000"
+msgstr "Population band: small < 5000, medium < 20000, large < 100000, xl from 100000"
+
+#. Draft translation; native language and domain review pending.
+#: templates/api_docs.html:96
+msgid "Density band in inhabitants per km²: low < 250, mid < 1000, high < 3000, very_high from 3000"
+msgstr "Density band in inhabitants per km²: low < 250, mid < 1000, high < 3000, very_high from 3000"

@@ -16,7 +16,11 @@ def payment_tool(spec):
             ]
         name = parameter["name"]
         name = "idempotency_key" if name == "Idempotency-Key" else name
-        properties[name] = parameter["schema"]
+        properties[name] = (
+            {**parameter["schema"], "description": parameter["description"]}
+            if parameter.get("description")
+            else parameter["schema"]
+        )
         if parameter.get("required"):
             required.append(name)
     body = operation["requestBody"]["content"]["application/json"]["schema"]
@@ -24,6 +28,8 @@ def payment_tool(spec):
     required.extend(body["required"])
     return path, types.Tool(
         name="confirm_payment_match",
+        title=operation["summary"],
+        description=operation["description"],
         input_schema={
             "type": "object",
             "properties": properties,
