@@ -28,10 +28,16 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Check Python dependency locks
+        run: |
+          python -m venv "${RUNNER_TEMP}/lock-tools"
+          "${RUNNER_TEMP}/lock-tools/bin/python" -m pip install --require-hashes -r requirements-pip-tools.txt
+          PATH="${RUNNER_TEMP}/lock-tools/bin:${PATH}" bash scripts/compile_requirements.sh --check
+
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements-dev.txt
+          python -m pip install --require-hashes -r requirements-bootstrap.txt
+          python -m pip install --require-hashes -r requirements-dev.txt
 
       - name: Verify frontend build
         run: |

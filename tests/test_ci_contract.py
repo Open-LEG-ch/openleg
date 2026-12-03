@@ -1200,3 +1200,29 @@ else:
     if scenario in ("bare", "enriched"):
         assert release_url in report
         assert thread_url in report
+
+
+def test_pip_installs_verify_hashes():
+    scripts = PROJECT_ROOT / "scripts"
+    paths = [
+        *PROJECT_ROOT.glob("Dockerfile*"),
+        *WORKFLOWS_DIR.glob("*.y*ml"),
+        *(
+            path
+            for path in scripts.rglob("*")
+            if path.is_file() and path.suffix in ("", ".sh")
+        ),
+    ]
+    offenders = []
+    for path in paths:
+        text = path.read_text(encoding="utf-8").replace("\\\n", " ")
+        for line in text.splitlines():
+            if line.lstrip().startswith("#"):
+                continue
+            for command in re.split(r"&&|[;|]", line.partition(" #")[0]):
+                install = re.search(r"\bpip(?:3(?:\.\d+)?)?\s+install\b(.*)", command)
+                if install and "--require-hashes" not in install[1].split():
+                    offenders.append(
+                        f"{path.relative_to(PROJECT_ROOT)}: {line.strip()}"
+                    )
+    assert not offenders, offenders

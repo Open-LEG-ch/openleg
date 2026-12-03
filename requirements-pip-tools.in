@@ -1,0 +1,2 @@
+-r requirements-bootstrap.in
+pip-tools==7.7.0

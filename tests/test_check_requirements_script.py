@@ -45,6 +45,8 @@ Flask==3.1.0  # Web
 qrcode == 8.2
 psycopg[binary]==3.2.0
 tomli==2.0.1; python_version < '3.11'
+importlib-metadata==8.7.0 \\
+    ; python_version < '3.11'
 requests>=2.0
 click==8.*
 jinja2==3.1.0,>=3
@@ -121,3 +123,15 @@ def test_unreadable_requirements_file_is_an_input_error(tmp_path):
     assert result.returncode == 2
     assert "fehlt.txt" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+def test_missing_compiled_pin_is_reported(tmp_path):
+    req = tmp_path / "requirements.txt"
+    req.write_text(
+        "surely-not-installed-openleg-pkg==1.0 \\\n    --hash=sha256:deadbeef\n"
+    )
+
+    result = run_check(req)
+
+    assert result.returncode == 1
+    assert "surely-not-installed-openleg-pkg==1.0 (fehlt)" in result.stderr

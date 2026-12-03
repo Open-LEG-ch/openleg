@@ -108,7 +108,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 
 # Install dependencies
-pip install -r requirements.txt -r requirements-dev.txt
+python -m pip install --require-hashes -r requirements-dev.txt
 
 # Run local tests, lint, formatting, and strict typing checks
 scripts/tdd_cycle.sh gate
@@ -126,6 +126,34 @@ The local gate can pass while PostgreSQL tests are skipped if `DATABASE_URL`
 is unset. Follow the [disposable PostgreSQL 16 setup](docs/contributor-onboarding.md#postgresql-validation)
 to execute them. SQL query doubles do not validate PostgreSQL parsing or behavior.
 Never use a production database for tests.
+
+### Updating Python dependencies
+
+Add or update the pin in the matching `requirements*.in` file. Keep the
+reason for any non-obvious pin beside it. The development input includes the
+app, MCP and telemetry inputs. Keep `requirements-ctl.in` in sync with
+`openleg-ctl`'s dependencies in `pyproject.toml`.
+
+Regenerate the locks on Linux x86_64 with CPython 3.11. Use a separate virtual
+environment for the compiler so its dependencies stay out of the app environment.
+
+```bash
+(
+  lock_venv="$(mktemp -d)"
+  trap 'rm -rf -- "$lock_venv"' EXIT
+  python3.11 -m venv "$lock_venv"
+  "$lock_venv/bin/python" -m pip install --require-hashes -r requirements-pip-tools.txt
+  PATH="$lock_venv/bin:$PATH" bash scripts/compile_requirements.sh
+)
+```
+
+`.pip-tools.toml` sets the compiler flags, including `--generate-hashes`
+and `--allow-unsafe`. The locks allow wheels only, so pip never needs to
+fetch build dependencies during installation. The compiler keeps existing
+versions where the inputs still allow them. Review the diff and commit the
+changed `.in` and `.txt` files together. The lint job recompiles into a
+temporary directory, fetches fresh hashes and diffs each result against the
+committed lock.
 
 ### Testing
 

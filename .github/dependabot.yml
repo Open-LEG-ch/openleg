@@ -1,5 +1,6 @@
 version: 2
 updates:
+  # The pip updater updates the paired requirements*.in and hashed .txt files.
   - package-ecosystem: pip
     directory: /
     schedule:
@@ -10,6 +11,10 @@ updates:
       - dependencies
       - python
     ignore:
+      # Babel 2.19 changes catalog plural rules. Upgrade with the translations.
+      - dependency-name: babel
+        versions:
+          - ">=2.19"
       # Native mutation evidence and verification tooling require 3.7.0.
       # Upgrade only together with the evidence and tooling migration.
       - dependency-name: mutmut

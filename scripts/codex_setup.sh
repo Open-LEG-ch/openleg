@@ -13,8 +13,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-python -m pip install --upgrade pip
-python -m pip install -r requirements-dev.txt
+python -m pip install --require-hashes -r requirements-bootstrap.txt
+python -m pip install --require-hashes -r requirements-dev.txt
 
 # Prove the full regression gate runs before network access is restricted:
 # a green gate here guarantees the offline environment has everything the

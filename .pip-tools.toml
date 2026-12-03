@@ -1,0 +1,8 @@
+[tool.pip-tools]
+generate-hashes = true
+allow-unsafe = true
+strip-extras = true
+header = false
+annotate = false
+emit-index-url = false
+pip-args = "--only-binary=:all:"

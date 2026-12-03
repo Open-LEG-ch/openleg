@@ -1,0 +1,3 @@
+# Keep in step with openleg-ctl's project.dependencies in pyproject.toml.
+PyYAML==6.0.4
+jsonschema==4.26.0

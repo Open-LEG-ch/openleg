@@ -75,7 +75,7 @@ def _fake_python(
 
 def _ruff_pin(root=PROJECT_ROOT):
     return next(
-        line.removeprefix("ruff==")
+        line.split(maxsplit=1)[0].removeprefix("ruff==")
         for line in (root / "requirements-dev.txt").read_text().splitlines()
         if line.startswith("ruff==")
     )
@@ -166,7 +166,7 @@ def test_missing_pytest_exits_nonzero_with_install_command(tmp_path):
     output = result.stdout + result.stderr
     assert result.returncode != 0
     assert "pytest" in output
-    assert "python3 -m pip install -r requirements-dev.txt" in output
+    assert "python3 -m pip install --require-hashes -r requirements-dev.txt" in output
 
 
 def test_missing_ruff_exits_nonzero_and_names_ruff(tmp_path):
@@ -182,7 +182,7 @@ def test_missing_ruff_exits_nonzero_and_names_ruff(tmp_path):
     output = result.stdout + result.stderr
     assert result.returncode != 0
     assert "ruff" in output
-    assert "python3 -m pip install -r requirements-dev.txt" in output
+    assert "python3 -m pip install --require-hashes -r requirements-dev.txt" in output
 
 
 def test_wrong_ruff_version_reports_required_and_found_versions(tmp_path):
@@ -839,7 +839,10 @@ def test_setup_dry_run_leaves_checkout_byte_identical_and_prints_commands(tmp_pa
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "python3 -m venv .venv" in result.stdout
-    assert ".venv/bin/python -m pip install -r requirements-dev.txt" in result.stdout
+    assert (
+        ".venv/bin/python -m pip install --require-hashes -r requirements-dev.txt"
+        in result.stdout
+    )
     assert _tree_hashes(checkout) == before
 
 
@@ -858,7 +861,7 @@ def test_setup_creates_venv_then_installs_dev_requirements(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
     assert (checkout / "python3.args").read_text(encoding="utf-8").splitlines() == [
         "-m venv .venv",
-        "-m pip install -r requirements-dev.txt",
+        "-m pip install --require-hashes -r requirements-dev.txt",
     ]
 
 
@@ -890,7 +893,7 @@ def test_setup_twice_does_not_recreate_existing_venv(tmp_path):
     assert first.returncode == 0, first.stdout + first.stderr
     assert second.returncode == 0, second.stdout + second.stderr
     assert all_commands[len(first_commands) :] == [
-        "-m pip install -r requirements-dev.txt"
+        "-m pip install --require-hashes -r requirements-dev.txt"
     ]
 
 
@@ -1190,7 +1193,7 @@ def test_doctor_rejects_missing_bare_ruff_when_module_works(tmp_path):
     assert "ruff executable" in output
     assert "not found" in output
     assert f"python3 -m ruff {pin}" in output
-    assert "python3 -m pip install -r requirements-dev.txt" in output
+    assert "python3 -m pip install --require-hashes -r requirements-dev.txt" in output
 
 
 def test_doctor_reports_broken_ruff_executable_without_traceback(tmp_path):

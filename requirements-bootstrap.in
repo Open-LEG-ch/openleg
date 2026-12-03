@@ -1,0 +1,4 @@
+pip==26.3
+# The base image's setuptools vendors jaraco.context and wheel. Keep the
+# CVE-2026-23949 and CVE-2026-24049 fixes when replacing it.
+setuptools==84.2.1

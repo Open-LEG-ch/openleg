@@ -59,9 +59,10 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
+          cache-dependency-path: requirements-dev.txt
 
       - name: Install dependencies
-        run: pip install -r requirements-dev.txt
+        run: python -m pip install --require-hashes -r requirements-dev.txt
 
       # Not in requirements-dev.txt: atheris 3.0.0 has wheels only for CPython
       # 3.11 to 3.13 on glibc x86_64, and its source build needs Clang/libFuzzer.

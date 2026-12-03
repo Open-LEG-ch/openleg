@@ -18,9 +18,11 @@ GATE = "gate"
 CI = "ci"
 INFO = "info"
 MINIMUM_PYTHON = (3, 11)
-PIP_INSTALL = "python3 -m pip install -r requirements-dev.txt"
+PIP_INSTALL = "python3 -m pip install --require-hashes -r requirements-dev.txt"
 VENV_CREATE = "python3 -m venv .venv"
-VENV_INSTALL = ".venv/bin/python -m pip install -r requirements-dev.txt"
+VENV_INSTALL = (
+    ".venv/bin/python -m pip install --require-hashes -r requirements-dev.txt"
+)
 HEADINGS = {
     GATE: "Required to run the gate",
     CI: "Required to match CI",
@@ -261,7 +263,7 @@ def detect_ruff_module() -> str | None:
 
 def read_ruff_pin(requirements_file: Path) -> str:
     pins = [
-        line.removeprefix("ruff==")
+        line.split(maxsplit=1)[0].removeprefix("ruff==")
         for line in requirements_file.read_text(encoding="utf-8").splitlines()
         if line.startswith("ruff==")
     ]
@@ -540,7 +542,7 @@ def setup_environment(repo_root: Path, dry_run: bool) -> int:
     print(VENV_INSTALL)
     try:
         result = subprocess.run(
-            [".venv/bin/python", "-m", "pip", "install", "-r", "requirements-dev.txt"],
+            VENV_INSTALL.split(),
             cwd=repo_root,
             check=False,
         )
