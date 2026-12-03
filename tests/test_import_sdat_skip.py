@@ -257,6 +257,32 @@ def test_a_document_without_an_extractable_id_is_not_skipped(
     assert counted_reads["full"] == 1, "unknown identity means do the work"
 
 
+def test_a_comment_in_the_header_cannot_supply_a_known_document_id(
+    importer, tmp_path, monkeypatch, counted_reads
+):
+    # Review of #1058: a comment ending the InstanceDocument early once yielded
+    # EXAMPLE as the head id, and the file was reported as already imported.
+    fake = _FakeDb(document_ids=["EXAMPLE"])
+    use_storage(monkeypatch, fake)
+    content = (
+        _fixture_bytes()
+        .decode()
+        .replace(
+            "<rsm:InstanceDocument>",
+            "<rsm:InstanceDocument>\n      <!-- </InstanceDocument <example>\n"
+            "      <rsm:DocumentID>EXAMPLE</rsm:DocumentID> -->",
+            1,
+        )
+    )
+    (tmp_path / "commented.xml").write_text(content, encoding="utf-8")
+
+    exit_code = importer.main([str(tmp_path)])
+
+    assert exit_code == 0
+    assert counted_reads["full"] == 1, "an uncertain head id means do the work"
+    assert fake.saved == [DOCUMENT_ID]
+
+
 def test_an_empty_ledger_processes_everything(importer, tmp_path, monkeypatch):
     # An empty ledger that was read successfully means "import", not "skip
     # everything".

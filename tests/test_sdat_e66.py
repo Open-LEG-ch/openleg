@@ -9,6 +9,8 @@ refusing the file.
 """
 
 import os
+import random
+import re
 import time
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -444,6 +446,63 @@ DOCUMENT_ID_CASES = {
         ),
         "AFTER-EMPTY",
     ),
+    # The old patterns let "[^>]*" run over "<", so markup that is not an
+    # element still ends or opens a tag. Comments, CDATA and processing
+    # instructions must not change that (#1058 review).
+    "comment-closes-the-instance-early": (
+        (
+            "<rsm:InstanceDocument><!-- </InstanceDocument <example> "
+            "<rsm:DocumentID>EXAMPLE</rsm:DocumentID> -->"
+            "<rsm:DocumentID>REAL</rsm:DocumentID></rsm:InstanceDocument>"
+        ),
+        None,
+    ),
+    "cdata-closes-the-instance-early": (
+        (
+            "<rsm:InstanceDocument><![CDATA[ </InstanceDocument <x> "
+            "<DocumentID>EXAMPLE</DocumentID> ]]>"
+            "<rsm:DocumentID>REAL</rsm:DocumentID></rsm:InstanceDocument>"
+        ),
+        None,
+    ),
+    "processing-instruction-closes-the-instance-early": (
+        (
+            "<rsm:InstanceDocument><?pi </InstanceDocument <x> "
+            "<DocumentID>EXAMPLE</DocumentID> ?>"
+            "<rsm:DocumentID>REAL</rsm:DocumentID></rsm:InstanceDocument>"
+        ),
+        None,
+    ),
+    "closing-name-after-an-open-angle-bracket-opens": (
+        (
+            "<x </rsm:InstanceDocument><DocumentID>AFTER</DocumentID>"
+            "</rsm:InstanceDocument>"
+        ),
+        "AFTER",
+    ),
+    "opening-name-after-a-closing-angle-bracket-opens": (
+        (
+            "</x <rsm:InstanceDocument><DocumentID>IN</DocumentID>"
+            "</rsm:InstanceDocument>"
+        ),
+        "IN",
+    ),
+    "open-angle-bracket-before-the-id-tag": (
+        "<InstanceDocument><x <DocumentID>ID</DocumentID></InstanceDocument>",
+        "ID",
+    ),
+    "open-angle-bracket-inside-the-id-tag": (
+        "<InstanceDocument><DocumentID <x>ID</DocumentID></InstanceDocument>",
+        "ID",
+    ),
+    "open-angle-bracket-before-the-closing-id-name": (
+        "<InstanceDocument><DocumentID>ID</x <DocumentID></InstanceDocument>",
+        "ID",
+    ),
+    "close-angle-bracket-inside-the-id": (
+        "<InstanceDocument><DocumentID>A>B</DocumentID></InstanceDocument>",
+        "A>B",
+    ),
 }
 
 
@@ -453,6 +512,86 @@ DOCUMENT_ID_CASES = {
 def test_document_id_extraction_rules(head, expected):
     """The rules the importer's skip decision has relied on since #586."""
     assert sdat_e66.extract_document_id(head) == expected
+
+
+def test_a_comment_that_ends_the_instance_early_leaves_the_id_unknown():
+    """Review of #1058: a comment could hand the importer a false ledger key."""
+    xml = _sample().replace(
+        "<rsm:InstanceDocument>",
+        "<rsm:InstanceDocument>\n      <!-- </InstanceDocument <example>\n"
+        "      <rsm:DocumentID>EXAMPLE</rsm:DocumentID> -->",
+        1,
+    )
+    assert xml != _sample()
+
+    assert sdat_e66.extract_document_id(xml) is None
+    document, errors = sdat_e66.parse_e66_xml(xml)
+    assert errors == []
+    assert document["document_id"] == "TESTDOC-1"
+    assert len(document["rows"]) == 9
+
+
+# The patterns extract_document_id replaced (#1058). They stay here as the
+# oracle: the linear scan must return exactly what they returned.
+_OLD_INSTANCE_DOCUMENT_RE = re.compile(
+    r"<(?!/)[^>]*\bInstanceDocument\b[^>]*>(.*?)</[^>]*\bInstanceDocument\b[^>]*>",
+    re.DOTALL,
+)
+_OLD_DOCUMENT_ID_RE = re.compile(
+    r"<[^>]*\bDocumentID\b[^>]*>([^<]+)</[^>]*\bDocumentID\b[^>]*>"
+)
+
+
+def _old_extract_document_id(xml_content):
+    if not xml_content:
+        return None
+    instance = _OLD_INSTANCE_DOCUMENT_RE.search(xml_content)
+    if not instance:
+        return None
+    match = _OLD_DOCUMENT_ID_RE.search(instance.group(1))
+    if not match:
+        return None
+    return match.group(1).strip() or None
+
+
+_ORACLE_TOKENS = (
+    "<",
+    ">",
+    "</",
+    "/>",
+    "<!--",
+    "-->",
+    "<![CDATA[",
+    "]]>",
+    "<?",
+    "?>",
+    "InstanceDocument",
+    "DocumentID",
+    "rsm:",
+    "IDs",
+    "<InstanceDocument>",
+    "</InstanceDocument>",
+    "<DocumentID>",
+    "</DocumentID>",
+    " ",
+    "x",
+    "\u00e9",
+)
+
+
+def test_document_id_extraction_matches_the_old_patterns():
+    rng = random.Random(1058)
+    heads = [_sample()[:length] for length in range(0, HEAD_LIMIT, 97)]
+    heads += [
+        "".join(rng.choice(_ORACLE_TOKENS) for _ in range(rng.randint(0, 30)))
+        for _ in range(20000)
+    ]
+    mismatches = [
+        head
+        for head in heads
+        if sdat_e66.extract_document_id(head) != _old_extract_document_id(head)
+    ]
+    assert mismatches == []
 
 
 HEAD_LIMIT = 16384

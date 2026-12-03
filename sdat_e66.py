@@ -151,13 +151,38 @@ def is_e31_document(xml_content) -> bool:
 # nach der ersten DocumentID im Text trifft heute zufällig richtig, darum wird
 # hier erst das InstanceDocument eingegrenzt und dann darin gesucht.
 #
-# Der Kopf wird einmal in Tags zerlegt statt mit rückverfolgenden Mustern
-# durchsucht: ein Kopf voller "<" kostete sonst quadratische Zeit (#1058).
-# Ein Tag enthält weder "<" noch ">", darum prüft jedes Zeichen höchstens ein
-# Tag.
-_TAG_RE = re.compile(r"<([^<>]*)>")
+# Bis #1058 suchten zwei Muster: erst das InstanceDocument,
+#   <(?!/)[^>]*\bInstanceDocument\b[^>]*>(.*?)</[^>]*\bInstanceDocument\b[^>]*>
+# dann darin die erste DocumentID,
+#   <[^>]*\bDocumentID\b[^>]*>([^<]+)</[^>]*\bDocumentID\b[^>]*>
+# Ein Kopf voller "<" kostete damit quadratische Zeit. Die Funktionen unten
+# liefern für jede Eingabe dasselbe wie diese Muster, laufen aber linear: Ein
+# "[^>]*" endet immer am nächsten ">", darum wird der Text an jedem ">"
+# geteilt, und pro Abschnitt zählt nur das früheste passende "<", denn dessen
+# Rest enthält den aller späteren. Ein "<" im Tag oder in einem Kommentar
+# bleibt so wirksam wie im alten Muster; der Importeur übersprang sonst eine
+# Datei unter einer ID, die das alte Muster nie gelesen hätte.
 _INSTANCE_DOCUMENT_NAME_RE = re.compile(r"\bInstanceDocument\b")
 _DOCUMENT_ID_NAME_RE = re.compile(r"\bDocumentID\b")
+
+
+def _find_tag(text, start, prefix, name_re, *, skip_closing=False):
+    """Find the first ``prefix[^>]*name[^>]*>`` at or after ``start``.
+
+    With ``skip_closing`` a tag may not start with "</", as "<(?!/)" did.
+    Returns the index of the tag's first character and of its ">", or
+    ``(-1, -1)``.
+    """
+    while True:
+        end = text.find(">", start)
+        if end == -1:
+            return -1, -1
+        tag = text.find(prefix, start, end)
+        while skip_closing and tag != -1 and text[tag + 1] == "/":
+            tag = text.find(prefix, tag + 1, end)
+        if tag != -1 and name_re.search(text, tag + len(prefix), end):
+            return tag, end
+        start = end + 1
 
 
 def extract_document_id(xml_content):
@@ -172,33 +197,30 @@ def extract_document_id(xml_content):
     """
     if not xml_content:
         return None
-    tags = _TAG_RE.finditer(xml_content)
-    for tag in tags:
-        name = tag.group(1)
-        if not name.startswith("/") and _INSTANCE_DOCUMENT_NAME_RE.search(name):
-            break
-    else:
+    _, opened = _find_tag(
+        xml_content, 0, "<", _INSTANCE_DOCUMENT_NAME_RE, skip_closing=True
+    )
+    if opened == -1:
         return None
+    closed, _ = _find_tag(xml_content, opened + 1, "</", _INSTANCE_DOCUMENT_NAME_RE)
+    if closed == -1:
+        return None
+    instance = xml_content[opened + 1 : closed]
 
-    document_id = None
-    previous = None
-    for tag in tags:
-        name = tag.group(1)
-        closing = name.startswith("/")
-        if closing and _INSTANCE_DOCUMENT_NAME_RE.search(name):
-            return (document_id or "").strip() or None
-        if (
-            document_id is None
-            and closing
-            and previous is not None
-            and _DOCUMENT_ID_NAME_RE.search(name)
-            and _DOCUMENT_ID_NAME_RE.search(previous.group(1))
-        ):
-            text = xml_content[previous.end() : tag.start()]
-            if text and "<" not in text:
-                document_id = text
-        previous = tag
-    return None
+    start = 0
+    while True:
+        _, opened = _find_tag(instance, start, "<", _DOCUMENT_ID_NAME_RE)
+        if opened == -1:
+            return None
+        # "([^<]+)" runs to the next "<", which has to open the closing tag.
+        closing = instance.find("<", opened + 1)
+        if closing == -1:
+            return None
+        if closing > opened + 1 and instance.startswith("</", closing):
+            end = instance.find(">", closing + 2)
+            if end != -1 and _DOCUMENT_ID_NAME_RE.search(instance, closing + 2, end):
+                return instance[opened + 1 : closing].strip() or None
+        start = opened + 1
 
 
 def _resolution_minutes(block):
