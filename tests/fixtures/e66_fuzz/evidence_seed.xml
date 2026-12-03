@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic. Passes the strict e66_evidence profile so fuzzing reaches its later checks. -->
+<ValidatedMeteredData_16>
+  <ValidatedMeteredData_HeaderInformation>
+    <InstanceDocument><DocumentID>FUZZ-E66-1</DocumentID><DocumentType><ebIXCode>E66</ebIXCode></DocumentType><Status>9</Status><Creation>2026-10-01T04:00:00Z</Creation></InstanceDocument>
+    <Sender><ID><EICID>FUZZ-VNB</EICID></ID></Sender>
+    <Receiver><ID><EICID>FUZZ-CEM</EICID></ID></Receiver>
+    <BusinessScopeProcess><ReportPeriod><StartDateTime>2026-09-30T22:00:00Z</StartDateTime><EndDateTime>2026-09-30T22:15:00Z</EndDateTime></ReportPeriod></BusinessScopeProcess>
+  </ValidatedMeteredData_HeaderInformation>
+  <MeteringData>
+    <Community><CommunityID>FUZZ-LEG</CommunityID></Community>
+    <ConsumptionMeteringPoint><VSENationalID>FUZZ-METER-1</VSENationalID></ConsumptionMeteringPoint>
+    <Product><ID><VSENationalCode>8716867000030</VSENationalCode></ID><MeasureUnit>KWH</MeasureUnit></Product>
+    <Interval><StartDateTime>2026-09-30T22:00:00Z</StartDateTime><EndDateTime>2026-09-30T22:15:00Z</EndDateTime></Interval>
+    <Resolution><Resolution>15</Resolution><Unit>MIN</Unit></Resolution>
+    <Observation><Position><Sequence>1</Sequence></Position><Volume>1.000</Volume></Observation>
+  </MeteringData>
+  <MeteringData>
+    <Community><CommunityID>FUZZ-LEG</CommunityID></Community>
+    <ConsumptionMeteringPoint><VSENationalID>FUZZ-METER-1</VSENationalID></ConsumptionMeteringPoint>
+    <Product><ID><VSENationalCode>2404050010123</VSENationalCode></ID><MeasureUnit>KWH</MeasureUnit></Product>
+    <Interval><StartDateTime>2026-09-30T22:00:00Z</StartDateTime><EndDateTime>2026-09-30T22:15:00Z</EndDateTime></Interval>
+    <Resolution><Resolution>15</Resolution><Unit>MIN</Unit></Resolution>
+    <Observation><Position><Sequence>1</Sequence></Position><Volume>0.250</Volume></Observation>
+  </MeteringData>
+  <MeteringData>
+    <Community><CommunityID>FUZZ-LEG</CommunityID></Community>
+    <ConsumptionMeteringPoint><VSENationalID>FUZZ-METER-1</VSENationalID></ConsumptionMeteringPoint>
+    <Product><ID><VSENationalCode>2404050010124</VSENationalCode></ID><MeasureUnit>KWH</MeasureUnit></Product>
+    <Interval><StartDateTime>2026-09-30T22:00:00Z</StartDateTime><EndDateTime>2026-09-30T22:15:00Z</EndDateTime></Interval>
+    <Resolution><Resolution>15</Resolution><Unit>MIN</Unit></Resolution>
+    <Observation><Position><Sequence>1</Sequence></Position><Volume>0.750</Volume></Observation>
+  </MeteringData>
+</ValidatedMeteredData_16>

@@ -9234,7 +9234,7 @@ msgstr ""
 msgid "Keine genaue Gerätezuordnung"
 msgstr ""
 
-#: meter_data.py:329
+#: meter_data.py:338
 msgid "Keine gültigen Messdaten gefunden."
 msgstr ""
 
@@ -13373,7 +13373,7 @@ msgstr ""
 msgid "Rückzahlungen"
 msgstr ""
 
-#: meter_data.py:312
+#: meter_data.py:321
 msgid "SDAT Parse-Fehler: Ungültiges Dateiformat."
 msgstr ""
 

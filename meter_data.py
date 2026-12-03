@@ -308,7 +308,16 @@ def parse_sdat_xml(xml_content: str) -> tuple[list[tuple], list[str]]:
             for sequence, volume in sorted(observations)
         ]
         return readings, []
-    except (ET.ParseError, DefusedXmlException, KeyError, TypeError, ValueError):
+    # OverflowError: a start time, sequence or resolution that puts a reading
+    # outside the years 1 to 9999.
+    except (
+        ET.ParseError,
+        DefusedXmlException,
+        KeyError,
+        OverflowError,
+        TypeError,
+        ValueError,
+    ):
         return [], [_("SDAT Parse-Fehler: Ungültiges Dateiformat.")]
 
 

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rsm:ValidatedMeteredData_02 xmlns:rsm="http://www.strom.ch/SDAT">
+  <rsm:MeteringData>
+    <rsm:DocumentID>SDAT-TEST-002</rsm:DocumentID>
+    <rsm:Interval>
+      <rsm:StartDateTime>2026-01-01T00:00:00Z</rsm:StartDateTime>
+    </rsm:Interval>
+    <rsm:Resolution>
+      <rsm:Resolution>15</rsm:Resolution>
+      <rsm:Unit>MIN</rsm:Unit>
+    </rsm:Resolution>
+    <rsm:Observation><rsm:Sequence>1</rsm:Sequence><rsm:Volume>0.250</rsm:Volume></rsm:Observation>
+    <rsm:Observation><rsm:Sequence>2</rsm:Sequence><rsm:Volume>0.300</rsm:Volume></rsm:Observation>
+  </rsm:MeteringData>
+</rsm:ValidatedMeteredData_02>
