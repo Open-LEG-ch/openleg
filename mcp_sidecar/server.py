@@ -269,8 +269,8 @@ def release_version():
     return tag
 
 
-# Returned on initialize; hosts may pass it to the model. Keep it under 1500
-# characters.
+# Returned on initialize, and on server/discover for MCP 2026-07-28 clients;
+# hosts may pass it to the model. Keep it under 1500 characters.
 INSTRUCTIONS = """\
 OpenLEG helps Swiss owners and municipalities form and run a LEG (Lokale \
 Elektrizitätsgemeinschaft, a local electricity community). The VNB \

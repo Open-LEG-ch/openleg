@@ -92,7 +92,8 @@ Host validation still applies. The literal Origin `null` is rejected.
 
 ## Server instructions
 
-`initialize` (and `server/discover` for 2026-07-28 clients) returns short
+`initialize` (and `server/discover` for clients on MCP protocol version
+2026-07-28) returns short
 `instructions` that hosts may pass to the model. They explain LEG, VNB and BFS
 numbers, the one-community scope of a sign-in, preview and `dry_run` before
 writes, that agents must not invent agreement IDs or dates, that VNB-bound
