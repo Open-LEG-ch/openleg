@@ -138,9 +138,14 @@ separate virtual environments for the compiler.
 
 ```bash
 (
+  set -e
   lock_tools="$(mktemp -d)"
   trap 'rm -rf -- "$lock_tools"' EXIT
   for version in 3.11 3.12 3.13; do
+    if ! command -v "python$version" >/dev/null; then
+      printf 'Python %s is required to regenerate dependency locks.\n' "$version" >&2
+      exit 1
+    fi
     "python$version" -m venv "$lock_tools/$version"
     "$lock_tools/$version/bin/python" -m pip install --require-hashes -r requirements-pip-tools.txt
     PATH="$lock_tools/$version/bin:$PATH" bash scripts/compile_requirements.sh
@@ -160,9 +165,9 @@ the same pins.
 
 Dependabot compiles with Python 3.11 and skips the 3.12 and 3.13 pairs. The
 daily **Derived Python locks** workflow checks those pairs on their matching
-interpreters. It fails if a shared input changes and leaves either lock stale.
-Regenerate both locks with the loop above to clear a failure. You can also
-run the workflow manually after updating a lock.
+interpreters. Packages shared with the 3.11 development lock use its versions,
+so a lock-only bump can also make a derived lock stale. Regenerate both locks
+with the loop above. You can also run the workflow manually after updating a lock.
 
 `requirements-ctl-legacy.in` records the dependencies declared by CLI
 tags `v0.2.0` through `v0.2.3`. Dependabot skips this pair. Keep its direct

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# --check re-resolves each input using its lock as a seed. The resolved pins
-# and install options must match, and every package needs a committed hash.
-# Each committed hash must still be available for its pin. Extra index hashes
-# are allowed. A resolver failure also fails the check.
+# --check re-resolves each input using its lock as a seed. Derived development
+# locks also use the primary development lock's versions as constraints.
+# The resolved pins and install options must match. Every package needs a
+# committed hash that is still available for its pin. Extra index hashes are
+# allowed. A resolver failure also fails the check.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -46,6 +47,14 @@ for lock in requirements*.txt; do
   sed -zEi 's/\\\n[[:blank:]]*/ /g; s/[[:blank:]]+--hash=[^[:space:]]+//g' "$lock"
 done
 
+# Apply the primary versions only to packages the derived input resolves.
+# Drop markers from these pins since the primary lock resolved them on 3.11.
+constraints=()
+if [[ "$python_minor" != 311 ]]; then
+  sed -nE 's/^([[:alnum:]_.-]+==[^;[:space:]]+).*$/\1/p' requirements-dev.txt > primary-dev-constraints.txt
+  constraints=(--constraint primary-dev-constraints.txt)
+fi
+
 status=0
 if [[ "${1:-}" == --check ]]; then
   for output in requirements*.txt; do
@@ -57,7 +66,7 @@ if [[ "${1:-}" == --check ]]; then
 fi
 for source in "${sources[@]}"; do
   output="${source%.in}.txt"
-  python -m piptools compile --quiet --no-reuse-hashes --output-file "$output" "$source"
+  python -m piptools compile --quiet --no-reuse-hashes "${constraints[@]}" --output-file "$output" "$source"
   if [[ "${1:-}" == --check ]]; then
     python - "$repo_root/$output" "$output" <<'PY' || status=1
 import re

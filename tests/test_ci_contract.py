@@ -1423,6 +1423,9 @@ def test_requirements_check_compares_pins_and_committed_hashes(
     if committed_hash:
         committed += f" \\\n    --hash=sha256:{committed_hash * 64}"
     lock.write_text(committed + "\n")
+    if suffix:
+        (tmp_path / "requirements-dev.txt").write_text(f"demo=={input_version}\n")
+        (tmp_path / "requirements-dev.in").touch()
 
     # Stand in for the compiler's freshly resolved output, including a second
     # wheel hash. The real compiler is exercised by the lint job.
@@ -1463,61 +1466,120 @@ Path(args[args.index("--output-file") + 1]).write_text(
     assert lock.read_text() == committed + "\n"
 
 
-@pytest.mark.parametrize("replacement_available", [True, False])
-def test_regenerate_requirements_with_replaced_wheel(tmp_path, replacement_available):
+@pytest.fixture
+def local_lock_compiler(tmp_path):
     lock_python = os.environ.get("LOCK_TOOLS_PYTHON")
     if lock_python is None:
         pytest.skip("Set LOCK_TOOLS_PYTHON to a requirements-pip-tools.txt environment")
+    minor = subprocess.check_output(
+        [lock_python, "-c", "import sys; print(sys.version_info.minor)"],
+        text=True,
+        timeout=10,
+    ).strip()
 
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     script = scripts / "compile_requirements.sh"
     shutil.copyfile(PROJECT_ROOT / "scripts" / script.name, script)
     shutil.copyfile(PROJECT_ROOT / ".pip-tools.toml", tmp_path / ".pip-tools.toml")
-    (tmp_path / "requirements.in").write_text("demo==1.0\n")
-    lock = tmp_path / "requirements.txt"
+    primary = tmp_path / "requirements-dev.txt"
+    lock = primary if minor == "11" else tmp_path / f"requirements-dev-py3{minor}.txt"
+    primary.with_suffix(".in").touch()
+    primary.touch()
+    index = tmp_path / "index"
+    index.mkdir()
+
+    def compile_locks(*args):
+        return subprocess.run(
+            ["bash", script, *args],
+            cwd=tmp_path,
+            env={
+                **os.environ,
+                "PATH": f"{Path(lock_python).parent}:{os.environ['PATH']}",
+                "PIP_NO_INDEX": "1",
+                "PIP_NO_CACHE_DIR": "1",
+                "PIP_FIND_LINKS": str(index),
+            },
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+
+    return primary, lock, index, compile_locks
+
+
+def _write_test_wheel(index, name, version):
+    dist = f"{name}-{version}"
+    wheel_path = index / f"{dist}-py3-none-any.whl"
+    with ZipFile(wheel_path, "w") as wheel:
+        wheel.writestr(
+            f"{dist}.dist-info/METADATA",
+            f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n",
+        )
+        wheel.writestr(
+            f"{dist}.dist-info/WHEEL",
+            "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+        )
+    return hashlib.sha256(wheel_path.read_bytes()).hexdigest()
+
+
+@pytest.mark.parametrize("replacement_available", [True, False])
+def test_regenerate_requirements_with_replaced_wheel(
+    local_lock_compiler, replacement_available
+):
+    _, lock, index, compile_locks = local_lock_compiler
+    lock.with_suffix(".in").write_text("demo==1.0\n")
     old_hash = "a" * 64
     committed = f"demo==1.0 --hash=sha256:{old_hash}\n"
     lock.write_text(committed)
-
-    index = tmp_path / "index"
-    index.mkdir()
-    wheel_path = index / "demo-1.0-py3-none-any.whl"
     if replacement_available:
-        with ZipFile(wheel_path, "w") as wheel:
-            wheel.writestr(
-                "demo-1.0.dist-info/METADATA",
-                "Metadata-Version: 2.1\nName: demo\nVersion: 1.0\n",
-            )
-            wheel.writestr(
-                "demo-1.0.dist-info/WHEEL",
-                "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
-            )
+        replacement_hash = _write_test_wheel(index, "demo", "1.0")
 
-    result = subprocess.run(
-        ["bash", script],
-        cwd=tmp_path,
-        env={
-            **os.environ,
-            "PATH": f"{Path(lock_python).parent}:{os.environ['PATH']}",
-            "PIP_NO_INDEX": "1",
-            "PIP_NO_CACHE_DIR": "1",
-            "PIP_FIND_LINKS": str(index),
-        },
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    )
+    result = compile_locks()
     if replacement_available:
         assert result.returncode == 0, result.stderr
-        replacement_hash = hashlib.sha256(wheel_path.read_bytes()).hexdigest()
         assert "demo==1.0" in lock.read_text()
         assert f"--hash=sha256:{replacement_hash}" in lock.read_text()
         assert old_hash not in lock.read_text()
     else:
         assert result.returncode != 0
+        assert "No matching distribution found for demo==1.0" in result.stderr
         assert lock.read_text() == committed
+
+
+def test_derived_requirements_follow_primary_lock_only_bump(local_lock_compiler):
+    primary, lock, index, compile_locks = local_lock_compiler
+    if lock == primary:
+        pytest.skip("Requires Python 3.12 or 3.13 lock tools")
+
+    shared_input = primary.with_suffix(".in")
+    shared_input.write_text("demo\nextra; python_version >= '3.12'\n")
+    lock.with_suffix(".in").write_text(f"-r {shared_input.name}\n")
+    _write_test_wheel(index, "extra", "1.0")
+    old_hash = _write_test_wheel(index, "demo", "1.0")
+    primary_only = 'primary-only==1.0 ; python_version == "3.11"\n'
+    primary.write_text(f"demo==1.0 --hash=sha256:{old_hash}\n{primary_only}")
+    result = compile_locks()
+    assert result.returncode == 0, result.stderr
+    result = compile_locks("--check")
+    assert result.returncode == 0, result.stderr
+    old_lock = lock.read_text()
+    assert "demo==1.0" in old_lock and "extra==1.0" in old_lock
+
+    new_hash = _write_test_wheel(index, "demo", "2.0")
+    primary.write_text(f"demo==2.0 --hash=sha256:{new_hash}\n{primary_only}")
+    result = compile_locks("--check")
+    assert result.returncode == 1, result.stderr
+    assert "committed only: demo==1.0" in result.stderr
+    assert "compiled only: demo==2.0" in result.stderr
+    assert lock.read_text() == old_lock
+
+    result = compile_locks()
+    assert result.returncode == 0, result.stderr
+    assert "demo==2.0" in lock.read_text() and "extra==1.0" in lock.read_text()
+    result = compile_locks("--check")
+    assert result.returncode == 0, result.stderr
 
 
 def test_ctl_package_metadata_uses_the_lock_input():
