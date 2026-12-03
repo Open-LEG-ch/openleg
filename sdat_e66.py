@@ -459,6 +459,9 @@ def _collect_groups(root, document, required_resolution=None):
         document["block_count"] += 1
 
         direction, point_id = _block_identity(block)
+        # Checked before any skip, so a skipped block cannot hide a resolution
+        # the document must refuse (#1057).
+        resolution = _resolution_minutes(block, required_resolution)
         if "evidence_metadata" in document:
             product = _path(block, "Product", "ID")
             document["evidence_metadata"]["blocks"].append(
@@ -502,7 +505,7 @@ def _collect_groups(root, document, required_resolution=None):
                     "channel": _channel(block),
                     "start": _text(block, "Interval", "StartDateTime"),
                     "end": _text(block, "Interval", "EndDateTime"),
-                    "resolution": _resolution_minutes(block, required_resolution),
+                    "resolution": resolution,
                     "observations": [
                         {
                             "sequence": _text(obs, "Position", "Sequence"),
@@ -539,7 +542,6 @@ def _collect_groups(root, document, required_resolution=None):
             )
             continue
 
-        resolution = _resolution_minutes(block, required_resolution)
         interval_start = _utc(_text(block, "Interval", "StartDateTime"))
         if resolution is None or interval_start is None:
             warnings.append(

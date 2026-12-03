@@ -238,7 +238,10 @@ blocks have a 15-minute resolution
 The parser refuses a `C40` document with any other resolution, such as
 `5 MIN`, `60 MIN` or `1 HOUR`, as `SDAT E66: Ungültiges Dateiformat.`. It does
 not check resolutions for other business reasons. A resolution of zero or less
-is refused for every document.
+is refused for every document. Both checks cover every block, including one the
+parser would otherwise skip, such as a block with an unknown product code. A
+block without a resolution, or with a unit other than `MIN` or `HOUR`, is still
+skipped with a warning, since VSE marks `Resolution` as optional (`[0..1]`).
 
 ### Ownership mapping
 

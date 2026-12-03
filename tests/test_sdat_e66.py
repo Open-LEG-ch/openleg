@@ -330,6 +330,82 @@ def test_a_block_with_an_unsupported_resolution_unit_is_skipped_and_flagged():
     assert all(row["resolution_minutes"] == 15 for row in document["rows"])
 
 
+_FIRST_RESOLUTION = (
+    "    <rsm:Resolution>\n"
+    "      <rsm:Resolution>15</rsm:Resolution>\n"
+    "      <rsm:Unit>MIN</rsm:Unit>\n"
+    "    </rsm:Resolution>\n"
+)
+_UNKNOWN_PRODUCT = "Messpunkt ...000001: unbekannter Produktcode übersprungen."
+_NO_RESOLUTION = (
+    "Messpunkt ...000001: Intervall oder Auflösung fehlt, Block übersprungen."
+)
+
+
+def _first_block(resolution, *, unknown_product):
+    """Change the resolution of the first block, and maybe its product code."""
+    xml = _sample().replace(_FIRST_RESOLUTION, resolution, 1)
+    if unknown_product:
+        xml = xml.replace(">8716867000030<", ">9999999999999<", 1)
+    first_block = xml.split("</rsm:MeteringData>", 1)[0]
+    assert resolution in first_block
+    assert unknown_product == (">9999999999999<" in first_block)
+    return xml
+
+
+def _resolution(value, unit):
+    return (
+        "    <rsm:Resolution>\n"
+        f"      <rsm:Resolution>{value}</rsm:Resolution>\n"
+        f"      <rsm:Unit>{unit}</rsm:Unit>\n"
+        "    </rsm:Resolution>\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "resolution",
+    [_resolution("-15", "MIN"), _resolution("30", "MIN")],
+    ids=["non-positive", "c40-not-15-min"],
+)
+def test_an_unknown_product_does_not_hide_a_bad_resolution(resolution):
+    """A skipped block cannot let a partial delivery through (#1057)."""
+    xml = _first_block(resolution, unknown_product=True)
+    for include_evidence_metadata in (False, True):
+        assert sdat_e66.parse_e66_xml(
+            xml, include_evidence_metadata=include_evidence_metadata
+        ) == ({}, [INVALID_FORMAT])
+
+
+@pytest.mark.parametrize(
+    ("resolution", "unknown_product", "warning"),
+    [
+        ("", True, _UNKNOWN_PRODUCT),
+        (_resolution("1", "DAY"), True, _UNKNOWN_PRODUCT),
+        ("", False, _NO_RESOLUTION),
+        (_resolution("1", "DAY"), False, _NO_RESOLUTION),
+    ],
+    ids=[
+        "missing-unknown-product",
+        "day-unknown-product",
+        "missing",
+        "day",
+    ],
+)
+def test_an_absent_or_unsupported_resolution_skips_only_its_block(
+    resolution, unknown_product, warning
+):
+    """VSE marks Resolution [0..1], so such a block drops with a warning."""
+    xml = _first_block(resolution, unknown_product=unknown_product)
+    for include_evidence_metadata in (False, True):
+        document, errors = sdat_e66.parse_e66_xml(
+            xml, include_evidence_metadata=include_evidence_metadata
+        )
+        assert errors == []
+        assert warning in document["warnings"]
+        assert len(document["rows"]) == 9
+        assert all(row["total_kwh"] is None for row in document["rows"][:3])
+
+
 def test_empty_input_returns_an_error():
     document, errors = sdat_e66.parse_e66_xml("")
     assert document == {}
