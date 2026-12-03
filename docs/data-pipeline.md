@@ -232,6 +232,14 @@ Observations carry no timestamp of their own. It follows from the interval
 start of the block plus `(Sequence - 1) * resolution` and marks the **start**
 of the interval. Everything is UTC, hence `TIMESTAMPTZ`.
 
+A delivery to the LEG representative carries business reason `C40`, and its
+blocks have a 15-minute resolution
+([VSE SDAT-CH 2025 V2 §1.12.3, p. 53](https://www.strom.ch/de/media/13628/download#page=53)).
+The parser refuses a `C40` document with any other resolution, such as
+`5 MIN`, `60 MIN` or `1 HOUR`, as `SDAT E66: Ungültiges Dateiformat.`. It does
+not check resolutions for other business reasons. A resolution of zero or less
+is refused for every document.
+
 ### Ownership mapping
 
 Billing is participant-based, not point-based. A metering point is billable

@@ -62,6 +62,13 @@ MAX_E66_BYTES = 64 * 1024 * 1024
 
 _RESOLUTION_UNIT_MINUTES = {"MIN": 1, "HOUR": 60}
 
+# Profil C40 (Lastgänge / Einspeisegänge an LEG-Vertreter) liefert jeden Block
+# mit "Resolution = 15min": VSE SDAT-CH 2025 V2, §1.12.3, S. 53,
+# https://www.strom.ch/de/media/13628/download#page=53. Eine andere Auflösung
+# in einem C40 Dokument ist ein Formatfehler (#1057). Andere Profile prüft der
+# Parser nicht.
+_PROFILE_RESOLUTION_MINUTES = {"C40": 15}
+
 _PARSE_ERRORS = (
     ET.ParseError,
     DefusedXmlException,
@@ -223,7 +230,7 @@ def extract_document_id(xml_content):
         start = opened + 1
 
 
-def _resolution_minutes(block):
+def _resolution_minutes(block, required=None):
     resolution = _child(block, "Resolution")
     raw = _text(resolution, "Resolution")
     unit = _text(resolution, "Unit") or "MIN"
@@ -236,6 +243,8 @@ def _resolution_minutes(block):
     if minutes <= 0:
         # A negative resolution would run the timestamps backwards.
         raise ValueError("non-positive E66 resolution")
+    if required is not None and minutes != required:
+        raise ValueError("E66 resolution outside its profile")
     return minutes
 
 
@@ -418,7 +427,12 @@ def _parse_document(root, *, include_evidence_metadata=False):
             "blocks": [],
         }
 
-    groups, warnings, hard_error = _collect_groups(root, document)
+    reason_code = _text(
+        header, "BusinessScopeProcess", "BusinessReasonType", "VSENationalCode"
+    )
+    groups, warnings, hard_error = _collect_groups(
+        root, document, _PROFILE_RESOLUTION_MINUTES.get(reason_code)
+    )
     if hard_error:
         return {}, [hard_error]
     if not groups:
@@ -433,7 +447,7 @@ def _parse_document(root, *, include_evidence_metadata=False):
     return document, []
 
 
-def _collect_groups(root, document):
+def _collect_groups(root, document, required_resolution=None):
     """Blöcke nach (Messpunkt, Richtung) gruppieren."""
     groups = {}
     warnings = []
@@ -488,7 +502,7 @@ def _collect_groups(root, document):
                     "channel": _channel(block),
                     "start": _text(block, "Interval", "StartDateTime"),
                     "end": _text(block, "Interval", "EndDateTime"),
-                    "resolution": _resolution_minutes(block),
+                    "resolution": _resolution_minutes(block, required_resolution),
                     "observations": [
                         {
                             "sequence": _text(obs, "Position", "Sequence"),
@@ -525,7 +539,7 @@ def _collect_groups(root, document):
             )
             continue
 
-        resolution = _resolution_minutes(block)
+        resolution = _resolution_minutes(block, required_resolution)
         interval_start = _utc(_text(block, "Interval", "StartDateTime"))
         if resolution is None or interval_start is None:
             warnings.append(
