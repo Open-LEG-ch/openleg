@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import asyncio
 from contextlib import contextmanager
+from datetime import UTC
 from threading import Thread
 
 import pytest
@@ -313,9 +314,16 @@ def test_summary_sections(operator_http, monkeypatch):
                     "GET", "/billing/periods?cursor=" + page["next_cursor"]
                 ).get_json()["items"]
                 assert result["latest_billing_period"]["item"] in expected_periods
-                assert (
-                    result["latest_billing_period"]["item"]["period_end"]
-                    == "Mon, 01 Feb 2027 00:00:00 GMT"
+                # The seed's dates mean local midnight in the session zone.
+                with fixture.db.get_connection() as conn, conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT max(period_end) AS latest FROM billing_periods "
+                        "WHERE community_id=%s",
+                        (fixture.community_id,),
+                    )
+                    latest = cur.fetchone()["latest"]
+                assert result["latest_billing_period"]["item"]["period_end"] == (
+                    latest.astimezone(UTC).isoformat()
                 )
                 denied = await read(sdk, "other-leg")
                 assert all(

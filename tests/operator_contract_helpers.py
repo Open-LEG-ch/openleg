@@ -10,13 +10,18 @@ import secrets
 from dataclasses import dataclass
 
 import pytest
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, FormatChecker
 
 from operator_api import CAPABILITIES
 from tests import test_interest_postgres
 from tests.test_operator_contract import make_operator_app
 
 interest_database = test_interest_postgres.interest_database
+
+
+FORMATS = FormatChecker()
+# Without rfc3339-validator, jsonschema skips date-time silently.
+assert {"date", "date-time"} <= set(FORMATS.checkers)
 
 
 def resolve(spec, value):
@@ -37,9 +42,10 @@ def validate_response(spec, path, method, response):
     contract = resolve(spec, operation["responses"][str(response.status_code)])
     assert response.mimetype == "application/json"
     schema = contract["content"]["application/json"]["schema"]
-    Draft202012Validator({"components": spec["components"], **schema}).validate(
-        response.get_json()
-    )
+    # Formats are part of the contract (#1075): dates and timestamps are ISO 8601.
+    Draft202012Validator(
+        {"components": spec["components"], **schema}, format_checker=FORMATS
+    ).validate(response.get_json())
     for name, header in contract.get("headers", {}).items():
         assert name in response.headers
         value = response.headers[name]

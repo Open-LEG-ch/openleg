@@ -272,3 +272,56 @@ def test_formation_not_ready_from_sql(operator_http):
     response = operator_http.request("POST", "/formation/submissions", json={})
     assert response.status_code == 409
     assert response.json["code"] == "invalid_formation"
+
+
+def test_list_dates_are_iso_8601(operator_http):
+    """DATE values are YYYY-MM-DD; TIMESTAMPTZ values carry an offset (#1075)."""
+    http = operator_http
+    seed_operator_resources(http)
+    with http.db.get_connection() as conn, conn.cursor() as cur:
+        # Explicit offsets keep this independent of the session time zone.
+        cur.execute(
+            "DELETE FROM billing_periods WHERE community_id=%s", (http.community_id,)
+        )
+        cur.execute(
+            "INSERT INTO billing_periods(community_id,period_start,period_end) VALUES "
+            "(%s,'2026-03-01T00:00:00+01:00','2026-04-01T00:00:00+02:00'),"
+            "(%s,'1800-01-01T00:00:00+00:00','1800-02-01T00:00:00+00:00')",
+            (http.community_id, http.community_id),
+        )
+    http.headers, _ = http.credential_headers(["billing.read", "payments.read"])
+    periods = http.request("GET", "/billing/periods").get_json()["items"]
+    assert {(p["period_start"], p["period_end"]) for p in periods} == {
+        ("2026-02-28T23:00:00+00:00", "2026-03-31T22:00:00+00:00"),
+        ("1800-01-01T00:00:00+00:00", "1800-02-01T00:00:00+00:00"),
+    }
+    invoice = http.request("GET", "/billing/invoices").get_json()["items"][0]
+    assert (invoice["issue_date"], invoice["due_date"]) == ("2026-01-01", "2026-02-01")
+    payment = http.request("GET", "/payments/matches").get_json()["items"][0]
+    assert payment["booking_date"] == "2026-01-15"
+
+
+def test_list_timestamps_are_utc_with_whole_offsets():
+    """A session zone can return historic offsets with seconds (Zurich LMT)."""
+    from datetime import date, datetime, timedelta, timezone
+
+    import operator_api
+
+    lmt = timezone(timedelta(minutes=34, seconds=8))
+    item = operator_api._safe_period(
+        {
+            "period_start": datetime(1800, 1, 1, 0, 34, 8, tzinfo=lmt),
+            "period_end": datetime(
+                2026, 4, 1, 0, 0, tzinfo=timezone(timedelta(hours=2))
+            ),
+            "status": "draft",
+        }
+    )
+    assert item == {
+        "period_start": "1800-01-01T00:00:00+00:00",
+        "period_end": "2026-03-31T22:00:00+00:00",
+        "status": "draft",
+    }
+    assert operator_api._safe_invoice({"issue_date": date(2026, 1, 1)}) == {
+        "issue_date": "2026-01-01"
+    }
