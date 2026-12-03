@@ -20,6 +20,9 @@ concurrency:
 
 jobs:
   watchdog:
+    # Production (openleg.ch) is deployed from upstream; forks have no matching
+    # releases and usually have issues disabled, so the report step would fail.
+    if: github.repository == 'Open-LEG-ch/openleg'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
