@@ -408,6 +408,10 @@ def test_release_announcement_is_manual_or_release_driven():
     assert on["release"]["types"] == ["published"]
     assert "workflow_dispatch" in on
     assert data["permissions"] == {"contents": "read", "discussions": "write"}
+    # Forks must not post announcements or fail on disabled discussions.
+    assert (
+        data["jobs"]["announce"]["if"] == "github.repository == 'Open-LEG-ch/openleg'"
+    )
     assert "https://openleg.ch/community" in text
     assert "createDiscussion" in text
     assert '"${DRY_RUN}" = "true"' in text
