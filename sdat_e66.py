@@ -150,13 +150,14 @@ def is_e31_document(xml_content) -> bool:
 # Beispiel neun Stück, drei davon noch in den ersten 4096 Zeichen. Ein Griff
 # nach der ersten DocumentID im Text trifft heute zufällig richtig, darum wird
 # hier erst das InstanceDocument eingegrenzt und dann darin gesucht.
-_INSTANCE_DOCUMENT_RE = re.compile(
-    r"<(?!/)[^>]*\bInstanceDocument\b[^>]*>(.*?)</[^>]*\bInstanceDocument\b[^>]*>",
-    re.DOTALL,
-)
-_DOCUMENT_ID_RE = re.compile(
-    r"<[^>]*\bDocumentID\b[^>]*>([^<]+)</[^>]*\bDocumentID\b[^>]*>"
-)
+#
+# Der Kopf wird einmal in Tags zerlegt statt mit rückverfolgenden Mustern
+# durchsucht: ein Kopf voller "<" kostete sonst quadratische Zeit (#1058).
+# Ein Tag enthält weder "<" noch ">", darum prüft jedes Zeichen höchstens ein
+# Tag.
+_TAG_RE = re.compile(r"<([^<>]*)>")
+_INSTANCE_DOCUMENT_NAME_RE = re.compile(r"\bInstanceDocument\b")
+_DOCUMENT_ID_NAME_RE = re.compile(r"\bDocumentID\b")
 
 
 def extract_document_id(xml_content):
@@ -165,16 +166,39 @@ def extract_document_id(xml_content):
     Nimmt auch einen abgeschnittenen Anfang der Datei. Gibt ``None`` zurück,
     wenn die ID nicht sicher bestimmbar ist; der Aufrufer muss dann die volle
     Arbeit machen und darf die Datei nicht überspringen.
+
+    Gilt nur die erste DocumentID innerhalb des ersten InstanceDocument, und
+    nur, wenn das InstanceDocument im Kopf auch schliesst.
     """
     if not xml_content:
         return None
-    instance = _INSTANCE_DOCUMENT_RE.search(xml_content)
-    if not instance:
+    tags = _TAG_RE.finditer(xml_content)
+    for tag in tags:
+        name = tag.group(1)
+        if not name.startswith("/") and _INSTANCE_DOCUMENT_NAME_RE.search(name):
+            break
+    else:
         return None
-    match = _DOCUMENT_ID_RE.search(instance.group(1))
-    if not match:
-        return None
-    return match.group(1).strip() or None
+
+    document_id = None
+    previous = None
+    for tag in tags:
+        name = tag.group(1)
+        closing = name.startswith("/")
+        if closing and _INSTANCE_DOCUMENT_NAME_RE.search(name):
+            return (document_id or "").strip() or None
+        if (
+            document_id is None
+            and closing
+            and previous is not None
+            and _DOCUMENT_ID_NAME_RE.search(name)
+            and _DOCUMENT_ID_NAME_RE.search(previous.group(1))
+        ):
+            text = xml_content[previous.end() : tag.start()]
+            if text and "<" not in text:
+                document_id = text
+        previous = tag
+    return None
 
 
 def _resolution_minutes(block):

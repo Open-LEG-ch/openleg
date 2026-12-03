@@ -9,8 +9,11 @@ refusing the file.
 """
 
 import os
+import time
 from datetime import UTC, datetime
 from decimal import Decimal
+
+import pytest
 
 import sdat_e66
 
@@ -319,6 +322,111 @@ def test_ignores_a_document_id_outside_the_instance_document():
         "</rsm:MeteringData></rsm:ValidatedMeteredData_16>"
     )
     assert sdat_e66.extract_document_id(orphan) is None
+
+
+DOCUMENT_ID_CASES = {
+    "unprefixed": (
+        "<InstanceDocument><DocumentID>PLAIN-1</DocumentID></InstanceDocument>",
+        "PLAIN-1",
+    ),
+    "attributes-and-whitespace": (
+        (
+            '<rsm:InstanceDocument a="1">\n  <rsm:DocumentID schemeID="x">'
+            "  ID-2\n</rsm:DocumentID ></rsm:InstanceDocument>"
+        ),
+        "ID-2",
+    ),
+    "first-id-in-the-instance-wins": (
+        (
+            "<rsm:InstanceDocument><rsm:Creation>2026</rsm:Creation>"
+            "<rsm:DocumentID>FIRST</rsm:DocumentID><rsm:DocumentID>SECOND</rsm:DocumentID>"
+            "</rsm:InstanceDocument>"
+        ),
+        "FIRST",
+    ),
+    "blank-id": (
+        (
+            "<rsm:InstanceDocument><rsm:DocumentID>  </rsm:DocumentID>"
+            "<rsm:DocumentID>LATER</rsm:DocumentID></rsm:InstanceDocument>"
+        ),
+        None,
+    ),
+    "empty-id": (
+        (
+            "<rsm:InstanceDocument><rsm:DocumentID></rsm:DocumentID>"
+            "<rsm:DocumentID>LATER</rsm:DocumentID></rsm:InstanceDocument>"
+        ),
+        "LATER",
+    ),
+    "id-after-the-instance-closes": (
+        (
+            "<rsm:InstanceDocument></rsm:InstanceDocument>"
+            "<rsm:DocumentID>BLOCK@1</rsm:DocumentID>"
+        ),
+        None,
+    ),
+    "instance-never-closes": (
+        "<rsm:InstanceDocument><rsm:DocumentID>OPEN</rsm:DocumentID>",
+        None,
+    ),
+    "nested-element-in-the-id": (
+        (
+            "<rsm:InstanceDocument><rsm:DocumentID>A<b/>B</rsm:DocumentID>"
+            "<rsm:DocumentID>NEXT</rsm:DocumentID></rsm:InstanceDocument>"
+        ),
+        "NEXT",
+    ),
+    "similar-names-do-not-match": (
+        (
+            "<rsm:InstanceDocumentX><rsm:DocumentIDs>NO</rsm:DocumentIDs>"
+            "</rsm:InstanceDocumentX>"
+        ),
+        None,
+    ),
+    "self-closing-instance-then-a-real-one": (
+        (
+            "<rsm:InstanceDocument/><rsm:DocumentID>AFTER-EMPTY</rsm:DocumentID>"
+            "</rsm:InstanceDocument>"
+        ),
+        "AFTER-EMPTY",
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    ("head", "expected"), DOCUMENT_ID_CASES.values(), ids=DOCUMENT_ID_CASES.keys()
+)
+def test_document_id_extraction_rules(head, expected):
+    """The rules the importer's skip decision has relied on since #586."""
+    assert sdat_e66.extract_document_id(head) == expected
+
+
+HEAD_LIMIT = 16384
+# Heads that made the backtracking patterns quadratic (#1058). The worst took
+# close to two seconds; a linear scan takes a few milliseconds.
+PATHOLOGICAL_HEADS = {
+    "angle-brackets": "<" * HEAD_LIMIT,
+    "open-instance-then-angle-brackets": "<InstanceDocument>" + "<" * HEAD_LIMIT,
+    "unclosed-instance-tags": "<InstanceDocument " * HEAD_LIMIT,
+    "unclosed-tags": "<a" * HEAD_LIMIT,
+    "spaced-angle-brackets": "< " * HEAD_LIMIT,
+    "open-instance-then-unclosed-id-tags": "<InstanceDocument>"
+    + "<DocumentID " * HEAD_LIMIT,
+    "repeated-unclosed-instances": "<InstanceDocument><DocumentID>X</DocumentID>"
+    * HEAD_LIMIT,
+}
+SCAN_BUDGET_SECONDS = 0.25
+
+
+@pytest.mark.parametrize(
+    "head", PATHOLOGICAL_HEADS.values(), ids=PATHOLOGICAL_HEADS.keys()
+)
+def test_document_id_extraction_is_fast_on_a_worst_case_head(head):
+    head = head[:HEAD_LIMIT]
+    started = time.perf_counter()
+    assert sdat_e66.extract_document_id(head) is None
+    elapsed = time.perf_counter() - started
+    assert elapsed < SCAN_BUDGET_SECONDS, f"{elapsed:.3f} s for a 16 KB head"
 
 
 # ==== Masking ====
