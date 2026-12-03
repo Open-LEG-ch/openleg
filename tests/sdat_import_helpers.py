@@ -60,17 +60,25 @@ class MemoryLedger:
 
     def save_metering_point_readings(self, rows, source_document_id=None):
         self.saved.append(source_document_id)
-        result = {"new": 0, "corrected": 0, "unchanged": 0, "samples": []}
+        result = {
+            "new": 0,
+            "corrected": 0,
+            "source_only": 0,
+            "unchanged": 0,
+            "samples": [],
+        }
         for row in rows:
             key = (row["metering_point_id"], row["direction"], row["measured_at"])
             values = tuple(row[name] for name in _VALUES)
             previous = self.readings.get(key)
-            self.readings[key] = values
+            self.readings[key] = (values, source_document_id)
             if previous is None:
                 result["new"] += 1
-            elif previous != values:
+            elif previous[0] != values:
                 result["corrected"] += 1
                 result["samples"].append(key)
+            elif previous[1] != source_document_id:
+                result["source_only"] += 1
             else:
                 result["unchanged"] += 1
         return result

@@ -213,6 +213,7 @@ def test_readings_upsert_reports_counts_and_correction_samples(monkeypatch):
             "direction": "consumption",
             "measured_at": MEASURED_AT + timedelta(minutes=15 * offset),
             "inserted": offset == 0,
+            "source_only": False,
         }
         for offset in range(25)
     ]
@@ -238,6 +239,38 @@ def test_readings_upsert_reports_counts_and_correction_samples(monkeypatch):
         MEASURED_AT + timedelta(minutes=15 * 20),
     )
     assert (POINT, "consumption", MEASURED_AT) not in result["samples"]
+
+
+def test_readings_upsert_counts_source_only_rewrites_apart_from_corrections(
+    monkeypatch,
+):
+    cur = _FakeCursor()
+    monkeypatch.setattr(database, "get_connection", _conn_ctx(cur))
+    returned = [
+        {
+            "metering_point_id": POINT,
+            "direction": "consumption",
+            "measured_at": MEASURED_AT + timedelta(minutes=15 * offset),
+            "inserted": False,
+            "source_only": offset > 0,
+        }
+        for offset in range(4)
+    ]
+    calls = _capture_execute_values(monkeypatch, returned)
+
+    result = metering.save_metering_point_readings(
+        [_row(sequence) for sequence in range(1, 6)], source_document_id="DOC-2"
+    )
+
+    assert result == {
+        "written": 5,
+        "new": 0,
+        "corrected": 1,
+        "source_only": 3,
+        "unchanged": 1,
+        "samples": [(POINT, "consumption", MEASURED_AT)],
+    }, "a new document ID alone must not read as a corrected value"
+    assert "AS source_only" in calls[-1]["sql"]
 
 
 def test_readings_upsert_uses_fallback_source_document_id_and_page_size(monkeypatch):
@@ -325,6 +358,7 @@ def test_saving_no_rows_touches_no_database(monkeypatch):
         "written": 0,
         "new": 0,
         "corrected": 0,
+        "source_only": 0,
         "unchanged": 0,
         "samples": [],
     }
@@ -879,6 +913,7 @@ def test_save_metering_point_readings_logs_the_database_error(monkeypatch, caplo
         "written": 0,
         "new": 0,
         "corrected": 0,
+        "source_only": 0,
         "unchanged": 0,
         "samples": [],
     }

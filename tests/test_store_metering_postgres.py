@@ -171,6 +171,7 @@ def test_reading_counts_and_corrections_are_transaction_visible():
             "written": 2,
             "new": 2,
             "corrected": 0,
+            "source_only": 0,
             "unchanged": 0,
             "samples": [],
         }
@@ -183,6 +184,7 @@ def test_reading_counts_and_corrections_are_transaction_visible():
             "written": 2,
             "new": 0,
             "corrected": 0,
+            "source_only": 0,
             "unchanged": 2,
             "samples": [],
         }
@@ -195,34 +197,49 @@ def test_reading_counts_and_corrections_are_transaction_visible():
             "written": 2,
             "new": 0,
             "corrected": 1,
+            "source_only": 0,
             "unchanged": 1,
             "samples": [(POINT, "consumption", MEASURED_AT)],
         }
 
-        provenance_corrected = database.save_metering_point_readings(
+        # Overlapping daily deliveries repeat days under a new document ID.
+        # The row takes the newer source, but no value moved: not a correction.
+        relinked = database.save_metering_point_readings(
             corrected_rows, source_document_id="DOC-2"
         )
-        assert {
-            key: value
-            for key, value in provenance_corrected.items()
-            if key != "samples"
-        } == {
+        assert relinked == {
             "written": 2,
             "new": 0,
-            "corrected": 2,
+            "corrected": 0,
+            "source_only": 2,
             "unchanged": 0,
+            "samples": [],
         }
-        assert set(provenance_corrected["samples"]) == {
-            (POINT, "consumption", MEASURED_AT),
-            (POINT, "consumption", MEASURED_AT + timedelta(minutes=15)),
+        assert {
+            row["source_document_id"]
+            for row in database.get_metering_point_readings(POINT)
+        } == {"DOC-2"}
+
+        # A value change under a new document is a correction, not source_only.
+        revised_rows = [_reading(1, community_kwh="0.042"), _reading(2)]
+        revised = database.save_metering_point_readings(
+            revised_rows, source_document_id="DOC-3"
+        )
+        assert revised == {
+            "written": 2,
+            "new": 0,
+            "corrected": 1,
+            "source_only": 1,
+            "unchanged": 0,
+            "samples": [(POINT, "consumption", MEASURED_AT)],
         }
 
         stored = database.get_metering_point_readings(POINT)
 
-    assert stored[0]["source_document_id"] == "DOC-2"
-    assert stored[1]["source_document_id"] == "DOC-2"
+    assert stored[0]["source_document_id"] == "DOC-3"
+    assert stored[1]["source_document_id"] == "DOC-3"
     by_time = {row["measured_at"]: row for row in stored}
-    assert by_time[MEASURED_AT]["community_kwh"] == pytest.approx(0.041)
+    assert by_time[MEASURED_AT]["community_kwh"] == pytest.approx(0.042)
     assert by_time[MEASURED_AT + timedelta(minutes=15)][
         "community_kwh"
     ] == pytest.approx(0.04)
