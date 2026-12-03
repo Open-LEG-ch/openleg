@@ -21,7 +21,7 @@ For a static-token local tracer, run Flask on port 5000, then:
 
 ```sh
 pip install -r requirements-mcp.txt
-OPENLEG_MCP_ENABLED=true OPENLEG_MCP_DEV_STATIC=true OPENLEG_OPERATOR_ORIGIN=http://127.0.0.1:5000 python -m mcp_sidecar
+OPENLEG_MCP_ENABLED=true OPENLEG_MCP_DEV_STATIC=true OPENLEG_OPERATOR_ORIGIN=http://127.0.0.1:5000 OPENLEG_APP_ORIGIN=http://127.0.0.1:5000 python -m mcp_sidecar
 ```
 
 The standalone listener binds to `127.0.0.1:8000` in dev-static mode and
@@ -233,6 +233,12 @@ Konfiguration des Sidecars:
 - `OPENLEG_OAUTH_ISSUER` wie oben.
 - `OPENLEG_MCP_RESOURCE` entspricht `OPENLEG_OAUTH_RESOURCE` der App.
 - `OPENLEG_OAUTH_INTROSPECTION_SECRET` wie oben.
+- `OPENLEG_APP_ORIGIN` (optional): Origin, unter dem Administratorinnen und
+  Administratoren das Dashboard im Browser öffnen. Der Sidecar baut daraus
+  absolute Bestätigungslinks. Ohne Angabe gilt der Origin des Ausstellers.
+  HTTPS, HTTP nur auf Loopback. Im Dev-Static-Modus ist die Angabe für
+  Bestätigungslinks nötig: Ohne sie melden Submit-Werkzeuge bei einer
+  Agentenanfrage `app_origin_required`.
 - `OPENLEG_OPERATOR_ORIGIN`: HTTPS-Origin der App; HTTP nur auf Loopback.
   Ist der Aussteller HTTPS und der Origin Loopback-HTTP, sendet der Sidecar
   `X-Forwarded-Proto: https` mit, wie es der TLS-Proxy für die App tut. Sonst

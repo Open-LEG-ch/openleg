@@ -1249,3 +1249,52 @@ def test_agreement_and_date_say_where_they_come_from(monkeypatch):
             text = properties[field]["description"]
             assert "never invent" in text.lower(), (name, field)
             assert "user" in text, (name, field)
+
+
+@pytest.mark.parametrize(
+    ("app_origin", "expected"),
+    [(None, None), ("http://127.0.0.1:8081", "http://127.0.0.1:8081")],
+)
+def test_dev_static_confirmation_link_needs_a_browser_origin(
+    monkeypatch, app_origin, expected
+):
+    from flask import Flask, jsonify
+
+    from mcp_sidecar.server import create_app
+    from tests.test_mcp_sidecar_postgres import operator_server
+
+    request_id = "0f0e0d0c-0b0a-4908-8706-050403020100"
+    path = f"/leg/community/one/operator-api/confirmations/{request_id}"
+    upstream = Flask(__name__)
+
+    @upstream.post("/api/operator/v1/communities/one/formation/submissions")
+    def submit():
+        return jsonify(
+            state="awaiting_confirmation",
+            request_id=request_id,
+            payload_fingerprint="f" * 64,
+            confirmation_url=path,
+        ), 202
+
+    monkeypatch.setenv("OPENLEG_MCP_ENABLED", "true")
+    monkeypatch.setenv("OPENLEG_MCP_DEV_STATIC", "true")
+    if app_origin:
+        monkeypatch.setenv("OPENLEG_APP_ORIGIN", app_origin)
+    else:
+        monkeypatch.delenv("OPENLEG_APP_ORIGIN", raising=False)
+    with operator_server(upstream) as origin:
+        monkeypatch.setenv("OPENLEG_OPERATOR_ORIGIN", origin)
+        app = create_app()
+
+        async def check():
+            async with (
+                app.router.lifespan_context(app),
+                session(app, {"Authorization": "Bearer olk_test"}) as sdk,
+            ):
+                return await sdk.call_tool("submit_formation", {"community_id": "one"})
+
+        result = asyncio.run(check())
+    if expected is None:
+        assert result.is_error and result.content[0].text == "app_origin_required"
+    else:
+        assert result.structured_content["confirmation_url"] == expected + path

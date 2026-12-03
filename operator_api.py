@@ -1180,11 +1180,14 @@ def agent_confirmation_page(community_id, request_id):
     import agent_confirmation
 
     building_id = session.get("dashboard_building_id")
+    if not building_id:
+        # Signed out: the same answer whether or not the request exists.
+        if request.method == "GET":
+            return render_template("agent_confirmation_signin.html"), 403
+        return _error("Confirmation denied", 403)
     row = db.get_agent_confirmation_request(community_id, request_id)
     if not row:
         return _error("Not found", 404)
-    if not building_id:
-        return _error("Confirmation denied", 403)
     if not _admin_for(community_id, building_id):
         community = db.fetch_community_with_members(community_id)
         if not any(

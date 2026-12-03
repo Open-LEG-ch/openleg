@@ -835,3 +835,146 @@ def test_resources_are_declared_and_list_only_the_grant_summary(monkeypatch, mod
                     }
 
         asyncio.run(check())
+
+
+CONFIRMATION_ID = "0f0e0d0c-0b0a-4908-8706-050403020100"
+
+
+@pytest.mark.parametrize(
+    ("app_origin", "upstream_url", "expected"),
+    [
+        # Without its own setting, the browser-facing origin is the issuer's.
+        (
+            None,
+            f"/leg/community/leg/operator-api/confirmations/{CONFIRMATION_ID}",
+            f"https://auth.example/leg/community/leg/operator-api/confirmations/{CONFIRMATION_ID}",
+        ),
+        (
+            "https://app.example",
+            f"/leg/community/leg/operator-api/confirmations/{CONFIRMATION_ID}",
+            f"https://app.example/leg/community/leg/operator-api/confirmations/{CONFIRMATION_ID}",
+        ),
+        # Anything but this community's confirmation path is refused.
+        (None, "https://evil.example/phish", None),
+        (
+            None,
+            f"/leg/community/other/operator-api/confirmations/{CONFIRMATION_ID}",
+            None,
+        ),
+        (
+            None,
+            f"//evil.example/leg/community/leg/operator-api/confirmations/{CONFIRMATION_ID}",
+            None,
+        ),
+        (
+            None,
+            f"/leg/community/leg/operator-api/confirmations/{CONFIRMATION_ID}?x=1",
+            None,
+        ),
+        # Another request in the same LEG.
+        (
+            None,
+            "/leg/community/leg/operator-api/confirmations/"
+            + "1" * 8
+            + CONFIRMATION_ID[8:],
+            None,
+        ),
+    ],
+)
+def test_submit_returns_an_absolute_confirmation_link(
+    monkeypatch, app_origin, upstream_url, expected
+):
+    import asyncio
+    import time
+
+    from flask import Flask, jsonify, request
+
+    from mcp_sidecar.server import create_app
+    from tests.test_mcp_sidecar import session
+    from tests.test_mcp_sidecar_postgres import operator_server
+
+    upstream = Flask(__name__)
+    identity = {
+        "active": True,
+        "iss": "https://auth.example",
+        "aud": "https://mcp.example/mcp",
+        "exp": time.time() + 300,
+        "community_id": "leg",
+        "scope": "community:leg formation.mutate",
+        "downstream_token": "olk_separate",
+    }
+
+    @upstream.post("/oauth/introspect")
+    def introspect():
+        return jsonify(identity)
+
+    @upstream.post("/api/operator/v1/communities/leg/formation/submissions")
+    def submit():
+        assert "dry_run" not in request.args
+        return jsonify(
+            schema_version="1",
+            state="awaiting_confirmation",
+            request_id=CONFIRMATION_ID,
+            payload_fingerprint="f" * 64,
+            confirmation_url=upstream_url,
+        ), 202
+
+    monkeypatch.setenv("OPENLEG_MCP_ENABLED", "true")
+    monkeypatch.setenv("OPENLEG_OAUTH_ISSUER", identity["iss"])
+    monkeypatch.setenv("OPENLEG_MCP_RESOURCE", identity["aud"])
+    monkeypatch.setenv("OPENLEG_OAUTH_INTROSPECTION_SECRET", "s" * 64)
+    if app_origin:
+        monkeypatch.setenv("OPENLEG_APP_ORIGIN", app_origin)
+    else:
+        monkeypatch.delenv("OPENLEG_APP_ORIGIN", raising=False)
+    with operator_server(upstream) as origin:
+        monkeypatch.setenv("OPENLEG_OPERATOR_ORIGIN", origin)
+        app = create_app()
+
+        async def check():
+            async with (
+                app.router.lifespan_context(app),
+                session(app, {"Authorization": "Bearer ola_access"}) as sdk,
+            ):
+                return await sdk.call_tool("submit_formation", {"community_id": "leg"})
+
+        result = asyncio.run(check())
+    if expected is None:
+        assert result.is_error and result.content[0].text == "operator_error"
+        return
+    assert not result.is_error, result
+    assert result.structured_content["confirmation_url"] == expected
+    # Never the sidecar's upstream origin.
+    assert not result.structured_content["confirmation_url"].startswith(origin)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "ftp://app.example",
+        "https://app.example/path",
+        "https://user@app.example",
+        "http://app.example",
+        "https://app.example:abc",
+        "https://app.example:99999",
+        "https://app.example ",
+        " https://app.example",
+        "https://app .example",
+        "https://app%20.example",
+        "https://app%2e.example",
+        # Browsers parse a host ending in a number as IPv4.
+        "https://app.999",
+        "https://0177.0.0.1",
+        "https://0x7f.1",
+    ],
+)
+def test_app_origin_must_be_an_https_origin(monkeypatch, value):
+    from mcp_sidecar.server import create_app
+
+    monkeypatch.setenv("OPENLEG_MCP_ENABLED", "true")
+    monkeypatch.setenv("OPENLEG_OAUTH_ISSUER", "https://auth.example")
+    monkeypatch.setenv("OPENLEG_MCP_RESOURCE", "https://mcp.example/mcp")
+    monkeypatch.setenv("OPENLEG_OAUTH_INTROSPECTION_SECRET", "s" * 64)
+    monkeypatch.setenv("OPENLEG_APP_ORIGIN", value)
+    with pytest.raises(ValueError, match="OPENLEG_APP_ORIGIN"):
+        create_app()

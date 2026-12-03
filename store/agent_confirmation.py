@@ -57,6 +57,22 @@ def create_request(kind, command, client, preview):
         return row
 
 
+def list_open_requests(community_id):
+    """Requests an admin can still confirm, oldest first, without their facts."""
+    import database as db
+
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """SELECT request_id,kind,actor,created_at,expires_at
+                 FROM agent_confirmation_requests
+                WHERE community_id=%s AND state='awaiting_confirmation'
+                  AND expires_at>now()
+                ORDER BY created_at, request_id""",
+            (community_id,),
+        )
+        return [dict(row) for row in cur.fetchall()]
+
+
 def get_request(community_id, request_id):
     import database as db
 
