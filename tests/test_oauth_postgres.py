@@ -1017,3 +1017,86 @@ def test_csrf_precedes_approval_selection_validation(oauth):
         "state": ["state"],
         "iss": ["https://auth.example"],
     }
+
+
+@pytest.mark.integration
+def test_operator_tools_default_to_the_grant_community(oauth, monkeypatch):
+    import asyncio
+
+    from mcp_sidecar.server import create_app
+    from tests.operator_contract_helpers import seed_operator_resources
+    from tests.test_mcp_sidecar import session
+    from tests.test_mcp_sidecar_postgres import operator_server
+    from tests.test_operator_previews import MEMBERSHIP
+
+    seed_operator_resources(oauth)
+    with oauth.db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO communities(community_id,name) VALUES ('other-leg','Other')"
+        )
+    data = authorize(
+        oauth, scope="community:contract-leg billing.read membership.mutate"
+    )
+    r = oauth.client.post(
+        "/oauth/authorize",
+        data={
+            **data,
+            "csrf_token": "csrf",
+            "decision": "approve",
+            "capabilities": ["billing.read", "membership.mutate"],
+        },
+    )
+    code = parse_qs(urlsplit(r.location).query)["code"][0]
+    access = exchange(oauth, code).json["access_token"]
+    monkeypatch.setenv("OPENLEG_MCP_ENABLED", "true")
+    monkeypatch.setenv("OPENLEG_OAUTH_ISSUER", "https://auth.example")
+    monkeypatch.setenv("OPENLEG_MCP_RESOURCE", "https://mcp.example/mcp")
+    monkeypatch.setenv("OPENLEG_OAUTH_INTROSPECTION_SECRET", "s" * 64)
+    with operator_server(oauth.app) as origin:
+        monkeypatch.setenv("OPENLEG_OPERATOR_ORIGIN", origin)
+        app = create_app()
+
+        async def check():
+            async with (
+                app.router.lifespan_context(app),
+                session(app, {"Authorization": "Bearer " + access}) as sdk,
+            ):
+                operator = [t for t in (await sdk.list_tools()).tools if t.meta]
+                assert len(operator) == 14
+                for tool in operator:
+                    assert "community_id" in tool.input_schema["properties"]
+                    assert "community_id" not in tool.input_schema["required"]
+                implicit = await sdk.call_tool("list_billing_periods", {})
+                assert not implicit.is_error, implicit
+                explicit = await sdk.call_tool(
+                    "list_billing_periods", {"community_id": "contract-leg"}
+                )
+                assert implicit.structured_content == explicit.structured_content
+                assert len(implicit.structured_content["items"]) == 1
+                preview = await sdk.call_tool("preview_membership_mutation", MEMBERSHIP)
+                assert not preview.is_error, preview
+                assert set(preview.structured_content) == {
+                    "intended_action",
+                    "payload_fingerprint",
+                    "recipient",
+                }
+                submit = await sdk.call_tool("submit_membership_mutation", MEMBERSHIP)
+                assert not submit.is_error, submit
+                assert submit.structured_content["state"] == "awaiting_confirmation"
+                assert (
+                    "/community/contract-leg/"
+                    in (submit.structured_content["confirmation_url"])
+                )
+                for name, arguments in (
+                    ("list_billing_periods", {}),
+                    ("preview_membership_mutation", MEMBERSHIP),
+                    ("submit_membership_mutation", MEMBERSHIP),
+                ):
+                    other = await sdk.call_tool(
+                        name, {**arguments, "community_id": "other-leg"}
+                    )
+                    assert other.is_error and other.content[0].text == "not_found"
+
+        asyncio.run(check())
+    assert oauth.operator_requests
+    assert all("/communities/contract-leg/" in p for p in oauth.operator_requests)

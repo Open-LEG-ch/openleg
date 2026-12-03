@@ -423,6 +423,22 @@ def create_app():
         )
     public = public_operations()
     public_limits = PublicLimits()
+    if not dev_static:
+        # An OAuth grant covers exactly one community, so operator tools default
+        # to it. Static development credentials keep community_id required: only
+        # the app knows their community.
+        for schema in (
+            *(op["schema"] for op in reads.values()),
+            *(preview[2] for preview in previews.values()),
+            case_schema,
+            payment.input_schema,
+        ):
+            schema["required"] = [n for n in schema["required"] if n != "community_id"]
+            schema["properties"]["community_id"] = {
+                **schema["properties"]["community_id"],
+                "description": "Defaults to the LEG your sign-in covers. "
+                "Any other community returns not_found.",
+            }
 
     async def list_tools(ctx, params):
         return types.ListToolsResult(
@@ -576,14 +592,16 @@ def create_app():
             else value
             for key, value in arguments.items()
         }
-        community = arguments["community_id"]
-        if not re.fullmatch(r"[A-Za-z0-9_-]+", community):
+        community = arguments.get("community_id")
+        if community is not None and not re.fullmatch(r"[A-Za-z0-9_-]+", community):
             return error("invalid_arguments")
         authorization = req.headers.get("authorization", "")
         if not dev_static:
             identity = req.scope.get("oauth_identity")
             if identity is None:
                 return error("authentication_required")
+            if community is None:
+                community = identity["community_id"]
             if community != identity["community_id"]:
                 return error("not_found")
             capability = (
