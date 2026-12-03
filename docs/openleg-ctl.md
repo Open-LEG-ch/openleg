@@ -61,7 +61,8 @@ tag's version without the leading `v`. Wait for the asset upload to finish
 before publishing the draft Release.
 
 For a manual retry, use the release tag as both the workflow ref and the tag
-input so the attestation identifies the source used for the build.
+input so the attestation identifies the source used for the build. Tags that
+predate the hashed release locks run the earlier workflow saved in the tag.
 
 ```sh
 gh workflow run release-ctl.yml --ref "v${version}" -f "tag=v${version}"

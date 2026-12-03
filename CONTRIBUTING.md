@@ -169,10 +169,6 @@ interpreters. Packages shared with the 3.11 development lock use its versions,
 so a lock-only bump can also make a derived lock stale. Regenerate both locks
 with the loop above. You can also run the workflow manually after updating a lock.
 
-`requirements-ctl-legacy.in` records the dependencies declared by CLI
-tags `v0.2.0` through `v0.2.3`. Dependabot skips this pair. Keep its direct
-pins matched to those tags. The Python 3.11 drift check still covers the lock.
-
 ### Testing
 
 - Use small red, green, refactor slices

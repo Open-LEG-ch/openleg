@@ -403,7 +403,8 @@ read-only and rate limited by both sidecar and upstream budgets described above.
 
 - Run `scripts/contribute setup` and configure `DATABASE_URL` for a disposable
   PostgreSQL test environment. Fixtures create and drop their own databases.
-- Run `scripts/mcp_readiness.sh` from this repository. It runs exactly the pinned
+- Activate the virtual environment with `source .venv/bin/activate`, then run
+  `scripts/mcp_readiness.sh` from this repository. It runs exactly the pinned
   security tests plus `tests/test_mcp_readiness.py`, with randomization disabled.
   Missing or renamed tests, deselection, skip/skipif/xfail markers, runtime skips,
   xfails and any failures reject readiness. Do not filter or shard this command.

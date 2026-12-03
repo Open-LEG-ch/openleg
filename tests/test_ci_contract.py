@@ -446,6 +446,58 @@ def test_ctl_release_requires_the_workflow_to_run_at_the_release_tag(ref, exit_c
     assert result.returncode == exit_code, result.stdout
 
 
+def test_ctl_release_installs_hashed_locks_from_the_tag():
+    text = (WORKFLOWS_DIR / "release-ctl.yml").read_text()
+    steps = yaml.safe_load(text)["jobs"]["build"]["steps"]
+    (checkout,) = (
+        step for step in steps if step.get("uses", "").startswith("actions/checkout@")
+    )
+    assert checkout["with"] == {
+        "ref": "${{ github.sha }}",
+        "persist-credentials": False,
+    }
+    assert ".release-workflow" not in text
+    assert "workflow_sha" not in text
+    commands = {step["name"]: step["run"] for step in steps if "run" in step}
+    assert (
+        "python -m pip install --require-hashes -r requirements-build.txt"
+        in commands["Build wheel and sdist"]
+    )
+    assert (
+        '"${smoke_python}" -m pip install --require-hashes -r requirements-ctl.txt'
+        in commands["Install wheel in a clean virtualenv"]
+    )
+
+
+@pytest.mark.parametrize(
+    "missing_lock", ["requirements-build.txt", "requirements-ctl.txt", None]
+)
+def test_ctl_release_checks_tag_dependency_locks(tmp_path, missing_lock):
+    workflow = yaml.safe_load((WORKFLOWS_DIR / "release-ctl.yml").read_text())
+    check = next(
+        step
+        for step in workflow["jobs"]["build"]["steps"]
+        if step.get("name") == "Verify release locks"
+    )
+    for lock in ("requirements-build.txt", "requirements-ctl.txt"):
+        if lock != missing_lock:
+            (tmp_path / lock).touch()
+
+    result = subprocess.run(
+        ["bash", "-e", "-c", check["run"]],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    if missing_lock:
+        assert result.returncode == 1
+        assert f"::error::Dependency lock {missing_lock} is missing" in result.stderr
+    else:
+        assert result.returncode == 0, result.stderr
+
+
 def test_ctl_release_scopes_attestation_permissions_to_build():
     workflow = yaml.safe_load((WORKFLOWS_DIR / "release-ctl.yml").read_text())
     build = workflow["jobs"]["build"]
@@ -786,7 +838,7 @@ def test_dockerfile_base_images_are_pinned_to_sha256():
             )
 
 
-def test_dependabot_excludes_frozen_and_interpreter_specific_lock_pairs():
+def test_dependabot_excludes_interpreter_specific_lock_pairs():
     data = yaml.safe_load(DEPENDABOT_CONFIG.read_text(encoding="utf-8"))
     (pip_update,) = [
         update for update in data["updates"] if update["package-ecosystem"] == "pip"
@@ -794,7 +846,7 @@ def test_dependabot_excludes_frozen_and_interpreter_specific_lock_pairs():
     assert pip_update["directory"] == "/"
     assert set(pip_update["exclude-paths"]) == {
         f"requirements-{name}.{suffix}"
-        for name in ("ctl-legacy", "dev-py312", "dev-py313")
+        for name in ("dev-py312", "dev-py313")
         for suffix in ("in", "txt")
     }
 
@@ -831,17 +883,6 @@ def test_derived_python_locks_have_a_scheduled_check():
     assert setup["with"]["python-version"] == "${{ matrix.python-version }}"
     assert "pip install --require-hashes -r requirements-pip-tools.txt" in check["run"]
     assert "bash scripts/compile_requirements.sh --check" in check["run"]
-
-
-def test_legacy_ctl_input_matches_immutable_release_pins():
-    # v0.2.0 through v0.2.3 all declare these pins in their pyproject.toml.
-    # Keep a snapshot so the contract also runs in shallow checkouts.
-    source = PROJECT_ROOT / "requirements-ctl-legacy.in"
-    assert {
-        pin.casefold()
-        for line in source.read_text().splitlines()
-        if (pin := line.partition("#")[0].strip())
-    } == {"pyyaml==6.0.3", "jsonschema==4.26.0"}
 
 
 def test_release_image_is_immutable_and_attested():
@@ -1320,88 +1361,6 @@ def test_contributor_setup_installs_with_hashes(tmp_path):
         cwd=tmp_path,
         check=False,
     )
-
-
-@pytest.mark.parametrize(
-    ("source_pin", "workflow_pin", "lock_pin", "tagged_locks", "legacy", "status"),
-    [
-        ("6.0.4", "6.0.4", "6.0.4", False, True, 0),
-        ("6.0.3", "6.0.4", "6.0.4", False, False, 1),
-        ("6.0.3", "6.0.4", "6.0.4", False, True, 0),
-        ("6.0.4", "6.0.4", "6.0.3", False, True, 1),
-        ("6.0.3", "6.0.4", "6.0.4", True, True, 0),
-    ],
-)
-def test_ctl_release_selects_compatible_locks(
-    tmp_path, source_pin, workflow_pin, lock_pin, tagged_locks, legacy, status
-):
-    workflow = yaml.safe_load((WORKFLOWS_DIR / "release-ctl.yml").read_text())
-    steps = {
-        step["name"]: step["run"]
-        for step in workflow["jobs"]["build"]["steps"]
-        if "run" in step
-    }
-    fallback = tmp_path / ".release-workflow"
-    fallback.mkdir()
-    (fallback / "requirements-ctl.in").write_text(
-        f"PyYAML=={workflow_pin}\njsonschema==4.26.0\n"
-    )
-    (fallback / "requirements-ctl.txt").write_text(
-        f"pyyaml=={lock_pin}\njsonschema==4.26.0\n"
-    )
-    if legacy:
-        for suffix in (".in", ".txt"):
-            name = f"requirements-ctl-legacy{suffix}"
-            shutil.copyfile(PROJECT_ROOT / name, fallback / name)
-    (fallback / "requirements-build.txt").touch()
-    if tagged_locks:
-        (tmp_path / "requirements-ctl.txt").touch()
-        (tmp_path / "requirements-build.txt").touch()
-
-    dist = tmp_path / "dist"
-    dist.mkdir()
-    with ZipFile(dist / "openleg_ctl-0.2.3-py3-none-any.whl", "w") as wheel:
-        wheel.writestr(
-            "openleg_ctl-0.2.3.dist-info/METADATA",
-            f"Requires-Dist: PyYAML=={source_pin}\nRequires-Dist: jsonschema==4.26.0\n",
-        )
-
-    github_env = tmp_path / "github-env"
-    result = subprocess.run(
-        ["bash", "-e", "-c", steps["Select build lock"]],
-        cwd=tmp_path,
-        env={**os.environ, "GITHUB_ENV": str(github_env)},
-        capture_output=True,
-        text=True,
-        timeout=10,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr
-    prefix = "" if tagged_locks else ".release-workflow/"
-    assert github_env.read_text() == f"BUILD_LOCK={prefix}requirements-build.txt\n"
-
-    result = subprocess.run(
-        ["bash", "-e", "-c", steps["Select CLI lock"]],
-        cwd=tmp_path,
-        env={
-            **os.environ,
-            "GITHUB_ENV": str(github_env),
-            "PATH": f"{Path(sys.executable).parent}:{os.environ['PATH']}",
-        },
-        capture_output=True,
-        text=True,
-        timeout=10,
-        check=False,
-    )
-    assert result.returncode == status, result.stderr
-    if status:
-        assert "CLI dependency pins do not match any workflow lock" in result.stderr
-        assert "CTL_LOCK=" not in github_env.read_text()
-    else:
-        label = "-legacy" if not tagged_locks and source_pin == "6.0.3" else ""
-        assert (
-            f"CTL_LOCK={prefix}requirements-ctl{label}.txt\n" in github_env.read_text()
-        )
 
 
 @pytest.mark.parametrize(
