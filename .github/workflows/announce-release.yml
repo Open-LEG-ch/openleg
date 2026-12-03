@@ -21,6 +21,9 @@ permissions:
 jobs:
   announce:
     name: announce-release
+    # Announcements belong to the upstream community; forks usually have
+    # discussions disabled, and a stray fork release must not post one.
+    if: github.repository == 'Open-LEG-ch/openleg'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
