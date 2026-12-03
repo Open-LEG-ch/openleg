@@ -593,11 +593,12 @@ def _dockerfile_from_images(text):
     skipped, so FROM text inside one fails the check instead of hiding a stage.
     """
     text = text.removeprefix("\ufeff")
-    for line in text.splitlines():
-        directive = re.fullmatch(r"\s*#\s*([A-Za-z]+)\s*=\s*(\S+)\s*", line)
-        if directive is None:
-            break
-        if directive[1].lower() == "escape" and directive[2] != "\\":
+    # This parser only knows backslash continuations. Rather than mirror
+    # BuildKit's directive rules, reject any escape-like comment line that
+    # names another character, wherever it appears.
+    for line in text.split("\n"):
+        escape = re.fullmatch(r"\s*#\s*escape\s*=\s*(.*?)\s*", line, re.IGNORECASE)
+        if escape and escape[1] != "\\":
             raise ValueError("only the default backslash escape is supported")
 
     images = []
@@ -653,7 +654,13 @@ def test_dockerfile_from_parser_follows_buildkit_continuations(dockerfile, image
 
 @pytest.mark.parametrize(
     "dockerfile",
-    ["# escape=`\nFROM python:3.11-slim\n", "# syntax=x\n#ESCAPE = `\nFROM a\n"],
+    [
+        "# escape=`\nFROM python:3.11-slim\n",
+        "# syntax=x\n#ESCAPE = `\nFROM a\n",
+        "# note=value\n# escape=`\nFROM a\n",
+        "# check=skip=JSONArgsRecommended; error=true\n# escape=`\nFROM a\n",
+        "#\vescape=`\r\nFROM a\n",
+    ],
 )
 def test_dockerfile_from_parser_rejects_another_escape_character(dockerfile):
     with pytest.raises(ValueError, match="backslash escape"):
