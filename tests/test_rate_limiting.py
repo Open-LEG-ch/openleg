@@ -6,7 +6,12 @@ class with rationale, a clean 429 with a machine-readable retry hint, and a
 limiter that degrades open when its backing store is unavailable.
 """
 
+import logging
+from types import SimpleNamespace
+
 from flask import Flask, jsonify
+from flask_limiter.util import get_remote_address
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from security_extensions import limiter
 
@@ -72,6 +77,69 @@ class TestRetryHint:
 
 
 class TestFailOpen:
+    def test_redis_fallback_logs_only_transitions(self, caplog, monkeypatch):
+        now = 1000.0
+        monkeypatch.setattr(
+            "flask_limiter._extension.time", SimpleNamespace(time=lambda: now)
+        )
+        redis_available = True
+
+        def increment(*args, **kwargs):
+            if not redis_available:
+                raise RedisConnectionError("Redis unavailable")
+            return 1
+
+        test_limiter = type(limiter)(
+            get_remote_address,
+            default_limits=["2 per minute"],
+            in_memory_fallback_enabled=True,
+        )
+        application = Flask(__name__)
+        application.config.update(
+            TESTING=True, RATELIMIT_STORAGE_URI="redis://127.0.0.1:1/0"
+        )
+        application.add_url_rule("/probe", view_func=lambda: "ok")
+        test_limiter.init_app(application)
+        monkeypatch.setattr(test_limiter.storage, "incr", increment)
+        monkeypatch.setattr(test_limiter.storage, "check", lambda: redis_available)
+        client = application.test_client()
+        caplog.set_level(logging.INFO)
+
+        def security_events():
+            return [
+                (record.levelno, record.getMessage())
+                for record in caplog.records
+                if record.getMessage().startswith("[SECURITY] ")
+            ]
+
+        assert client.get("/probe").status_code == 200
+        assert security_events() == []
+
+        activated = (logging.WARNING, "[SECURITY] RATE_LIMIT_REDIS_FALLBACK_ACTIVE")
+        recovered = (logging.INFO, "[SECURITY] RATE_LIMIT_REDIS_RECOVERED")
+        redis_available = False
+        # The fallback still applies limits even while the Redis check fails.
+        assert client.get("/probe").status_code == 200
+        now += 2
+        assert client.get("/probe").status_code == 200
+        assert client.get("/probe").status_code == 429
+        assert security_events() == [activated]
+
+        redis_available = True
+        now += 4
+        assert client.get("/probe").status_code == 200
+        assert client.get("/probe").status_code == 200
+        assert security_events() == [activated, recovered]
+
+        redis_available = False
+        assert (
+            client.get(
+                "/probe", environ_overrides={"REMOTE_ADDR": "192.0.2.1"}
+            ).status_code
+            == 200
+        )
+        assert security_events() == [activated, recovered, activated]
+
     def test_an_unreachable_limiter_store_never_locks_out_normal_traffic(self):
         """Redis unreachable: the limiter must degrade, not error, and normal
         traffic must keep being served (#524, consistent with #529). The

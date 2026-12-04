@@ -251,6 +251,18 @@ aggregate budget approaches the limit, lower `DB_POOL_MAX` in `.env` (keep
 `DB_POOL_MIN` at or below it), reduce workers or job concurrency, or size the
 database for a higher `max_connections`.
 
+#### Dependency alerts
+
+| Signal | What to alert on |
+| --- | --- |
+| `GET /health` | `db: "disconnected"` returns HTTP 503 and `status: "degraded"`. Alert on database failure. |
+| `GET /health` | `redis: "disconnected"` can appear with HTTP 200 and `status: "healthy"`. Inspect the JSON to alert on Redis failure. Both dependency fields use `"connected"` when their probes pass. |
+| Flask security log | WARNING `[SECURITY] RATE_LIMIT_REDIS_FALLBACK_ACTIVE` marks the switch to per-worker rate-limit counters. Alert on activation. INFO `[SECURITY] RATE_LIMIT_REDIS_RECOVERED` marks a return to shared counters. |
+
+Each worker logs one event per transition as requests trigger fallback or
+Redis recovery. Deduplicate outage alerts across workers. `GET /livez` reports
+process liveness, so use `/health` for dependency alerts.
+
 ### Public architecture
 
 - Backend: Flask on Python 3.11
@@ -444,7 +456,7 @@ docker compose up -d
 docker compose ps
 ```
 
-Hinweise zu Sicherungen und Wiederherstellung stehen im
+Hinweise zu Sicherungen, Wiederherstellung und Alarmen stehen im
 [Abschnitt zum Eigenbetrieb](#self-host-operations).
 
 ### Öffentliche Architektur

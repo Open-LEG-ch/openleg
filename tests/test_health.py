@@ -30,7 +30,7 @@ def health_client(health_app):
 
 class TestHealthEndpoint:
     def test_health_ok(self, health_client):
-        with patch("health.db") as mock_db:
+        with patch("health.db") as mock_db, patch("cache._get_redis") as get_redis:
             mock_conn = MagicMock()
             mock_db.get_connection.return_value.__enter__ = MagicMock(
                 return_value=mock_conn
@@ -47,6 +47,8 @@ class TestHealthEndpoint:
             data = resp.get_json()
             assert data["status"] == "healthy"
             assert data["db"] == "connected"
+            assert data["redis"] == "connected"
+            get_redis.return_value.ping.assert_called_once_with()
 
     def test_health_db_down(self, health_client):
         with patch("health.db") as mock_db:
