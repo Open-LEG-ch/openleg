@@ -427,7 +427,8 @@ def test_local_packaging_is_opt_in():
         "@mcp path /mcp /.well-known/oauth-protected-resource*"
         in Path("Caddyfile.mcp").read_text()
     )
-    assert "-r requirements-mcp.txt" in Path("requirements-dev.txt").read_text()
+    assert "-r requirements-mcp.in" in Path("requirements-dev.in").read_text()
+    assert "mcp==" in Path("requirements-dev.txt").read_text()
     assert "mcp" not in Path("requirements.txt").read_text()
 
 

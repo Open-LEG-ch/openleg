@@ -1,0 +1,3 @@
+# Shared by pip-compile and setuptools. Keep these as plain PEP 508 pins.
+PyYAML==6.0.4
+jsonschema==4.26.0

@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """TDD tests for multi-format smart meter parsing."""
 
+import math
 import os
+
+import pytest
 
 from meter_data import (
     detect_format,
@@ -229,3 +232,48 @@ class TestGapDetection:
         readings, _ = parse_meter_csv(csv)
         quality = validate_readings_quality(readings)
         assert any("negative" in i for i in quality["issues"])
+
+
+NON_FINITE_VALUES = ["inf", "-inf", "nan", "Infinity", "-Infinity", "NaN"]
+CSV_HEADERS = {
+    "ekz": "Zeitstempel;Verbrauch (kWh);Produktion (kWh);Einspeisung (kWh)",
+    "ckw": "Datum;Zeit;Bezug (kWh);Rücklieferung (kWh)",
+}
+
+
+class TestNonFiniteValues:
+    """float() reads inf and nan; a meter reading is never either (#1059)."""
+
+    @pytest.mark.parametrize("value", NON_FINITE_VALUES)
+    @pytest.mark.parametrize(
+        ("fmt", "row"),
+        [
+            ("ekz", "01.01.2026 00:15;{value};0,00;0,00"),
+            ("ekz", "01.01.2026 00:15;0,25;{value};0,00"),
+            ("ekz", "01.01.2026 00:15;0,25;0,00;{value}"),
+            ("ckw", "01.01.2026;00:15;{value};0,00"),
+            ("ckw", "01.01.2026;00:15;0,25;{value}"),
+        ],
+        ids=[
+            "ekz-consumption",
+            "ekz-production",
+            "ekz-feed-in",
+            "ckw-consumption",
+            "ckw-feed-in",
+        ],
+    )
+    def test_a_non_finite_value_is_an_invalid_row(self, fmt, row, value):
+        csv = "\n".join(
+            [
+                CSV_HEADERS[fmt],
+                row.format(value=value),
+                row.format(value="0,30").replace("00:15", "00:30"),
+            ]
+        )
+        assert detect_format(csv) == fmt
+
+        readings, errors = parse_meter_csv(csv)
+
+        assert errors == ["Zeile 2: Ungültiger Wert."]
+        assert len(readings) == 1
+        assert all(math.isfinite(value) for value in readings[0][1:])

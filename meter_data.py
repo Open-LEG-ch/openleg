@@ -7,6 +7,7 @@ Parses EKZ CSV exports, validates readings, stores in database.
 import csv
 import io
 import logging
+import math
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 
@@ -165,7 +166,15 @@ def _parse_decimal(value: str) -> float:
         cleaned = cleaned.replace(".", "").replace(",", ".")
     elif "," in cleaned:
         cleaned = cleaned.replace(",", ".")
-    return float(cleaned)
+    return _finite_float(cleaned)
+
+
+def _finite_float(value: str) -> float:
+    """float() also reads inf and nan, which no meter reading can be."""
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("non-finite meter value")
+    return number
 
 
 def detect_format(file_content: str) -> str:
@@ -295,7 +304,7 @@ def parse_sdat_xml(xml_content: str) -> tuple[list[tuple], list[str]]:
                 continue
             children = {local_name(child.tag): child for child in element}
             sequence = int((children["Sequence"].text or "").strip())
-            volume = float((children["Volume"].text or "").strip())
+            volume = _finite_float((children["Volume"].text or "").strip())
             observations.append((sequence, volume))
 
         readings = [
@@ -308,7 +317,16 @@ def parse_sdat_xml(xml_content: str) -> tuple[list[tuple], list[str]]:
             for sequence, volume in sorted(observations)
         ]
         return readings, []
-    except (ET.ParseError, DefusedXmlException, KeyError, TypeError, ValueError):
+    # OverflowError: a start time, sequence or resolution that puts a reading
+    # outside the years 1 to 9999.
+    except (
+        ET.ParseError,
+        DefusedXmlException,
+        KeyError,
+        OverflowError,
+        TypeError,
+        ValueError,
+    ):
         return [], [_("SDAT Parse-Fehler: Ungültiges Dateiformat.")]
 
 

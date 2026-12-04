@@ -75,7 +75,7 @@ def _fake_python(
 
 def _ruff_pin(root=PROJECT_ROOT):
     return next(
-        line.removeprefix("ruff==")
+        line.split(maxsplit=1)[0].removeprefix("ruff==")
         for line in (root / "requirements-dev.txt").read_text().splitlines()
         if line.startswith("ruff==")
     )
@@ -166,7 +166,10 @@ def test_missing_pytest_exits_nonzero_with_install_command(tmp_path):
     output = result.stdout + result.stderr
     assert result.returncode != 0
     assert "pytest" in output
-    assert "python3 -m pip install -r requirements-dev.txt" in output
+    assert (
+        "python3 -m pip install --require-hashes -r requirements-dev-py312.txt"
+        in output
+    )
 
 
 def test_missing_ruff_exits_nonzero_and_names_ruff(tmp_path):
@@ -182,7 +185,10 @@ def test_missing_ruff_exits_nonzero_and_names_ruff(tmp_path):
     output = result.stdout + result.stderr
     assert result.returncode != 0
     assert "ruff" in output
-    assert "python3 -m pip install -r requirements-dev.txt" in output
+    assert (
+        "python3 -m pip install --require-hashes -r requirements-dev-py312.txt"
+        in output
+    )
 
 
 def test_wrong_ruff_version_reports_required_and_found_versions(tmp_path):
@@ -793,13 +799,20 @@ def _setup_checkout(tmp_path):
     return checkout
 
 
-def _setup_env(tmp_path, checkout, *, install_exit=0):
+def _setup_env(
+    tmp_path, checkout, *, install_exit=0, version="3.11.16", venv_version=None
+):
     fake_bin = tmp_path / "setup-bin"
     fake_bin.mkdir()
     fake_python = fake_bin / "python3"
     command_log = checkout / "python3.args"
     fake_python.write_text(
         "#!/bin/sh\n"
+        'if [ "$1" = "--version" ]; then\n'
+        f'  case "$0" in */.venv/bin/python) echo "Python {venv_version or version}";;\n'
+        f'    *) echo "Python {version}";; esac\n'
+        "  exit 0\n"
+        "fi\n"
         f'if [ "$1" = "-c" ]; then exec \'{sys.executable}\' "$@"; fi\n'
         'if [ "$1" = "scripts/contributor_workbench.py" ]; '
         f"then exec '{sys.executable}' \"$@\"; fi\n"
@@ -839,7 +852,10 @@ def test_setup_dry_run_leaves_checkout_byte_identical_and_prints_commands(tmp_pa
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "python3 -m venv .venv" in result.stdout
-    assert ".venv/bin/python -m pip install -r requirements-dev.txt" in result.stdout
+    assert (
+        ".venv/bin/python -m pip install --require-hashes -r requirements-dev.txt"
+        in result.stdout
+    )
     assert _tree_hashes(checkout) == before
 
 
@@ -858,7 +874,7 @@ def test_setup_creates_venv_then_installs_dev_requirements(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
     assert (checkout / "python3.args").read_text(encoding="utf-8").splitlines() == [
         "-m venv .venv",
-        "-m pip install -r requirements-dev.txt",
+        "-m pip install --require-hashes -r requirements-dev.txt",
     ]
 
 
@@ -890,8 +906,50 @@ def test_setup_twice_does_not_recreate_existing_venv(tmp_path):
     assert first.returncode == 0, first.stdout + first.stderr
     assert second.returncode == 0, second.stdout + second.stderr
     assert all_commands[len(first_commands) :] == [
-        "-m pip install -r requirements-dev.txt"
+        "-m pip install --require-hashes -r requirements-dev.txt"
     ]
+
+
+@pytest.mark.parametrize(
+    ("version", "venv_version", "expected_lock"),
+    [
+        ("3.12.3", None, "requirements-dev-py312.txt"),
+        ("3.13.1", None, "requirements-dev-py313.txt"),
+        ("3.11.16", "3.13.1", "requirements-dev-py313.txt"),
+        ("3.14.1", None, None),
+        ("3.11.16", "3.14.1", None),
+    ],
+)
+def test_setup_selects_lock_for_installing_interpreter(
+    tmp_path, version, venv_version, expected_lock
+):
+    checkout = _setup_checkout(tmp_path)
+    env = _setup_env(tmp_path, checkout, version=version, venv_version=venv_version)
+    if venv_version is not None:
+        venv_bin = checkout / ".venv" / "bin"
+        venv_bin.mkdir(parents=True)
+        (venv_bin / "python").symlink_to(tmp_path / "setup-bin" / "python3")
+
+    result = subprocess.run(
+        [checkout / "scripts" / "contribute", "setup"],
+        cwd=checkout,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    log = checkout / "python3.args"
+    if expected_lock:
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert log.read_text().splitlines()[-1] == (
+            f"-m pip install --require-hashes -r {expected_lock}"
+        )
+    else:
+        assert result.returncode != 0
+        assert "Python 3.11, 3.12 or 3.13" in result.stdout
+        assert not log.exists()
+        assert (checkout / ".venv").exists() == (venv_version is not None)
 
 
 def test_setup_reports_failing_install_and_exits_nonzero(tmp_path):
@@ -1190,7 +1248,10 @@ def test_doctor_rejects_missing_bare_ruff_when_module_works(tmp_path):
     assert "ruff executable" in output
     assert "not found" in output
     assert f"python3 -m ruff {pin}" in output
-    assert "python3 -m pip install -r requirements-dev.txt" in output
+    assert (
+        "python3 -m pip install --require-hashes -r requirements-dev-py312.txt"
+        in output
+    )
 
 
 def test_doctor_reports_broken_ruff_executable_without_traceback(tmp_path):

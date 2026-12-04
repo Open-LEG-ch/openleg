@@ -219,14 +219,19 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "openleg-ctl"
 version = "0.2.3"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["PyYAML==6.0.4", "jsonschema==4.26.0"]
+dynamic = ["dependencies"]
 
 [project.scripts]
 openleg-ctl = "openleg_ctl:main"
 
 [tool.setuptools]
 packages = ["openleg_ctl"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements-ctl.in"]}
 
 [tool.setuptools.package-data]
 openleg_ctl = ["operator-v1.yaml"]

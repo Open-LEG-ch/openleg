@@ -11,6 +11,7 @@
 
 [![Test status](https://github.com/Open-LEG-ch/openleg/actions/workflows/deploy.yml/badge.svg)](https://github.com/Open-LEG-ch/openleg/actions/workflows/deploy.yml)
 [![Lint status](https://github.com/Open-LEG-ch/openleg/actions/workflows/lint.yml/badge.svg)](https://github.com/Open-LEG-ch/openleg/actions/workflows/lint.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Open-LEG-ch/openleg/badge)](https://scorecard.dev/viewer/?uri=github.com/Open-LEG-ch/openleg)
 [AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.html)
 
 </div>
@@ -147,9 +148,8 @@ describes approval checks and unsupported cases.
 ### Quick start
 
 ```bash
-python3 -m venv .venv
+scripts/contribute setup
 source .venv/bin/activate
-pip install -r requirements-dev.txt
 cp .env.example .env
 pytest tests/ -q
 python app.py
@@ -341,9 +341,8 @@ Siehe [E-Mail-Sprache](docs/internationalization.md#recipient-language).
 ### Schnellstart
 
 ```bash
-python3 -m venv .venv
+scripts/contribute setup
 source .venv/bin/activate
-pip install -r requirements-dev.txt
 cp .env.example .env
 pytest tests/ -q
 python app.py

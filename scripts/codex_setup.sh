@@ -13,8 +13,19 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-python -m pip install --upgrade pip
-python -m pip install -r requirements-dev.txt
+dev_lock="$(python - <<'PY'
+import sys
+
+from scripts.contributor_workbench import DEV_LOCKS, SUPPORTED_PYTHON
+
+if lock := DEV_LOCKS.get(sys.version_info[:2]):
+    print(lock)
+else:
+    sys.exit(f"Use {SUPPORTED_PYTHON} to install development dependencies.")
+PY
+)"
+python -m pip install --require-hashes -r requirements-bootstrap.txt
+python -m pip install --require-hashes -r "$dev_lock"
 
 # Prove the full regression gate runs before network access is restricted:
 # a green gate here guarantees the offline environment has everything the

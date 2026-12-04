@@ -1,16 +1,22 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Contract tests for public CI workflow shape."""
 
+import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
+from unittest.mock import patch
+from zipfile import ZipFile
 
 import pytest
 import yaml
+
+from scripts.contributor_workbench import setup_environment
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS_DIR = PROJECT_ROOT / ".github" / "workflows"
@@ -84,6 +90,7 @@ def test_ci_test_runs_six_shards_and_reports_their_joint_result():
     assert run["env"]["SHARD"] == "${{ matrix.shard }}"
     assert "--shard" not in run["env"]["PYTEST_ADDOPTS"]
     assert run["run"] == 'bash scripts/test.sh full --shard="${SHARD}/6"'
+    assert run["env"]["OPENLEG_REQUIRE_ATHERIS"] == "1"
 
     assert required["needs"] == "shard"
     assert required["if"] == "always()"
@@ -94,6 +101,27 @@ def test_ci_test_runs_six_shards_and_reports_their_joint_result():
     assert check["env"]["RUN"] == "${{ github.run_id }}"
     assert check["env"]["RUN_ATTEMPT"] == "${{ github.run_attempt }}"
     assert "${{" not in check["run"]
+
+
+def test_ci_test_installs_the_pinned_fuzzing_engine_before_the_tests():
+    """Every shard can draw the bounded Atheris run, so every shard installs it."""
+    jobs, _ = _ci_test_jobs()
+    steps = jobs["shard"]["steps"]
+    names = [step.get("name") for step in steps]
+    install = steps[names.index("Install fuzzing engine")]
+    assert install["run"] == (
+        "python -m pip install --require-hashes -r requirements-fuzz.txt"
+    )
+    lock = (PROJECT_ROOT / "requirements-fuzz.txt").read_text(encoding="utf-8")
+    assert lock.startswith("--only-binary :all:\n")
+    assert re.search(r"^atheris==3\.0\.0 \\\n\s+--hash=sha256:", lock, re.MULTILINE)
+    assert names.index("Install dependencies") < names.index("Install fuzzing engine")
+    assert names.index("Install fuzzing engine") < names.index("Run tests")
+    python = next(s for s in steps if "actions/setup-python@" in s.get("uses", ""))
+    assert python["with"]["python-version"] == "3.11"
+    assert jobs["shard"]["runs-on"].startswith("ubuntu-")
+    requirements = (PROJECT_ROOT / "requirements-dev.txt").read_text(encoding="utf-8")
+    assert "atheris" not in requirements
 
 
 RUN_ATTEMPT = 2
@@ -330,13 +358,29 @@ def test_public_repo_never_deploys_production():
 def test_workflow_set_changes_require_contract_review():
     assert {path.name for path in WORKFLOWS_DIR.glob("*.y*ml")} == {
         "deploy.yml",
+        "derived-python-locks.yml",
         "image.yml",
         "lint.yml",
         "announce-release.yml",
         "release-announcement-watchdog.yml",
         "release-ctl.yml",
+        "scorecard.yml",
         "secret-scan.yml",
     }
+
+
+@pytest.mark.parametrize(
+    "path", sorted(WORKFLOWS_DIR.glob("*.y*ml")), ids=lambda path: path.name
+)
+def test_workflow_permissions_are_explicit_and_read_only(path):
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+
+    assert "permissions" in workflow
+    permissions = workflow["permissions"]
+    if permissions == "read-all":
+        return
+    assert isinstance(permissions, dict), permissions
+    assert all(level in ("read", "none") for level in permissions.values()), permissions
 
 
 @pytest.mark.parametrize("tag", ["v0.2.0", "v0.2.1", "0.2.0"])
@@ -380,6 +424,218 @@ def test_ctl_release_checks_installed_version(tmp_path, tag):
         assert "--help" not in completed.stdout
 
 
+@pytest.mark.parametrize(
+    ("ref", "exit_code"),
+    [("refs/tags/v1.2.3", 0), ("refs/heads/main", 1), ("refs/tags/v1.2.4", 1)],
+)
+def test_ctl_release_requires_the_workflow_to_run_at_the_release_tag(ref, exit_code):
+    workflow = yaml.safe_load((WORKFLOWS_DIR / "release-ctl.yml").read_text())
+    check = next(
+        step
+        for step in workflow["jobs"]["build"]["steps"]
+        if step.get("name") == "Verify release ref"
+    )
+    result = subprocess.run(
+        ["bash", "-e", "-c", check["run"]],
+        env={**os.environ, "GITHUB_REF": ref, "RELEASE_TAG": "v1.2.3"},
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == exit_code, result.stdout
+
+
+def test_ctl_release_installs_hashed_locks_from_the_tag():
+    text = (WORKFLOWS_DIR / "release-ctl.yml").read_text()
+    steps = yaml.safe_load(text)["jobs"]["build"]["steps"]
+    (checkout,) = (
+        step for step in steps if step.get("uses", "").startswith("actions/checkout@")
+    )
+    assert checkout["with"] == {
+        "ref": "${{ github.sha }}",
+        "persist-credentials": False,
+    }
+    assert ".release-workflow" not in text
+    assert "workflow_sha" not in text
+    commands = {step["name"]: step["run"] for step in steps if "run" in step}
+    assert (
+        "python -m pip install --require-hashes -r requirements-build.txt"
+        in commands["Build wheel and sdist"]
+    )
+    assert (
+        '"${smoke_python}" -m pip install --require-hashes -r requirements-ctl.txt'
+        in commands["Install wheel in a clean virtualenv"]
+    )
+
+
+@pytest.mark.parametrize(
+    "missing_lock", ["requirements-build.txt", "requirements-ctl.txt", None]
+)
+def test_ctl_release_checks_tag_dependency_locks(tmp_path, missing_lock):
+    workflow = yaml.safe_load((WORKFLOWS_DIR / "release-ctl.yml").read_text())
+    check = next(
+        step
+        for step in workflow["jobs"]["build"]["steps"]
+        if step.get("name") == "Verify release locks"
+    )
+    for lock in ("requirements-build.txt", "requirements-ctl.txt"):
+        if lock != missing_lock:
+            (tmp_path / lock).touch()
+
+    result = subprocess.run(
+        ["bash", "-e", "-c", check["run"]],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    if missing_lock:
+        assert result.returncode == 1
+        assert f"::error::Dependency lock {missing_lock} is missing" in result.stderr
+    else:
+        assert result.returncode == 0, result.stderr
+
+
+def test_ctl_release_scopes_attestation_permissions_to_build():
+    workflow = yaml.safe_load((WORKFLOWS_DIR / "release-ctl.yml").read_text())
+    build = workflow["jobs"]["build"]
+    assert workflow["permissions"] == {}
+    assert build["permissions"] == {
+        "contents": "read",
+        "id-token": "write",
+        "attestations": "write",
+    }
+    assert workflow["jobs"]["attach"]["permissions"] == {"contents": "write"}
+
+    (attest,) = (
+        step
+        for step in build["steps"]
+        if step.get("uses", "").startswith("actions/attest-build-provenance@")
+    )
+    assert re.fullmatch(r"actions/attest-build-provenance@[0-9a-f]{40}", attest["uses"])
+    assert attest["with"]["subject-path"].split() == ["dist/*.whl", "dist/*.tar.gz"]
+
+
+def test_ctl_release_uploads_the_bundle_with_the_checked_distributions(tmp_path):
+    workflow = yaml.safe_load((WORKFLOWS_DIR / "release-ctl.yml").read_text())
+    jobs = workflow["jobs"]
+    checksums = next(
+        step
+        for step in jobs["build"]["steps"]
+        if step.get("name") == "Generate checksums"
+    )
+    copy = next(
+        step
+        for step in jobs["build"]["steps"]
+        if step.get("name") == "Stage Sigstore bundle"
+    )
+    build_steps = jobs["build"]["steps"]
+    artifact = next(
+        step
+        for step in build_steps
+        if step.get("uses", "").startswith("actions/upload-artifact@")
+    )
+    assert build_steps.index(copy) < build_steps.index(artifact)
+    assert artifact["with"]["path"] == "dist/"
+    assert copy["env"]["BUNDLE_PATH"] == "${{ steps.attest.outputs.bundle-path }}"
+    upload = next(step for step in jobs["attach"]["steps"] if "run" in step)
+
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    wheel = "openleg_ctl-1.2.3-py3-none-any.whl"
+    sdist = "openleg_ctl-1.2.3.tar.gz"
+    for name in (wheel, sdist):
+        (dist / name).write_text(name)
+    bundle = tmp_path / "bundle output.json"
+    bundle.write_text("{}\n")
+    gh = tmp_path / "gh"
+    gh.write_text('#!/bin/bash\nprintf "%s\\n" "$@" > "$UPLOAD_ARGS"\n')
+    gh.chmod(0o755)
+    upload_args = tmp_path / "upload-args"
+    env = {
+        **os.environ,
+        "PATH": f"{tmp_path}:{os.environ['PATH']}",
+        "RELEASE_TAG": "v1.2.3",
+        "GITHUB_REPOSITORY": "Open-LEG-ch/openleg",
+        "BUNDLE_PATH": str(bundle),
+        "UPLOAD_ARGS": str(upload_args),
+    }
+    for step in (checksums, copy, upload):
+        subprocess.run(
+            ["bash", "-e", "-c", step["run"]],
+            cwd=tmp_path / step.get("working-directory", "."),
+            env=env,
+            check=True,
+            timeout=10,
+        )
+
+    bundle_name = "openleg_ctl-1.2.3.sigstore.json"
+    assert (dist / bundle_name).read_bytes() == bundle.read_bytes()
+    assert upload_args.read_text().splitlines() == [
+        "release",
+        "upload",
+        "v1.2.3",
+        "--repo",
+        "Open-LEG-ch/openleg",
+        "--clobber",
+        "--",
+        wheel,
+        sdist,
+        "SHA256SUMS",
+        bundle_name,
+    ]
+
+
+def test_scorecard_publishes_from_the_default_branch():
+    path = WORKFLOWS_DIR / "scorecard.yml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+
+    assert _on_section(data) == {
+        "push": {"branches": ["main"]},
+        "schedule": [{"cron": "30 1 * * 6"}],
+        "branch_protection_rule": None,
+    }
+    assert data["permissions"] == {}
+    assert not {"env", "defaults"} & data.keys()
+    assert set(data["jobs"]) == {"analysis"}
+    job = data["jobs"]["analysis"]
+    assert job["permissions"] == {"security-events": "write", "id-token": "write"}
+    assert job["runs-on"] == "ubuntu-latest"
+    assert (
+        job["if"] == "${{ github.event.repository.default_branch == github.ref_name }}"
+    )
+    assert not {"env", "defaults", "container", "services"} & job.keys()
+
+    checkout, scorecard, artifact, sarif = job["steps"]
+    assert checkout["uses"].split("@")[0] == "actions/checkout"
+    assert checkout["with"]["persist-credentials"] is False
+    assert scorecard["uses"] == (
+        "ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5"
+    )
+    assert scorecard["with"] == {
+        "results_file": "results.sarif",
+        "results_format": "sarif",
+        "publish_results": True,
+        "fail_on_publish_error": True,
+    }
+    assert checkout["uses"] == (
+        "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+    )
+    assert artifact["uses"] == (
+        "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+    )
+    assert sarif["uses"] == (
+        "github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934"
+    )
+    uploaded = "always() && hashFiles('results.sarif') != ''"
+    assert artifact["if"] == uploaded
+    assert sarif["if"] == uploaded
+    assert artifact["with"]["path"] == "results.sarif"
+    assert sarif["with"]["sarif_file"] == "results.sarif"
+
+
 def test_external_actions_are_pinned_to_full_commit_shas():
     """A truncated or mistyped pin only fails when the workflow runs, so check it here."""
     pin = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
@@ -407,7 +663,10 @@ def test_release_announcement_is_manual_or_release_driven():
 
     assert on["release"]["types"] == ["published"]
     assert "workflow_dispatch" in on
-    assert data["permissions"] == {"contents": "read", "discussions": "write"}
+    assert data["jobs"]["announce"]["permissions"] == {
+        "contents": "read",
+        "discussions": "write",
+    }
     assert "https://openleg.ch/community" in text
     assert "createDiscussion" in text
     assert '"${DRY_RUN}" = "true"' in text
@@ -426,6 +685,204 @@ def test_dependabot_keeps_python_and_actions_updates():
     data = yaml.safe_load(DEPENDABOT_CONFIG.read_text(encoding="utf-8"))
     ecosystems = {update["package-ecosystem"] for update in data["updates"]}
     assert {"pip", "github-actions"} <= ecosystems
+
+
+def test_dependabot_updates_docker_base_images_from_the_repository_root():
+    data = yaml.safe_load(DEPENDABOT_CONFIG.read_text(encoding="utf-8"))
+    assert any(
+        update["package-ecosystem"] == "docker" and update.get("directory") == "/"
+        for update in data["updates"]
+    )
+
+
+def _dockerfile_from_images(text):
+    """Return each FROM image the way BuildKit joins continued lines.
+
+    A single trailing backslash, optionally followed by spaces or tabs,
+    continues the instruction; an escaped backslash does not. Comment lines
+    never continue or end an instruction, blank lines inside a continuation
+    are skipped, and the next line is appended without an inserted space.
+    A pending instruction at end of file still counts. Heredocs and a
+    non-backslash escape character are rejected outright, since this parser
+    does not model them and could otherwise miss a stage.
+    """
+    text = text.removeprefix("\ufeff")
+    # This parser only knows backslash continuations. Rather than mirror
+    # BuildKit's directive rules, reject any escape-like comment line that
+    # names another character, wherever it appears.
+    for line in text.split("\n"):
+        escape = re.fullmatch(r"\s*#\s*escape\s*=\s*(.*?)\s*", line, re.IGNORECASE)
+        if escape and escape[1] != "\\":
+            raise ValueError("only the default backslash escape is supported")
+        if re.search(r"<<-?\s*\S", line):
+            raise ValueError("heredocs are not supported")
+
+    images = []
+    logical = None
+
+    def collect(instruction):
+        match = re.match(
+            r"^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)", instruction, re.IGNORECASE
+        )
+        if match:
+            images.append(match.group(1))
+
+    # BuildKit splits on LF only; a lone CR inside a line is whitespace.
+    for line in text.split("\n"):
+        line = line.rstrip("\r")
+        stripped = line.strip()
+        if stripped.startswith("#") or (logical is not None and not stripped):
+            continue
+        continuation = re.search(r"(?<!\\)\\[ \t]*$", line)
+        if continuation:
+            logical = (logical or "") + line[: continuation.start()]
+            continue
+        collect((logical or "") + line)
+        logical = None
+    if logical is not None:
+        collect(logical)
+    return images
+
+
+@pytest.mark.parametrize(
+    ("dockerfile", "images"),
+    [
+        ("FROM python:3.11-slim\n", ["python:3.11-slim"]),
+        ("FR\\\nOM python:3.11-slim\n", ["python:3.11-slim"]),
+        ("FR\\ \t\nOM python:3.11-slim\n", ["python:3.11-slim"]),
+        ("FR\\\n# comment\n\nOM python:3.11-slim\n", ["python:3.11-slim"]),
+        (
+            "FROM \\\n  --platform=linux/amd64 \\\n  python:3.11-slim\n",
+            ["python:3.11-slim"],
+        ),
+        ("# FROM python:3.11-slim\nRUN true\n", []),
+        ("# note \\\nFROM python:3.11-slim\n", ["python:3.11-slim"]),
+        ("FR\\\n\u00a0# comment\nOM python:3.11-slim\n", ["python:3.11-slim"]),
+        ("\ufeffFROM python:3.11-slim\n", ["python:3.11-slim"]),
+        ("FROM python:3.11-slim \\\n", ["python:3.11-slim"]),
+        ("FR\\\r\nOM python:3.11-slim\r\n", ["python:3.11-slim"]),
+        ("FROM base:1\nFROM\rpython:3.11-slim\n", ["base:1", "python:3.11-slim"]),
+        ("FR\\\r\r\nOM python:3.11-slim\n", ["python:3.11-slim"]),
+        (
+            "FROM base:1\nRUN echo \\\\\nFROM python:3.11-slim\n",
+            ["base:1", "python:3.11-slim"],
+        ),
+    ],
+)
+def test_dockerfile_from_parser_follows_buildkit_continuations(dockerfile, images):
+    assert _dockerfile_from_images(dockerfile) == images
+
+
+@pytest.mark.parametrize(
+    "dockerfile",
+    [
+        "# escape=`\nFROM python:3.11-slim\n",
+        "# syntax=x\n#ESCAPE = `\nFROM a\n",
+        "# note=value\n# escape=`\nFROM a\n",
+        "# check=skip=JSONArgsRecommended; error=true\n# escape=`\nFROM a\n",
+        "#\vescape=`\r\nFROM a\n",
+    ],
+)
+def test_dockerfile_from_parser_rejects_another_escape_character(dockerfile):
+    with pytest.raises(ValueError, match="backslash escape"):
+        _dockerfile_from_images(dockerfile)
+
+
+@pytest.mark.parametrize(
+    "dockerfile",
+    [
+        "FROM a\nCOPY <<EOF /x\nhello \\\nEOF\nFROM python:3.11-slim\n",
+        "FROM a\nRUN <<-'END' sh\necho hi\nEND\n",
+        "FROM a\nCOPY <<'#END' /tmp/data\nhello \\\n#END\nFROM python:3.11-slim\n",
+        'FROM a\nRUN <<"1" sh\necho hi\n1\n',
+    ],
+)
+def test_dockerfile_from_parser_rejects_heredocs(dockerfile):
+    with pytest.raises(ValueError, match="heredocs"):
+        _dockerfile_from_images(dockerfile)
+
+
+def test_dockerfile_from_parser_accepts_the_default_escape_directive():
+    assert _dockerfile_from_images("# escape=\\\nFROM a\n") == ["a"]
+
+
+def _read_dockerfile(path):
+    # Keep carriage returns: BuildKit treats a lone CR as whitespace, while
+    # text-mode reading would turn it into a line break.
+    return path.read_bytes().decode("utf-8")
+
+
+def test_dockerfile_reader_keeps_a_lone_carriage_return(tmp_path):
+    dockerfile = tmp_path / "Dockerfile"
+    dockerfile.write_bytes(b"#\rescape=`\nFROM a@sha256:" + b"0" * 64 + b"\n")
+    with pytest.raises(ValueError, match="backslash escape"):
+        _dockerfile_from_images(_read_dockerfile(dockerfile))
+
+
+def test_dockerfile_base_images_are_pinned_to_sha256():
+    result = subprocess.run(
+        ["git", "ls-files", "-z", "--", ":(glob,icase)**/*Dockerfile*"],
+        cwd=PROJECT_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    filenames = [name for name in result.stdout.split("\0") if name]
+    assert filenames, "no tracked Dockerfile found"
+    for filename in filenames:
+        images = _dockerfile_from_images(_read_dockerfile(PROJECT_ROOT / filename))
+        assert images, f"{filename}: no FROM instruction found"
+        for image in images:
+            assert re.fullmatch(r"[^@]+@sha256:[0-9a-f]{64}", image), (
+                f"{filename}: {image} requires a SHA-256 digest"
+            )
+
+
+def test_dependabot_excludes_interpreter_specific_lock_pairs():
+    data = yaml.safe_load(DEPENDABOT_CONFIG.read_text(encoding="utf-8"))
+    (pip_update,) = [
+        update for update in data["updates"] if update["package-ecosystem"] == "pip"
+    ]
+    assert pip_update["directory"] == "/"
+    assert set(pip_update["exclude-paths"]) == {
+        f"requirements-{name}.{suffix}"
+        for name in ("dev-py312", "dev-py313")
+        for suffix in ("in", "txt")
+    }
+
+
+def test_required_lint_checks_python_311_locks():
+    lint = yaml.safe_load((WORKFLOWS_DIR / "lint.yml").read_text())
+    steps = lint["jobs"]["lint"]["steps"]
+    assert [
+        step["with"]["python-version"]
+        for step in steps
+        if step.get("uses", "").startswith("actions/setup-python@")
+    ] == ["3.11"]
+    check = next(
+        step for step in steps if step.get("name") == "Check Python dependency locks"
+    )
+    assert "pip install --require-hashes -r requirements-pip-tools.txt" in check["run"]
+    assert "bash scripts/compile_requirements.sh --check" in check["run"]
+
+
+def test_derived_python_locks_have_a_scheduled_check():
+    workflow = yaml.safe_load((WORKFLOWS_DIR / "derived-python-locks.yml").read_text())
+    triggers = _on_section(workflow)
+    assert set(triggers) == {"schedule", "workflow_dispatch"}
+    assert triggers["schedule"]
+    assert workflow["permissions"] == {"contents": "read"}
+
+    job = workflow["jobs"]["check"]
+    assert job["strategy"]["fail-fast"] is False
+    assert job["strategy"]["matrix"] == {"python-version": ["3.12", "3.13"]}
+    checkout, setup, check = job["steps"]
+    assert checkout["uses"].startswith("actions/checkout@")
+    assert checkout["with"] == {"persist-credentials": False}
+    assert setup["uses"].startswith("actions/setup-python@")
+    assert setup["with"]["python-version"] == "${{ matrix.python-version }}"
+    assert "pip install --require-hashes -r requirements-pip-tools.txt" in check["run"]
+    assert "bash scripts/compile_requirements.sh --check" in check["run"]
 
 
 def test_release_image_is_immutable_and_attested():
@@ -568,7 +1025,7 @@ def test_release_announcement_watchdog_contract():
     on = _on_section(data)
     assert set(on) == {"push", "release", "schedule", "workflow_dispatch"}
     assert on["schedule"] == [{"cron": "17 * * * *"}]
-    assert data["permissions"] == {
+    assert data["jobs"]["watchdog"]["permissions"] == {
         "contents": "read",
         "discussions": "read",
         "issues": "write",
@@ -580,7 +1037,6 @@ def test_release_announcement_watchdog_contract():
         "cancel-in-progress": False,
     }
     for job in data["jobs"].values():
-        assert "permissions" not in job
         for step in job["steps"]:
             assert "${{" not in step.get("run", "")
     script = data["jobs"]["watchdog"]["steps"][0]["run"]
@@ -855,3 +1311,246 @@ else:
     if scenario in ("bare", "enriched"):
         assert release_url in report
         assert thread_url in report
+
+
+def test_pip_installs_verify_hashes():
+    scripts = PROJECT_ROOT / "scripts"
+    paths = [
+        *PROJECT_ROOT.glob("Dockerfile*"),
+        *WORKFLOWS_DIR.glob("*.y*ml"),
+        *(
+            path
+            for path in scripts.rglob("*")
+            if path.is_file() and path.suffix in ("", ".sh")
+        ),
+    ]
+    offenders = []
+    for path in paths:
+        text = path.read_text(encoding="utf-8").replace("\\\n", " ")
+        for line in text.splitlines():
+            if line.lstrip().startswith("#"):
+                continue
+            for command in re.split(r"&&|[;|]", line.partition(" #")[0]):
+                install = re.search(r"\bpip(?:3(?:\.\d+)?)?\s+install\b(.*)", command)
+                if install and "--require-hashes" not in install[1].split():
+                    offenders.append(
+                        f"{path.relative_to(PROJECT_ROOT)}: {line.strip()}"
+                    )
+    assert not offenders, offenders
+
+
+def test_contributor_setup_installs_with_hashes(tmp_path):
+    (tmp_path / ".venv").mkdir()
+    with (
+        patch("scripts.contributor_workbench.detect_python", return_value=(3, 11)),
+        patch("scripts.contributor_workbench.subprocess.run") as run,
+    ):
+        run.return_value.returncode = 0
+        assert setup_environment(tmp_path, dry_run=False) == 0
+
+    run.assert_called_once_with(
+        [
+            ".venv/bin/python",
+            "-m",
+            "pip",
+            "install",
+            "--require-hashes",
+            "-r",
+            "requirements-dev.txt",
+        ],
+        cwd=tmp_path,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize(
+    ("input_version", "committed_hash", "status", "diagnostic"),
+    [
+        ("1.0", "a", 0, ""),
+        ("2.0", "a", 1, "compiled requirements differ"),
+        ("1.0", "c", 1, "no longer available"),
+        ("1.0", "", 1, "missing a committed hash"),
+    ],
+)
+def test_requirements_check_compares_pins_and_committed_hashes(
+    tmp_path, input_version, committed_hash, status, diagnostic
+):
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    script = scripts / "compile_requirements.sh"
+    shutil.copyfile(PROJECT_ROOT / "scripts" / script.name, script)
+    (tmp_path / ".pip-tools.toml").touch()
+    suffix = "" if sys.version_info.minor == 11 else f"-py3{sys.version_info.minor}"
+    lock = tmp_path / f"requirements-dev{suffix}.txt"
+    lock.with_suffix(".in").write_text(f"demo=={input_version}\n")
+    committed = "demo==1.0"
+    if committed_hash:
+        committed += f" \\\n    --hash=sha256:{committed_hash * 64}"
+    lock.write_text(committed + "\n")
+    if suffix:
+        (tmp_path / "requirements-dev.txt").write_text(f"demo=={input_version}\n")
+        (tmp_path / "requirements-dev.in").touch()
+
+    # Stand in for the compiler's freshly resolved output, including a second
+    # wheel hash. The real compiler is exercised by the lint job.
+    compiler = tmp_path / "piptools.py"
+    compiler.write_text(
+        """
+import sys
+from pathlib import Path
+
+args = sys.argv[1:]
+assert "compile" in args and "--no-reuse-hashes" in args
+seed = Path(args[args.index("--output-file") + 1])
+assert seed.read_text().strip() == "demo==1.0"
+pin = Path(args[-1]).read_text().strip()
+hashes = ["--hash=sha256:" + digit * 64 for digit in "ab"]
+separator = " " + chr(92) + "\\n    "
+Path(args[args.index("--output-file") + 1]).write_text(
+    separator.join([pin, *hashes]) + "\\n"
+)
+"""
+    )
+
+    result = subprocess.run(
+        ["bash", script, "--check"],
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            "PATH": f"{Path(sys.executable).parent}:{os.environ['PATH']}",
+            "PYTHONPATH": str(tmp_path),
+        },
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == status, result.stdout + result.stderr
+    assert diagnostic in result.stderr
+    assert lock.read_text() == committed + "\n"
+
+
+@pytest.fixture
+def local_lock_compiler(tmp_path):
+    lock_python = os.environ.get("LOCK_TOOLS_PYTHON")
+    if lock_python is None:
+        pytest.skip("Set LOCK_TOOLS_PYTHON to a requirements-pip-tools.txt environment")
+    minor = subprocess.check_output(
+        [lock_python, "-c", "import sys; print(sys.version_info.minor)"],
+        text=True,
+        timeout=10,
+    ).strip()
+
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    script = scripts / "compile_requirements.sh"
+    shutil.copyfile(PROJECT_ROOT / "scripts" / script.name, script)
+    shutil.copyfile(PROJECT_ROOT / ".pip-tools.toml", tmp_path / ".pip-tools.toml")
+    primary = tmp_path / "requirements-dev.txt"
+    lock = primary if minor == "11" else tmp_path / f"requirements-dev-py3{minor}.txt"
+    primary.with_suffix(".in").touch()
+    primary.touch()
+    index = tmp_path / "index"
+    index.mkdir()
+
+    def compile_locks(*args):
+        return subprocess.run(
+            ["bash", script, *args],
+            cwd=tmp_path,
+            env={
+                **os.environ,
+                "PATH": f"{Path(lock_python).parent}:{os.environ['PATH']}",
+                "PIP_NO_INDEX": "1",
+                "PIP_NO_CACHE_DIR": "1",
+                "PIP_FIND_LINKS": str(index),
+            },
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+
+    return primary, lock, index, compile_locks
+
+
+def _write_test_wheel(index, name, version):
+    dist = f"{name}-{version}"
+    wheel_path = index / f"{dist}-py3-none-any.whl"
+    with ZipFile(wheel_path, "w") as wheel:
+        wheel.writestr(
+            f"{dist}.dist-info/METADATA",
+            f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n",
+        )
+        wheel.writestr(
+            f"{dist}.dist-info/WHEEL",
+            "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+        )
+    return hashlib.sha256(wheel_path.read_bytes()).hexdigest()
+
+
+@pytest.mark.parametrize("replacement_available", [True, False])
+def test_regenerate_requirements_with_replaced_wheel(
+    local_lock_compiler, replacement_available
+):
+    _, lock, index, compile_locks = local_lock_compiler
+    lock.with_suffix(".in").write_text("demo==1.0\n")
+    old_hash = "a" * 64
+    committed = f"demo==1.0 --hash=sha256:{old_hash}\n"
+    lock.write_text(committed)
+    if replacement_available:
+        replacement_hash = _write_test_wheel(index, "demo", "1.0")
+
+    result = compile_locks()
+    if replacement_available:
+        assert result.returncode == 0, result.stderr
+        assert "demo==1.0" in lock.read_text()
+        assert f"--hash=sha256:{replacement_hash}" in lock.read_text()
+        assert old_hash not in lock.read_text()
+    else:
+        assert result.returncode != 0
+        assert "No matching distribution found for demo==1.0" in result.stderr
+        assert lock.read_text() == committed
+
+
+def test_derived_requirements_follow_primary_lock_only_bump(local_lock_compiler):
+    primary, lock, index, compile_locks = local_lock_compiler
+    if lock == primary:
+        pytest.skip("Requires Python 3.12 or 3.13 lock tools")
+
+    shared_input = primary.with_suffix(".in")
+    shared_input.write_text("demo\nextra; python_version >= '3.12'\n")
+    lock.with_suffix(".in").write_text(f"-r {shared_input.name}\n")
+    _write_test_wheel(index, "extra", "1.0")
+    old_hash = _write_test_wheel(index, "demo", "1.0")
+    primary_only = 'primary-only==1.0 ; python_version == "3.11"\n'
+    primary.write_text(f"demo==1.0 --hash=sha256:{old_hash}\n{primary_only}")
+    result = compile_locks()
+    assert result.returncode == 0, result.stderr
+    result = compile_locks("--check")
+    assert result.returncode == 0, result.stderr
+    old_lock = lock.read_text()
+    assert "demo==1.0" in old_lock and "extra==1.0" in old_lock
+
+    new_hash = _write_test_wheel(index, "demo", "2.0")
+    primary.write_text(f"demo==2.0 --hash=sha256:{new_hash}\n{primary_only}")
+    result = compile_locks("--check")
+    assert result.returncode == 1, result.stderr
+    assert "committed only: demo==1.0" in result.stderr
+    assert "compiled only: demo==2.0" in result.stderr
+    assert lock.read_text() == old_lock
+
+    result = compile_locks()
+    assert result.returncode == 0, result.stderr
+    assert "demo==2.0" in lock.read_text() and "extra==1.0" in lock.read_text()
+    result = compile_locks("--check")
+    assert result.returncode == 0, result.stderr
+
+
+def test_ctl_package_metadata_uses_the_lock_input():
+    with (PROJECT_ROOT / "pyproject.toml").open("rb") as file:
+        config = tomllib.load(file)
+    assert "dependencies" not in config["project"]
+    assert "dependencies" in config["project"]["dynamic"]
+    assert config["tool"]["setuptools"]["dynamic"]["dependencies"]["file"] == [
+        "requirements-ctl.in"
+    ]

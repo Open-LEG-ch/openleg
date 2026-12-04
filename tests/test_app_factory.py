@@ -77,10 +77,10 @@ assert first.test_client().get('/livez').status_code == 200
 
 
 def test_documented_gunicorn_target_uses_wsgi_entrypoint():
-    security = Path("SECURITY.md").read_text()
+    architecture = Path("docs/architecture.md").read_text()
 
-    assert "gunicorn -w 4 -b 0.0.0.0:8000 wsgi:app" in security
-    assert "app:app" not in security
+    assert "Gunicorn with `wsgi:app`" in architecture
+    assert "app:app" not in architecture
 
 
 def test_dev_port_follows_an_explicit_port_in_the_base_url():

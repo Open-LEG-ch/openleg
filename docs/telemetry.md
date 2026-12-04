@@ -310,6 +310,14 @@ spool; do not rewrite old observation times. Keep the spool across rotations;
 when starting a new spool, set `last_sequence` to the server's `highwater`.
 One spool belongs to one installation/source identity.
 
+## Transport and trust
+
+| Hop | Protocol, authentication and verification | Who or what you trust |
+|---|---|---|
+| Fronius inverter → collector | The reader polls the Solar API over plain HTTP at one configured, literal RFC1918 IPv4 address. It sends no credentials and cannot verify the inverter's identity. | The local network must protect the readings from interception and tampering. On a shared network, isolate the inverter on a private VLAN and allow only the collector to reach its Solar API. |
+| MQTT broker → collector | MQTT 5 uses a dedicated broker username and password. TLS verifies the certificate chain and the literal broker IP. Use the system trust store or set `broker.ca_file` for your broker CA. Plaintext requires `broker.allow_loopback_plaintext: true` and a literal loopback IPv4 address in `broker.host`. In plaintext mode the collector still sends the broker username and password, without verifying the broker's identity. | Trust the broker to enforce access to the selected topics and let only trusted publishers write to them. Keep TLS on for a separate broker. For plaintext, bind the broker to loopback on the collector host and restrict access to that host. |
+| Collector → OpenLEG API | The collector posts to the exact installation URL in `endpoint` and `allowed_endpoints`. It verifies the HTTPS certificate and hostname or IP, and follows no redirects. Plain HTTP requires a literal loopback IP. The API checks the bearer token against the stored SHA-256 hash for that installation and community. | Trust the chosen OpenLEG host to receive the samples. Use HTTPS whenever the API runs on another host. A loopback HTTP endpoint relies on the collector host to protect both the token and the samples. |
+
 ## Retention and operations
 
 Raw data defaults to 7 days, hourly statistics to 90 days. Owners can select
