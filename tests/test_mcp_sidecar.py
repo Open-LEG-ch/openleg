@@ -931,3 +931,27 @@ def test_invalid_release_tag_refuses_start(monkeypatch, tag):
     monkeypatch.setenv("OPENLEG_RELEASE_TAG", tag)
     with pytest.raises(ValueError, match="OPENLEG_RELEASE_TAG"):
         create_app()
+
+
+def test_dev_static_lists_no_concrete_resource(monkeypatch):
+    """A static credential names no community, so only the template is offered."""
+    from mcp_sidecar.server import create_app
+
+    monkeypatch.setenv("OPENLEG_MCP_ENABLED", "true")
+    monkeypatch.setenv("OPENLEG_MCP_DEV_STATIC", "true")
+    monkeypatch.setenv("OPENLEG_OPERATOR_ORIGIN", "http://localhost:5000")
+    app = create_app()
+
+    async def check():
+        async with (
+            app.router.lifespan_context(app),
+            session(app, {"Authorization": "Bearer olk_static"}) as sdk,
+        ):
+            assert sdk.initialize_result.capabilities.resources is not None
+            assert (await sdk.list_resources()).resources == []
+            templates = (await sdk.list_resource_templates()).resource_templates
+            assert [t.uri_template for t in templates] == [
+                "openleg://communities/{community_id}/summary"
+            ]
+
+    asyncio.run(check())

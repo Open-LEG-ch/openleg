@@ -265,7 +265,10 @@ membership returns at most the latest 100. Older cases cannot be fetched through
 these reads.
 
 Read `openleg://communities/{community_id}/summary` through the advertised
-resource template. Its sections are:
+resource template. The sidecar declares the `resources` capability. In OAuth
+mode, `resources/list` returns this URI for the token's community only.
+Anonymous callers and dev-static credentials get an empty list, because neither
+names a community. Its sections are:
 
 - `formation`: the state of the latest submission by `created_at`, or
   `no submission`; requires `formation.read`.
