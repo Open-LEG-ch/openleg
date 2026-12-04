@@ -75,7 +75,7 @@ def test_an_empty_run_touches_no_storage_in_either_adapter(
     assert command.main([str(tmp_path)]) == 0
     assert _summary(capsys.readouterr().out) == [
         "Dateien: 0 verarbeitet, 0 bereits importiert, 0 übersprungen, 0 fehlerhaft",
-        "Zeilen: neu 0, korrigiert 0, unverändert 0",
+        "Zeilen: neu 0, korrigiert 0, Quelle aktualisiert 0, unverändert 0",
     ]
 
     assert sdat_ingestion._default_import(str(tmp_path)) == {
@@ -105,7 +105,7 @@ def test_a_replayed_delivery_is_existing_in_every_adapter(
     assert command.main([str(tmp_path)]) == 0
     assert _summary(capsys.readouterr().out) == [
         "Dateien: 0 verarbeitet, 1 bereits importiert, 0 übersprungen, 0 fehlerhaft",
-        "Zeilen: neu 0, korrigiert 0, unverändert 0",
+        "Zeilen: neu 0, korrigiert 0, Quelle aktualisiert 0, unverändert 0",
     ]
 
     assert sdat_ingestion._default_import(str(tmp_path)) == {
@@ -136,12 +136,17 @@ def test_a_corrected_reading_reaches_every_adapter(
         (outcome,) = report.files
         assert outcome.readings.new == 0
         assert outcome.readings.corrected == 1
-        assert outcome.readings.unchanged == FIXTURE_READINGS - 1
+        # The other readings only move to the newer document: no correction.
+        assert outcome.readings.source_only == FIXTURE_READINGS - 1
+        assert outcome.readings.unchanged == 0
         assert [sample[0] for sample in outcome.readings.samples] == [POINT_ONE]
     elif adapter == "command":
         assert command.main([str(correction)]) == 0
         output = capsys.readouterr().out
-        assert "Zeilen: neu 0, korrigiert 1, unverändert 8" in output
+        assert (
+            "Zeilen: neu 0, korrigiert 1, Quelle aktualisiert 8, unverändert 0"
+            in output
+        )
         assert "Korrektur:" in output
         assert POINT_ONE not in output, "the command masks metering point ids"
     else:
@@ -150,6 +155,29 @@ def test_a_corrected_reading_reaches_every_adapter(
             "files_existing": 0,
             "readings_imported": 1,
         }
+
+
+@pytest.mark.parametrize(
+    "change", [{"condition_code": "56"}, {"resolution_minutes": 60}]
+)
+def test_the_memory_ledger_counts_a_metadata_change_as_a_correction(change):
+    """Like Postgres, the test double compares more than the kWh values."""
+    storage = MemoryLedger()
+    reading = {
+        "metering_point_id": POINT_ONE,
+        "direction": "consumption",
+        "measured_at": "2026-01-05T23:00:00+00:00",
+        "resolution_minutes": 15,
+        "total_kwh": "0.100",
+        "grid_kwh": "0.060",
+        "community_kwh": "0.040",
+        "condition_code": None,
+    }
+    storage.save_metering_point_readings([reading], "DOC-1")
+
+    result = storage.save_metering_point_readings([{**reading, **change}], "DOC-2")
+
+    assert (result["corrected"], result["source_only"]) == (1, 0)
 
 
 # ==== Partial failure ====
@@ -209,7 +237,10 @@ def test_a_partial_failure_fails_the_command_after_the_good_file(
     assert "20260807_130000_broken.xml\n  Fehler:" in output
     assert _summary(output) == [
         "Dateien: 1 verarbeitet, 0 bereits importiert, 0 übersprungen, 1 fehlerhaft",
-        f"Zeilen: neu {FIXTURE_READINGS}, korrigiert 0, unverändert 0",
+        (
+            f"Zeilen: neu {FIXTURE_READINGS}, korrigiert 0, "
+            "Quelle aktualisiert 0, unverändert 0"
+        ),
     ]
 
 

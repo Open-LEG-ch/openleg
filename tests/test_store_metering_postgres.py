@@ -4,6 +4,7 @@
 import os
 import secrets
 import threading
+import time
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -171,6 +172,7 @@ def test_reading_counts_and_corrections_are_transaction_visible():
             "written": 2,
             "new": 2,
             "corrected": 0,
+            "source_only": 0,
             "unchanged": 0,
             "samples": [],
         }
@@ -183,6 +185,7 @@ def test_reading_counts_and_corrections_are_transaction_visible():
             "written": 2,
             "new": 0,
             "corrected": 0,
+            "source_only": 0,
             "unchanged": 2,
             "samples": [],
         }
@@ -195,37 +198,193 @@ def test_reading_counts_and_corrections_are_transaction_visible():
             "written": 2,
             "new": 0,
             "corrected": 1,
+            "source_only": 0,
             "unchanged": 1,
             "samples": [(POINT, "consumption", MEASURED_AT)],
         }
 
-        provenance_corrected = database.save_metering_point_readings(
+        # Overlapping daily deliveries repeat days under a new document ID.
+        # The row takes the newer source, but no value moved: not a correction.
+        relinked = database.save_metering_point_readings(
             corrected_rows, source_document_id="DOC-2"
         )
-        assert {
-            key: value
-            for key, value in provenance_corrected.items()
-            if key != "samples"
-        } == {
+        assert relinked == {
             "written": 2,
             "new": 0,
-            "corrected": 2,
+            "corrected": 0,
+            "source_only": 2,
             "unchanged": 0,
+            "samples": [],
         }
-        assert set(provenance_corrected["samples"]) == {
-            (POINT, "consumption", MEASURED_AT),
-            (POINT, "consumption", MEASURED_AT + timedelta(minutes=15)),
+        assert {
+            row["source_document_id"]
+            for row in database.get_metering_point_readings(POINT)
+        } == {"DOC-2"}
+
+        # A value change under a new document is a correction, not source_only.
+        revised_rows = [_reading(1, community_kwh="0.042"), _reading(2)]
+        revised = database.save_metering_point_readings(
+            revised_rows, source_document_id="DOC-3"
+        )
+        assert revised == {
+            "written": 2,
+            "new": 0,
+            "corrected": 1,
+            "source_only": 1,
+            "unchanged": 0,
+            "samples": [(POINT, "consumption", MEASURED_AT)],
         }
 
         stored = database.get_metering_point_readings(POINT)
 
-    assert stored[0]["source_document_id"] == "DOC-2"
-    assert stored[1]["source_document_id"] == "DOC-2"
+    assert stored[0]["source_document_id"] == "DOC-3"
+    assert stored[1]["source_document_id"] == "DOC-3"
     by_time = {row["measured_at"]: row for row in stored}
-    assert by_time[MEASURED_AT]["community_kwh"] == pytest.approx(0.041)
+    assert by_time[MEASURED_AT]["community_kwh"] == pytest.approx(0.042)
     assert by_time[MEASURED_AT + timedelta(minutes=15)][
         "community_kwh"
     ] == pytest.approx(0.04)
+
+
+def _wait_for_lock_wait(url, pid, timeout=10):
+    deadline = time.monotonic() + timeout
+    with psycopg2.connect(url) as conn, conn.cursor() as cur:
+        while time.monotonic() < deadline:
+            cur.execute(
+                "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid = %s AND NOT granted)",
+                (pid,),
+            )
+            if cur.fetchone()[0]:
+                return
+            conn.rollback()
+            time.sleep(0.05)
+    raise AssertionError("the second import never waited for the first")
+
+
+@pytest.mark.integration
+def test_a_concurrent_import_cannot_pass_a_correction_off_as_a_source_change():
+    """The second import compares against the value it actually overwrites.
+
+    The first import changes a reading and keeps its transaction open. The
+    second restores the original value under a third document and has to wait.
+    Once the first commits, the second overwrites 0.041 with 0.040. That is a
+    correction, even though 0.040 is what the row held when the second began.
+    """
+    if not os.environ.get("DATABASE_URL"):
+        pytest.skip("needs a live database")
+
+    with _temporary_database() as url, _pool_against(url):
+        _setup_schema()
+        database.save_metering_point_readings([_reading(1)], source_document_id="DOC-1")
+
+        first = psycopg2.connect(url, cursor_factory=psycopg2.extras.RealDictCursor)
+        second = psycopg2.connect(url, cursor_factory=psycopg2.extras.RealDictCursor)
+        outcome = {}
+
+        def restore():
+            try:
+                with second:
+                    outcome["counts"] = store.metering.save_metering_point_readings(
+                        [_reading(1)], source_document_id="DOC-3", connection=second
+                    )
+            except Exception as error:  # surfaced by the assertion below
+                outcome["error"] = error
+
+        try:
+            store.metering.save_metering_point_readings(
+                [_reading(1, community_kwh="0.041")],
+                source_document_id="DOC-2",
+                connection=first,
+            )
+            writer = threading.Thread(target=restore)
+            writer.start()
+            _wait_for_lock_wait(url, second.get_backend_pid())
+            first.commit()
+            writer.join(timeout=30)
+            assert not writer.is_alive(), "the second import did not finish"
+        finally:
+            first.close()
+            second.close()
+
+        stored = database.get_metering_point_readings(POINT)
+
+    assert "error" not in outcome, outcome.get("error")
+    assert outcome["counts"] == {
+        "written": 1,
+        "new": 0,
+        "corrected": 1,
+        "source_only": 0,
+        "unchanged": 0,
+        "samples": [(POINT, "consumption", MEASURED_AT)],
+    }
+    assert stored[0]["source_document_id"] == "DOC-3"
+    assert stored[0]["community_kwh"] == pytest.approx(0.04)
+
+
+@pytest.mark.integration
+def test_a_reading_write_waiting_on_a_new_point_holds_no_reading_lock():
+    """Waiting for another transaction's meter registration locks no series.
+
+    A register import inserts a new point and waits, for example behind a
+    calculated-values import that holds the community row. An SDAT import for
+    an existing point and the new one waits on that insert. If it already held
+    the existing point's reading lock, the calculated-values import would wait
+    for it in turn and PostgreSQL would abort one of the three.
+    """
+    if not os.environ.get("DATABASE_URL"):
+        pytest.skip("needs a live database")
+
+    new_point = "CH000000000000000000000000000002"
+    with _temporary_database() as url, _pool_against(url):
+        _setup_schema()
+        database.save_metering_point_readings([_reading(1)], source_document_id="DOC-1")
+
+        register = psycopg2.connect(url)
+        sdat = psycopg2.connect(url, cursor_factory=psycopg2.extras.RealDictCursor)
+        e66 = psycopg2.connect(url, cursor_factory=psycopg2.extras.RealDictCursor)
+        outcome = {}
+
+        def import_both_points():
+            try:
+                with sdat:
+                    outcome["counts"] = store.metering.save_metering_point_readings(
+                        [_reading(1), {**_reading(1), "metering_point_id": new_point}],
+                        source_document_id="DOC-2",
+                        connection=sdat,
+                    )
+            except Exception as error:  # surfaced by the assertion below
+                outcome["error"] = error
+
+        try:
+            with register.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO metering_points (metering_point_id) VALUES (%s)",
+                    (new_point,),
+                )
+            importer = threading.Thread(target=import_both_points)
+            importer.start()
+            _wait_for_lock_wait(url, sdat.get_backend_pid())
+
+            with e66.cursor() as cur:
+                cur.execute("SET lock_timeout = '2s'")
+            counts = store.metering.save_metering_point_readings(
+                [_reading(1, community_kwh="0.041")],
+                source_document_id="DOC-3",
+                connection=e66,
+            )
+            e66.commit()
+            register.commit()
+            importer.join(timeout=30)
+            assert not importer.is_alive(), "the SDAT import did not finish"
+        finally:
+            register.close()
+            sdat.close()
+            e66.close()
+
+    assert counts["corrected"] == 1
+    assert "error" not in outcome, outcome.get("error")
+    assert outcome["counts"]["new"] == 1
+    assert outcome["counts"]["corrected"] == 1
 
 
 @pytest.mark.integration
