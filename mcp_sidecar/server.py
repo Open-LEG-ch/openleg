@@ -505,6 +505,10 @@ def create_app():
             )
     elif not dev_static:
         u = urlsplit(issuer)
+        try:
+            u.port  # noqa: B018 - parsing rejects a non-numeric or out-of-range port
+        except ValueError:
+            raise ValueError("OAuth issuer must have a valid port") from None
         app_origin = f"{u.scheme}://{u.netloc}"
     resource_url = urlsplit(resource)
     # Flask redirects plain HTTP to HTTPS unless the TLS edge marks the request

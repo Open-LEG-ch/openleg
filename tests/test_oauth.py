@@ -978,3 +978,19 @@ def test_app_origin_must_be_an_https_origin(monkeypatch, value):
     monkeypatch.setenv("OPENLEG_APP_ORIGIN", value)
     with pytest.raises(ValueError, match="OPENLEG_APP_ORIGIN"):
         create_app()
+
+
+@pytest.mark.parametrize(
+    "issuer", ["https://auth.example:99999", "https://auth.example:abc"]
+)
+def test_default_app_origin_refuses_an_invalid_issuer_port(monkeypatch, issuer):
+    """Without OPENLEG_APP_ORIGIN, links would carry the issuer's broken port."""
+    from mcp_sidecar.server import create_app
+
+    monkeypatch.setenv("OPENLEG_MCP_ENABLED", "true")
+    monkeypatch.setenv("OPENLEG_OAUTH_ISSUER", issuer)
+    monkeypatch.setenv("OPENLEG_MCP_RESOURCE", "https://mcp.example/mcp")
+    monkeypatch.setenv("OPENLEG_OAUTH_INTROSPECTION_SECRET", "s" * 64)
+    monkeypatch.delenv("OPENLEG_APP_ORIGIN", raising=False)
+    with pytest.raises(ValueError, match="OAuth issuer"):
+        create_app()
