@@ -171,6 +171,108 @@ docker compose up -d
 docker compose ps
 ```
 
+### Self-host operations
+
+#### PostgreSQL backups and restore drills
+
+Place the Compose `postgres_data` volume, mounted at
+`/var/lib/postgresql/data`, on an encrypted host disk or encrypted volume.
+Encrypt backups before they leave the host. The LEG's authorised operators
+should hold the disk recovery key and backup decryption key in a vault separate
+from the host and backups. Give a second authorised operator recovery access.
+Record the key identifiers, custodians and recovery procedure in the private
+runbook.
+
+Schedule off-host backups to storage controlled by the LEG. A starting policy is
+one backup per night, 30 daily copies retained, and a quarterly restore drill.
+Record the actual schedule, destination, retention, and backup and drill
+owners. Monitor both failed jobs and missing backups.
+
+From the Compose directory, run this Bash example with `age` installed,
+`AGE_RECIPIENT` set to the backup public key, and `backup_dir` set to an
+existing private directory on encrypted storage:
+
+```bash
+set -euo pipefail
+umask 077
+partial=$(mktemp "$backup_dir/openleg-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXXXX.partial")
+trap 'rm -f -- "$partial"' EXIT
+docker compose exec -T postgres pg_dump -U openleg -Fc openleg |
+  age -r "$AGE_RECIPIENT" > "$partial"
+backup=${partial%.partial}.dump.age
+mv -- "$partial" "$backup"
+printf '%s\n' "$backup"
+```
+
+Have the scheduled job transfer the completed `.dump.age` file off-host and
+verify the transfer before pruning old copies. The `scripts/openleg backup`
+helper produces plain SQL, so use the encrypted example for scheduled copies.
+
+For the drill, retrieve a backup from the off-host destination. Run this on an
+isolated Compose PostgreSQL 16 instance with the downloaded file in `backup`
+and the path to the authorised private key in `AGE_IDENTITY`:
+
+```bash
+(
+  set -euo pipefail
+  scratch=openleg_restore_drill
+  docker compose exec -T postgres createdb -U openleg "$scratch"
+  trap 'docker compose exec -T postgres dropdb -U openleg "$scratch"' EXIT
+  age -d -i "$AGE_IDENTITY" "$backup" |
+    docker compose exec -T postgres pg_restore -U openleg --exit-on-error -d "$scratch"
+  docker compose exec -T postgres psql -U openleg -d "$scratch" -v ON_ERROR_STOP=1 \
+    -c 'SELECT count(*) FROM public.communities;'
+)
+```
+
+The subshell drops the scratch database as soon as the drill ends, so the next
+drill can run in the same terminal.
+
+Check that the restored table has the expected number of communities for that
+backup. Record the backup identifier, drill date, elapsed time, row count,
+pass or fail, and owner of any follow-up.
+
+#### PostgreSQL connection budget
+
+| Client | Connections to the Compose PostgreSQL instance |
+| --- | --- |
+| Flask workers | The [Dockerfile](Dockerfile) runs 2 Gunicorn workers × 4 threads = 8 request threads. [database.py](database.py) gives each worker one pool with `DB_POOL_MIN=2` and `DB_POOL_MAX=10`, so allow 2 × 10 = 20 connections. Requests can hold more than one connection. |
+| Gunicorn master | `--preload` initialises a pool before forking. The master keeps 2 idle connections after startup. Allow up to its pool cap of 10 when budgeting for startup and deployment overlap. |
+| Standalone jobs | Add up to 10 for each concurrent process using one default application pool, such as [the PV import](scripts/load_pv_data.py). Allow one additional session for each serial dump, restore or SQL client. HTTP cron calls use the Flask pools. |
+| Sandbox | [Each workspace](sandbox_runtime.py) starts 1 worker × 2 threads with a pool capped at 4. The default 4 workspaces allow up to 16 pooled connections, plus gateway provisioning and cleanup, on a separate scratch PostgreSQL cluster. |
+| MCP sidecar | [The sidecar](docs/mcp-sidecar.md) calls Flask over HTTP and opens zero PostgreSQL connections. |
+
+One default Flask container uses a pool budget of 22 connections after
+startup, or 30 using all three process caps. [Compose](docker-compose.yml)
+leaves PostgreSQL 16 at its default `max_connections=100`. Verify the instance
+setting with `docker compose exec -T postgres psql -U openleg -d openleg -c
+'SHOW max_connections;'`.
+
+Add the budgets for all containers that can overlap during deploys, concurrent
+jobs and admin sessions. A Gunicorn `HUP` reload briefly runs old and new
+workers side by side, so count both generations while the old ones drain. Leave room for recovery and PostgreSQL reserved slots.
+For example, under the startup budget, three overlapping containers and one
+default pooled job reach 100 before any admin or backup session. If your
+aggregate budget approaches the limit, lower `DB_POOL_MAX` in `.env` (keep
+`DB_POOL_MIN` at or below it), reduce workers or job concurrency, or size the
+database for a higher `max_connections`.
+
+#### Dependency alerts
+
+| Signal | What to alert on |
+| --- | --- |
+| `GET /health` | `db: "disconnected"` returns HTTP 503 and `status: "degraded"`. Alert on database failure. |
+| `GET /health` | `redis: "disconnected"` can appear with HTTP 200 and `status: "healthy"`. Inspect the JSON to alert on Redis failure. Both dependency fields use `"connected"` when their probes pass. |
+| Flask security log | WARNING `[SECURITY] RATE_LIMIT_REDIS_FALLBACK_ACTIVE` marks the switch to per-worker rate-limit counters. Alert on activation. INFO `[SECURITY] RATE_LIMIT_REDIS_RECOVERED` marks a return to shared counters. |
+
+Each worker logs one event per transition as requests trigger fallback or
+Redis recovery. Deduplicate outage alerts across workers. `GET /livez` reports
+process liveness, so use `/health` for dependency alerts.
+
+`/health` shares the default limit of 500 requests per hour per client address.
+Poll it at most once every 30 seconds from each monitor address, and treat an
+HTTP 429 as a failed probe, since that response carries no dependency fields.
+
 ### Public architecture
 
 - Backend: Flask on Python 3.11
@@ -363,6 +465,9 @@ cp .env.example .env
 docker compose up -d
 docker compose ps
 ```
+
+Hinweise zu Sicherungen, Wiederherstellung und Alarmen stehen im
+[Abschnitt zum Eigenbetrieb](#self-host-operations).
 
 ### Öffentliche Architektur
 
