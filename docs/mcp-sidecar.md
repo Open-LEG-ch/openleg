@@ -104,7 +104,10 @@ submissions wait for confirmation in the dashboard, and what
 ## Anonymous public tools
 
 Initialize and list tools without a credential. The following read-only tools
-use operation IDs and input schemas from `docs/openapi/public-v1.json`:
+use operation IDs, titles (`summary`), descriptions and input schemas, including
+parameter descriptions, from `docs/openapi/public-v1.json`. Operation
+descriptions there are for models and do not appear in the API reference;
+parameter descriptions do and need translations in `templates/api_docs.html`:
 
 | Tool | Public route |
 | --- | --- |

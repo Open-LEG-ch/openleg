@@ -527,7 +527,7 @@ msgstr ""
 msgid "10-Jahres-Einsparung"
 msgstr ""
 
-#: templates/api_docs.html:96
+#: templates/api_docs.html:103
 msgid "10-year financial projection"
 msgstr ""
 
@@ -977,11 +977,11 @@ msgstr ""
 msgid "Address"
 msgstr ""
 
-#: templates/api_docs.html:100
+#: templates/api_docs.html:107
 msgid "Address autocomplete"
 msgstr ""
 
-#: templates/api_docs.html:103
+#: templates/api_docs.html:110
 msgid "Address energy profile"
 msgstr ""
 
@@ -989,7 +989,7 @@ msgstr ""
 msgid "Address lookup and energy profiles"
 msgstr ""
 
-#: templates/api_docs.html:102
+#: templates/api_docs.html:109
 msgid "Address suggestions"
 msgstr ""
 
@@ -1372,7 +1372,7 @@ msgstr ""
 msgid "Anfangseinlage"
 msgstr ""
 
-#: templates/api_docs.html:109 templates/sandbox/operator.html:30
+#: templates/api_docs.html:116 templates/sandbox/operator.html:30
 msgid "Anfrage ausführen"
 msgstr ""
 
@@ -1380,7 +1380,7 @@ msgstr ""
 msgid "Anfrage bestätigen"
 msgstr ""
 
-#: templates/api_docs.html:115
+#: templates/api_docs.html:122
 msgid "Anfrage fehlgeschlagen. Prüfen Sie die Angaben und versuchen Sie es erneut."
 msgstr ""
 
@@ -1392,7 +1392,7 @@ msgstr ""
 msgid "Anfrage nicht möglich"
 msgstr ""
 
-#: templates/api_docs.html:113
+#: templates/api_docs.html:120
 msgid "Anfrage wird ausgeführt…"
 msgstr ""
 
@@ -1404,7 +1404,7 @@ msgstr ""
 msgid "Anfrage zurückziehen"
 msgstr ""
 
-#: templates/api_docs.html:108
+#: templates/api_docs.html:115
 msgid "Anfrageinhalt (JSON)"
 msgstr ""
 
@@ -1560,7 +1560,7 @@ msgstr ""
 msgid "Anträge und Mitglieder filtern"
 msgstr ""
 
-#: templates/api_docs.html:110 templates/leg_invoice_detail.html:125
+#: templates/api_docs.html:117 templates/leg_invoice_detail.html:125
 #: templates/leg_workspace/members.html:47 templates/member_invoice_detail.html:213
 #: templates/sandbox/questions.html:27
 msgid "Antwort"
@@ -1582,7 +1582,7 @@ msgstr ""
 msgid "Antwort:"
 msgstr ""
 
-#: templates/api_docs.html:111 templates/member_invoice_detail.html:215
+#: templates/api_docs.html:118 templates/member_invoice_detail.html:215
 msgid "Antworten"
 msgstr ""
 
@@ -1892,7 +1892,7 @@ msgstr ""
 msgid "Automatisch verbucht"
 msgstr ""
 
-#: templates/api_docs.html:99
+#: templates/api_docs.html:106
 msgid "Available templates"
 msgstr ""
 
@@ -2698,7 +2698,7 @@ msgstr ""
 msgid "Bitte geben Sie Ihre Gemeinde an."
 msgstr ""
 
-#: templates/api_docs.html:122
+#: templates/api_docs.html:129
 msgid "Bitte geben Sie die BFS-Gemeindenummer an."
 msgstr ""
 
@@ -2706,7 +2706,7 @@ msgstr ""
 msgid "Bitte geben Sie ein gültiges Datum ein."
 msgstr ""
 
-#: templates/api_docs.html:127
+#: templates/api_docs.html:134
 msgid "Bitte geben Sie eine Adresse an."
 msgstr ""
 
@@ -2742,7 +2742,7 @@ msgstr ""
 msgid "Bitte geben Sie einen gültigen Jahresverbrauch ein."
 msgstr ""
 
-#: templates/api_docs.html:112
+#: templates/api_docs.html:119
 msgid "Bitte geben Sie gültiges JSON ein."
 msgstr ""
 
@@ -2856,7 +2856,7 @@ msgstr ""
 msgid "Buchungen mit privaten Quellen und bereinigten öffentlichen Angaben"
 msgstr ""
 
-#: templates/api_docs.html:104
+#: templates/api_docs.html:111
 msgid "Building energy profile"
 msgstr ""
 
@@ -2915,7 +2915,7 @@ msgstr ""
 msgid "Cache und kurzfristige technische Zustände."
 msgstr ""
 
-#: templates/api_docs.html:92
+#: templates/api_docs.html:99
 msgid "Calculate LEG value gap"
 msgstr ""
 
@@ -2947,11 +2947,11 @@ msgstr ""
 msgid "Cloud optional"
 msgstr ""
 
-#: templates/api_docs.html:95
+#: templates/api_docs.html:102
 msgid "Cluster assignments"
 msgstr ""
 
-#: templates/api_docs.html:94
+#: templates/api_docs.html:101
 msgid "Cluster buildings for LEG"
 msgstr ""
 
@@ -3388,6 +3388,10 @@ msgstr ""
 
 #: templates/verein/index.html:14 verein_payment_routes.py:159
 msgid "Den Verein unterstützen"
+msgstr ""
+
+#: templates/api_docs.html:96
+msgid "Density band in inhabitants per km²: low < 250, mid < 1000, high < 3000, very_high from 3000"
 msgstr ""
 
 #: templates/open_source.html:88
@@ -3834,7 +3838,7 @@ msgstr ""
 msgid "Die Abrechnungsperiode ist ungültig."
 msgstr ""
 
-#: templates/api_docs.html:128
+#: templates/api_docs.html:135
 msgid "Die Adresse konnte nicht analysiert werden."
 msgstr ""
 
@@ -4050,7 +4054,7 @@ msgid ""
 "der gemäss separater Vollmacht bestimmt wird."
 msgstr ""
 
-#: templates/api_docs.html:126
+#: templates/api_docs.html:133
 msgid "Die Gruppenbildung ist fehlgeschlagen."
 msgstr ""
 
@@ -4430,7 +4434,7 @@ msgstr ""
 msgid "Die Sprache bleibt bis zur nächsten Auswahl erhalten."
 msgstr ""
 
-#: templates/api_docs.html:121
+#: templates/api_docs.html:128
 msgid "Die Suchanfrage muss mindestens 2 Zeichen enthalten."
 msgstr ""
 
@@ -6381,7 +6385,7 @@ msgid ""
 "Solardächer zeigen die Idee der gemeinsamen Stromnutzung."
 msgstr ""
 
-#: templates/api_docs.html:97
+#: templates/api_docs.html:104
 msgid "Financial projections"
 msgstr ""
 
@@ -6896,7 +6900,7 @@ msgstr ""
 msgid "Für einen festen Checkout, den Sie vor Installation und Updates selbst prüfen."
 msgstr ""
 
-#: templates/api_docs.html:125
+#: templates/api_docs.html:132
 msgid "Für jedes Gebäude sind Breiten- und Längengrad erforderlich."
 msgstr ""
 
@@ -7095,7 +7099,7 @@ msgstr ""
 msgid "Gemeinde im Kanton %(kanton)s"
 msgstr ""
 
-#: municipality.py:185 templates/api_docs.html:118
+#: municipality.py:185 templates/api_docs.html:125
 msgid "Gemeinde nicht gefunden."
 msgstr ""
 
@@ -8933,11 +8937,11 @@ msgstr ""
 msgid "Kein Geschäftsmodell"
 msgstr ""
 
-#: templates/api_docs.html:123
+#: templates/api_docs.html:130
 msgid "Kein H4-Tarif gefunden."
 msgstr ""
 
-#: templates/api_docs.html:120
+#: templates/api_docs.html:127
 msgid "Kein H4-Tarif gefunden. Aktualisieren Sie zuerst die Daten."
 msgstr ""
 
@@ -9165,7 +9169,7 @@ msgstr ""
 msgid "Keine Snapshots"
 msgstr ""
 
-#: templates/api_docs.html:119
+#: templates/api_docs.html:126
 msgid "Keine Solardaten gefunden."
 msgstr ""
 
@@ -9609,7 +9613,7 @@ msgstr ""
 msgid "LEG beim Netzbetreiber anmelden"
 msgstr ""
 
-#: templates/api_docs.html:98
+#: templates/api_docs.html:105
 msgid "LEG contract templates"
 msgstr ""
 
@@ -10565,7 +10569,7 @@ msgstr ""
 msgid "Mieter/in"
 msgstr ""
 
-#: templates/api_docs.html:124
+#: templates/api_docs.html:131
 msgid "Mindestens 2 Gebäude sind erforderlich."
 msgstr ""
 
@@ -11188,7 +11192,7 @@ msgstr ""
 msgid "Netzwerkfehler."
 msgstr ""
 
-#: templates/api_docs.html:114 templates/partials/address_intake.html:123
+#: templates/api_docs.html:121 templates/partials/address_intake.html:123
 #: templates/utility/register.html:154
 msgid "Netzwerkfehler. Bitte erneut versuchen."
 msgstr ""
@@ -12194,7 +12198,7 @@ msgstr ""
 msgid "PLZ"
 msgstr ""
 
-#: templates/api_docs.html:101
+#: templates/api_docs.html:108
 msgid "PLZ range e.g. 8000-8999"
 msgstr ""
 
@@ -12233,13 +12237,17 @@ msgstr ""
 msgid "Panel-Jahr"
 msgstr ""
 
-#: templates/api_docs.html:106
+#: templates/api_docs.html:113
 msgid "Parameter"
 msgstr ""
 
 #: meter_data.py:101
 #, python-format
 msgid "Parse-Fehler mit Delimiter '%(delimiter)s'."
+msgstr ""
+
+#: templates/api_docs.html:91
+msgid "Part of the municipality name"
 msgstr ""
 
 #: app.py:560
@@ -12310,6 +12318,10 @@ msgstr ""
 
 #: templates/index.html:220
 msgid "Plattform"
+msgstr ""
+
+#: templates/api_docs.html:95
+msgid "Population band: small < 5000, medium < 20000, large < 100000, xl from 100000"
 msgstr ""
 
 #: member_invoices.py:705 templates/admin/abrechnungen.html:129
@@ -12979,7 +12991,7 @@ msgstr ""
 msgid "Quellvertrag"
 msgstr ""
 
-#: templates/api_docs.html:91
+#: templates/api_docs.html:98
 msgid "Query too short"
 msgstr ""
 
@@ -13025,6 +13037,10 @@ msgstr ""
 
 #: templates/api_docs.html:85
 msgid "Ranked municipalities"
+msgstr ""
+
+#: templates/api_docs.html:94
+msgid "Ranking metric"
 msgstr ""
 
 #: templates/member_invoice_detail.html:178
@@ -13461,7 +13477,7 @@ msgid ""
 "digitales Display (keine Drehscheibe)."
 msgstr ""
 
-#: templates/api_docs.html:107
+#: templates/api_docs.html:114
 msgid "Schema"
 msgstr ""
 
@@ -13555,7 +13571,7 @@ msgstr ""
 msgid "Search query (min 2 chars)"
 msgstr ""
 
-#: templates/api_docs.html:90
+#: templates/api_docs.html:97
 msgid "Search results"
 msgstr ""
 
@@ -14161,6 +14177,10 @@ msgstr ""
 msgid "Sonnwil ausprobieren"
 msgstr ""
 
+#: templates/api_docs.html:90
+msgid "Sort order: name, population, energy_transition_score or leg_value_gap_chf"
+msgstr ""
+
 #: templates/gemeinde/verzeichnis.html:44
 msgid "Sortieren nach"
 msgstr ""
@@ -14559,6 +14579,14 @@ msgstr ""
 
 #: templates/api_docs.html:74
 msgid "Tariff records"
+msgstr ""
+
+#: templates/api_docs.html:93
+msgid "Tariff year"
+msgstr ""
+
+#: templates/api_docs.html:92
+msgid "Tariff year; omit for all years"
 msgstr ""
 
 #: templates/api_docs.html:83
@@ -15018,7 +15046,7 @@ msgstr ""
 msgid "VNB-Plausibilität"
 msgstr ""
 
-#: templates/api_docs.html:93
+#: templates/api_docs.html:100
 msgid "Value-gap analysis"
 msgstr ""
 
@@ -15361,7 +15389,7 @@ msgstr ""
 msgid "Verwenden Sie nichtnegative CHF-Beträge mit Punkt und höchstens zwei Nachkommastellen."
 msgstr ""
 
-#: templates/api_docs.html:117
+#: templates/api_docs.html:124
 msgid "Verzeichniseintrag nicht gefunden."
 msgstr ""
 

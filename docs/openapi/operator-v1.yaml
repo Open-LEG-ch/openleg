@@ -10,8 +10,12 @@ security:
 paths:
   /api/operator/v1/communities/{community_id}/formation:
     get:
-      description: Returns the latest 20 submission cases, newest first, with no pagination
-        and no status filter. Older cases cannot be fetched through this read.
+      summary: List formation submissions
+      description: >-
+        Returns the community's latest 20 formation submission cases, newest first,
+        with state, next action and VNB response status. Use it to check whether the formation
+        package reached the VNB. No pagination and no status filter; older cases cannot
+        be fetched through this read.
       operationId: listFormations
       x-openleg-capability: formation.read
       parameters:
@@ -42,8 +46,12 @@ paths:
           $ref: '#/components/responses/Error429'
   /api/operator/v1/communities/{community_id}/membership-mutations:
     get:
-      description: Returns the latest 100 mutation cases, newest first, with no pagination
-        and no status filter. Older cases cannot be fetched through this read.
+      summary: List membership mutations
+      description: >-
+        Returns the community's latest 100 membership mutation cases (join, exit,
+        change), newest first, with state, effective date and VNB response status. Use it to
+        follow up a submitted mutation by mutation_id. No pagination and no status
+        filter; older cases cannot be fetched through this read.
       operationId: listMemberships
       x-openleg-capability: membership.read
       parameters:
@@ -67,6 +75,7 @@ paths:
         '429':
           $ref: '#/components/responses/Error429'
     post:
+      summary: Submit a membership mutation
       operationId: submitMembershipMutation
       x-openleg-capability: membership.mutate
       parameters:
@@ -123,29 +132,49 @@ paths:
                 mutation_id:
                   type: string
                   minLength: 1
+                  description: Your ID for this change, unique within the community.
+                    Reuse it only to retry the same change; the first result is replayed.
                 participant_id:
                   type: string
                   minLength: 1
+                  description: Building ID of an existing member of the LEG, from
+                    OpenLEG data or the user. join needs an open invitation, exit a
+                    confirmed membership.
                 mutation_type:
                   enum:
                   - join
                   - exit
                   - change
+                  description: join reports an invited member's joining to the VNB,
+                    exit a confirmed member's leaving, change a new status, role or
+                    access_roles.
                 effective_date:
                   type: string
                   format: date
+                  description: Date the change takes effect (YYYY-MM-DD), as agreed
+                    with the participant. Take it from the user; never invent it.
                 source_agreement_id:
                   type: string
                   minLength: 1
+                  description: ID of the signed agreement or decision behind the change,
+                    from the user's records. It goes to the VNB, and OpenLEG does not
+                    check it against an agreement. Take it from the user; never invent it.
                 after:
                   type: object
+                  description: For change only, the new values. Accepts status, role
+                    and access_roles; join and exit derive facts from the LEG record.
                   properties:
-                    status: &id003
+                    status:
                       type: string
-                    role: *id003
+                      description: New membership status.
+                    role:
+                      type: string
+                      description: New role in the LEG, for example admin or member.
                     access_roles:
                       type: array
-                      items: *id003
+                      description: New access roles, for example documents or membership.
+                      items: &id003
+                        type: string
                   required: []
                   additionalProperties: false
               required:
@@ -170,13 +199,26 @@ paths:
                   properties:
                     after:
                       minProperties: 1
-      description: mutation_id identifies replays within the community. Idempotency-Key
-        is not consumed. For change, after accepts only status, role and access_roles;
-        join and exit derive facts from the LEG record.
+      description: >-
+        Reports an existing LEG member's joining, leaving or change of status, role or
+        access roles to the VNB. It does not change OpenLEG's membership record. With dry_run
+        true it only previews the intended action, payload fingerprint and recipient.
+        An agent credential with dry_run false gets 202 with state awaiting_confirmation,
+        a request_id and a confirmation_url; nothing reaches the VNB until a LEG
+        administrator confirms the request in the dashboard. A replay can return
+        confirmed or expired.
+        mutation_id identifies replays within the community. Idempotency-Key is not
+        consumed. For change, after accepts only status, role and access_roles; join
+        and exit derive facts from the LEG record.
   /api/operator/v1/communities/{community_id}/metering/jobs:
     get:
-      description: Filter by exact status; omit status for all states. Use limit (1-100,
-        default 50) and the opaque cursor returned as next_cursor; null ends pagination.
+      summary: List metering jobs
+      description: >-
+        Returns the metering data import jobs for the community's territory, with status,
+        attempts, imported files and readings, and error code. Use it to find a failed
+        job.
+        Filter by exact status; omit status for all states. Use limit (1-100, default
+        50) and the opaque cursor returned as next_cursor; null ends pagination.
       operationId: listJobs
       x-openleg-capability: metering.read
       parameters:
@@ -206,8 +248,14 @@ paths:
           $ref: '#/components/responses/Error429'
   /api/operator/v1/communities/{community_id}/metering/calculated-deliveries:
     get:
-      description: Filter by exact status; omit status for all states. Use limit (1-100,
-        default 50) and the opaque cursor returned as next_cursor; null ends pagination.
+      summary: List calculated value deliveries
+      description: >-
+        Returns metadata about the calculated-value deliveries the VNB sent for the
+        community: period, status, record count and validation diagnostics, not the
+        values themselves. Use it to check whether a period's VNB data arrived and
+        passed validation.
+        Filter by exact status; omit status for all states. Use limit (1-100, default
+        50) and the opaque cursor returned as next_cursor; null ends pagination.
       operationId: listCalculatedDeliverys
       x-openleg-capability: metering.read
       parameters:
@@ -237,8 +285,13 @@ paths:
           $ref: '#/components/responses/Error429'
   /api/operator/v1/communities/{community_id}/billing/periods:
     get:
-      description: Filter by exact status; omit status for all states. Use limit (1-100,
-        default 50) and the opaque cursor returned as next_cursor; null ends pagination.
+      summary: List billing periods
+      description: >-
+        Returns the community's billing periods with production, allocated and surplus
+        energy, network discount and status. Use it to find a period or check its billing
+        state.
+        Filter by exact status; omit status for all states. Use limit (1-100, default
+        50) and the opaque cursor returned as next_cursor; null ends pagination.
       operationId: listPeriods
       x-openleg-capability: billing.read
       parameters:
@@ -268,8 +321,13 @@ paths:
           $ref: '#/components/responses/Error429'
   /api/operator/v1/communities/{community_id}/billing/invoices:
     get:
-      description: Filter by exact status; omit status for all states. Use limit (1-100,
-        default 50) and the opaque cursor returned as next_cursor; null ends pagination.
+      summary: List invoices
+      description: >-
+        Returns the community's member invoices with number, gross amount, issue and due
+        dates and lifecycle state. Use it to find an invoice ID for a payment match or
+        to check open invoices.
+        Filter by exact status; omit status for all states. Use limit (1-100, default
+        50) and the opaque cursor returned as next_cursor; null ends pagination.
       operationId: listInvoices
       x-openleg-capability: billing.read
       parameters:
@@ -299,8 +357,12 @@ paths:
           $ref: '#/components/responses/Error429'
   /api/operator/v1/communities/{community_id}/billing/cases:
     get:
-      description: Filter by exact status; omit status for all states. Use limit (1-100,
-        default 50) and the opaque cursor returned as next_cursor; null ends pagination.
+      summary: List invoice cases
+      description: >-
+        Returns questions participants raised about invoices, with invoice ID, category
+        and status. Use it to find cases that still need an answer.
+        Filter by exact status; omit status for all states. Use limit (1-100, default
+        50) and the opaque cursor returned as next_cursor; null ends pagination.
       operationId: listCases
       x-openleg-capability: cases.read
       parameters:
@@ -330,8 +392,13 @@ paths:
           $ref: '#/components/responses/Error429'
   /api/operator/v1/communities/{community_id}/payments/matches:
     get:
-      description: Filter by exact status; omit status for all states. Use limit (1-100,
-        default 50) and the opaque cursor returned as next_cursor; null ends pagination.
+      summary: List payment matches
+      description: >-
+        Returns bank statement entries with amount, currency, booking date, references
+        and match decision, but no bank account details. Use it to find unmatched
+        payments and the entry ID for a confirmation.
+        Filter by exact status; omit status for all states. Use limit (1-100, default
+        50) and the opaque cursor returned as next_cursor; null ends pagination.
       operationId: listPayments
       x-openleg-capability: payments.read
       parameters:
@@ -361,6 +428,7 @@ paths:
           $ref: '#/components/responses/Error429'
   /api/operator/v1/communities/{community_id}/formation/submissions:
     post:
+      summary: Submit the formation package
       operationId: submitFormation
       x-openleg-capability: formation.mutate
       parameters:
@@ -407,10 +475,18 @@ paths:
           $ref: '#/components/responses/Error429'
         '503':
           $ref: '#/components/responses/Error503'
-      description: No request body or Idempotency-Key is consumed. Prepares or sends
-        the signed formation package; its canonical fingerprint identifies replays.
+      description: >-
+        Sends the community's signed formation package to the VNB, or prepares it for
+        manual delivery. With dry_run true it only previews the intended action,
+        payload fingerprint and recipient. No request body or Idempotency-Key is
+        consumed. The package's canonical fingerprint identifies replays.
+        An agent credential with dry_run false gets 202 with state awaiting_confirmation,
+        a request_id and a confirmation_url; nothing reaches the VNB until a LEG
+        administrator confirms the request in the dashboard. A replay can return
+        confirmed or expired.
   /api/operator/v1/communities/{community_id}/metering/jobs/{job_id}/retry:
     post:
+      summary: Retry a metering job
       operationId: retryMeteringJob
       x-openleg-capability: metering.mutate
       parameters:
@@ -418,6 +494,7 @@ paths:
       - name: job_id
         in: path
         required: true
+        description: ID of the failed metering job, from the jobs list.
         schema:
           type: integer
           minimum: 0
@@ -448,6 +525,12 @@ paths:
         A replay adds replayed: true; a first result omits replayed.'
   /api/operator/v1/communities/{community_id}/billing/cases/{case_id}/responses:
     post:
+      summary: Respond to an invoice case
+      description: >-
+        Answers an invoice case with a message and sets its status to acknowledged or
+        resolved. Returns the case's new status and event ID; with dry_run true, the
+        previous and new status without saving anything. Use the cases list to find the
+        case ID.
       operationId: respondInvoiceCase
       x-openleg-capability: cases.mutate
       parameters:
@@ -455,19 +538,26 @@ paths:
       - name: case_id
         in: path
         required: true
+        description: ID of the invoice case, from the cases list.
         schema:
           type: integer
           minimum: 0
       - name: Idempotency-Key
         in: header
-        description: Required for writes; optional for dry runs.
+        description: Your unique key for this write, 1-128 characters. Required for
+          writes; optional for dry runs, which do not look it up. Use a new key for
+          every new response. Repeating the identical response to the same case with
+          the same key returns the stored result; changed inputs for that case and key
+          are rejected as a conflict. A key reused for another case counts as a new
+          write.
         schema:
           type: string
           minLength: 1
           maxLength: 128
       - name: dry_run
         in: query
-        description: Single literal true or false. Repeated values and body keys are rejected.
+        description: true checks the response without saving it. Single literal true
+          or false; repeated values and body keys are rejected.
         schema:
           type: boolean
           default: false
@@ -506,10 +596,13 @@ paths:
                   type: string
                   minLength: 1
                   maxLength: 4000
+                  description: Answer to the case, 1-4000 characters.
                 status:
                   enum:
                   - acknowledged
                   - resolved
+                  description: acknowledged marks the case as being handled; resolved
+                    closes it.
               required:
               - message
               - status
@@ -518,6 +611,14 @@ paths:
               additionalProperties: true
   /api/operator/v1/communities/{community_id}/payments/matches/{entry_id}/confirm:
     post:
+      summary: Confirm a payment match
+      description: >-
+        Books a bank statement entry against an invoice and returns the entry ID, match
+        decision, event ID and whether it was a replay. With dry_run true it returns,
+        without booking, whether the match is eligible and the lifecycle state the
+        invoice would move to. A possible double payment returns possible_duplicate_payment with the
+        matching entry IDs. An entry without a payment reference can only be booked by
+        a person in the billing workspace.
       operationId: confirmPaymentMatch
       x-openleg-capability: payments.mutate
       parameters:
@@ -525,6 +626,7 @@ paths:
       - name: entry_id
         in: path
         required: true
+        description: ID of the bank statement entry, from the payment matches list.
         schema:
           type: integer
           minimum: 0
@@ -532,7 +634,8 @@ paths:
       - name: dry_run
         in: query
         required: false
-        description: One value, exactly true or false. JSON body options are rejected.
+        description: true checks the match without booking it. One value, exactly true
+          or false; JSON body options are rejected.
         schema:
           type: boolean
           default: false
@@ -567,8 +670,10 @@ paths:
             schema:
               type: object
               properties:
-                invoice_id: &id005
+                invoice_id:
                   type: integer
+                  description: ID of the invoice the payment settles, from the invoices
+                    list.
               required:
               - invoice_id
               not:
@@ -585,11 +690,18 @@ components:
       name: community_id
       in: path
       required: true
+      description: ID of the LEG, as in the dashboard address /leg/community/<id>.
       schema: *id003
     IdempotencyKey:
       name: Idempotency-Key
       in: header
       required: true
+      description: Your unique key for this write, 1-128 characters. Use a new key
+        for every new write. Repeating the identical write on the same target (job or
+        bank entry) with the same key returns the stored result; changed inputs for
+        that target and key are rejected as a conflict. A key reused for another target
+        counts as a new write. A payment confirmation needs the key also for a dry run,
+        which does not look it up. A metering retry has no dry run.
       schema:
         type: string
         minLength: 1
@@ -597,6 +709,7 @@ components:
     limit:
       name: limit
       in: query
+      description: Page size, 1-100 (default 50).
       schema:
         type: integer
         minimum: 1
@@ -612,6 +725,7 @@ components:
     status:
       name: status
       in: query
+      description: Return only items with exactly this status; omit it for all states.
       schema: *id003
   responses:
     Error400:
@@ -1170,7 +1284,8 @@ components:
       type: object
       properties:
         schema_version: *id004
-        id: *id005
+        id: &id005
+          type: integer
         previous_status:
           enum: [open, acknowledged]
         status:

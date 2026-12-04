@@ -34,7 +34,14 @@ def public_operations():
             parameters = op.get("parameters", [])
             schema = {
                 "type": "object",
-                "properties": {p["name"]: p["schema"] for p in parameters},
+                # Parameter descriptions come from the contract, as for operator
+                # tools.
+                "properties": {
+                    p["name"]: {**p["schema"], "description": p["description"]}
+                    if p.get("description")
+                    else p["schema"]
+                    for p in parameters
+                },
                 "required": [p["name"] for p in parameters if p.get("required")],
                 "additionalProperties": False,
             }
@@ -43,7 +50,8 @@ def public_operations():
                 {p["name"] for p in parameters if p["in"] == "path"},
                 types.Tool(
                     name=name,
-                    description=op["summary"],
+                    title=op["summary"],
+                    description=op.get("description") or op["summary"],
                     input_schema=schema,
                     annotations=types.ToolAnnotations(
                         readOnlyHint=True, destructiveHint=False, idempotentHint=True

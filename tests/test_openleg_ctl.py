@@ -277,3 +277,21 @@ def test_non_json_429_keeps_retry_delay(monkeypatch, capsys):
         "code": "operator_error",
         "retry_after": "60",
     }
+
+
+def test_help_shows_contract_parameter_descriptions(capsys):
+    """The CLI shows the same parameter descriptions as the MCP tools (#1071)."""
+    from openleg_ctl import main
+
+    assert main(["submitMembershipMutation-preview", "--help"]) == 0
+    text = " ".join(capsys.readouterr().out.split())
+    for phrase in (
+        "ID of the LEG",
+        "Take it from the user; never invent it.",
+        "Your ID for this change",
+    ):
+        assert phrase in text
+    assert main(["listPeriods", "--help"]) == 0
+    text = " ".join(capsys.readouterr().out.split())
+    assert "Opaque pagination cursor returned by next_cursor." in text
+    assert "Page size, 1-100 (default 50)." in text

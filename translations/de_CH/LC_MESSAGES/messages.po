@@ -19829,3 +19829,31 @@ msgstr "Keine überfälligen Rechnungen auf dieser Seite."
 #: templates/leg_payments.html:100
 msgid "Alle offenen Buchungen"
 msgstr "Alle offenen Buchungen"
+
+#: templates/api_docs.html:90
+msgid "Sort order: name, population, energy_transition_score or leg_value_gap_chf"
+msgstr "Sortierung: name, population, energy_transition_score oder leg_value_gap_chf"
+
+#: templates/api_docs.html:91
+msgid "Part of the municipality name"
+msgstr "Teil des Gemeindenamens"
+
+#: templates/api_docs.html:92
+msgid "Tariff year; omit for all years"
+msgstr "Tarifjahr; ohne Angabe alle Jahre"
+
+#: templates/api_docs.html:93
+msgid "Tariff year"
+msgstr "Tarifjahr"
+
+#: templates/api_docs.html:94
+msgid "Ranking metric"
+msgstr "Kennzahl für die Rangliste"
+
+#: templates/api_docs.html:95
+msgid "Population band: small < 5000, medium < 20000, large < 100000, xl from 100000"
+msgstr "Einwohnerklasse: small < 5000, medium < 20000, large < 100000, xl ab 100000"
+
+#: templates/api_docs.html:96
+msgid "Density band in inhabitants per km²: low < 250, mid < 1000, high < 3000, very_high from 3000"
+msgstr "Dichteklasse in Einwohnern pro km²: low < 250, mid < 1000, high < 3000, very_high ab 3000"

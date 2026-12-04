@@ -170,7 +170,13 @@ def test_every_read_contract_and_http(operator_http, monkeypatch):
                     ]
                     assert tool.input_schema == {
                         "type": "object",
-                        "properties": {p["name"]: p["schema"] for p in params},
+                        "properties": {
+                            p["name"]: {
+                                **p["schema"],
+                                "description": p["description"],
+                            }
+                            for p in params
+                        },
                         "required": [p["name"] for p in params if p.get("required")],
                         "additionalProperties": False,
                     }
