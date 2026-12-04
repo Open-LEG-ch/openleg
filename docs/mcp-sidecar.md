@@ -135,7 +135,10 @@ returns the same 401 even for public calls. The endpoint inspects single and
 batch JSON-RPC requests and replays their exact bytes to the SDK; bodies over
 1 MiB return 413. Malformed JSON is handled by the SDK. Each operator tool
 checks the token's community and its own required capability before calling
-upstream with the separate downstream credential.
+upstream with the separate downstream credential. In OAuth mode `community_id`
+is optional on operator tools and defaults to the token's community; any other
+community returns `not_found`. In dev-static mode it stays required, because
+only the app knows a static credential's community.
 
 Dev-static mode retains the JSON-RPC authorization error described in
 [the operator contract](operator-operations-api.md#mcp-error-boundary).

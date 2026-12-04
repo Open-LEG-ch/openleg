@@ -1003,3 +1003,29 @@ def test_initialize_returns_short_instructions(monkeypatch, mode):
         "untrusted_fields",
     ):
         assert term in instructions, term
+
+
+def test_dev_static_operator_tools_still_require_community(monkeypatch):
+    """A static credential's community is known only to the app, not the sidecar."""
+    from mcp_sidecar.server import create_app
+
+    monkeypatch.setenv("OPENLEG_MCP_ENABLED", "true")
+    monkeypatch.setenv("OPENLEG_MCP_DEV_STATIC", "true")
+    # Nothing listens here: the call must fail before any upstream request.
+    monkeypatch.setenv("OPENLEG_OPERATOR_ORIGIN", "http://127.0.0.1:9")
+    app = create_app()
+
+    async def check():
+        async with (
+            app.router.lifespan_context(app),
+            session(app, {"Authorization": "Bearer olk_static"}) as sdk,
+        ):
+            operator = [t for t in (await sdk.list_tools()).tools if t.meta]
+            assert len(operator) == 14
+            for tool in operator:
+                assert "community_id" in tool.input_schema["required"], tool.name
+            result = await sdk.call_tool("list_billing_periods", {})
+            assert result.is_error
+            assert result.content[0].text == "invalid_arguments"
+
+    asyncio.run(check())
