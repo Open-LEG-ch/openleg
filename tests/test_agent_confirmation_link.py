@@ -57,7 +57,21 @@ def _pending(community=COMMUNITY, *, state="awaiting_confirmation", expired=Fals
                         "after": {"role": "member"},
                     }
                 ),
-                Json({"participant_id": PARTICIPANT, "community_id": community}),
+                # The full manifest vnb_exchange builds; the page shows each field.
+                Json(
+                    {
+                        "adapter_key": "manual",
+                        "contract_version": "vnb-membership/1",
+                        "mutation_id": request_id,
+                        "community_id": community,
+                        "participant_id": PARTICIPANT,
+                        "mutation_type": "change",
+                        "effective_date": "2026-12-01",
+                        "source_agreement_id": "agreement",
+                        "before": {"role": "member"},
+                        "after": {"role": "member"},
+                    }
+                ),
                 FINGERPRINT,
                 Json({"intended_action": "prepare_manual_package", "recipient": "x"}),
                 Json({"actor_kind": "agent", "agent_label": "Claude Code (Büro)"}),

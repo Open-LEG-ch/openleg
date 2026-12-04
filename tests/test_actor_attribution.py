@@ -67,8 +67,12 @@ def test_agent_cannot_reach_vnb(path, message):
             operator_api.vnb_exchange, "submit_membership_mutation"
         ) as membership,
     ):
+        # A dry run returns the facts an admin would confirm.
         formation.return_value = membership.return_value = SimpleNamespace(
-            state="prepared", case_id="case", event_id="event"
+            state="prepared",
+            case_id="case",
+            event_id="event",
+            canonical_payload={"recipient": "VNB"},
         )
         response = app.test_client().post(
             "/api/operator/v1/communities/community-a/" + path,

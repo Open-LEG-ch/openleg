@@ -47,14 +47,32 @@ def create_request(kind, command, client, preview):
             WHERE community_id=%s AND kind=%s AND identity=%s""",
             (command.community_id, kind, identity),
         )
-        row = dict(cur.fetchone())
-        if (
-            row["client_id"] != client["id"]
-            or row["command"] != asdict(command)
-            or row["payload_fingerprint"] != preview.payload_fingerprint
-        ):
-            raise VnbSubmissionConflict("Pending identity already bound")
-        return row
+        return _bound(dict(cur.fetchone()), command, client, preview)
+
+
+def _bound(row, command, client, preview):
+    """Only the originating credential may replay the exact same intent."""
+    if (
+        row["client_id"] != client["id"]
+        or row["command"] != asdict(command)
+        or row["payload_fingerprint"] != preview.payload_fingerprint
+    ):
+        raise VnbSubmissionConflict("Pending identity already bound")
+    return row
+
+
+def find_mutation_request(command, client, preview):
+    """An existing membership request for this mutation ID, checked, or None."""
+    import database as db
+
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """SELECT * FROM agent_confirmation_requests
+            WHERE community_id=%s AND kind='membership' AND identity=%s""",
+            (command.community_id, command.mutation_id),
+        )
+        row = cur.fetchone()
+        return _bound(dict(row), command, client, preview) if row else None
 
 
 def list_open_requests(community_id):

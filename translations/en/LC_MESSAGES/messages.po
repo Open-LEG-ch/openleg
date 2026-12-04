@@ -21223,11 +21223,6 @@ msgid "Mutationstyp"
 msgstr "Mutation type"
 
 #. Draft translation; native language and domain review pending.
-#: templates/agent_confirmation.html:19
-msgid "Änderungen"
-msgstr "Changes"
-
-#. Draft translation; native language and domain review pending.
 #: templates/agent_confirmation.html:25
 msgid "Anfrage bestätigen"
 msgstr "Confirm request"
@@ -23447,3 +23442,57 @@ msgid ""
 msgstr ""
 "These requests are waiting for your confirmation. Only then is a package for the grid operator "
 "created or sent."
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:11
+msgid "Angefragt von"
+msgstr "Requested by"
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:19
+msgid "LEG-ID"
+msgstr "LEG ID"
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:24
+msgid "Dokument-ID"
+msgstr "Document ID"
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:25
+msgid "Dokumenttyp"
+msgstr "Document type"
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:26
+msgid "Dateiname"
+msgstr "File name"
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:35
+msgid "Vereinbarungs-ID"
+msgstr "Agreement ID"
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:36
+msgid "Der Agent hat diese ID angegeben. OpenLEG prüft sie nicht gegen eine Vereinbarung."
+msgstr "The agent supplied this ID. OpenLEG does not check it against an agreement."
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:37
+msgid "Vorher"
+msgstr "Before"
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:38
+msgid "Nachher"
+msgstr "After"
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:44
+msgid ""
+"Diese Anfrage enthält keine Angaben, die Sie prüfen können, und kann nicht bestätigt werden. Die "
+"Mitgliedermutation ist bereits erfasst."
+msgstr ""
+"This request contains no details you can check and cannot be confirmed. The membership mutation "
+"is already recorded."

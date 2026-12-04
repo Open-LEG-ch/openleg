@@ -1093,11 +1093,11 @@ msgstr ""
 msgid "Agent Health"
 msgstr ""
 
-#: templates/leg_workspace/agent_requests.html:7
+#: templates/agent_confirmation.html:16 templates/leg_workspace/agent_requests.html:7
 msgid "Agent ohne Bezeichnung"
 msgstr ""
 
-#: templates/agent_confirmation.html:4
+#: templates/agent_confirmation.html:12
 msgid "Agentenanfrage bestätigen"
 msgstr ""
 
@@ -1121,7 +1121,7 @@ msgstr ""
 msgid "Aggregierte Auswertung für Energieversorger freigeben"
 msgstr ""
 
-#: templates/admin/ops.html:125 templates/agent_confirmation.html:7
+#: templates/admin/ops.html:125 templates/agent_confirmation.html:15
 msgid "Aktion"
 msgstr ""
 
@@ -1384,7 +1384,7 @@ msgstr ""
 msgid "Anfrage ausführen"
 msgstr ""
 
-#: templates/agent_confirmation.html:25
+#: templates/agent_confirmation.html:53
 msgid "Anfrage bestätigen"
 msgstr ""
 
@@ -1434,6 +1434,10 @@ msgstr ""
 
 #: payment_reconciliation.py:56
 msgid "Angaben stimmen nicht überein"
+msgstr ""
+
+#: templates/agent_confirmation.html:16
+msgid "Angefragt von"
 msgstr ""
 
 #: templates/contact_requests.html:32 templates/sandbox/metering.html:4
@@ -1786,7 +1790,7 @@ msgstr ""
 msgid "Ausblick: zentrales LEG-Register"
 msgstr ""
 
-#: templates/agent_confirmation.html:8
+#: templates/agent_confirmation.html:18
 msgid "Ausführung"
 msgstr ""
 
@@ -3227,6 +3231,10 @@ msgstr ""
 msgid "Dateiformat nicht unterstützt"
 msgstr ""
 
+#: templates/agent_confirmation.html:31
+msgid "Dateiname"
+msgstr ""
+
 #: templates/open_source.html:64 templates/pricing.html:40
 msgid "Daten"
 msgstr ""
@@ -3420,6 +3428,10 @@ msgstr ""
 
 #: billing_policy.py:142
 msgid "Der Abrechnungsentwurf hat keine Richtlinien-Kopie."
+msgstr ""
+
+#: templates/agent_confirmation.html:41
+msgid "Der Agent hat diese ID angegeben. OpenLEG prüft sie nicht gegen eine Vereinbarung."
 msgstr ""
 
 #: dashboard.py:2202
@@ -4683,7 +4695,13 @@ msgid ""
 "          (Verbrauchsprofil, Produktionsprofil, LEG-Grösse, Verteilschlüssel)."
 msgstr ""
 
-#: templates/agent_confirmation.html:28
+#: templates/agent_confirmation.html:49
+msgid ""
+"Diese Anfrage enthält keine Angaben, die Sie prüfen können, und kann nicht bestätigt werden. Die "
+"Mitgliedermutation ist bereits erfasst."
+msgstr ""
+
+#: templates/agent_confirmation.html:48
 msgid "Diese Anfrage ist abgelaufen. Erstellen Sie eine neue Vorschau."
 msgstr ""
 
@@ -4693,7 +4711,7 @@ msgid ""
 "versuchen Sie es später erneut."
 msgstr ""
 
-#: templates/agent_confirmation.html:27
+#: templates/agent_confirmation.html:47
 msgid "Diese Anfrage wurde bestätigt."
 msgstr ""
 
@@ -4985,11 +5003,15 @@ msgstr ""
 msgid "Docker mit Docker Compose"
 msgstr ""
 
+#: templates/agent_confirmation.html:29
+msgid "Dokument-ID"
+msgstr ""
+
 #: templates/leg_gruenden.html:175
 msgid "Dokumentablauf im Assistenten öffnen"
 msgstr ""
 
-#: community_access.py:62 templates/agent_confirmation.html:13
+#: community_access.py:62 templates/agent_confirmation.html:26
 #: templates/leg_workspace/formation.html:31 templates/release/footer.html:9
 #: templates/release/navigation.html:11
 msgid "Dokumente"
@@ -5009,6 +5031,10 @@ msgstr ""
 
 #: templates/release/knowledge.html:3
 msgid "Dokumente und Quellen"
+msgstr ""
+
+#: templates/agent_confirmation.html:30
+msgid "Dokumenttyp"
 msgstr ""
 
 #: templates/leg_payments.html:88
@@ -5825,7 +5851,7 @@ msgstr ""
 msgid "Empfangene Signatur prüfen"
 msgstr ""
 
-#: templates/agent_confirmation.html:9
+#: templates/agent_confirmation.html:19
 msgid "Empfänger"
 msgstr ""
 
@@ -6419,7 +6445,7 @@ msgstr ""
 msgid "Finden Sie Seiten, Antworten, Gemeinden und LEGs. Eine Postleitzahl führt zur passenden Gemeinde."
 msgstr ""
 
-#: templates/agent_confirmation.html:10
+#: templates/agent_confirmation.html:20
 msgid "Fingerabdruck"
 msgstr ""
 
@@ -7728,7 +7754,7 @@ msgstr ""
 msgid "Gründung vorbereiten"
 msgstr ""
 
-#: templates/agent_confirmation.html:7 templates/leg_workspace/agent_requests.html:7
+#: templates/agent_confirmation.html:15 templates/leg_workspace/agent_requests.html:7
 msgid "Gründungsanmeldung"
 msgstr ""
 
@@ -7810,7 +7836,7 @@ msgstr ""
 msgid "Gültig ab"
 msgstr ""
 
-#: templates/agent_confirmation.html:11 templates/contact_requests.html:37
+#: templates/agent_confirmation.html:21 templates/contact_requests.html:37
 msgid "Gültig bis"
 msgstr ""
 
@@ -8630,7 +8656,7 @@ msgstr ""
 msgid "Integrationskonten öffnen"
 msgstr ""
 
-#: templates/sandbox/operator.html:23
+#: templates/agent_confirmation.html:17 templates/sandbox/operator.html:23
 msgid "Integrationskonto"
 msgstr ""
 
@@ -9798,6 +9824,10 @@ msgstr ""
 msgid "LEG-Gründung"
 msgstr ""
 
+#: templates/agent_confirmation.html:24
+msgid "LEG-ID"
+msgstr ""
+
 #: templates/admin/ops.html:80
 msgid "LEG-Interessenmeldungen"
 msgstr ""
@@ -10276,7 +10306,7 @@ msgstr ""
 msgid "Manuelle Übergabe bereit"
 msgstr ""
 
-#: templates/agent_confirmation.html:8
+#: templates/agent_confirmation.html:18
 msgid "Manuelles Paket vorbereiten"
 msgstr ""
 
@@ -10731,7 +10761,7 @@ msgstr ""
 msgid "Mitglieder, die Strom erzeugen"
 msgstr ""
 
-#: templates/agent_confirmation.html:7 templates/leg_workspace/agent_requests.html:7
+#: templates/agent_confirmation.html:15 templates/leg_workspace/agent_requests.html:7
 msgid "Mitgliedermutation"
 msgstr ""
 
@@ -10884,11 +10914,11 @@ msgstr ""
 msgid "Musterquelle anmelden"
 msgstr ""
 
-#: templates/agent_confirmation.html:16
+#: templates/agent_confirmation.html:37
 msgid "Mutations-ID"
 msgstr ""
 
-#: templates/agent_confirmation.html:17
+#: templates/agent_confirmation.html:38
 msgid "Mutationstyp"
 msgstr ""
 
@@ -10970,6 +11000,10 @@ msgstr ""
 
 #: templates/how-it-works.html:149
 msgid "Nachbarschafts-Matching"
+msgstr ""
+
+#: templates/agent_confirmation.html:43
+msgid "Nachher"
 msgstr ""
 
 #: templates/member_invoice_detail.html:226
@@ -12773,7 +12807,7 @@ msgstr ""
 msgid "Prüfen Sie die vollständigen datierten Messwerte und die aktuelle Mitgliedschaft."
 msgstr ""
 
-#: templates/agent_confirmation.html:5
+#: templates/agent_confirmation.html:13
 msgid ""
 "Prüfen Sie diese Anfrage. Erst Ihre Bestätigung erstellt das VNB-Paket oder sendet es an den "
 "Netzbetreiber."
@@ -14667,7 +14701,7 @@ msgstr ""
 msgid "Teilnehmende und Anlagen erfassen"
 msgstr ""
 
-#: templates/agent_confirmation.html:15
+#: templates/agent_confirmation.html:36
 msgid "Teilnehmenden-ID"
 msgstr ""
 
@@ -15202,6 +15236,10 @@ msgid ""
 "Daten kommen."
 msgstr ""
 
+#: templates/agent_confirmation.html:40
+msgid "Vereinbarungs-ID"
+msgstr ""
+
 #: verein_finance_routes.py:237
 msgid "Vereinsfinanzen"
 msgstr ""
@@ -15653,6 +15691,10 @@ msgid ""
 "Vorgesehen sind ein nicht rückzahlbarer Startbeitrag von CHF 4’000, höchstens CHF 1’000 laufende "
 "Kosten im ersten Jahr und CHF 3’000 Reserve. Diese Planung belegt keinen bereits erfolgten "
 "Geldtransfer."
+msgstr ""
+
+#: templates/agent_confirmation.html:42
+msgid "Vorher"
 msgstr ""
 
 #: templates/partials/install_console.html:10
@@ -16309,7 +16351,7 @@ msgstr ""
 msgid "Wirksam"
 msgstr ""
 
-#: templates/agent_confirmation.html:18 templates/leg_workspace/members.html:65
+#: templates/agent_confirmation.html:39 templates/leg_workspace/members.html:65
 #: templates/sandbox/formation.html:72
 msgid "Wirksamkeitsdatum"
 msgstr ""
@@ -17483,10 +17525,6 @@ msgstr ""
 msgid "Änderung dieser Katalogversion"
 msgstr ""
 
-#: templates/agent_confirmation.html:19
-msgid "Änderungen"
-msgstr ""
-
 #: templates/leg_workspace/members.html:67
 msgid "Änderungsdaten (nur bei Änderung; JSON mit status, role oder access_roles)"
 msgstr ""
@@ -17622,7 +17660,7 @@ msgid ""
 "an. Geräteangaben und Messwerte sind keine Installateurprüfung."
 msgstr ""
 
-#: templates/agent_confirmation.html:8
+#: templates/agent_confirmation.html:18
 msgid "Über den VNB-Adapter senden"
 msgstr ""
 

@@ -307,6 +307,14 @@ def _mutation_outcome_from_row(row: dict) -> MutationOutcome:
     )
 
 
+def recorded_mutation_outcome(command) -> MutationOutcome:
+    """Read an exact replay's recorded outcome without claiming or sending."""
+    row = db.get_vnb_mutation(command.community_id, command.mutation_id)
+    if row is None or row["state"] == "claimed":
+        raise db.VnbSubmissionConflict("Diese Mutation wird noch verarbeitet.")
+    return _mutation_outcome_from_row(row)
+
+
 def _mutation_manifest(
     mutation: ParticipantMutation, contract: ExchangeContract
 ) -> dict:

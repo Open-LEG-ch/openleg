@@ -216,9 +216,21 @@ def _submit_vnb(kind, command, *, dry_run=False):
     if dry_run or g.operator_client.get("actor_kind") != "agent":
         return submit(command, **({"dry_run": True} if dry_run else {}))
     preview = submit(command, dry_run=True)
-    row = db.create_agent_confirmation_request(
-        kind, command, g.operator_client, preview
-    )
+    if preview.canonical_payload is not None:
+        row = db.create_agent_confirmation_request(
+            kind, command, g.operator_client, preview
+        )
+    elif kind != "membership":
+        raise db.VnbSubmissionConflict("Preview without facts")
+    else:
+        # Only an exact replay of a recorded membership mutation previews
+        # without facts. A request from this flow answers for itself, with the
+        # same credential and intent checks as a new one.
+        row = db.find_agent_mutation_confirmation(command, g.operator_client, preview)
+        if row is None:
+            # Recorded outside this flow: nothing new would reach the VNB, so
+            # no request is created; the agent reads the recorded outcome.
+            return vnb_exchange.recorded_mutation_outcome(command)
     return {
         "state": row["state"],
         "request_id": row["request_id"],
