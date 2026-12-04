@@ -16,7 +16,7 @@
 {% for code, label in read_capabilities %}<label><input type="checkbox" name="capabilities" value="{{ code }}" checked>{{ label }} ({{ code }})</label>{% endfor %}
 </fieldset>{% endif %}
 {% if write_capabilities %}<fieldset><legend>{{ _('Schreibrechte') }}</legend>
-<p>{{ _('Wählen Sie Schreibrechte nur, wenn der Agent Änderungen vornehmen soll. Die Rechte formation.mutate und membership.mutate schalten auch die Vorschau von Einreichungen an den VNB frei. Einreichungen an den VNB gehen erst weiter, wenn eine Administratorin oder ein Administrator der LEG sie im Dashboard bestätigt.') }}</p>
+<p>{{ _('Wählen Sie Schreibrechte nur, wenn der Agent Änderungen vornehmen oder Einreichungen an den VNB als Vorschau prüfen soll. Für diese Vorschau braucht er formation.mutate oder membership.mutate. Einreichungen an den VNB gehen erst weiter, wenn eine Administratorin oder ein Administrator der LEG sie im Dashboard bestätigt.') }}</p>
 {% for code, label in write_capabilities %}<label><input type="checkbox" name="capabilities" value="{{ code }}">{{ label }} ({{ code }})</label>{% endfor %}
 </fieldset>{% endif %}
 </fieldset>

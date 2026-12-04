@@ -21019,13 +21019,5 @@ msgstr "Droits d’écriture"
 
 #. Draft translation; native language and domain review pending.
 #: templates/oauth_consent.html:19
-msgid ""
-"Wählen Sie Schreibrechte nur, wenn der Agent Änderungen vornehmen soll. Die Rechte "
-"formation.mutate und membership.mutate schalten auch die Vorschau von Einreichungen an den VNB "
-"frei. Einreichungen an den VNB gehen erst weiter, wenn eine Administratorin oder ein "
-"Administrator der LEG sie im Dashboard bestätigt."
-msgstr ""
-"Choisissez des droits d’écriture seulement si l’agent doit effectuer des modifications. "
-"Les droits formation.mutate et membership.mutate activent aussi l’aperçu des envois au GRD. "
-"Les envois au GRD ne partent qu’après la confirmation d’une administratrice ou d’un "
-"administrateur de la CEL dans le tableau de bord."
+msgid "Wählen Sie Schreibrechte nur, wenn der Agent Änderungen vornehmen oder Einreichungen an den VNB als Vorschau prüfen soll. Für diese Vorschau braucht er formation.mutate oder membership.mutate. Einreichungen an den VNB gehen erst weiter, wenn eine Administratorin oder ein Administrator der LEG sie im Dashboard bestätigt."
+msgstr "Choisissez des droits d’écriture seulement si l’agent doit effectuer des modifications ou prévisualiser des envois au GRD. L’aperçu requiert formation.mutate ou membership.mutate. Les envois au GRD ne partent qu’après la confirmation d’une administratrice ou d’un administrateur de la CEL dans le tableau de bord."

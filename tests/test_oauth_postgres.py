@@ -1137,10 +1137,7 @@ def _consent_form(page):
     return form.fields, form.boxes
 
 
-WRITE_NOTE = (
-    "Die Rechte formation.mutate und membership.mutate schalten auch die "
-    "Vorschau von Einreichungen an den VNB frei."
-)
+WRITE_NOTE = "Für diese Vorschau braucht er formation.mutate oder membership.mutate."
 
 
 @pytest.mark.integration

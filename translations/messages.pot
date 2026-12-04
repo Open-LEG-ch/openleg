@@ -16344,10 +16344,10 @@ msgstr ""
 
 #: templates/oauth_consent.html:19
 msgid ""
-"Wählen Sie Schreibrechte nur, wenn der Agent Änderungen vornehmen soll. Die Rechte "
-"formation.mutate und membership.mutate schalten auch die Vorschau von Einreichungen an den VNB "
-"frei. Einreichungen an den VNB gehen erst weiter, wenn eine Administratorin oder ein "
-"Administrator der LEG sie im Dashboard bestätigt."
+"Wählen Sie Schreibrechte nur, wenn der Agent Änderungen vornehmen oder Einreichungen an den VNB "
+"als Vorschau prüfen soll. Für diese Vorschau braucht er formation.mutate oder membership.mutate. "
+"Einreichungen an den VNB gehen erst weiter, wenn eine Administratorin oder ein Administrator der "
+"LEG sie im Dashboard bestätigt."
 msgstr ""
 
 #: templates/sandbox/archive.html:42

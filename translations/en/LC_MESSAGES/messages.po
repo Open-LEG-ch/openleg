@@ -23389,12 +23389,5 @@ msgstr "Write permissions"
 
 #. Draft translation; native language and domain review pending.
 #: templates/oauth_consent.html:19
-msgid ""
-"Wählen Sie Schreibrechte nur, wenn der Agent Änderungen vornehmen soll. Die Rechte "
-"formation.mutate und membership.mutate schalten auch die Vorschau von Einreichungen an den VNB "
-"frei. Einreichungen an den VNB gehen erst weiter, wenn eine Administratorin oder ein "
-"Administrator der LEG sie im Dashboard bestätigt."
-msgstr ""
-"Choose write permissions only if the agent should make changes. The permissions "
-"formation.mutate and membership.mutate also enable previews of submissions to the VNB. "
-"Submissions to the VNB go ahead only once a LEG administrator confirms them in the dashboard."
+msgid "Wählen Sie Schreibrechte nur, wenn der Agent Änderungen vornehmen oder Einreichungen an den VNB als Vorschau prüfen soll. Für diese Vorschau braucht er formation.mutate oder membership.mutate. Einreichungen an den VNB gehen erst weiter, wenn eine Administratorin oder ein Administrator der LEG sie im Dashboard bestätigt."
+msgstr "Choose write permissions only if the agent should make changes or preview submissions to the VNB. Previews need formation.mutate or membership.mutate. Submissions to the VNB go ahead only once a LEG administrator confirms them in the dashboard."
