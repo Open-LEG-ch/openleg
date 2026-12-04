@@ -157,6 +157,29 @@ def test_a_corrected_reading_reaches_every_adapter(
         }
 
 
+@pytest.mark.parametrize(
+    "change", [{"condition_code": "56"}, {"resolution_minutes": 60}]
+)
+def test_the_memory_ledger_counts_a_metadata_change_as_a_correction(change):
+    """Like Postgres, the test double compares more than the kWh values."""
+    storage = MemoryLedger()
+    reading = {
+        "metering_point_id": POINT_ONE,
+        "direction": "consumption",
+        "measured_at": "2026-01-05T23:00:00+00:00",
+        "resolution_minutes": 15,
+        "total_kwh": "0.100",
+        "grid_kwh": "0.060",
+        "community_kwh": "0.040",
+        "condition_code": None,
+    }
+    storage.save_metering_point_readings([reading], "DOC-1")
+
+    result = storage.save_metering_point_readings([{**reading, **change}], "DOC-2")
+
+    assert (result["corrected"], result["source_only"]) == (1, 0)
+
+
 # ==== Partial failure ====
 
 

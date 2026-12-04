@@ -29,7 +29,14 @@ _COMMUNITY_FIRST_INTERVAL = """    <rsm:Observation>
       <rsm:Volume>0.040</rsm:Volume>
     </rsm:Observation>"""
 
-_VALUES = ("total_kwh", "grid_kwh", "community_kwh")
+# Every column the upsert's WHERE guard compares, apart from the source document.
+_VALUES = (
+    "total_kwh",
+    "grid_kwh",
+    "community_kwh",
+    "condition_code",
+    "resolution_minutes",
+)
 
 
 class MemoryLedger:
