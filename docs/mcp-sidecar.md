@@ -61,6 +61,13 @@ across restarts of these services. Stop the optional services to remove MCP.
 
 Production enablement remains in `openleg-ops` after the #838 readiness gate.
 
+## Release version
+
+`serverInfo.version` reports `OPENLEG_RELEASE_TAG`, the same runtime value
+operations give the app (see `release_identity.py`). Without it the sidecar
+reports `dev`. A tag that is not a version such as `v1.2.3` stops the sidecar
+at startup. The sidecar never reads the version from Git or the image.
+
 ## Host and Origin validation
 
 DNS-rebinding protection is always enabled. Configure comma-separated allow-lists

@@ -874,3 +874,60 @@ def test_change_preview_requires_after_locally(monkeypatch, extra, forwarded):
                 assert calls == ([1] if forwarded else [])
 
         asyncio.run(check())
+
+
+def test_release_tag_pattern_matches_flask_release_identity():
+    """The sidecar image has no Flask code, so it keeps its own copy."""
+    import release_identity
+    from mcp_sidecar.server import RELEASE_TAG_PATTERN
+
+    assert RELEASE_TAG_PATTERN == release_identity.TAG_PATTERN
+
+
+@pytest.mark.parametrize(
+    ("tag", "version"), [(None, "dev"), ("", "dev"), ("v1.12.3", "v1.12.3")]
+)
+@pytest.mark.parametrize("mode", ["legacy", "auto"])
+def test_server_info_reports_the_release_tag(monkeypatch, mode, tag, version):
+    import httpx2
+    from mcp import Client
+
+    from mcp_sidecar.server import create_app
+
+    monkeypatch.setenv("OPENLEG_MCP_ENABLED", "true")
+    monkeypatch.setenv("OPENLEG_MCP_DEV_STATIC", "true")
+    monkeypatch.setenv("OPENLEG_OPERATOR_ORIGIN", "http://localhost:5000")
+    if tag is None:
+        monkeypatch.delenv("OPENLEG_RELEASE_TAG", raising=False)
+    else:
+        monkeypatch.setenv("OPENLEG_RELEASE_TAG", tag)
+    app = create_app()
+
+    async def check():
+        async with (
+            app.router.lifespan_context(app),
+            httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app)) as http,
+            Client(
+                streamable_http_client("http://localhost/mcp", http_client=http),
+                mode=mode,
+            ) as client,
+        ):
+            return client.server_info
+
+    info = asyncio.run(check())
+    assert info is not None
+    assert (info.name, info.version) == ("openleg-mcp", version)
+
+
+@pytest.mark.parametrize(
+    "tag", ["1.2.3", "v1.2", "v1.2.3-rc1", "v1.2.3\n", "main", "<script>"]
+)
+def test_invalid_release_tag_refuses_start(monkeypatch, tag):
+    from mcp_sidecar.server import create_app
+
+    monkeypatch.setenv("OPENLEG_MCP_ENABLED", "true")
+    monkeypatch.setenv("OPENLEG_MCP_DEV_STATIC", "true")
+    monkeypatch.setenv("OPENLEG_OPERATOR_ORIGIN", "http://localhost:5000")
+    monkeypatch.setenv("OPENLEG_RELEASE_TAG", tag)
+    with pytest.raises(ValueError, match="OPENLEG_RELEASE_TAG"):
+        create_app()
