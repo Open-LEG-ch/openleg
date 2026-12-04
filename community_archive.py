@@ -393,6 +393,78 @@ _ARCHIVE_DATASETS = {
     SCHEMA_VERSION: _DATASETS,
 }
 
+ARCHIVE_SEQUENCE_FUNCTION = "public.openleg_archive_sequences(text[], boolean)"
+
+# Keep catalog discovery identical for dry-run and restore.
+_SERIAL_SEQUENCES = sql.SQL("""
+    SELECT t.relname AS table_name, a.attname AS column_name,
+           c.relname AS sequence_name, s.seqincrement, s.seqcache
+    FROM pg_catalog.pg_class c
+    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_catalog.pg_sequence s ON s.seqrelid = c.oid
+    JOIN pg_catalog.pg_depend d ON d.classid = 'pg_catalog.pg_class'::regclass
+        AND d.objid = c.oid AND d.deptype IN ('a', 'i')
+        AND d.refclassid = 'pg_catalog.pg_class'::regclass
+    JOIN pg_catalog.pg_class t ON t.oid = d.refobjid AND t.relnamespace = n.oid
+    JOIN pg_catalog.pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid
+    WHERE n.nspname = 'public' AND t.relname = ANY({tables}) {scope}
+    ORDER BY t.relname, a.attname
+""")
+
+
+def install_archive_sequence_function(cur):
+    """Install the owner operation for the archive's public-schema tables."""
+    tables = sql.Literal([table for table, _, _ in _DATASETS])
+    cur.execute(
+        sql.SQL("""
+            CREATE OR REPLACE FUNCTION public.openleg_archive_sequences(
+                restore_tables text[], advance boolean
+            ) RETURNS boolean
+            LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+            AS $archive_sequences$
+            DECLARE
+                seq record;
+                next_id bigint;
+                max_id bigint;
+            BEGIN
+                FOR seq IN {sequences}
+                LOOP
+                    IF seq.seqincrement < 1 OR seq.seqcache <> 1 THEN
+                        RETURN false;
+                    END IF;
+                    -- Lock before inspecting the sequence, even if this function
+                    -- is called directly with advance = true.
+                    EXECUTE format('ALTER SEQUENCE public.%I INCREMENT BY %s',
+                                   seq.sequence_name, seq.seqincrement);
+                    IF advance THEN
+                        EXECUTE format(
+                            'SELECT last_value + CASE WHEN is_called THEN $1 ELSE 0 END
+                             FROM public.%I', seq.sequence_name
+                        ) INTO next_id USING seq.seqincrement;
+                        EXECUTE format('SELECT max(%I) FROM public.%I',
+                                       seq.column_name, seq.table_name) INTO max_id;
+                        IF max_id + seq.seqincrement > next_id THEN
+                            EXECUTE format('ALTER SEQUENCE public.%I RESTART WITH %s',
+                                           seq.sequence_name, max_id + seq.seqincrement);
+                        END IF;
+                    END IF;
+                END LOOP;
+                RETURN true;
+            END
+            $archive_sequences$
+        """).format(
+            sequences=_SERIAL_SEQUENCES.format(
+                tables=sql.SQL("restore_tables"),
+                scope=sql.SQL("AND t.relname = ANY({})").format(tables),
+            )
+        )
+    )
+    cur.execute(
+        sql.SQL("REVOKE EXECUTE ON FUNCTION {} FROM PUBLIC").format(
+            sql.SQL(ARCHIVE_SEQUENCE_FUNCTION)
+        )
+    )
+
 
 _VNB_IDENTIFIERS = {
     "vnb_calculated_values_deliveries": {"id": (int,), "vnb_case_id": (str,)},
@@ -725,9 +797,11 @@ class PostgresArchiveStore:
     def validate_records(self, datasets):
         with self._connection() as conn, conn.cursor() as cur:
             allowed = self._allowed_columns(cur)
-            sequences = self._serial_sequences(
-                cur, [table for table, _, _ in _DATASETS if datasets.get(table)]
+            cur.execute(
+                _SERIAL_SEQUENCES.format(tables=sql.Placeholder(), scope=sql.SQL("")),
+                ([table for table, _, _ in _DATASETS if datasets.get(table)],),
             )
+            sequences = cur.fetchall()
         errors = []
         if any(row["seqincrement"] < 1 or row["seqcache"] != 1 for row in sequences):
             errors.append("Restore requires ascending sequences with CACHE 1")
@@ -752,22 +826,10 @@ class PostgresArchiveStore:
                 (row["table_name"], row["column_name"]) for row in cur.fetchall()
             }
             primary_keys = self._primary_keys(cur)
-            sequences = self._serial_sequences(
-                cur, [table for table, _, _ in _DATASETS if datasets.get(table)]
-            )
+            tables = [table for table, _, _ in _DATASETS if datasets.get(table)]
             # Lock before inserting explicit IDs. Otherwise a writer can reserve
             # the same ID and wait on our row while we wait on its sequence lock.
-            for sequence in sequences:
-                if sequence["seqincrement"] < 1 or sequence["seqcache"] != 1:
-                    raise ArchiveError(
-                        "Restore requires ascending sequences with CACHE 1"
-                    )
-                cur.execute(
-                    sql.SQL("ALTER SEQUENCE {} INCREMENT BY {}").format(
-                        sql.Identifier(sequence["nspname"], sequence["relname"]),
-                        sql.Literal(sequence["seqincrement"]),
-                    )
-                )
+            self._restore_sequences(cur, tables, advance=False)
             for table, _, _ in _DATASETS:
                 rows = datasets.get(table, [])
                 if (
@@ -816,7 +878,7 @@ class PostgresArchiveStore:
                         existing = cur.fetchone()
                         if not self._same_record(existing, row, columns):
                             raise ArchiveError(f"Conflicting record: {table}")
-            self._advance_sequences(cur, sequences)
+            self._restore_sequences(cur, tables, advance=True)
 
     @staticmethod
     def _same_record(existing, row, columns):
@@ -871,48 +933,10 @@ class PostgresArchiveStore:
                     raise ArchiveError(f"Conflicting record: {table}")
 
     @staticmethod
-    def _serial_sequences(cur, tables):
+    def _restore_sequences(cur, tables, *, advance):
         cur.execute(
-            "SELECT t.relname AS table_name, a.attname AS column_name, "
-            "n.nspname, c.relname, s.seqincrement, s.seqcache "
-            "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
-            "JOIN pg_sequence s ON s.seqrelid = c.oid "
-            "JOIN pg_depend d ON d.classid = 'pg_class'::regclass "
-            "AND d.objid = c.oid AND d.deptype IN ('a', 'i') "
-            "JOIN pg_class t ON t.oid = d.refobjid "
-            "JOIN pg_namespace tn ON tn.oid = t.relnamespace "
-            "JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid "
-            "WHERE tn.nspname = 'public' AND t.relname = ANY(%s) "
-            "ORDER BY t.relname, a.attname",
-            (tables,),
+            "SELECT public.openleg_archive_sequences(%s, %s) AS ready",
+            (tables, advance),
         )
-        return cur.fetchall()
-
-    @staticmethod
-    def _advance_sequences(cur, sequences):
-        """Keep restored serial IDs and future writes compatible, transactionally."""
-        for sequence in sequences:
-            table, column = sequence["table_name"], sequence["column_name"]
-            increment = sequence["seqincrement"]
-            identifier = sql.Identifier(sequence["nspname"], sequence["relname"])
-            cur.execute(
-                sql.SQL("SELECT last_value, is_called FROM {}").format(identifier)
-            )
-            position = cur.fetchone()
-            cur.execute(
-                sql.SQL("SELECT MAX({}) AS maximum FROM {}").format(
-                    sql.Identifier(column), sql.Identifier(table)
-                )
-            )
-            maximum = cur.fetchone()["maximum"]
-            next_value = max(
-                position["last_value"] + (increment if position["is_called"] else 0),
-                (maximum + increment)
-                if maximum is not None
-                else position["last_value"],
-            )
-            cur.execute(
-                sql.SQL("ALTER SEQUENCE {} RESTART WITH {}").format(
-                    identifier, sql.Literal(next_value)
-                )
-            )
+        if not cur.fetchone()["ready"]:
+            raise ArchiveError("Restore requires ascending sequences with CACHE 1")

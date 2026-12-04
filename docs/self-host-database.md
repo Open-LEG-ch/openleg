@@ -7,10 +7,12 @@ The same setup applies to the quickstart installer.
   the Flask service.
 - `openleg_owner` owns the database and application objects. The one-shot
   `migrate` service uses this login and must succeed before Flask starts.
-- `openleg_app` runs Flask. It connects to the app database, uses the app
-  schema, and can select, insert, update, and delete rows. It gets usage,
-  select, and update privileges on sequences. It can read the schema revision.
-  The migration also sets the owner's default table and sequence grants.
+- `openleg_app` runs Flask. It gets the table privileges used by the app,
+  `USAGE` and `SELECT` on sequences, and read access to the schema revision.
+  For example, analytics accepts inserts, and invoice lifecycle history
+  accepts reads and inserts. The exceptions to the default table grants live
+  in `store/schema_migrations.py`. New objects get the owner's default table
+  and sequence grants.
 - `openleg_backup` runs `pg_dump` through the local PostgreSQL socket in
   Compose. It uses PostgreSQL's `pg_read_all_data` role, which covers every
   database the backup login can connect to. For a shared cluster, grant
@@ -21,8 +23,11 @@ The app uses PostgreSQL built-ins, including advisory locks, with their
 standard EXECUTE privileges. The advisory catalog's explicit table locks
 work with its DML grants. The owner installs OpenLEG's trigger functions.
 PostgreSQL checks EXECUTE when the trigger is installed and fires it on runtime
-writes. The app needs no grant on those functions. Keep persistent DDL and
-privilege changes in the migration job.
+writes. The app needs no grant on those functions. The owner also installs a
+function that the public-schema LEG archive restore calls to lock and advance
+its sequences in the same transaction as the restored rows. It uses the
+table's stored IDs and the sequence's current position. The migration grants
+only the runtime login access to that function besides its owner.
 
 For routine database work, use a named operator login per person and grant the
 specific access they need. Give operators read access for inspection or
@@ -35,14 +40,23 @@ cluster administration.
 With Compose, set distinct `POSTGRES_PASSWORD`, `OPENLEG_DB_OWNER_PASSWORD`,
 and `OPENLEG_APP_DB_PASSWORD` in `.env`. Use URL-safe passwords, for example
 the output of `openssl rand -hex 24`. The installer generates them on fresh
-installs. `docker compose up -d --build` builds the migration and Flask
-services from the same checkout and starts them in order. To run the migration
-job on its own, use `docker compose run --build --rm migrate`.
+installs. Compose requires these values before PostgreSQL starts, including
+when the quickstart override is used. `docker compose up -d --build` builds the
+migration and Flask services from the same checkout and starts them in order.
+To run the migration job on its own, use `docker compose run --build --rm migrate`.
 
 For a custom deployment, provision the database, owner and runtime login first.
-Use the same app schema in both roles' search paths. Give the runtime
-`CONNECT` on the database, and remove any inherited privileges to create
-objects, including `CREATE` on the schema and `TEMPORARY` on the database.
+Use the same app schema in both roles' search paths. The migration grants
+`CONNECT` and revokes direct `CREATE` on the app schema and `CREATE` and
+`TEMPORARY` on the database from the runtime login. It preserves database
+grants to `PUBLIC` because custom deployments may share the database with
+other roles. PostgreSQL grants database `TEMPORARY` to `PUBLIC` by default.
+On a shared database, grant required privileges to the roles that use them
+before revoking them from `PUBLIC`. Remove any remaining grants the runtime
+inherits that allow database or schema object creation. The Compose bootstrap
+and upgrade steps revoke the database privileges from `PUBLIC` on the
+dedicated OpenLEG database.
+
 Run this command with the new release's code before starting the app.
 
 ```bash
@@ -57,11 +71,14 @@ The app uses only `DATABASE_URL`. It can start against a current schema
 without DDL access. If the schema is behind, a restricted runtime role gets an
 error with the migration command. A legacy single-role deployment may still
 migrate at startup in `warn` mode when the login has the needed DDL rights.
+Read-only release validation accepts a legacy owner connection without a
+revision table. An empty or outdated revision table requires a migration.
 
 `OPENLEG_DB_PRIVILEGE_CHECK=warn` is the default. It logs a security warning
 if the runtime login is a superuser, owns the app schema or tables, can act as
-an owner, or has schema `CREATE`. After switching `DATABASE_URL` and checking
-startup, set `OPENLEG_DB_PRIVILEGE_CHECK=require` to refuse elevated logins.
+an owner, or has app schema `CREATE` or database `CREATE` or `TEMPORARY`.
+After switching `DATABASE_URL` and checking startup, set
+`OPENLEG_DB_PRIVILEGE_CHECK=require` to refuse elevated logins.
 Production deployment in `openleg-ops` should invoke the migration command
 with the owner credential during candidate initialization. Supply only the
 runtime URL to the app and enable `require` once production uses separate
@@ -99,7 +116,7 @@ GRANT pg_read_all_data TO openleg_backup;
 
 ALTER DATABASE openleg OWNER TO openleg_owner;
 ALTER SCHEMA public OWNER TO pg_database_owner;
-REVOKE CONNECT, TEMPORARY ON DATABASE openleg FROM PUBLIC;
+REVOKE CONNECT, CREATE, TEMPORARY ON DATABASE openleg FROM PUBLIC;
 GRANT CONNECT ON DATABASE openleg TO openleg_app, openleg_backup;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 

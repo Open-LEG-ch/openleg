@@ -7,6 +7,7 @@ import os
 from psycopg2 import errors, sql
 from psycopg2.extensions import cursor
 
+from community_archive import ARCHIVE_SEQUENCE_FUNCTION
 from locale_policy import extended_locales_enabled
 from store.schema import create_tables
 
@@ -14,12 +15,116 @@ logger = logging.getLogger(__name__)
 
 # Increment when changing schema DDL or a migration backfill, including in
 # create_tables helpers. A revision is recorded in the same transaction as DDL.
-SCHEMA_REVISION = 1
+SCHEMA_REVISION = 2
 REVISION_TABLE = "openleg_schema_revision"
 MIGRATION_REQUIRED = (
     "OpenLEG database schema is missing or behind. "
     "Run python -m db_migrate with the database owner credentials before starting OpenLEG."
 )
+
+
+# Unlisted tables get SELECT, INSERT, UPDATE, DELETE. Keep this list aligned
+# with writes, archive export/restore, and the privileges that locks require.
+_DENIED_TABLE_PRIVILEGES = {
+    "SELECT, INSERT, UPDATE, DELETE": ("street_stats", "webhooks"),
+    "INSERT, UPDATE, DELETE": (REVISION_TABLE, "verified_interest"),
+    "SELECT, UPDATE, DELETE": (
+        "analytics_events",
+        "contact_request_events",
+        "verein_meetup_revisions",
+    ),
+    "UPDATE, DELETE": (
+        "advisory_publications",
+        "advisory_revisions",
+        "advisory_source_reviews",
+        "api_clients",
+        "api_usage",
+        "bank_statement_imports",
+        "bank_statement_uploads",
+        "billing_line_items",
+        "community_documents",
+        "community_role_events",
+        "invoice_corrections",
+        "invoice_lifecycle_events",
+        "invoice_query_events",
+        "invoice_query_messages",
+        "lea_reports",
+        "operator_events",
+        "ops_snapshots",
+        "referrals",
+        "sdat_ingestion_runs",
+        "verein_dues_receipts",
+        "verein_events",
+        "verein_finance_sources",
+        "vnb_calculated_values_deliveries",
+        "vnb_calculated_values_events",
+        "vnb_mutation_events",
+    ),
+    "UPDATE": (
+        "oauth_codes",
+        "operator_api_usage",
+        "sdat_veracity_flags",
+        "telemetry_samples",
+        "telemetry_shares",
+        "verein_applicant_access",
+        "verein_applicant_sessions",
+        "verein_sessions",
+    ),
+    "DELETE": (
+        # PostgreSQL requires UPDATE for these row locks and explicit table locks.
+        "advisory_catalog",
+        "advisory_review_policies",
+        "correspondence_log",
+        "invoices",
+        "leg_signature_receipts",
+        # These tables also receive updates or use INSERT ... ON CONFLICT UPDATE.
+        "agent_confirmation_requests",
+        "bank_statement_entries",
+        "billing_periods",
+        "billing_tariffs",
+        "cluster_info",
+        "clusters",
+        "communities",
+        "community_batteries",
+        "community_members",
+        "consents",
+        "contact_requests",
+        "dashboard_access_tokens",
+        "data_consents",
+        "elcom_tariffs",
+        "equipment_advisory_actions",
+        "invoice_delivery_jobs",
+        "invoice_queries",
+        "leg_registry",
+        "meter_readings",
+        "metering_point_readings",
+        "metering_points",
+        "municipalities",
+        "municipality_access_tokens",
+        "municipality_profiles",
+        "municipality_pv_panel",
+        "oauth_grants",
+        "oauth_refresh_tokens",
+        "operator_api_clients",
+        "operator_webhook_deliveries",
+        "sdat_imports",
+        "sdat_ingestion_schedules",
+        "sonnendach_municipal",
+        "utility_clients",
+        "verein_applications",
+        "verein_dues",
+        "verein_finance_reports",
+        "verein_meetups",
+        "verein_member_requests",
+        "verein_members",
+        "verein_notifications",
+        "verein_payment_profiles",
+        "verein_reviewers",
+        "vnb_mutation_cases",
+        "vnb_submission_cases",
+        "white_label_configs",
+    ),
+}
 
 
 class DatabaseStartupError(RuntimeError):
@@ -30,11 +135,11 @@ def _revision_table(namespace):
     return sql.Identifier(namespace, REVISION_TABLE)
 
 
-def _schema_current(cur, namespace):
+def _schema_current(cur, namespace, *, allow_unversioned=False):
     table = _revision_table(namespace)
     cur.execute("SELECT to_regclass(%s)", (table.as_string(cur),))
     if cur.fetchone()[0] is None:
-        return False
+        return allow_unversioned
     cur.execute(
         sql.SQL("SELECT revision, extended_locales FROM {} WHERE singleton").format(
             table
@@ -50,35 +155,66 @@ def _schema_current(cur, namespace):
 
 
 def _grant_runtime(cur, namespace, role):
-    identifiers = {"schema": sql.Identifier(namespace), "role": sql.Identifier(role)}
+    cur.execute("SELECT current_database()")
+    (database,) = cur.fetchone()
+    identifiers = {
+        "database": sql.Identifier(database),
+        "schema": sql.Identifier(namespace),
+        "role": sql.Identifier(role),
+    }
     for statement in (
+        "GRANT CONNECT ON DATABASE {database} TO {role}",
+        "REVOKE CREATE, TEMPORARY ON DATABASE {database} FROM {role}",
         "GRANT USAGE ON SCHEMA {schema} TO {role}",
+        "REVOKE CREATE ON SCHEMA {schema} FROM {role}",
         "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {schema} TO {role}",
-        "GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA {schema} TO {role}",
+        "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA {schema} TO {role}",
+        "REVOKE UPDATE ON ALL SEQUENCES IN SCHEMA {schema} FROM {role}",
         (
             "ALTER DEFAULT PRIVILEGES IN SCHEMA {schema} "
             "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {role}"
         ),
         (
             "ALTER DEFAULT PRIVILEGES IN SCHEMA {schema} "
-            "GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO {role}"
+            "GRANT USAGE, SELECT ON SEQUENCES TO {role}"
+        ),
+        (
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA {schema} "
+            "REVOKE UPDATE ON SEQUENCES FROM {role}"
         ),
     ):
         cur.execute(sql.SQL(statement).format(**identifiers))
-    # The runtime can see the migration marker but cannot change it.
     cur.execute(
-        sql.SQL("REVOKE INSERT, UPDATE, DELETE ON {} FROM {}").format(
-            _revision_table(namespace), identifiers["role"]
-        )
+        "SELECT has_database_privilege(%s, current_database(), 'CONNECT')", (role,)
     )
-    # Application-defined functions are trigger-only. PostgreSQL checks EXECUTE
-    # when the owner installs the trigger, not when the runtime writes a row.
+    if not cur.fetchone()[0]:
+        raise DatabaseStartupError(
+            f"OpenLEG migration could not grant CONNECT to runtime role {role}."
+        )
+    for privileges, tables in _DENIED_TABLE_PRIVILEGES.items():
+        cur.execute(
+            sql.SQL("REVOKE {} ON TABLE {} FROM {}").format(
+                sql.SQL(privileges),
+                sql.SQL(", ").join(
+                    sql.Identifier(namespace, table) for table in tables
+                ),
+                identifiers["role"],
+            )
+        )
+    # Trigger execution is checked at trigger creation. The archive restore
+    # function is the only application-defined function the runtime calls.
     cur.execute(
         sql.SQL("REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA {} FROM PUBLIC").format(
             identifiers["schema"]
         )
     )
     cur.execute("ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC")
+    if namespace == "public":
+        cur.execute(
+            sql.SQL("GRANT EXECUTE ON FUNCTION {} TO {}").format(
+                sql.SQL(ARCHIVE_SEQUENCE_FUNCTION), identifiers["role"]
+            )
+        )
 
 
 def apply_migrations(conn, namespace, *, app_role=""):
@@ -134,15 +270,19 @@ def _check_runtime_privileges(cur, namespace):
                 WHERE n.nspname = %s AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
                   AND (pg_has_role(c.relowner, 'USAGE') OR pg_has_role(c.relowner, 'SET'))
             ) AS owns_objects,
-            has_schema_privilege(%s, 'CREATE') AS schema_create
+            has_schema_privilege(%s, 'CREATE') AS schema_create,
+            has_database_privilege(current_database(), 'CREATE') AS database_create,
+            has_database_privilege(current_database(), 'TEMPORARY') AS database_temp
         """,
         (namespace, namespace, namespace),
     )
-    superuser, owns_objects, schema_create = cur.fetchone()
-    if superuser or owns_objects or schema_create:
+    superuser, owns_objects, schema_create, database_create, database_temp = (
+        cur.fetchone()
+    )
+    if any((superuser, owns_objects, schema_create, database_create, database_temp)):
         message = (
             "OpenLEG runtime database role has elevated privileges "
-            "(superuser, object ownership or schema CREATE). "
+            "(superuser, object ownership, schema CREATE or database CREATE/TEMPORARY). "
             "Use a separate runtime role with DML privileges."
         )
         if mode == "require":
@@ -170,8 +310,8 @@ def prepare_runtime(conn, *, read_only):
             can_create = _check_runtime_privileges(cur, namespace)
             # Legacy release validation can read an owner-migrated database
             # from before the revision marker existed.
-            if (read_only and can_create and not split) or _schema_current(
-                cur, namespace
+            if _schema_current(
+                cur, namespace, allow_unversioned=read_only and can_create and not split
             ):
                 return
         if read_only or split or not can_create:

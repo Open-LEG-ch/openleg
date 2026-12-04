@@ -4,6 +4,7 @@
 import logging
 from contextlib import nullcontext
 
+from community_archive import install_archive_sequence_function
 from locale_policy import extended_locales_enabled
 from store import (
     advisories,
@@ -2450,4 +2451,7 @@ def create_tables(connection=None):
                 ALTER TABLE oauth_grants ADD COLUMN IF NOT EXISTS last_used_at TIMESTAMPTZ;
                 ALTER TABLE oauth_grants ADD COLUMN IF NOT EXISTS downstream_hash TEXT
             """)
+            cur.execute("SELECT current_schema() AS namespace")
+            if cur.fetchone()["namespace"] == "public":
+                install_archive_sequence_function(cur)
             logger.info("[DB] Tables and indexes created successfully")

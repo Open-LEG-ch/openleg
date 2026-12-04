@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Exercise database ownership and runtime grants against PostgreSQL."""
 
+import io
 import os
 import secrets
 import subprocess
@@ -138,9 +139,16 @@ def test_owner_migration_enables_runtime_requests(split_database, monkeypatch):
         cur.execute("DELETE FROM future_openleg_table WHERE id = 2")
         assert cur.rowcount == 1
 
-    with pytest.raises(errors.RaiseException, match="events are append-only"):
+    with pytest.raises(errors.InsufficientPrivilege):
         with db.get_connection() as conn, conn.cursor() as cur:
             cur.execute("DELETE FROM vnb_calculated_values_events")
+    with (
+        pytest.raises(errors.RaiseException, match="events are append-only"),
+        closing(psycopg2.connect(owner_url)) as conn,
+        conn,
+        conn.cursor() as cur,
+    ):
+        cur.execute("DELETE FROM vnb_calculated_values_events")
 
 
 @pytest.mark.parametrize(
@@ -150,6 +158,8 @@ def test_owner_migration_enables_runtime_requests(split_database, monkeypatch):
         "CREATE TEMP TABLE blocked (id integer)",
         "DROP TABLE buildings",
         "ALTER TABLE buildings ADD COLUMN blocked integer",
+        "ALTER SEQUENCE meter_readings_id_seq RESTART WITH 5",
+        "SELECT setval('meter_readings_id_seq', 5)",
         "UPDATE openleg_schema_revision SET revision = 99",
     ],
 )
@@ -268,3 +278,244 @@ def test_failed_grant_rolls_back_the_schema(split_database, monkeypatch):
             "SELECT to_regclass('buildings'), to_regclass('openleg_schema_revision')"
         )
         assert cur.fetchone() == (None, None)
+
+
+def test_restore_archive_route_advances_runtime_sequence(split_database, monkeypatch):
+    from app import create_app
+
+    _, owner_url, _, owner, runtime = split_database
+    result = migrate()
+    assert result.returncode == 0, result.stderr
+    monkeypatch.delenv("MIGRATION_DATABASE_URL")
+    monkeypatch.delenv("OPENLEG_APP_DB_ROLE")
+    monkeypatch.setenv("ADMIN_TOKEN", "synthetic-archive-admin")
+    client = create_app({"TESTING": True}, load_environment=False).test_client()
+
+    founder = "archive-founder"
+    assert db.save_building(
+        founder,
+        "archive@example.invalid",
+        {"address": "Synthetic archive 1", "lat": 47.2, "lon": 8.2},
+        {},
+        verified=True,
+    )
+    cid = db.create_community_record("Synthetic LEG", founder, "simple", "")
+    assert cid
+    with closing(psycopg2.connect(owner_url)) as conn, conn, conn.cursor() as cur:
+        cur.execute("""
+            INSERT INTO meter_readings (id, building_id, timestamp, consumption_kwh)
+            VALUES (100, 'archive-founder', '2026-01-01', 1)
+        """)
+        cur.execute("CREATE TABLE unrelated (id BIGSERIAL PRIMARY KEY)")
+        cur.execute("INSERT INTO unrelated VALUES (100)")
+    with client.session_transaction() as session:
+        session["dashboard_building_id"] = founder
+        session["dashboard_csrf_token"] = "csrf"
+    path = f"/leg/community/{cid}/archive"
+    exported = client.get(path)
+    assert exported.status_code == 200
+    with closing(psycopg2.connect(owner_url)) as conn, conn, conn.cursor() as cur:
+        cur.execute("DELETE FROM meter_readings WHERE id = 100")
+
+    for action in ("dry-run", "restore"):
+        response = client.post(
+            f"{path}/{action}",
+            headers={"X-Admin-Token": "synthetic-archive-admin"},
+            data={
+                "csrf_token": "csrf",
+                "archive": (io.BytesIO(exported.data), "archive.json"),
+            },
+        )
+        assert response.status_code == 200, response.json
+        assert response.json["valid"]
+    assert response.json["restored"]
+
+    assert client.get(path).data == exported.data
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute("""
+            INSERT INTO meter_readings (building_id, timestamp, consumption_kwh)
+            VALUES ('archive-founder', '2026-01-02', 1) RETURNING id
+        """)
+        assert cur.fetchone()["id"] == 101
+
+    # The owner function ignores sequences outside the archive even if named
+    # by its caller. New tables use the owner's default runtime grants.
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT public.openleg_archive_sequences(ARRAY['unrelated'], true)")
+        cur.execute("INSERT INTO unrelated DEFAULT VALUES RETURNING id")
+        assert cur.fetchone()["id"] == 1
+    with closing(psycopg2.connect(owner_url)) as conn, conn, conn.cursor() as cur:
+        cur.execute("""
+            SELECT pg_get_userbyid(a.grantee)
+            FROM pg_proc p, LATERAL aclexplode(p.proacl) AS a
+            WHERE p.oid = 'public.openleg_archive_sequences(text[], boolean)'::regprocedure
+              AND a.privilege_type = 'EXECUTE'
+        """)
+        assert {name for (name,) in cur.fetchall()} == {owner, runtime}
+
+
+@pytest.mark.parametrize("marker", ["absent", "stale", "empty"])
+def test_read_only_owner_allows_only_unversioned_legacy_schema(
+    split_database, monkeypatch, marker
+):
+    from app import create_app
+
+    _, owner_url, _, _, _ = split_database
+    result = migrate()
+    assert result.returncode == 0, result.stderr
+    with closing(psycopg2.connect(owner_url)) as conn, conn, conn.cursor() as cur:
+        cur.execute(
+            {
+                "absent": "DROP TABLE openleg_schema_revision",
+                "stale": "UPDATE openleg_schema_revision SET revision = 0",
+                "empty": "DELETE FROM openleg_schema_revision",
+            }[marker]
+        )
+    monkeypatch.delenv("MIGRATION_DATABASE_URL")
+    monkeypatch.delenv("OPENLEG_APP_DB_ROLE")
+    monkeypatch.setenv("OPENLEG_DB_PRIVILEGE_CHECK", "warn")
+    monkeypatch.setenv("OPENLEG_RELEASE_READ_ONLY", "1")
+    monkeypatch.setattr(db, "DATABASE_URL", owner_url)
+    if marker == "absent":
+        assert (
+            create_app(load_environment=False).test_client().get("/livez").status_code
+            == 200
+        )
+    else:
+        with pytest.raises(RuntimeError, match="Run python -m db_migrate"):
+            create_app(load_environment=False)
+
+
+def test_migration_restores_connect(split_database):
+    _, owner_url, runtime_url, _, runtime = split_database
+    result = migrate()
+    assert result.returncode == 0, result.stderr
+    with closing(psycopg2.connect(owner_url)) as conn, conn, conn.cursor() as cur:
+        cur.execute("SELECT current_database()")
+        (name,) = cur.fetchone()
+        cur.execute(
+            sql.SQL("REVOKE CONNECT ON DATABASE {} FROM PUBLIC, {}").format(
+                sql.Identifier(name), sql.Identifier(runtime)
+            )
+        )
+    with pytest.raises(
+        psycopg2.OperationalError, match="permission denied for database"
+    ):
+        psycopg2.connect(runtime_url)
+
+    result = migrate()
+    assert result.returncode == 0, result.stderr
+    with closing(psycopg2.connect(runtime_url)):
+        pass
+
+
+@pytest.mark.parametrize(
+    "privilege, target, grantee",
+    [
+        ("CREATE", "database", "runtime"),
+        ("TEMPORARY", "database", "PUBLIC"),
+        ("CREATE", "schema", "runtime"),
+    ],
+)
+def test_require_rejects_effective_creation_privileges(
+    split_database, privilege, target, grantee
+):
+    from app import create_app
+
+    _, owner_url, runtime_url, _, runtime = split_database
+    result = migrate()
+    assert result.returncode == 0, result.stderr
+    with closing(psycopg2.connect(owner_url)) as conn, conn, conn.cursor() as cur:
+        cur.execute("SELECT current_database()")
+        (name,) = cur.fetchone()
+        cur.execute(
+            sql.SQL("GRANT {} ON {} {} TO {}").format(
+                sql.SQL(privilege),
+                sql.SQL(target),
+                sql.Identifier(name if target == "database" else "public"),
+                sql.SQL("PUBLIC") if grantee == "PUBLIC" else sql.Identifier(runtime),
+            )
+        )
+    with pytest.raises(
+        RuntimeError, match="runtime database role has elevated privileges"
+    ):
+        create_app(load_environment=False)
+
+    result = migrate()
+    assert result.returncode == 0, result.stderr
+    with closing(psycopg2.connect(runtime_url)) as conn, conn, conn.cursor() as cur:
+        if target == "database":
+            cur.execute(
+                "SELECT has_database_privilege(current_database(), %s)", (privilege,)
+            )
+        else:
+            cur.execute("SELECT has_schema_privilege('public', %s)", (privilege,))
+        assert cur.fetchone() == (grantee == "PUBLIC",)
+
+
+def test_runtime_can_record_analytics_without_reading_or_rewriting_log(split_database):
+    _, owner_url, _, _, runtime = split_database
+    result = migrate()
+    assert result.returncode == 0, result.stderr
+    # Simulate an existing install that received the original blanket grants.
+    with closing(psycopg2.connect(owner_url)) as conn, conn, conn.cursor() as cur:
+        cur.execute(
+            sql.SQL("GRANT SELECT, UPDATE, DELETE ON analytics_events TO {}").format(
+                sql.Identifier(runtime)
+            )
+        )
+    result = migrate()
+    assert result.returncode == 0, result.stderr
+    assert db.init_db()
+    assert db.track_event("synthetic_event", data={"origin": "runtime"})
+    for statement in (
+        "SELECT * FROM analytics_events",
+        "UPDATE analytics_events SET event_type = 'rewritten'",
+        "DELETE FROM analytics_events",
+    ):
+        with (
+            pytest.raises(errors.InsufficientPrivilege),
+            db.get_connection() as conn,
+            conn.cursor() as cur,
+        ):
+            cur.execute(statement)
+    with closing(psycopg2.connect(owner_url)) as conn, conn, conn.cursor() as cur:
+        cur.execute("SELECT event_type, data FROM analytics_events")
+        assert cur.fetchall() == [("synthetic_event", {"origin": "runtime"})]
+
+
+def test_runtime_can_write_metering_billing_and_advisory_history(
+    split_database, tmp_path
+):
+    from billing_approval import approve_billing_period
+    from sandbox_seed import PERSONAS, seed_village
+    from store.billing import cancel_invoice
+    from tests.test_advisories_domain import entry
+
+    result = migrate()
+    assert result.returncode == 0, result.stderr
+    assert db.init_db()
+    assert set(seed_village(db, tmp_path)) == {persona[0] for persona in PERSONAS}
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT status FROM vnb_calculated_values_deliveries")
+        assert cur.fetchone()["status"] == "accepted"
+        cur.execute("SELECT id, community_id, status FROM billing_periods")
+        period = cur.fetchone()
+        assert period["status"] == "draft"
+
+    invoices = approve_billing_period(period["id"], period["community_id"])
+    assert invoices
+    cancelled = cancel_invoice(
+        invoices[0]["id"],
+        period["community_id"],
+        "sonnwil-neighbour",
+        "Synthetic lifecycle event",
+    )
+    assert cancelled["lifecycle_state"] == "cancelled"
+
+    draft = db.create_advisory(entry())
+    revised = db.append_advisory_revision(
+        draft["advisory_id"],
+        entry(source_revision="2.0", change_note="Updated synthetic record"),
+    )
+    assert revised["revision"] == 2
