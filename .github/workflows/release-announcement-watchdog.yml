@@ -9,10 +9,7 @@ on:
     - cron: '17 * * * *'
   workflow_dispatch:
 
-permissions:
-  contents: read
-  discussions: read
-  issues: write
+permissions: {}
 
 concurrency:
   group: release-announcement-watchdog
@@ -24,6 +21,10 @@ jobs:
     # releases and usually have issues disabled, so the report step would fail.
     if: github.repository == 'Open-LEG-ch/openleg'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      discussions: read
+      issues: write
     env:
       GH_TOKEN: ${{ github.token }}
     steps:

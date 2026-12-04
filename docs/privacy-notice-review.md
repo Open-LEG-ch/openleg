@@ -38,7 +38,7 @@ The reviewer must record their name, role and approval date before closing
 | Section 3 | Describes interest, email, counts and consented map use | Review purposes for the additional domains below. |
 | Section 4 | Refers to service provision and consent | Confirm the appropriate basis for each purpose; code inspection does not determine it. |
 | Section 5 | Says municipalities and VNBs receive no names, addresses or contact details | Public municipality dashboards expose aggregate counts. Operator-authorized VNB formation packages also contain participant and document evidence. Clarify the scope of the statement against `vnb_exchange.py` and `store/vnb_exchange.py`. |
-| Section 6 | States 30-day unconfirmed-interest and 12-month unresolved confirmed-interest cleanup | Check `store/interest.py`; these rules do not establish retention for every other domain. |
+| Section 6 | States 365-day unconfirmed-interest (#1032) and 12-month unresolved confirmed-interest cleanup | Check `store/interest.py`; these rules do not establish retention for every other domain. |
 | Section 6 and unsubscribe | Refers to profile lifetime and accounting retention | `store/token.py::confirm_profile_deletion` deletes one bound registration; invoices, metering evidence and analytics rows can survive. #700 corrected the unsubscribe copy. Review its retained-domain wording and the failed deletion of a current administrator's profile below. |
 | Sections 7–9 | Describes security, rights and contact | Confirm actual safeguards, request handling, responsible contact and escalation route. |
 

@@ -20,7 +20,8 @@ interest_database = test_interest_postgres.interest_database
 def test_cleanup_preserves_a_fresh_replacement_email_confirmation(interest_database):
     assert test_interest_postgres.save_registration()
     with db.get_connection() as conn, conn.cursor() as cur:
-        cur.execute("UPDATE buildings SET registered_at = NOW() - INTERVAL '60 days'")
+        cur.execute("""UPDATE buildings SET registered_at = NOW() - INTERVAL '400 days',
+            verification_requested_at = NOW() - INTERVAL '400 days'""")
     token = str(uuid.uuid4())
     assert test_interest_postgres.save_registration(
         "replacement@example.ch", verification_token=token
@@ -39,7 +40,7 @@ def test_cleanup_preserves_a_fresh_replacement_email_confirmation(interest_datab
     with db.get_connection() as conn, conn.cursor() as cur:
         cur.execute("UPDATE tokens SET expires_at = NOW() - INTERVAL '1 second'")
         cur.execute(
-            "UPDATE buildings SET verification_requested_at = NOW() - INTERVAL '31 days' "
+            "UPDATE buildings SET verification_requested_at = NOW() - INTERVAL '366 days' "
             "WHERE building_id = 'abandoned-building'"
         )
     assert db.cleanup_expired_interest()["buildings_deleted"] == 1
@@ -51,7 +52,7 @@ def test_cleanup_waiting_on_registration_keeps_the_refreshed_interest(
 ):
     assert save_registration()
     with db.get_connection() as conn, conn.cursor() as cur:
-        cur.execute("""UPDATE buildings SET registered_at = NOW() - INTERVAL '60 days',
+        cur.execute("""UPDATE buildings SET registered_at = NOW() - INTERVAL '400 days',
             verification_requested_at = NULL""")
     token = str(uuid.uuid4())
     with transaction_race(monkeypatch) as race:
@@ -74,7 +75,7 @@ def test_cleanup_keeps_the_legacy_age_when_no_new_confirmation_was_requested(
 ):
     assert save_registration()
     with db.get_connection() as conn, conn.cursor() as cur:
-        cur.execute("""UPDATE buildings SET registered_at = NOW() - INTERVAL '31 days',
+        cur.execute("""UPDATE buildings SET registered_at = NOW() - INTERVAL '366 days',
             verification_requested_at = NULL""")
     db.create_tables()
     db.create_tables()

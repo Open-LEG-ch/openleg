@@ -14,9 +14,7 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: read
-  discussions: write
+permissions: {}
 
 jobs:
   announce:
@@ -25,6 +23,9 @@ jobs:
     # discussions disabled, and a stray fork release must not post one.
     if: github.repository == 'Open-LEG-ch/openleg'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      discussions: write
     env:
       GH_TOKEN: ${{ github.token }}
       RELEASE_NAME: ${{ github.event.release.name || github.event.release.tag_name || inputs.release_name }}

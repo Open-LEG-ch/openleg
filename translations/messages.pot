@@ -2883,11 +2883,11 @@ msgstr ""
 msgid "CHF 500 bis 800"
 msgstr ""
 
-#: meter_data.py:233
+#: meter_data.py:242
 msgid "CKW Parse-Fehler: Ungültiges Dateiformat."
 msgstr ""
 
-#: meter_data.py:213
+#: meter_data.py:222
 msgid "CKW-Format: Datum oder Bezug Spalte fehlt"
 msgstr ""
 
@@ -9121,7 +9121,7 @@ msgstr ""
 msgid "Keine Mehrwertsteuer"
 msgstr ""
 
-#: meter_data.py:105
+#: meter_data.py:106
 msgid "Keine Messdaten in der Datei gefunden. Bitte EKZ-CSV-Export verwenden."
 msgstr ""
 
@@ -9234,7 +9234,7 @@ msgstr ""
 msgid "Keine genaue Gerätezuordnung"
 msgstr ""
 
-#: meter_data.py:329
+#: meter_data.py:347
 msgid "Keine gültigen Messdaten gefunden."
 msgstr ""
 
@@ -9951,11 +9951,11 @@ msgstr ""
 msgid "Laufende Anwendung"
 msgstr ""
 
-#: meter_data.py:197 meter_data.py:244
+#: meter_data.py:206 meter_data.py:253
 msgid "Leere Datei"
 msgstr ""
 
-#: meter_data.py:258
+#: meter_data.py:267
 msgid "Leere SDAT-Datei"
 msgstr ""
 
@@ -11271,7 +11271,7 @@ msgstr ""
 
 #: templates/datenschutz.html:61
 msgid ""
-"Nicht bestätigte Interessenmeldungen löschen wir nach 30 Tagen. Bestätigte Meldungen zu einer "
+"Nicht bestätigte Interessenmeldungen löschen wir nach 365 Tagen. Bestätigte Meldungen zu einer "
 "nicht aufgelösten Adresse löschen wir nach zwölf Monaten.\n"
 "      Ein bestätigtes Adressprofil bleibt bis zur Abmeldung bestehen. Gesetzliche "
 "Aufbewahrungspflichten für spätere Abrechnungsdaten bleiben vorbehalten."
@@ -12237,7 +12237,7 @@ msgstr ""
 msgid "Parameter"
 msgstr ""
 
-#: meter_data.py:100
+#: meter_data.py:101
 #, python-format
 msgid "Parse-Fehler mit Delimiter '%(delimiter)s'."
 msgstr ""
@@ -13373,7 +13373,7 @@ msgstr ""
 msgid "Rückzahlungen"
 msgstr ""
 
-#: meter_data.py:312
+#: meter_data.py:330
 msgid "SDAT Parse-Fehler: Ungültiges Dateiformat."
 msgstr ""
 
@@ -13385,7 +13385,7 @@ msgstr ""
 msgid "SDAT-Import"
 msgstr ""
 
-#: meter_data.py:276
+#: meter_data.py:285
 msgid "SDAT-Startzeit fehlt"
 msgstr ""
 
@@ -16472,17 +16472,17 @@ msgstr ""
 msgid "Zahlungsreferenz"
 msgstr ""
 
-#: meter_data.py:94 meter_data.py:231
+#: meter_data.py:95 meter_data.py:240
 #, python-format
 msgid "Zeile %(line)s: Ungültiger Wert."
 msgstr ""
 
-#: meter_data.py:223
+#: meter_data.py:232
 #, python-format
 msgid "Zeile %(line)s: Ungültiger Zeitstempel"
 msgstr ""
 
-#: meter_data.py:69
+#: meter_data.py:70
 #, python-format
 msgid "Zeile %(line)s: Ungültiger Zeitstempel '%(timestamp)s'"
 msgstr ""

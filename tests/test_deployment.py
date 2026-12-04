@@ -2,9 +2,11 @@
 """Config validation tests for deployment artifacts."""
 
 import os
+import re
 
 import pytest
 import yaml
+from packaging.version import Version
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -161,10 +163,27 @@ class TestDockerfile:
         assert "--create-home" in useradd
         assert "--no-create-home" not in useradd
 
-    def test_explicitly_upgrades_cve_vulnerable_build_deps(self):
+    @pytest.mark.parametrize("dockerfile", ["Dockerfile", "Dockerfile.mcp"])
+    def test_explicitly_upgrades_cve_vulnerable_build_deps(self, dockerfile):
         """Issue #307: Trivy blocked vendored jaraco.context and wheel.
 
         Setuptools 84 removes the vulnerable jaraco.context copy and vendors a
         fixed wheel version.
         """
-        assert "setuptools>=84.0.0" in self.content
+        with open(os.path.join(PROJECT_ROOT, dockerfile)) as handle:
+            instructions = handle.read().replace("\\\n", " ")
+        lock = "requirements-bootstrap.txt"
+        assert re.search(rf"^COPY .*\b{re.escape(lock)}\b", instructions, re.MULTILINE)
+        assert re.search(
+            rf"\bpip install\b[^\n;&|]*--require-hashes\s+-r {re.escape(lock)}\b",
+            instructions,
+        )
+
+        with open(os.path.join(PROJECT_ROOT, lock)) as handle:
+            requirements = handle.read().replace("\\\n", " ")
+        pin = re.search(
+            r"^setuptools==(\S+)[ \t]+--hash=sha256:[0-9a-f]{64}\b",
+            requirements,
+            re.MULTILINE,
+        )
+        assert pin and Version(pin[1]) >= Version("84.0.0")

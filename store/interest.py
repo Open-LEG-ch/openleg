@@ -9,7 +9,7 @@ from locale_policy import require_recipient_locale
 
 logger = logging.getLogger(__name__)
 
-UNVERIFIED_INTEREST_RETENTION_DAYS = 30
+UNVERIFIED_INTEREST_RETENTION_DAYS = 365
 VERIFIED_COVERAGE_RETENTION_MONTHS = 12
 
 
