@@ -1029,3 +1029,138 @@ def test_dev_static_operator_tools_still_require_community(monkeypatch):
             assert result.content[0].text == "invalid_arguments"
 
     asyncio.run(check())
+
+
+# The operator API moves list timestamps from HTTP dates to ISO 8601 (#1075).
+# The summary must order both, and the sidecar ships this before the switch.
+SUMMARY_TIMESTAMPS = {
+    "http": (
+        "Sun, 01 Mar 2026 05:00:00 GMT",
+        "Sun, 01 Mar 2026 06:00:00 GMT",
+        "Sun, 01 Mar 2026 04:00:00 GMT",
+    ),
+    # Lexical order differs from instant order: 10:00+05:00 is 05:00 UTC.
+    "iso": (
+        "2026-03-01T10:00:00+05:00",
+        "2026-03-01T06:00:00+00:00",
+        "2026-03-01T04:00:00Z",
+    ),
+}
+
+
+@pytest.mark.parametrize("style", sorted(SUMMARY_TIMESTAMPS))
+def test_summary_orders_http_and_iso_timestamps(monkeypatch, style):
+    import json
+
+    from flask import Flask, jsonify
+
+    from mcp_sidecar.server import create_app
+    from tests.test_mcp_sidecar_postgres import operator_server
+
+    upstream = Flask(__name__)
+    base = "/api/operator/v1/communities/one"
+    early, latest, earliest = SUMMARY_TIMESTAMPS[style]
+
+    @upstream.get(f"{base}/formation")
+    def formation():
+        return jsonify(
+            {
+                "submissions": [
+                    {"created_at": early, "state": "early"},
+                    {"created_at": latest, "state": "latest"},
+                    {"created_at": earliest, "state": "earliest"},
+                ]
+            }
+        )
+
+    @upstream.get(f"{base}/billing/cases")
+    def cases():
+        return jsonify({"items": [], "next_cursor": None})
+
+    @upstream.get(f"{base}/billing/periods")
+    def periods():
+        return jsonify(
+            {
+                "items": [
+                    {"id": 1, "period_end": early},
+                    {"id": 2, "period_end": latest},
+                    {"id": 3, "period_end": earliest},
+                ],
+                "next_cursor": None,
+            }
+        )
+
+    monkeypatch.setenv("OPENLEG_MCP_ENABLED", "true")
+    monkeypatch.setenv("OPENLEG_MCP_DEV_STATIC", "true")
+    with operator_server(upstream) as origin:
+        monkeypatch.setenv("OPENLEG_OPERATOR_ORIGIN", origin)
+        app = create_app()
+
+        async def check():
+            async with (
+                app.router.lifespan_context(app),
+                session(app, {"Authorization": "Bearer olk_test"}) as sdk,
+            ):
+                result = await sdk.read_resource("openleg://communities/one/summary")
+                return json.loads(result.contents[0].text)
+
+        summary = asyncio.run(check())
+    assert summary["formation"] == {"available": True, "state": "latest"}
+    assert summary["latest_billing_period"] == {
+        "available": True,
+        "item": {"id": 2, "period_end": latest},
+    }
+
+
+@pytest.mark.parametrize(
+    "value", ["2026-03-01T06:00:00", "2026-03-01", "not a date", 1772344800]
+)
+def test_summary_refuses_timestamps_without_an_offset(monkeypatch, value):
+    """A local time cannot be ordered against the others, so the section fails."""
+    import json
+
+    from flask import Flask, jsonify
+
+    from mcp_sidecar.server import create_app
+    from tests.test_mcp_sidecar_postgres import operator_server
+
+    upstream = Flask(__name__)
+    base = "/api/operator/v1/communities/one"
+
+    @upstream.get(f"{base}/formation")
+    def formation():
+        return jsonify(
+            {
+                "submissions": [
+                    {"created_at": "2026-03-01T04:00:00Z", "state": "a"},
+                    {"created_at": value, "state": "b"},
+                ]
+            }
+        )
+
+    @upstream.get(f"{base}/billing/cases")
+    def cases():
+        return jsonify({"items": [], "next_cursor": None})
+
+    @upstream.get(f"{base}/billing/periods")
+    def periods():
+        return jsonify({"items": [{"period_end": value}], "next_cursor": None})
+
+    monkeypatch.setenv("OPENLEG_MCP_ENABLED", "true")
+    monkeypatch.setenv("OPENLEG_MCP_DEV_STATIC", "true")
+    with operator_server(upstream) as origin:
+        monkeypatch.setenv("OPENLEG_OPERATOR_ORIGIN", origin)
+        app = create_app()
+
+        async def check():
+            async with (
+                app.router.lifespan_context(app),
+                session(app, {"Authorization": "Bearer olk_test"}) as sdk,
+            ):
+                result = await sdk.read_resource("openleg://communities/one/summary")
+                return json.loads(result.contents[0].text)
+
+        summary = asyncio.run(check())
+    failed = {"available": False, "reason": "operator_error"}
+    assert summary["formation"] == failed
+    assert summary["latest_billing_period"] == failed
