@@ -23658,3 +23658,60 @@ msgstr "Permessi di scrittura"
 #: templates/oauth_consent.html:19
 msgid "Wählen Sie Schreibrechte nur, wenn der Agent Änderungen vornehmen oder Einreichungen an den VNB als Vorschau prüfen soll. Für diese Vorschau braucht er formation.mutate oder membership.mutate. Einreichungen an den VNB gehen erst weiter, wenn eine Administratorin oder ein Administrator der LEG sie im Dashboard bestätigt."
 msgstr "Selezionare i permessi di scrittura solo se l’agente deve apportare modifiche o visualizzare in anteprima gli invii al VNB. L’anteprima richiede formation.mutate o membership.mutate. Gli invii al VNB proseguono solo dopo la conferma di un’amministratrice o di un amministratore del LEG nella dashboard."
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation_signin.html:6
+msgid ""
+"Melden Sie sich im Dashboard an, um eine Anfrage eines Agenten zu prüfen. Nur Administratorinnen "
+"und Administratoren der LEG können sie bestätigen."
+msgstr ""
+"Accedere alla dashboard per verificare la richiesta di un agente. Solo le amministratrici e gli "
+"amministratori del LEG possono confermarla."
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation_signin.html:8
+msgid "Öffnen Sie die Anmeldung und fordern Sie einen Zugangslink per E-Mail an."
+msgstr "Aprire la pagina di accesso e richiedere un link di accesso via e-mail."
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation_signin.html:9
+msgid ""
+"Öffnen Sie danach in der Übersicht Ihrer LEG den Bereich «Agentenanfragen» oder diesen Link "
+"erneut."
+msgstr ""
+"Aprire poi la sezione «Richieste di agenti» nella panoramica del LEG oppure riaprire questo link."
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation_signin.html:11
+msgid "Zur Anmeldung"
+msgstr "Vai all’accesso"
+
+#. Draft translation; native language and domain review pending.
+#: templates/leg_workspace/agent_requests.html:2
+msgid "Agentenanfragen"
+msgstr "Richieste di agenti"
+
+#. Draft translation; native language and domain review pending.
+#: templates/leg_workspace/agent_requests.html:7
+msgid "Agent ohne Bezeichnung"
+msgstr "Agente senza denominazione"
+
+#. Draft translation; native language and domain review pending.
+#: templates/leg_workspace/agent_requests.html:7
+#, python-format
+msgid "gültig bis %(date)s"
+msgstr "valida fino al %(date)s"
+
+#. Draft translation; native language and domain review pending.
+#: templates/leg_workspace/agent_requests.html:8
+msgid "Anfrage prüfen"
+msgstr "Verificare la richiesta"
+
+#. Draft translation; native language and domain review pending.
+#: templates/leg_workspace/agent_requests.html:3
+msgid ""
+"Diese Anfragen warten auf Ihre Bestätigung. Erst danach wird ein Paket für den Netzbetreiber "
+"erstellt oder gesendet."
+msgstr ""
+"Queste richieste attendono una conferma. Solo dopo viene creato o inviato un pacchetto per il "
+"gestore di rete."

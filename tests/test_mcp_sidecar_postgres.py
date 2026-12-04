@@ -492,6 +492,8 @@ def test_agent_submit_returns_confirmation_without_packages(
         cur.execute("UPDATE operator_api_clients SET actor_kind='agent'")
     monkeypatch.setenv("OPENLEG_MCP_ENABLED", "true")
     monkeypatch.setenv("OPENLEG_MCP_DEV_STATIC", "true")
+    # Dev-static links need the admin's browser origin (#1066).
+    monkeypatch.setenv("OPENLEG_APP_ORIGIN", "http://127.0.0.1:8081")
     with operator_server(http.app) as origin:
         monkeypatch.setenv("OPENLEG_OPERATOR_ORIGIN", origin)
         app = create_app()
@@ -506,8 +508,11 @@ def test_agent_submit_returns_confirmation_without_packages(
                 )
                 assert not result.is_error
                 assert result.structured_content["state"] == "awaiting_confirmation"
-                assert (
-                    "/confirmations/" in result.structured_content["confirmation_url"]
+                link = result.structured_content["confirmation_url"]
+                assert link == (
+                    f"http://127.0.0.1:8081/leg/community/{http.community_id}"
+                    "/operator-api/confirmations/"
+                    + result.structured_content["request_id"]
                 )
 
         asyncio.run(check())

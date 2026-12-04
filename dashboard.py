@@ -9,6 +9,8 @@ from decimal import Decimal
 from urllib.parse import quote, urlencode
 from zoneinfo import ZoneInfo
 
+import psycopg2
+
 import billing_approval
 import billing_lifecycle
 import billing_policy
@@ -347,15 +349,19 @@ def leg_overview(
         if workspace_page == "overview" and operating
         else None
     )
+    is_admin = community_access.is_administrator(member)
     return {
         "error": None,
         "community": _with_german_labels(status),
         "attention": attention,
+        "agent_requests": _open_agent_requests(community_id)
+        if workspace_page == "overview" and is_admin
+        else [],
         "minimum_community_size": formation_wizard.FORMATION_CONFIG[
             "min_community_size"
         ],
         "viewer_building_id": building_id,
-        "is_admin": community_access.is_administrator(member),
+        "is_admin": is_admin,
         "can_start_formation": (
             status["status"] in PRE_ACTIVATION_STATUSES
             and status.get("activated_at") is None
@@ -679,6 +685,27 @@ def _workspace_tasks(community_id, facts, today):
         )
 
     return tasks
+
+
+def _open_agent_requests(community_id):
+    """Agent requests an admin can still confirm, as overview links (#1066)."""
+    if not db.is_db_available():
+        return []
+    try:
+        rows = db.list_open_agent_confirmation_requests(community_id)
+    except psycopg2.Error:
+        logger.exception("Could not load agent confirmation requests")
+        return []
+    return [
+        {
+            "kind": row["kind"],
+            "agent": (row.get("actor") or {}).get("agent_label"),
+            "expires": format_date_label(row["expires_at"]),
+            "href": f"/leg/community/{quote(community_id, safe='')}"
+            f"/operator-api/confirmations/{quote(row['request_id'], safe='')}",
+        }
+        for row in rows
+    ]
 
 
 def _workspace_today() -> date:

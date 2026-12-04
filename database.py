@@ -493,6 +493,7 @@ from store.advisories import (  # noqa: F401
 
 create_agent_confirmation_request = _agent_confirmation.create_request
 get_agent_confirmation_request = _agent_confirmation.get_request
+list_open_agent_confirmation_requests = _agent_confirmation.list_open_requests
 agent_confirmation = _agent_confirmation.confirmation
 expire_agent_confirmation_requests = _agent_confirmation.expire_requests
 

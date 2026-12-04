@@ -1,0 +1,12 @@
+<section id="agent-requests" class="mb-8" aria-labelledby="agent-requests-title">
+  <h2 id="agent-requests-title" class="mb-3 text-xl font-bold">{{ _('Agentenanfragen') }}</h2>
+  <p class="mb-3">{{ _('Diese Anfragen warten auf Ihre Bestätigung. Erst danach wird ein Paket für den Netzbetreiber erstellt oder gesendet.') }}</p>
+  <ul class="divide-y divide-line border-y border-line">
+    {% for item in agent_requests %}
+    <li class="flex flex-wrap items-center justify-between gap-x-4 py-2">
+      <p>{{ _('Gründungsanmeldung') if item.kind == 'formation' else _('Mitgliedermutation') }} · {{ item.agent or _('Agent ohne Bezeichnung') }} · {{ _('gültig bis %(date)s', date=item.expires) }}</p>
+      <a href="{{ item.href }}" class="inline-flex items-center text-brand underline">{{ _('Anfrage prüfen') }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>

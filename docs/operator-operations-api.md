@@ -365,7 +365,13 @@ returns 409. Replays do not extend the 72-hour lifetime.
 `GET /leg/community/{community_id}/operator-api/confirmations/{request_id}`
 shows the action, recipient, fingerprint and limited payload summary to a
 session-authenticated community administrator. `POST` to the same URL requires
-that session and dashboard CSRF token. The server checks current administrator
+that session and dashboard CSRF token. Without a dashboard session, `GET`
+returns 403 with a German page explaining how to sign in, and `POST` returns
+403 JSON, in both cases identical whether or not the request exists. Signed-in
+denials are unchanged: an unknown request, or one under another community's URL,
+is 404; a signed-in non-member is 404; a member who is not an administrator of
+this LEG is 403. After signing in, an administrator finds open requests in the
+LEG overview under "Agentenanfragen", oldest first, until they expire. The server checks current administrator
 authority, credential activity/capability, adapter and recomputed canonical facts.
 Changed intent returns 409; a revoked credential returns 403. A request under
 another community is 404. Concurrent confirmations serialize on the request;
@@ -379,7 +385,14 @@ Confirmation also checks the deadline under the same lock.
 
 MCP tools `submit_formation` and `submit_membership_mutation` map to the same
 operator POST endpoints and capabilities. For agent credentials they return the
-pending state and dashboard URL. For service/human credentials they return the
+pending state and an absolute dashboard URL: the sidecar checks that the REST
+`confirmation_url` is this community's confirmation path and prefixes the
+browser-facing app origin (`OPENLEG_APP_ORIGIN`, or the OAuth issuer's origin).
+The path must name this community and exactly the returned `request_id`;
+anything else returns `operator_error`. In dev-static mode there is no issuer,
+so without `OPENLEG_APP_ORIGIN` the tool returns `app_origin_required`. The
+pending request already exists by then; an identical retry after configuring
+the origin returns the same request with its link. The REST field stays relative. For service/human credentials they return the
 direct submission result. Membership `change` accepts only `status`, `role`, and
 `access_roles` in `after`; `join` and `exit` derive facts from the LEG record.
 

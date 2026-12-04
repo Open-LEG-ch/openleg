@@ -1,0 +1,13 @@
+{% extends 'product_base.html' %}
+{% block meta %}<title>{{ _('Anmeldung erforderlich') }}</title>{% endblock %}
+{% block content %}
+<section class="mx-auto max-w-3xl px-4 py-8">
+  <h1 class="text-2xl font-bold">{{ _('Anmeldung erforderlich') }}</h1>
+  <p class="mt-4">{{ _('Melden Sie sich im Dashboard an, um eine Anfrage eines Agenten zu prüfen. Nur Administratorinnen und Administratoren der LEG können sie bestätigen.') }}</p>
+  <ol class="mt-4 list-decimal space-y-2 pl-6">
+    <li>{{ _('Öffnen Sie die Anmeldung und fordern Sie einen Zugangslink per E-Mail an.') }}</li>
+    <li>{{ _('Öffnen Sie danach in der Übersicht Ihrer LEG den Bereich «Agentenanfragen» oder diesen Link erneut.') }}</li>
+  </ol>
+  <a href="/login" class="mt-6 inline-flex items-center rounded-full bg-brand px-6 py-3 font-semibold text-white">{{ _('Zur Anmeldung') }}</a>
+</section>
+{% endblock %}

@@ -2,6 +2,7 @@
 """Stateless MCP transport; credentials belong to individual HTTP requests."""
 
 import copy
+import ipaddress
 import json
 import logging
 import os
@@ -392,6 +393,21 @@ MISSING_REFERENCE_TEXT = (
 )
 
 
+def ambiguous_ipv4(host):
+    """True when a browser would read host as IPv4 but not as written.
+
+    Browsers parse a host whose last label is a number as IPv4, so app.999 is
+    invalid and 0177.0.0.1 means 127.0.0.1. Only dotted decimal is unambiguous.
+    """
+    last = host.rstrip(".").rsplit(".", 1)[-1]
+    if ":" in host or not re.fullmatch(r"[0-9]+|0x[0-9a-f]*", last):
+        return False
+    try:
+        return str(ipaddress.IPv4Address(host)) != host
+    except ValueError:
+        return True
+
+
 def create_app():
     if os.environ.get("OPENLEG_MCP_ENABLED", "false") != "true":
         raise RuntimeError("MCP sidecar is disabled")
@@ -453,6 +469,47 @@ def create_app():
             "::1",
         }:
             raise ValueError("Introspection requires HTTPS or loopback HTTP")
+    # Confirmation links are for the admin's browser: the app origin where the
+    # dashboard session lives, never the sidecar's upstream origin. In OAuth
+    # mode that is the issuer's origin unless OPENLEG_APP_ORIGIN says otherwise.
+    app_origin = os.environ.get("OPENLEG_APP_ORIGIN", "")
+    if app_origin:
+        u = urlsplit(app_origin)
+        try:
+            u.port  # noqa: B018 - parsing rejects a non-numeric or out-of-range port
+        except ValueError:
+            raise ValueError(
+                "OPENLEG_APP_ORIGIN must be an HTTPS origin, or HTTP on loopback"
+            ) from None
+        if (
+            any(character.isspace() for character in app_origin)
+            or u.scheme not in ("http", "https")
+            or not u.hostname
+            # A plain DNS name or IP literal; no percent-encoding or other bytes.
+            or not re.fullmatch(r"[a-z0-9.-]+|[0-9a-f:.]+", u.hostname)
+            or ambiguous_ipv4(u.hostname)
+            or u.username
+            or u.password
+            or u.path
+            or u.query
+            or u.fragment
+            or "?" in app_origin
+            or "#" in app_origin
+            or (
+                u.scheme != "https"
+                and u.hostname not in {"localhost", "127.0.0.1", "::1"}
+            )
+        ):
+            raise ValueError(
+                "OPENLEG_APP_ORIGIN must be an HTTPS origin, or HTTP on loopback"
+            )
+    elif not dev_static:
+        u = urlsplit(issuer)
+        try:
+            u.port  # noqa: B018 - parsing rejects a non-numeric or out-of-range port
+        except ValueError:
+            raise ValueError("OAuth issuer must have a valid port") from None
+        app_origin = f"{u.scheme}://{u.netloc}"
     resource_url = urlsplit(resource)
     # Flask redirects plain HTTP to HTTPS unless the TLS edge marks the request
     # as HTTPS. Behind that edge the sidecar reaches Flask on loopback, so it
@@ -802,6 +859,26 @@ def create_app():
                     else ("intended_action", "payload_fingerprint", "recipient")
                 )
                 result = {key: body[key] for key in keys}
+                if "confirmation_url" in result:
+                    path = result["confirmation_url"]
+                    request_id = result["request_id"]
+                    # Only this request's page in this community may be linked.
+                    if (
+                        not isinstance(request_id, str)
+                        or not re.fullmatch(
+                            "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+                            request_id,
+                        )
+                        or path
+                        != f"/leg/community/{community}/operator-api/confirmations/"
+                        + request_id
+                    ):
+                        raise ValueError("Unexpected confirmation link")
+                    if not app_origin:
+                        # Dev-static has no issuer: without a configured browser
+                        # origin the agent could only guess where the link works.
+                        return error("app_origin_required")
+                    result["confirmation_url"] = app_origin + path
             else:
                 result = {key: body[key] for key in op["result_keys"]}
                 if not all(

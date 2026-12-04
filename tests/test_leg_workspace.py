@@ -39,6 +39,7 @@ def workspace(app_module, monkeypatch):  # noqa: F811
         "list_correspondence",
         "list_community_billing_periods",
         "list_billing_policies",
+        "list_open_agent_confirmation_requests",
     ):
         monkeypatch.setattr(app_module.db, operation, lambda _cid, **kwargs: [])
     for operation in ("page_community_invoices", "page_open_payment_invoices"):
