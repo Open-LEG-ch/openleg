@@ -255,6 +255,20 @@ def preview_operations():
     }
 
 
+# Same pattern as release_identity.TAG_PATTERN, which this image cannot import.
+RELEASE_TAG_PATTERN = r"v[0-9]+\.[0-9]+\.[0-9]+"
+
+
+def release_version():
+    """The release tag that operations supply at runtime, or "dev" without one."""
+    tag = os.environ.get("OPENLEG_RELEASE_TAG", "")
+    if not tag:
+        return "dev"
+    if not re.fullmatch(RELEASE_TAG_PATTERN, tag):
+        raise ValueError("OPENLEG_RELEASE_TAG must be a version tag such as v1.2.3")
+    return tag
+
+
 # Fixed text: upstream error messages are never forwarded.
 MISSING_REFERENCE_TEXT = (
     "Payment reference required. Only a person can assign a credit without one, "
@@ -266,6 +280,7 @@ def create_app():
     if os.environ.get("OPENLEG_MCP_ENABLED", "false") != "true":
         raise RuntimeError("MCP sidecar is disabled")
     redact_transport_logs()
+    version = release_version()
     reads = operations()
     case_path, case_op, case_schema = case_response_operation()
     origin = os.environ.get("OPENLEG_OPERATOR_ORIGIN", "http://localhost:5000")
@@ -832,6 +847,7 @@ def create_app():
 
     server = Server(
         "openleg-mcp",
+        version=version,
         on_list_tools=list_tools,
         on_call_tool=call_tool,
         on_list_resource_templates=list_resource_templates,
