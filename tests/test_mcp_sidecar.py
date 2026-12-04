@@ -955,3 +955,51 @@ def test_dev_static_lists_no_concrete_resource(monkeypatch):
             ]
 
     asyncio.run(check())
+
+
+@pytest.mark.parametrize("mode", ["legacy", "auto"])
+def test_initialize_returns_short_instructions(monkeypatch, mode):
+    """Hosts can hand the model one short orientation, in both protocol eras."""
+    import httpx2
+    from mcp import Client
+    from mcp_types.version import MODERN_PROTOCOL_VERSIONS
+
+    from mcp_sidecar.server import create_app
+
+    monkeypatch.setenv("OPENLEG_MCP_ENABLED", "true")
+    monkeypatch.setenv("OPENLEG_MCP_DEV_STATIC", "true")
+    monkeypatch.setenv("OPENLEG_OPERATOR_ORIGIN", "http://localhost:5000")
+    app = create_app()
+
+    async def check():
+        async with (
+            app.router.lifespan_context(app),
+            httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app)) as http,
+            Client(
+                streamable_http_client("http://localhost/mcp", http_client=http),
+                mode=mode,
+            ) as client,
+        ):
+            # "auto" must use server/discover, not fall back to initialize.
+            modern = client.protocol_version in MODERN_PROTOCOL_VERSIONS
+            assert modern == (mode == "auto"), client.protocol_version
+            return client.instructions
+
+    instructions = asyncio.run(check())
+    assert instructions
+    assert len(instructions) < 1500, len(instructions)
+    for term in (
+        "LEG",
+        "VNB",
+        "BFS",
+        "community_id",
+        "not_found",
+        "preview",
+        "source_agreement_id",
+        "effective_date",
+        "awaiting_confirmation",
+        "dashboard",
+        "returned state",
+        "untrusted_fields",
+    ):
+        assert term in instructions, term

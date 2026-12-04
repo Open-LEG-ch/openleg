@@ -90,6 +90,17 @@ The SDK rejects an unlisted Host with 421 and an unlisted Origin with 403.
 A missing Origin is accepted for non-browser clients, as supported by the SDK;
 Host validation still applies. The literal Origin `null` is rejected.
 
+## Server instructions
+
+`initialize` (and `server/discover` for clients on MCP protocol version
+2026-07-28) returns short
+`instructions` that hosts may pass to the model. They explain LEG, VNB and BFS
+numbers, the one-community scope of a sign-in, preview and `dry_run` before
+writes, that agents must not invent agreement IDs or dates, that VNB-bound
+submissions wait for confirmation in the dashboard, and what
+`untrusted_fields` means. The text lives in `mcp_sidecar/server.py` as
+`INSTRUCTIONS`; a test keeps it under 1500 characters.
+
 ## Anonymous public tools
 
 Initialize and list tools without a credential. The following read-only tools
