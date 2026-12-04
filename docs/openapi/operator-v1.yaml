@@ -203,6 +203,10 @@ paths:
         Reports an existing LEG member's joining, leaving or change of status, role or
         access roles to the VNB. It does not change OpenLEG's membership record. With dry_run
         true it only previews the intended action, payload fingerprint and recipient.
+        An agent credential with dry_run false gets 202 with state awaiting_confirmation,
+        a request_id and a confirmation_url; nothing reaches the VNB until a LEG
+        administrator confirms the request in the dashboard. A replay can return
+        confirmed or expired.
         mutation_id identifies replays within the community. Idempotency-Key is not
         consumed. For change, after accepts only status, role and access_roles; join
         and exit derive facts from the LEG record.
@@ -476,6 +480,10 @@ paths:
         manual delivery. With dry_run true it only previews the intended action,
         payload fingerprint and recipient. No request body or Idempotency-Key is
         consumed. The package's canonical fingerprint identifies replays.
+        An agent credential with dry_run false gets 202 with state awaiting_confirmation,
+        a request_id and a confirmation_url; nothing reaches the VNB until a LEG
+        administrator confirms the request in the dashboard. A replay can return
+        confirmed or expired.
   /api/operator/v1/communities/{community_id}/metering/jobs/{job_id}/retry:
     post:
       summary: Retry a metering job

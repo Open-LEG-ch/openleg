@@ -73,7 +73,9 @@ gh workflow run release-ctl.yml --ref "v${version}" -f "tag=v${version}"
 The CLI uses the standard library HTTP client, PyYAML and jsonschema. It does not
 install or import the MCP SDK. The wheel includes the authoritative operator
 contract from `docs/openapi/operator-v1.yaml`. A command's `--help` shows each
-flag's description from that contract, the same text MCP hosts receive.
+flag's description from that contract, the same text MCP hosts receive, with one
+exception: the MCP case-response tool requires an idempotency key even for a dry
+run, which the CLI and HTTP API do not, and its description says so.
 
 Set `OPENLEG_URL` to the server origin (for example `https://openleg.example`).
 Supply `OPENLEG_TOKEN` through your secret manager or shell environment. There
