@@ -179,7 +179,11 @@ def authorize():
             client=client["name"],
             community=chosen,
             communities=communities,
-            capabilities=[(c, _(LABELS[c])) for c in caps],
+            # Writes start unchecked: approving unchanged grants only reads.
+            read_capabilities=[(c, _(LABELS[c])) for c in caps if c.endswith(".read")],
+            write_capabilities=[
+                (c, _(LABELS[c])) for c in caps if not c.endswith(".read")
+            ],
             fields={k: p[k] for k in PROTOCOL_FIELDS if k in p},
             csrf=session["dashboard_csrf_token"],
             _=_,

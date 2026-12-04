@@ -23643,3 +23643,18 @@ msgstr "Classe di popolazione: small < 5000, medium < 20000, large < 100000, xl 
 #: templates/api_docs.html:96
 msgid "Density band in inhabitants per km²: low < 250, mid < 1000, high < 3000, very_high from 3000"
 msgstr "Classe di densità in abitanti per km²: low < 250, mid < 1000, high < 3000, very_high da 3000"
+
+#. Draft translation; native language and domain review pending.
+#: templates/oauth_consent.html:15
+msgid "Leserechte"
+msgstr "Permessi di lettura"
+
+#. Draft translation; native language and domain review pending.
+#: templates/oauth_consent.html:18
+msgid "Schreibrechte"
+msgstr "Permessi di scrittura"
+
+#. Draft translation; native language and domain review pending.
+#: templates/oauth_consent.html:19
+msgid "Wählen Sie Schreibrechte nur, wenn der Agent Änderungen vornehmen oder Einreichungen an den VNB als Vorschau prüfen soll. Für diese Vorschau braucht er formation.mutate oder membership.mutate. Einreichungen an den VNB gehen erst weiter, wenn eine Administratorin oder ein Administrator der LEG sie im Dashboard bestätigt."
+msgstr "Selezionare i permessi di scrittura solo se l’agente deve apportare modifiche o visualizzare in anteprima gli invii al VNB. L’anteprima richiede formation.mutate o membership.mutate. Gli invii al VNB proseguono solo dopo la conferma di un’amministratrice o di un amministratore del LEG nella dashboard."
