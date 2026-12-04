@@ -213,15 +213,20 @@ isolated Compose PostgreSQL 16 instance with the downloaded file in `backup`
 and the path to the authorised private key in `AGE_IDENTITY`:
 
 ```bash
-set -euo pipefail
-scratch=openleg_restore_drill
-docker compose exec -T postgres createdb -U openleg "$scratch"
-trap 'docker compose exec -T postgres dropdb -U openleg "$scratch"' EXIT
-age -d -i "$AGE_IDENTITY" "$backup" |
-  docker compose exec -T postgres pg_restore -U openleg --exit-on-error -d "$scratch"
-docker compose exec -T postgres psql -U openleg -d "$scratch" -v ON_ERROR_STOP=1 \
-  -c 'SELECT count(*) FROM public.communities;'
+(
+  set -euo pipefail
+  scratch=openleg_restore_drill
+  docker compose exec -T postgres createdb -U openleg "$scratch"
+  trap 'docker compose exec -T postgres dropdb -U openleg "$scratch"' EXIT
+  age -d -i "$AGE_IDENTITY" "$backup" |
+    docker compose exec -T postgres pg_restore -U openleg --exit-on-error -d "$scratch"
+  docker compose exec -T postgres psql -U openleg -d "$scratch" -v ON_ERROR_STOP=1 \
+    -c 'SELECT count(*) FROM public.communities;'
+)
 ```
+
+The subshell drops the scratch database as soon as the drill ends, so the next
+drill can run in the same terminal.
 
 Check that the restored table has the expected number of communities for that
 backup. Record the backup identifier, drill date, elapsed time, row count,
@@ -244,7 +249,8 @@ setting with `docker compose exec -T postgres psql -U openleg -d openleg -c
 'SHOW max_connections;'`.
 
 Add the budgets for all containers that can overlap during deploys, concurrent
-jobs and admin sessions. Leave room for recovery and PostgreSQL reserved slots.
+jobs and admin sessions. A Gunicorn `HUP` reload briefly runs old and new
+workers side by side, so count both generations while the old ones drain. Leave room for recovery and PostgreSQL reserved slots.
 For example, under the startup budget, three overlapping containers and one
 default pooled job reach 100 before any admin or backup session. If your
 aggregate budget approaches the limit, lower `DB_POOL_MAX` in `.env` (keep
@@ -262,6 +268,10 @@ database for a higher `max_connections`.
 Each worker logs one event per transition as requests trigger fallback or
 Redis recovery. Deduplicate outage alerts across workers. `GET /livez` reports
 process liveness, so use `/health` for dependency alerts.
+
+`/health` shares the default limit of 500 requests per hour per client address.
+Poll it at most once every 30 seconds from each monitor address, and treat an
+HTTP 429 as a failed probe, since that response carries no dependency fields.
 
 ### Public architecture
 
