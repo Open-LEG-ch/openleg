@@ -2,6 +2,7 @@
 """Deployment-wide public weather cache. Owner requests never fetch upstream."""
 
 import hashlib
+import io
 import json
 import logging
 import re
@@ -92,19 +93,21 @@ def _download(url: str, limit: int) -> bytes:
                 raise forecast.ForecastError("invalid_forecast_response")
             if int(response.headers.get("Content-Length", "0")) > limit:
                 raise forecast.ForecastError("forecast_download_too_large")
-            body = bytearray()
+            # CPython's BytesIO.getvalue() returns its buffer instead of a copy,
+            # so a 30 MB radiation CSV is held once, not twice.
+            body = io.BytesIO()
             while True:
                 if time.monotonic() >= deadline:
                     raise TimeoutError()
-                chunk = response.read1(min(8192, limit + 1 - len(body)))
+                chunk = response.read1(min(8192, limit + 1 - body.tell()))
                 if not chunk:
                     break
-                body.extend(chunk)
-                if len(body) > limit:
+                body.write(chunk)
+                if body.tell() > limit:
                     raise forecast.ForecastError("forecast_download_too_large")
         if time.monotonic() >= deadline:
             raise TimeoutError()
-        return bytes(body)
+        return body.getvalue()
     finally:
         if watchdog is not None:
             watchdog.cancel()

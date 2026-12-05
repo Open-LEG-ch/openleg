@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Documented public weather data, never an installation production estimate."""
 
+import tracemalloc
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
@@ -11,6 +12,60 @@ import solar_forecast as forecast
 NOW = datetime(2026, 10, 25, 1, 30, tzinfo=UTC)
 RELEASED_AT = datetime(2026, 10, 25, tzinfo=UTC)
 PREFIX = "https://data.geo.admin.ch/ch.meteoschweiz.ogd-local-forecasting/"
+
+
+def release_kinds(postal):
+    # The 2026-12-05 release had 1118 stations, 4071 postal points and 631
+    # points of interest.
+    return ((1, postal // 4), (2, postal), (3, postal // 8))
+
+
+def release_points(postal):
+    lines = [
+        "point_id;point_type_id;point_name;point_coordinates_wgs84_lat;point_coordinates_wgs84_lon"
+    ]
+    for kind, count in release_kinds(postal):
+        for point in range(1, count + 1):
+            lines.append(
+                f"{point};{kind};Punkt {kind}-{point};"
+                f"{46 + point % 97 / 50:.6f};{6 + point % 89 / 25:.6f}"
+            )
+    return ("\r\n".join(lines) + "\r\n").encode("latin-1")
+
+
+def release_radiation(postal):
+    """A release shaped like MeteoSwiss's: 220 hourly rows per point, dark nights."""
+    lines = ["point_id;point_type_id;Date;gre000h0"]
+    for kind, count in release_kinds(postal):
+        for point in range(1, count + 1):
+            for hour in range(-9, 211):
+                end = RELEASED_AT + timedelta(hours=hour)
+                value = "0"
+                if 7 <= end.hour <= 15:
+                    # Neighbouring points see similar sky, as in the real data.
+                    value = str((point // 25 + end.hour) % 40 * 5)
+                    if point % 7 == 0:
+                        value += ".50"
+                    elif point % 11 == 0:
+                        value = "0" + value
+                lines.append(f"{point};{kind};{end:%Y%m%d%H%M};{value}")
+    return ("\n".join(lines) + "\n").encode("ascii")
+
+
+def traced_peak(function, *args):
+    """Run function and return its result and the traced allocation peak above the start."""
+    tracing = tracemalloc.is_tracing()
+    if not tracing:
+        tracemalloc.start()
+    try:
+        start, _ = tracemalloc.get_traced_memory()
+        tracemalloc.reset_peak()
+        result = function(*args)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        if not tracing:
+            tracemalloc.stop()
+    return result, peak - start
 
 
 def asset(release="202610250100", **changes):
@@ -125,6 +180,68 @@ def test_retained_postal_intervals_cover_the_view_through_the_release_freshness_
     assert [reading.ends_at for reading in rows[(2, 1)]] == [
         RELEASED_AT + timedelta(hours=hour) for hour in range(1, 29)
     ]
+
+
+def test_parsing_a_release_needs_less_memory_than_its_csv():
+    # The scheduled refresh holds the whole CSV while it parses. Postal points
+    # mostly repeat each other's hourly values (zero at night), so the kept
+    # readings must stay well below the size of the CSV they came from.
+    data = release_radiation(300)
+    rows, peak = traced_peak(forecast.parse_radiation, data, RELEASED_AT)
+    assert sum(map(len, rows.values())) == 300 * 28
+    ratio = peak / len(data)
+    assert ratio < 0.75
+
+
+def test_shared_readings_stay_bounded_when_every_row_is_a_new_spelling(monkeypatch):
+    # Equal values may repeat in other spellings (5, 05, 5.0, ...). Only the
+    # last one per interval is kept, so sharing may retain at most a small,
+    # fixed amount beyond parsing without it.
+    spellings = (
+        "{v}",
+        "0{v}",
+        "00{v}",
+        "{v}.0",
+        "{v}.00",
+        "0{v}.0",
+        "{v}.000",
+        "00{v}.0",
+    )
+    lines = ["point_id;point_type_id;Date;gre000h0"]
+    for point in range(1, 151):
+        for hour in range(1, 29):
+            end = RELEASED_AT + timedelta(hours=hour)
+            lines.extend(
+                f"{point};2;{end:%Y%m%d%H%M};{spelling.format(v=point)}"
+                for spelling in spellings
+            )
+    data = ("\n".join(lines) + "\n").encode("ascii")
+    forecast.parse_radiation(data, RELEASED_AT)  # warm parser caches first
+    rows, peak = traced_peak(forecast.parse_radiation, data, RELEASED_AT)
+    monkeypatch.setattr(forecast, "MAX_SHARED_READINGS", 0)
+    unshared, unshared_peak = traced_peak(forecast.parse_radiation, data, RELEASED_AT)
+    assert rows == unshared
+    assert {
+        key: {str(reading.radiation_w_m2) for reading in readings}
+        for key, readings in rows.items()
+    } == {(2, point): {f"{point}.0"} for point in range(1, 151)}
+    assert all(len(readings) == 28 for readings in rows.values())
+    # 33,600 distinct readings exceed the cap; uncapped they cost ~11 MiB.
+    assert peak - unshared_peak < 2 * 1024 * 1024
+
+
+def test_equal_duplicate_keeps_its_last_spelling_and_leading_zeros_normalise():
+    data = (
+        b"point_id;point_type_id;Date;gre000h0\n"
+        b"1;2;202610250100;5.0\n"
+        b"2;2;202610250100;5.0\n"
+        b"1;2;202610250100;5.00\n"
+        b"1;2;202610250200;007\n"
+        b"2;2;202610250200;7\n"
+    )
+    rows = forecast.parse_radiation(data, RELEASED_AT)
+    assert [str(reading.radiation_w_m2) for reading in rows[(2, 1)]] == ["5.00", "7"]
+    assert [str(reading.radiation_w_m2) for reading in rows[(2, 2)]] == ["5.0", "7"]
 
 
 def test_discarded_intervals_still_reject_malformed_source_values():

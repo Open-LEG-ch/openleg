@@ -14,6 +14,10 @@ SWISS_TIME = ZoneInfo("Europe/Zurich")
 SOURCE_PREFIX = "https://data.geo.admin.ch/ch.meteoschweiz.ogd-local-forecasting/"
 MAX_CSV_BYTES = 34 * 1024 * 1024
 MAX_ROWS = 2_000_000
+# The 2026-12-05 release shared 1,853 (hour, value) readings. An entry costs
+# about 340 bytes when a later spelling supersedes it, so odd input can add
+# at most about 1.4 MiB.
+MAX_SHARED_READINGS = 4_096
 MAX_POINT_DISTANCE_KM = 20
 RELEASE_MAX_AGE = timedelta(hours=3)
 
@@ -178,6 +182,10 @@ def parse_radiation(
     grouped: dict[tuple[int, int], dict[datetime, Radiation]] = {}
     timestamps: dict[str, tuple[datetime, datetime]] = {}
     identities: set[tuple[int, int]] = set()
+    # Postal points mostly repeat each other's hourly values (zero at night).
+    # Equal source text for the same hour shares one immutable reading; the
+    # key is the text, not the Decimal, so "5.0" and "5.00" keep their spelling.
+    shared: dict[tuple[str, str], Radiation] = {}
     last_end = released_at + timedelta(hours=28)
     for row in _rows(data, {"point_id", "point_type_id", "Date", "gre000h0"}):
         identity = _identity(row)
@@ -200,8 +208,11 @@ def parse_radiation(
         starts_at, ends_at = timestamps[stamp]
         if identity[0] != 2 or not released_at < ends_at <= last_end:
             continue
-        value = Decimal(row["gre000h0"])
-        reading = Radiation(starts_at, ends_at, value)
+        reading = shared.get((stamp, row["gre000h0"]))
+        if reading is None:
+            reading = Radiation(starts_at, ends_at, Decimal(row["gre000h0"]))
+            if len(shared) < MAX_SHARED_READINGS:
+                shared[stamp, row["gre000h0"]] = reading
         values = grouped.setdefault(identity, {})
         if ends_at in values and values[ends_at] != reading:
             raise ForecastError("conflicting_forecast_interval")
