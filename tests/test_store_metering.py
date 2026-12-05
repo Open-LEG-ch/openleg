@@ -696,6 +696,7 @@ def test_record_sdat_import_passes_the_complete_ledger_record(monkeypatch):
         "claimed-receiver",
         None,
         None,
+        False,
     )
 
 
@@ -720,6 +721,7 @@ def test_record_sdat_import_defaults_missing_counts_to_zero(monkeypatch):
         None,
         None,
         None,
+        False,
     )
 
 

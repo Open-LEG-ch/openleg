@@ -30,6 +30,7 @@ import i18n
 from app_config import MAX_UPLOAD_BYTES, TRUTHY, validated_public_site_url
 from private_http import PrivateURLFlask
 from sandbox_lifecycle import POSTGRES_CONTROL_TIMEOUT_SECONDS, ScratchOwner
+from sandbox_metering_fixtures import RECEIVER_EIC
 from sandbox_seed import ACCOUNTS, SEED_VERSION
 from sandbox_urls import scope_page, scope_url
 
@@ -401,6 +402,7 @@ class Villages:
                 )
                 or "de_CH",
                 "REDIS_URL": "memory://",
+                "SDAT_E66_RECEIVER_EIC": RECEIVER_EIC,
                 "DB_POOL_MIN": "1",
                 "DB_POOL_MAX": "4",
             }

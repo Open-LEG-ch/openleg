@@ -91,6 +91,11 @@ application/xml` and the existing `X-Admin-Token` credential. It uses the
 `vnb-calculated-values/1` evidence ledger. The JSON endpoint cannot assert
 `e66/1` validation by supplying a format label or metadata.
 
+Configure the expected [E66 sender and receiver](data-pipeline.md#e66-party-configuration)
+before uploading. Missing settings or a mismatch return HTTP 422 with
+`config_invalid` or `eic_rejected` and a reason. The import records the refusal
+without writing readings or calculated evidence.
+
 Before importing, configure each external metering-point ID in the existing
 meter registry: internal community, confirmed participant building, external
 VNB community ID and expected direction. Then post a JSON statement to

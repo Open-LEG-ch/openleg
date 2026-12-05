@@ -19,7 +19,7 @@
 #
 # Aufruf:
 #   scripts/sdat_pipeline.sh
-#   scripts/sdat_pipeline.sh data/sdat
+#   scripts/sdat_pipeline.sh data/sdat --territory dietikon
 #   scripts/sdat_pipeline.sh data/sdat --dry-run
 #   scripts/sdat_pipeline.sh --no-fetch
 
@@ -35,7 +35,7 @@ Usage: scripts/sdat_pipeline.sh [dest] [--no-fetch] [import-args...]
 Arguments:
   dest          Gemeindeverzeichnis (Standard: data/sdat)
   --no-fetch    Schritt 1 überspringen, nichts vom Datahub laden
-  import-args   Weitere Argumente für import_sdat.py (z.B. --dry-run, --force)
+  import-args   Weitere Argumente für import_sdat.py (z.B. --territory, --dry-run, --force)
 
 Steps:
   1  fetch_sdat.py --out <dest>                                 (--no-fetch überspringt)

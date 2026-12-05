@@ -47,6 +47,9 @@ class _FakeDb(ImportStorageStub):
         self.saved = []
         self.recorded = []
 
+    def lock_sdat_import(self, document_id, point_ids, *, connection):
+        return {"admitted_territory": None} if self.already_imported else None
+
     def get_sdat_import(self, document_id):
         return {"document_id": document_id} if self.already_imported else None
 

@@ -78,7 +78,8 @@ def list_sdat_ingestion_schedules() -> list[dict]:
                    r.downloaded_files, r.imported_files, r.imported_readings,
                    r.error_code, ok.finished_at AS last_success_at,
                    failed.finished_at AS last_failure_at,
-                   failed.error_code AS last_failure_error
+                   failed.error_code AS last_failure_error,
+                   failed.report->>'reason' AS last_failure_reason
             FROM sdat_ingestion_schedules s
             LEFT JOIN LATERAL (
                 SELECT * FROM sdat_ingestion_runs
@@ -90,7 +91,7 @@ def list_sdat_ingestion_schedules() -> list[dict]:
                 ORDER BY started_at DESC LIMIT 1
             ) ok ON TRUE
             LEFT JOIN LATERAL (
-                SELECT finished_at, error_code FROM sdat_ingestion_runs
+                SELECT finished_at, error_code, report FROM sdat_ingestion_runs
                 WHERE territory = s.territory AND status = 'failure'
                 ORDER BY started_at DESC LIMIT 1
             ) failed ON TRUE
@@ -174,3 +175,93 @@ def record_sdat_ingestion_run(territory: str, report: dict) -> None:
                 community["community_id"],
                 {"status": report["status"], "error_code": report.get("error")},
             )
+
+
+_LATEST_EICS = """
+    FROM white_label_configs t
+    LEFT JOIN LATERAL (
+        SELECT id, sender_eics FROM sdat_e66_sender_changes
+        WHERE territory = t.territory ORDER BY id DESC LIMIT 1
+    ) latest ON TRUE
+"""
+
+
+def list_sdat_sender_eics():
+    with _get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT t.territory, latest.sender_eics"
+            + _LATEST_EICS
+            + " ORDER BY t.territory"
+        )
+        return cur.fetchall()
+
+
+def set_sdat_sender_eics(territory, sender_eics, *, actor):
+    """Store a validated replacement, including its authenticated actor."""
+    from sdat_eic import valid_eic
+
+    if any(not valid_eic(eic) for eic in sender_eics):
+        raise ValueError("invalid_eic")
+    with _get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT territory FROM white_label_configs WHERE territory = %s FOR NO KEY UPDATE",
+            (territory,),
+        )
+        if cur.fetchone() is None:
+            return False
+        cur.execute(
+            """INSERT INTO sdat_e66_sender_changes (territory, sender_eics, actor)
+               VALUES (%s, %s, %s)""",
+            (territory, sorted(set(sender_eics)), actor),
+        )
+    return True
+
+
+def check_sdat_party_eics(
+    territories, *, territory, document, connection, expected_receiver=None
+):
+    """Lock trusted configuration and record any refusal in the attempt ledger."""
+    from sdat_eic import check_parties, configured_receiver_eic
+
+    expected_receiver = configured_receiver_eic(expected_receiver)
+    territories = sorted(set(territories))
+    with connection.cursor() as cur:
+        # A config edit locks the same row before appending to the history.
+        cur.execute(
+            """SELECT territory FROM white_label_configs
+               WHERE territory = ANY(%s) ORDER BY territory FOR SHARE""",
+            (territories,),
+        )
+        locked_territories = [row["territory"] for row in cur.fetchall()]
+        cur.execute(
+            "SELECT t.territory, latest.id, latest.sender_eics"
+            + _LATEST_EICS
+            + " WHERE t.territory = ANY(%s)",
+            (locked_territories,),
+        )
+        settings = {row["territory"]: row for row in cur.fetchall()}
+        senders = {name: row["sender_eics"] for name, row in settings.items()}
+        failure = check_parties(
+            territories,
+            senders,
+            document.get("sender_id"),
+            document.get("receiver_id"),
+            expected_receiver=expected_receiver,
+        )
+        # An archive may carry recorded parties without the original file digest.
+        if failure and document.get("admitted_content_sha256"):
+            cur.execute(
+                """INSERT INTO sdat_e66_rejections
+                   (territory, document_id, content_sha256, status, reason,
+                    sender_change_id, expected_receiver_eic)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+                (
+                    territory,
+                    (document["document_id"] or "")[:64] or None,
+                    document["admitted_content_sha256"],
+                    *failure,
+                    settings.get(territory, {}).get("id"),
+                    expected_receiver,
+                ),
+            )
+    return failure

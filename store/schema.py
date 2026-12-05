@@ -413,6 +413,40 @@ def _create_base_schema(connection=None):
             """)
 
             cur.execute("""
+                CREATE TABLE IF NOT EXISTS sdat_e66_sender_changes (
+                    id BIGSERIAL PRIMARY KEY,
+                    territory VARCHAR(64) NOT NULL REFERENCES white_label_configs(territory) ON DELETE CASCADE,
+                    sender_eics TEXT[] NOT NULL,
+                    actor TEXT NOT NULL,
+                    changed_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+                )
+            """)
+            cur.execute("""
+                CREATE INDEX IF NOT EXISTS idx_sdat_e66_sender_changes_latest
+                ON sdat_e66_sender_changes(territory, id DESC)
+            """)
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS sdat_e66_rejections (
+                    id BIGSERIAL PRIMARY KEY,
+                    territory TEXT,
+                    document_id VARCHAR(64),
+                    content_sha256 CHAR(64) NOT NULL,
+                    status TEXT NOT NULL CHECK (status IN ('config_invalid', 'eic_rejected')),
+                    reason TEXT NOT NULL,
+                    sender_change_id BIGINT,
+                    expected_receiver_eic TEXT,
+                    rejected_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+                )
+            """)
+            if not _has_columns(
+                cur, "sdat_e66_rejections", "sender_change_id", "expected_receiver_eic"
+            ):
+                cur.execute("""
+                    ALTER TABLE sdat_e66_rejections
+                        ADD COLUMN IF NOT EXISTS sender_change_id BIGINT,
+                        ADD COLUMN IF NOT EXISTS expected_receiver_eic TEXT
+                """)
+            cur.execute("""
                 CREATE TABLE IF NOT EXISTS sdat_ingestion_schedules (
                     territory VARCHAR(64) PRIMARY KEY REFERENCES white_label_configs(territory) ON DELETE CASCADE,
                     enabled BOOLEAN NOT NULL DEFAULT FALSE,
@@ -2319,13 +2353,15 @@ def _create_base_schema(connection=None):
                 "receiver_id",
                 "admitted_territory",
                 "admitted_content_sha256",
+                "party_eics_verified",
             ):
                 cur.execute("""
                     ALTER TABLE sdat_imports
                         ADD COLUMN IF NOT EXISTS sender_id TEXT,
                         ADD COLUMN IF NOT EXISTS receiver_id TEXT,
                         ADD COLUMN IF NOT EXISTS admitted_territory TEXT,
-                        ADD COLUMN IF NOT EXISTS admitted_content_sha256 TEXT
+                        ADD COLUMN IF NOT EXISTS admitted_content_sha256 TEXT,
+                        ADD COLUMN IF NOT EXISTS party_eics_verified BOOLEAN NOT NULL DEFAULT FALSE
                 """)
 
             # Match the administrator's recorded BFS number to a configured

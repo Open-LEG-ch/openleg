@@ -757,7 +757,7 @@ msgstr ""
 msgid "Abbrechen"
 msgstr ""
 
-#: templates/admin/ops.html:100
+#: templates/admin/ops.html:112
 msgid "Abdeckungsanfrage"
 msgstr ""
 
@@ -829,7 +829,7 @@ msgstr ""
 msgid "Ablauf der Abrechnung"
 msgstr ""
 
-#: templates/admin/ops.html:178 templates/contact_requests.html:52 templates/oauth_consent.html:26
+#: templates/admin/ops.html:190 templates/contact_requests.html:52 templates/oauth_consent.html:26
 #: templates/verein/application.html:17
 msgid "Ablehnen"
 msgstr ""
@@ -949,11 +949,11 @@ msgstr ""
 msgid "Abrechnungsvorbereitung und Freigabe müssen durch verschiedene Personen erfolgen."
 msgstr ""
 
-#: templates/sandbox/metering.html:67
+#: templates/sandbox/metering.html:68
 msgid "Abruf fehlgeschlagen"
 msgstr ""
 
-#: templates/sandbox/metering.html:71
+#: templates/sandbox/metering.html:72
 msgid "Abruffehler simulieren"
 msgstr ""
 
@@ -966,7 +966,7 @@ msgstr ""
 msgid "Abweichung prüfen"
 msgstr ""
 
-#: templates/admin/ops.html:145
+#: templates/admin/ops.html:157
 msgid "Abweichung von ElCom"
 msgstr ""
 
@@ -1085,7 +1085,7 @@ msgstr ""
 msgid "Adresse:"
 msgstr ""
 
-#: templates/admin/ops.html:100
+#: templates/admin/ops.html:112
 msgid "Adressprüfung"
 msgstr ""
 
@@ -1094,7 +1094,7 @@ msgstr ""
 msgid "Agent"
 msgstr ""
 
-#: templates/admin/ops.html:195
+#: templates/admin/ops.html:207
 msgid "Agent Health"
 msgstr ""
 
@@ -1126,7 +1126,7 @@ msgstr ""
 msgid "Aggregierte Auswertung für Energieversorger freigeben"
 msgstr ""
 
-#: templates/admin/ops.html:125 templates/agent_confirmation.html:15
+#: templates/admin/ops.html:137 templates/agent_confirmation.html:15
 msgid "Aktion"
 msgstr ""
 
@@ -1973,7 +1973,7 @@ msgstr ""
 msgid "BFS municipality number"
 msgstr ""
 
-#: templates/admin/ops.html:152
+#: templates/admin/ops.html:164
 msgid "BFS-Nummer"
 msgstr ""
 
@@ -2828,7 +2828,7 @@ msgstr ""
 msgid "Bitte verwenden Sie das verlangte Format."
 msgstr ""
 
-#: templates/admin/ops.html:160 templates/dashboard.html:166 templates/gemeinde/vergleich.html:38
+#: templates/admin/ops.html:172 templates/dashboard.html:166 templates/gemeinde/vergleich.html:38
 #: templates/gemeinde/vergleich.html:47 templates/sandbox/operator.html:15
 msgid "Bitte wählen"
 msgstr ""
@@ -2944,7 +2944,7 @@ msgstr ""
 msgid "Canton code (e.g. ZH) or all"
 msgstr ""
 
-#: templates/admin/ops.html:232
+#: templates/admin/ops.html:244
 msgid "Category"
 msgstr ""
 
@@ -3006,7 +3006,7 @@ msgstr ""
 msgid "Copy-paste Beispiele"
 msgstr ""
 
-#: templates/admin/ops.html:234 templates/admin/ops.html:265
+#: templates/admin/ops.html:246 templates/admin/ops.html:277
 msgid "Created"
 msgstr ""
 
@@ -3431,6 +3431,10 @@ msgstr ""
 msgid "Der Abrechnungsentwurf hat keine Richtlinien-Kopie."
 msgstr ""
 
+#: sdat_eic.py:60
+msgid "Der Absender-EIC der E66-Datei stimmt nicht mit der Gebietskonfiguration überein."
+msgstr ""
+
 #: templates/agent_confirmation.html:41
 msgid "Der Agent hat diese ID angegeben. OpenLEG prüft sie nicht gegen eine Vereinbarung."
 msgstr ""
@@ -3483,6 +3487,10 @@ msgstr ""
 
 #: registry_intake.py:104
 msgid "Der Eintrag konnte nicht gespeichert werden."
+msgstr ""
+
+#: sdat_eic.py:64
+msgid "Der Empfänger-EIC der E66-Datei stimmt nicht mit der Konfiguration überein."
 msgstr ""
 
 #: templates/leg_billing_period.html:11
@@ -3802,7 +3810,7 @@ msgid ""
 "erfolgreich gelöscht."
 msgstr ""
 
-#: templates/sandbox/metering.html:64
+#: templates/sandbox/metering.html:65
 msgid ""
 "Der tägliche Zeitplan läuft um 00:00 Europe/Zurich. Sie lösen hier den gewöhnlichen "
 "Fälligkeitstest aus. Die Quelle liegt nur in Ihrem Dorf; es gibt keine FTPS-Zugangsdaten. Nach "
@@ -3965,7 +3973,7 @@ msgstr ""
 msgid "Die CSV-Zeile ist unvollständig oder die Tabelle überschreitet 3’000 Zeilen."
 msgstr ""
 
-#: sandbox_metering.py:57
+#: sandbox_metering.py:58
 msgid ""
 "Die Datei ist kein unterstützter vollständiger E66-Beleg. Verwenden Sie eine der bereitgestellten"
 " Übungsdateien."
@@ -4299,7 +4307,7 @@ msgstr ""
 msgid "Die Quartierakku-Daten sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut."
 msgstr ""
 
-#: sandbox_metering.py:48
+#: sandbox_metering.py:49
 msgid ""
 "Die Quelle enthält feinere Werte als das unterstützte E66-Profil. Verwenden Sie die gültige Datei"
 " ohne Rundung."
@@ -4562,7 +4570,7 @@ msgstr ""
 msgid "Die englische und deutsche Übersicht im"
 msgstr ""
 
-#: sandbox_metering.py:62
+#: sandbox_metering.py:63
 msgid "Die entpackte Datei überschreitet das Limit von 8 MiB."
 msgstr ""
 
@@ -4588,7 +4596,7 @@ msgstr ""
 msgid "Die gespeicherte E-Mail-Sprache und der Schlüsselstatus bleiben beim Kontowechsel erhalten."
 msgstr ""
 
-#: sandbox_seed.py:45 sandbox_worker.py:110
+#: sandbox_seed.py:45 sandbox_worker.py:116
 msgid "Die gespeicherten Angaben erscheinen nach dem Neuladen."
 msgstr ""
 
@@ -4770,7 +4778,7 @@ msgstr ""
 msgid "Diese Nachrichten bleiben in Ihrem Demodorf. Es wird keine E-Mail versendet."
 msgstr ""
 
-#: sandbox_metering.py:60
+#: sandbox_metering.py:61
 msgid "Diese Quelle gehört nicht zur vorbereiteten LEG Sonnwil."
 msgstr ""
 
@@ -4809,7 +4817,7 @@ msgid ""
 "Dokumente vor der Unterzeichnung juristisch prüfen."
 msgstr ""
 
-#: templates/sandbox/metering.html:38
+#: templates/sandbox/metering.html:39
 msgid ""
 "Diese Werte stammen aus der aktuellen Messwertablage. Ein Rückzug entfernt sie nicht; für eine "
 "Abrechnung ist zusätzlich eine aktuelle angenommene Quelle erforderlich."
@@ -4862,7 +4870,7 @@ msgid ""
 "unten."
 msgstr ""
 
-#: admin.py:582
+#: admin.py:619
 msgid "Dieser Eintrag wurde bereits moderiert. Laden Sie die Übersicht neu."
 msgstr ""
 
@@ -5081,7 +5089,7 @@ msgstr ""
 msgid "Durchsuchen Sie Seiten, Wissen, Gemeinden und LEGs auf OpenLEG."
 msgstr ""
 
-#: billing_policy.py:100 templates/admin/ops.html:87 templates/leg_workspace/correspondence.html:19
+#: billing_policy.py:100 templates/admin/ops.html:99 templates/leg_workspace/correspondence.html:19
 #: templates/leg_workspace/correspondence.html:41 templates/partials/address_intake.html:45
 #: templates/partials/address_intake.html:71 templates/utility/dashboard.html:136
 #: templates/verein/application.html:7 templates/verein/join.html:10 templates/verein/login.html:8
@@ -5293,7 +5301,7 @@ msgstr ""
 msgid "Ein Grund ist erforderlich."
 msgstr ""
 
-#: sandbox_metering.py:45
+#: sandbox_metering.py:46
 msgid ""
 "Ein Messpunkt ist nicht zugeordnet. Prüfen Sie die datierte Zuordnung; die Lieferung bleibt "
 "abgelehnt."
@@ -5313,7 +5321,7 @@ msgstr ""
 msgid "Ein Transfer wechselt das Konto und behält denselben Fonds."
 msgstr ""
 
-#: sandbox_metering.py:42
+#: sandbox_metering.py:43
 msgid ""
 "Ein Viertelstundenwert fehlt. Laden Sie die vollständige gültige Lieferung, statt Werte zu "
 "ergänzen."
@@ -5892,7 +5900,7 @@ msgstr ""
 msgid "Energieprofil und LEG-Potenzial für %(name)s: Stromtarife, Solarnutzung, Energiewende-Score."
 msgstr ""
 
-#: sandbox_seed.py:27 sandbox_worker.py:104 templates/release/sandbox_preview.html:3
+#: sandbox_seed.py:27 sandbox_worker.py:110 templates/release/sandbox_preview.html:3
 msgid "Energieprofil ändern"
 msgstr ""
 
@@ -6031,7 +6039,7 @@ msgstr ""
 msgid "Erfasste Zahlungseingänge"
 msgstr ""
 
-#: templates/sandbox/metering.html:67
+#: templates/sandbox/metering.html:68
 msgid "Erfolgreich"
 msgstr ""
 
@@ -6214,6 +6222,10 @@ msgstr ""
 msgid "Erwartete Dauer:"
 msgstr ""
 
+#: templates/admin/ops.html:77
+msgid "Erwartete E66-Absender-EICs"
+msgstr ""
+
 #: templates/telemetry_dashboard.html:53 templates/telemetry_shared.html:51
 msgid "Erwarteter Messtakt"
 msgstr ""
@@ -6346,7 +6358,7 @@ msgstr ""
 msgid "Fehlende Fähigkeit prüfen"
 msgstr ""
 
-#: sandbox_metering.py:68
+#: sandbox_metering.py:69
 msgid "Fehlende Viertelstunde"
 msgstr ""
 
@@ -6638,7 +6650,7 @@ msgid ""
 "Quelldokumente vor der Freigabe."
 msgstr ""
 
-#: templates/admin/ops.html:172
+#: templates/admin/ops.html:184
 msgid "Freischalten"
 msgstr ""
 
@@ -6885,7 +6897,7 @@ msgstr ""
 msgid "Für dieses Treffen sind keine freigegebenen Notizen veröffentlicht."
 msgstr ""
 
-#: sandbox_metering.py:54
+#: sandbox_metering.py:55
 msgid ""
 "Für dieses Zeitfenster liegt bereits eine Quelle vor. Prüfen Sie das Original und ziehen Sie es "
 "vor einer Korrektur zurück."
@@ -6961,6 +6973,10 @@ msgstr ""
 msgid "Ganze Rangliste ansehen"
 msgstr ""
 
+#: admin.py:211
+msgid "Geben Sie EICs mit 16 Zeichen und gültigem Prüfzeichen ein."
+msgstr ""
+
 #: templates/how-it-works.html:85
 msgid ""
 "Geben Sie Ihre Adresse ein. OpenLEG prüft das Solarpotenzial mit BFE Sonnendach und zeigt, ob in "
@@ -6969,6 +6985,10 @@ msgstr ""
 
 #: sandbox_seed.py:58
 msgid "Geben Sie Ihrer neuen LEG einen Namen und wählen Sie ein Verteilmodell."
+msgstr ""
+
+#: sdat_eic.py:55
+msgid "Geben Sie das Gebiet für den E66-Import an."
 msgstr ""
 
 #: templates/leg_kalkulator.html:58
@@ -7090,7 +7110,7 @@ msgstr ""
 msgid "Gelöscht nach %(idle)s ohne Aktivität"
 msgstr ""
 
-#: site_search_routes.py:86 templates/admin/ops.html:88 templates/admin/ops.html:158
+#: site_search_routes.py:86 templates/admin/ops.html:100 templates/admin/ops.html:170
 #: templates/fuer_gemeinden.html:54 templates/gemeinde/rangliste.html:83 templates/index.html:62
 #: templates/index.html:172 templates/leg_verzeichnis/leg_check.html:23
 #: templates/partials/address_intake.html:77
@@ -7243,7 +7263,7 @@ msgstr ""
 msgid "Gemeindeverzeichnis | Energieprofile Schweizer Gemeinden | OpenLEG"
 msgstr ""
 
-#: templates/admin/ops.html:172
+#: templates/admin/ops.html:184
 msgid "Gemeindezuordnung speichern"
 msgstr ""
 
@@ -7336,7 +7356,7 @@ msgid ""
 "Teilnahme begründet keine Vereinsmitgliedschaft."
 msgstr ""
 
-#: templates/sandbox/metering.html:63
+#: templates/sandbox/metering.html:64
 msgid "Geplanten Import ausprobieren"
 msgstr ""
 
@@ -7494,7 +7514,7 @@ msgstr ""
 msgid "Gespeicherte Fallereignisse"
 msgstr ""
 
-#: templates/sandbox/metering.html:37 templates/sandbox/metering.html:39
+#: templates/sandbox/metering.html:38 templates/sandbox/metering.html:40
 msgid "Gespeicherte Messwerte je Messpunkt"
 msgstr ""
 
@@ -7515,7 +7535,7 @@ msgstr ""
 msgid "Gespeicherte Positionen vor Freigabe"
 msgstr ""
 
-#: templates/sandbox/metering.html:45
+#: templates/sandbox/metering.html:46
 msgid "Gespeicherte Quellen"
 msgstr ""
 
@@ -7570,7 +7590,7 @@ msgstr ""
 msgid "Git und Docker"
 msgstr ""
 
-#: templates/admin/ops.html:24 templates/admin/ops.html:197
+#: templates/admin/ops.html:24 templates/admin/ops.html:209
 msgid "GitHub Monitor"
 msgstr ""
 
@@ -7634,7 +7654,7 @@ msgstr ""
 msgid "Grund der Zuordnung"
 msgstr ""
 
-#: templates/sandbox/metering.html:54
+#: templates/sandbox/metering.html:55
 msgid "Grund des Rückzugs"
 msgstr ""
 
@@ -7857,7 +7877,7 @@ msgstr ""
 msgid "Hauptnavigation"
 msgstr ""
 
-#: sandbox_seed.py:23 sandbox_worker.py:99 templates/contact_requests.html:70
+#: sandbox_seed.py:23 sandbox_worker.py:105 templates/contact_requests.html:70
 #: templates/dashboard.html:83 templates/gemeinde/dashboard.html:36
 #: templates/gemeinde/dashboard.html:40 templates/sandbox/telemetry.html:25
 msgid "Haushalt"
@@ -7998,6 +8018,14 @@ msgstr ""
 msgid ""
 "Hier stehen bestätigte Treffen mit Termin, Sprache und Teilnahmeweg. Die monatlichen Online-"
 "Treffen werden nicht aufgezeichnet."
+msgstr ""
+
+#: sdat_eic.py:57
+msgid "Hinterlegen Sie die erwarteten Absender-EICs für das Gebiet."
+msgstr ""
+
+#: sdat_eic.py:53
+msgid "Hinterlegen Sie einen gültigen Empfänger-EIC für den E66-Import."
 msgstr ""
 
 #: advisories.py:51 equipment.py:18 templates/equipment_form.html:19
@@ -8147,11 +8175,11 @@ msgstr ""
 msgid "Ich verwerfe das private Ziel und seinen gespeicherten Export."
 msgstr ""
 
-#: templates/sandbox/metering.html:55
+#: templates/sandbox/metering.html:56
 msgid "Ich ziehe diese Quelle ausdrücklich zurück, bevor ich die Korrektur importiere."
 msgstr ""
 
-#: sandbox_metering.py:66
+#: sandbox_metering.py:67
 msgid "Identische Wiederholung"
 msgstr ""
 
@@ -8229,7 +8257,7 @@ msgstr ""
 msgid "Ihr fiktiver Netzbetreiber ist aktiv und hat noch keinen API-Schlüssel."
 msgstr ""
 
-#: sandbox_worker.py:105
+#: sandbox_worker.py:111
 msgid "Ihr neuer Haushalt ist bestätigt."
 msgstr ""
 
@@ -8451,7 +8479,7 @@ msgstr ""
 msgid "Im offenen Verzeichnis ist noch keine LEG aus %(profile_name)s eingetragen."
 msgstr ""
 
-#: templates/sandbox/metering.html:67
+#: templates/sandbox/metering.html:68
 msgid "Import fehlgeschlagen"
 msgstr ""
 
@@ -8859,7 +8887,7 @@ msgstr ""
 msgid "Jetzt hinterlegen"
 msgstr ""
 
-#: templates/admin/ops.html:262
+#: templates/admin/ops.html:274
 msgid "Job"
 msgstr ""
 
@@ -9029,8 +9057,8 @@ msgstr ""
 msgid "Keine Abrechnungsentwürfe vorhanden"
 msgstr ""
 
-#: templates/admin/ops.html:69 templates/admin/ops.html:70 templates/admin/ops.html:98
-#: templates/admin/ops.html:99 templates/partials/address_intake.html:60
+#: templates/admin/ops.html:69 templates/admin/ops.html:70 templates/admin/ops.html:110
+#: templates/admin/ops.html:111 templates/partials/address_intake.html:60
 #: templates/partials/address_intake.html:82
 msgid "Keine Angabe"
 msgstr ""
@@ -9051,7 +9079,7 @@ msgstr ""
 msgid "Keine Berechtigung."
 msgstr ""
 
-#: templates/admin/ops.html:278
+#: templates/admin/ops.html:290
 msgid "Keine Berichte"
 msgstr ""
 
@@ -9100,7 +9128,7 @@ msgid ""
 " tatsächlichen Bank- und Adressbestätigung sowie der QR-Prüfung bestätigen."
 msgstr ""
 
-#: templates/admin/ops.html:164
+#: templates/admin/ops.html:176
 msgid "Keine Gemeinde"
 msgstr ""
 
@@ -9185,7 +9213,7 @@ msgstr ""
 msgid "Keine Richtlinienversion gespeichert"
 msgstr ""
 
-#: templates/admin/ops.html:247
+#: templates/admin/ops.html:259
 msgid "Keine Snapshots"
 msgstr ""
 
@@ -9238,7 +9266,7 @@ msgstr ""
 msgid "Keine auffälligen Messfenster"
 msgstr ""
 
-#: templates/admin/ops.html:185
+#: templates/admin/ops.html:197
 msgid "Keine ausstehenden Einträge"
 msgstr ""
 
@@ -9292,7 +9320,7 @@ msgid ""
 "Gemeinde anmelden."
 msgstr ""
 
-#: templates/admin/ops.html:155
+#: templates/admin/ops.html:167
 msgid "Keine passende Gemeinde gefunden."
 msgstr ""
 
@@ -9374,7 +9402,7 @@ msgstr ""
 msgid "Konsument"
 msgstr ""
 
-#: templates/admin/ops.html:123 templates/dashboard.html:232
+#: templates/admin/ops.html:135 templates/dashboard.html:232
 #: templates/documents/dso_registration.html:32 templates/impressum.html:34
 #: templates/partials/site_footer.html:12 templates/release/community.html:3
 #: templates/release/footer.html:8 templates/release/navigation.html:12
@@ -9462,7 +9490,7 @@ msgstr ""
 msgid "Kopiert"
 msgstr ""
 
-#: sandbox_metering.py:67
+#: sandbox_metering.py:68
 msgid "Korrektur nach Rückzug"
 msgstr ""
 
@@ -9585,7 +9613,7 @@ msgstr ""
 msgid "Kündigung"
 msgstr ""
 
-#: templates/admin/ops.html:20 templates/admin/ops.html:196
+#: templates/admin/ops.html:20 templates/admin/ops.html:208
 msgid "LEA Inbox"
 msgstr ""
 
@@ -9595,7 +9623,7 @@ msgstr ""
 msgid "LEG"
 msgstr ""
 
-#: templates/sandbox/metering.html:40
+#: templates/sandbox/metering.html:41
 msgid "LEG (kWh)"
 msgstr ""
 
@@ -9788,7 +9816,7 @@ msgstr ""
 msgid "LEG-Eintrag bestätigen | OpenLEG"
 msgstr ""
 
-#: templates/admin/ops.html:115 templates/admin/registry_error.html:7
+#: templates/admin/ops.html:127 templates/admin/registry_error.html:7
 msgid "LEG-Einträge moderieren"
 msgstr ""
 
@@ -9804,7 +9832,7 @@ msgstr ""
 msgid "LEG-ID"
 msgstr ""
 
-#: templates/admin/ops.html:80
+#: templates/admin/ops.html:92
 msgid "LEG-Interessenmeldungen"
 msgstr ""
 
@@ -9971,7 +9999,7 @@ msgid ""
 "sie Personendaten. Ihre Bearbeitung richtet sich nach dem Schweizer Datenschutzgesetz (DSG)."
 msgstr ""
 
-#: templates/sandbox/metering.html:73
+#: templates/sandbox/metering.html:74
 msgid "Lauf erneut versuchen"
 msgstr ""
 
@@ -10041,7 +10069,7 @@ msgstr ""
 msgid "Letzte Gerätemeldung: keine Störung"
 msgstr ""
 
-#: templates/sandbox/metering.html:77
+#: templates/sandbox/metering.html:78
 msgid "Letzte Importversuche"
 msgstr ""
 
@@ -10248,7 +10276,7 @@ msgstr ""
 msgid "Löschung bestätigen"
 msgstr ""
 
-#: templates/sandbox/metering.html:65
+#: templates/sandbox/metering.html:66
 msgid ""
 "Lösen Sie zuerst einen Abruffehler aus. Starten Sie danach den Wiederholungsversuch ohne Fehler. "
 "Die vorhandene Quelle und ihre Messreihen werden beim erneuten Abruf wiedererkannt."
@@ -10513,7 +10541,7 @@ msgstr ""
 msgid "Messfenster"
 msgstr ""
 
-#: templates/release/knowledge.html:13 templates/sandbox/metering.html:40
+#: templates/release/knowledge.html:13 templates/sandbox/metering.html:41
 msgid "Messpunkt"
 msgstr ""
 
@@ -10537,11 +10565,11 @@ msgstr ""
 msgid "Messung klären und Betrieb aufnehmen"
 msgstr ""
 
-#: templates/sandbox/metering.html:41
+#: templates/sandbox/metering.html:42
 msgid "Messwertablage nicht verfügbar"
 msgstr ""
 
-#: templates/admin/ops.html:63 templates/gemeinde/profil.html:42 templates/sandbox/metering.html:40
+#: templates/admin/ops.html:63 templates/gemeinde/profil.html:42 templates/sandbox/metering.html:41
 msgid "Messwerte"
 msgstr ""
 
@@ -10995,7 +11023,7 @@ msgstr ""
 msgid "Nachweis PV-Anlage(n)"
 msgstr ""
 
-#: templates/admin/ops.html:121 templates/documents/community_agreement.html:18
+#: templates/admin/ops.html:133 templates/documents/community_agreement.html:18
 #: templates/documents/community_agreement.html:37 templates/documents/dso_registration.html:23
 #: templates/gemeinde/verzeichnis.html:51 templates/sandbox/operator.html:13
 #: templates/verein/join.html:9
@@ -11070,7 +11098,7 @@ msgstr ""
 msgid "Netz"
 msgstr ""
 
-#: templates/sandbox/metering.html:40
+#: templates/sandbox/metering.html:41
 msgid "Netz (kWh)"
 msgstr ""
 
@@ -11244,7 +11272,7 @@ msgstr ""
 msgid "Neue LEG-Interessenmeldung in %(municipality_name)s"
 msgstr ""
 
-#: templates/sandbox/metering.html:67
+#: templates/sandbox/metering.html:68
 msgid "Neue Messwerte"
 msgstr ""
 
@@ -11278,7 +11306,7 @@ msgstr ""
 msgid "Neuenburg"
 msgstr ""
 
-#: sandbox_worker.py:98
+#: sandbox_worker.py:104
 msgid "Neuer Haushalt"
 msgstr ""
 
@@ -11333,7 +11361,7 @@ msgstr ""
 msgid "Nicht mehr benötigte Zugänge"
 msgstr ""
 
-#: sandbox_metering.py:70
+#: sandbox_metering.py:71
 msgid "Nicht unterstützte Genauigkeit"
 msgstr ""
 
@@ -11347,7 +11375,7 @@ msgstr ""
 msgid "Nicht zugeordnet"
 msgstr ""
 
-#: sandbox_metering.py:69
+#: sandbox_metering.py:70
 msgid "Nicht zugeordneter Messpunkt"
 msgstr ""
 
@@ -11369,15 +11397,15 @@ msgstr ""
 msgid "No H4 tariff"
 msgstr ""
 
-#: templates/admin/ops.html:208 templates/api_docs.html:65
+#: templates/admin/ops.html:220 templates/api_docs.html:65
 msgid "No data"
 msgstr ""
 
-#: templates/admin/ops.html:216
+#: templates/admin/ops.html:228
 msgid "No snapshot recorded yet."
 msgstr ""
 
-#: templates/admin/ops.html:212
+#: templates/admin/ops.html:224
 msgid "No summary"
 msgstr ""
 
@@ -11430,7 +11458,7 @@ msgstr ""
 msgid "Noch keine Gemeinden in dieser Liga. Filter zurücksetzen oder später erneut prüfen."
 msgstr ""
 
-#: templates/admin/ops.html:105
+#: templates/admin/ops.html:117
 msgid "Noch keine Interessenmeldungen"
 msgstr ""
 
@@ -11486,7 +11514,7 @@ msgid ""
 "Einzahlung."
 msgstr ""
 
-#: templates/sandbox/metering.html:60
+#: templates/sandbox/metering.html:61
 msgid "Noch keine angenommene Quelle. Importieren Sie den vollständigen September."
 msgstr ""
 
@@ -11711,7 +11739,7 @@ msgstr ""
 msgid "Obwalden"
 msgstr ""
 
-#: templates/admin/ops.html:168
+#: templates/admin/ops.html:180
 msgid "Oder BFS-Nummer eingeben"
 msgstr ""
 
@@ -12208,7 +12236,7 @@ msgstr ""
 msgid "Originalveröffentlichung öffnen"
 msgstr ""
 
-#: templates/admin/ops.html:122 templates/leg_verzeichnis/eintragen.html:52
+#: templates/admin/ops.html:134 templates/leg_verzeichnis/eintragen.html:52
 #: templates/release/event.html:5 templates/verein/recipient_edit.html:7
 msgid "Ort"
 msgstr ""
@@ -12229,7 +12257,7 @@ msgstr ""
 msgid "PDF-Download"
 msgstr ""
 
-#: templates/admin/ops.html:89 templates/leg_verzeichnis/eintragen.html:47
+#: templates/admin/ops.html:101 templates/leg_verzeichnis/eintragen.html:47
 #: templates/leg_verzeichnis/liste.html:12 templates/partials/address_intake.html:76
 msgid "PLZ"
 msgstr ""
@@ -12424,7 +12452,7 @@ msgstr ""
 msgid "Private Belegreferenz"
 msgstr ""
 
-#: templates/admin/ops.html:81
+#: templates/admin/ops.html:93
 msgid "Private Betreiberansicht. Diese Daten erscheinen nicht im Gemeinde-Dashboard."
 msgstr ""
 
@@ -12532,7 +12560,7 @@ msgstr ""
 msgid "Produkt-Demo öffnen"
 msgstr ""
 
-#: templates/admin/abrechnungen.html:58 templates/sandbox/metering.html:41
+#: templates/admin/abrechnungen.html:58 templates/sandbox/metering.html:42
 msgid "Produktion"
 msgstr ""
 
@@ -12887,7 +12915,7 @@ msgstr ""
 msgid "Quelldorf verwalten"
 msgstr ""
 
-#: templates/admin/ops.html:90 templates/gemeinde/methodik.html:38
+#: templates/admin/ops.html:102 templates/gemeinde/methodik.html:38
 #: templates/leg_workspace/payment_entry.html:28 templates/sandbox/payments.html:43
 #: templates/telemetry_dashboard.html:52 templates/telemetry_dashboard.html:126
 #: templates/telemetry_shared.html:50
@@ -12926,7 +12954,7 @@ msgstr ""
 msgid "Quelle und Annahmen"
 msgstr ""
 
-#: templates/sandbox/metering.html:56
+#: templates/sandbox/metering.html:57
 msgid "Quelle zurückziehen"
 msgstr ""
 
@@ -13015,7 +13043,7 @@ msgstr ""
 msgid "Quelloffene Infrastruktur für Lokale Elektrizitätsgemeinschaften"
 msgstr ""
 
-#: templates/sandbox/metering.html:33 templates/sandbox/metering.html:49
+#: templates/sandbox/metering.html:34 templates/sandbox/metering.html:50
 msgid "Quellprüfsumme"
 msgstr ""
 
@@ -13079,11 +13107,11 @@ msgstr ""
 msgid "Realisierte Ersparnis"
 msgstr ""
 
-#: templates/admin/ops.html:256
+#: templates/admin/ops.html:268
 msgid "Recent LEA Reports"
 msgstr ""
 
-#: templates/admin/ops.html:225
+#: templates/admin/ops.html:237
 msgid "Recent Ops Snapshots"
 msgstr ""
 
@@ -13331,7 +13359,7 @@ msgid "Richtlinienversion"
 msgstr ""
 
 #: templates/leg_workspace/correspondence.html:8 templates/leg_workspace/correspondence.html:36
-#: templates/leg_workspace/payment_entry.html:18 templates/sandbox/metering.html:40
+#: templates/leg_workspace/payment_entry.html:18 templates/sandbox/metering.html:41
 msgid "Richtung"
 msgstr ""
 
@@ -14213,7 +14241,7 @@ msgstr ""
 msgid "Sortieren nach"
 msgstr ""
 
-#: templates/admin/ops.html:231
+#: templates/admin/ops.html:243
 msgid "Source"
 msgstr ""
 
@@ -14233,7 +14261,7 @@ msgstr ""
 msgid "Speicherkapazität:"
 msgstr ""
 
-#: templates/leg_invoice_detail.html:136
+#: templates/admin/ops.html:84 templates/leg_invoice_detail.html:136
 msgid "Speichern"
 msgstr ""
 
@@ -14329,7 +14357,7 @@ msgstr ""
 msgid "Starten Sie mit Ihrer Adresse. Die Karte zeigt Haushalte anonymisiert."
 msgstr ""
 
-#: templates/admin/ops.html:91 templates/admin/ops.html:263 templates/leg_invoice_detail.html:26
+#: templates/admin/ops.html:103 templates/admin/ops.html:275 templates/leg_invoice_detail.html:26
 #: templates/leg_invoice_detail.html:129 templates/leg_invoices.html:35
 #: templates/leg_verzeichnis/detail.html:32 templates/leg_verzeichnis/eintragen.html:66
 #: templates/leg_workspace/attention.html:38 templates/leg_workspace/formation.html:45
@@ -14487,7 +14515,7 @@ msgstr ""
 msgid "Stromtarife, Solarpotenzial und mögliche LEG-Ersparnis für Schweizer Gemeinden."
 msgstr ""
 
-#: templates/admin/ops.html:32 templates/admin/ops.html:199
+#: templates/admin/ops.html:32 templates/admin/ops.html:211
 msgid "Stuck Formations"
 msgstr ""
 
@@ -14550,7 +14578,7 @@ msgstr ""
 msgid "Suchvorschläge"
 msgstr ""
 
-#: templates/admin/ops.html:233 templates/admin/ops.html:264
+#: templates/admin/ops.html:245 templates/admin/ops.html:276
 msgid "Summary"
 msgstr ""
 
@@ -14767,7 +14795,7 @@ msgstr ""
 msgid "Total"
 msgstr ""
 
-#: templates/sandbox/metering.html:40
+#: templates/sandbox/metering.html:41
 msgid "Total (kWh)"
 msgstr ""
 
@@ -14788,6 +14816,12 @@ msgstr ""
 
 #: templates/verein/events.html:2 templates/verein/events.html:3 templates/verein/queue.html:3
 msgid "Treffen verwalten"
+msgstr ""
+
+#: templates/admin/ops.html:78
+msgid ""
+"Trennen Sie mehrere EICs durch Kommas. Leeren Sie das Feld, um E66-Importe für das Gebiet zu "
+"sperren."
 msgstr ""
 
 #: equipment.py:45
@@ -15054,7 +15088,7 @@ msgstr ""
 msgid "VNB"
 msgstr ""
 
-#: templates/admin/ops.html:28 templates/admin/ops.html:198
+#: templates/admin/ops.html:28 templates/admin/ops.html:210
 msgid "VNB Monitor"
 msgstr ""
 
@@ -15066,7 +15100,7 @@ msgstr ""
 msgid "VNB-Mutation vorübergehend nicht verfügbar."
 msgstr ""
 
-#: templates/admin/ops.html:124
+#: templates/admin/ops.html:136
 msgid "VNB-Plausibilität"
 msgstr ""
 
@@ -15128,7 +15162,7 @@ msgstr ""
 msgid "Verbindungen zum Energiesektor"
 msgstr ""
 
-#: templates/sandbox/metering.html:41
+#: templates/sandbox/metering.html:42
 msgid "Verbrauch"
 msgstr ""
 
@@ -15457,7 +15491,7 @@ msgstr ""
 msgid "Veröffentlicht am"
 msgstr ""
 
-#: templates/admin/ops.html:134
+#: templates/admin/ops.html:146
 msgid "Veröffentlicht, Gemeinde fehlt"
 msgstr ""
 
@@ -15506,7 +15540,7 @@ msgstr ""
 msgid "Vollständige QR-Rechnung mit Empfangsschein als PDF herunterladen"
 msgstr ""
 
-#: sandbox_metering.py:65
+#: sandbox_metering.py:66
 msgid "Vollständiger September"
 msgstr ""
 
@@ -15590,7 +15624,7 @@ msgid ""
 "auf denen die Rechnung beruht."
 msgstr ""
 
-#: templates/sandbox/metering.html:51
+#: templates/sandbox/metering.html:52
 msgid ""
 "Vor einer Ersatzlieferung muss die aktuelle Quelle zurückgezogen werden. Der ursprüngliche Beleg "
 "und die Messdaten bleiben nachvollziehbar erhalten."
@@ -16407,7 +16441,7 @@ msgstr ""
 msgid "Wählen Sie eine andere Oberflächensprache und laden Sie das Dashboard neu."
 msgstr ""
 
-#: admin.py:586
+#: admin.py:623
 msgid "Wählen Sie eine gültige Gemeinde oder bestätigen Sie «Keine Gemeinde»."
 msgstr ""
 
@@ -16566,7 +16600,7 @@ msgstr ""
 msgid "Zeitplan"
 msgstr ""
 
-#: templates/sandbox/metering.html:72
+#: templates/sandbox/metering.html:73
 msgid "Zeitplan auslösen"
 msgstr ""
 
@@ -16597,7 +16631,7 @@ msgstr ""
 msgid "Zeitüberschreitung der Anfrage"
 msgstr ""
 
-#: sandbox_metering.py:51
+#: sandbox_metering.py:52
 msgid ""
 "Ziehen Sie zuerst die angenommene Originalquelle ausdrücklich zurück. Importieren Sie danach die "
 "Korrektur."
@@ -16830,7 +16864,7 @@ msgstr ""
 msgid "Zurück zur Startseite"
 msgstr ""
 
-#: templates/sandbox/metering.html:48 templates/verein/recipient_edit.html:9
+#: templates/sandbox/metering.html:49 templates/verein/recipient_edit.html:9
 msgid "Zurückgezogen"
 msgstr ""
 
@@ -16951,7 +16985,7 @@ msgstr ""
 msgid "besitzt Verbindungsaufbau und Migrationen. Fachlich zusammengehörige Abfragen liegen in"
 msgstr ""
 
-#: templates/admin/ops.html:101
+#: templates/admin/ops.html:113
 msgid "bestätigt"
 msgstr ""
 
@@ -17153,7 +17187,7 @@ msgstr ""
 msgid "oder"
 msgstr ""
 
-#: templates/admin/ops.html:101
+#: templates/admin/ops.html:113
 msgid "offen"
 msgstr ""
 
@@ -17204,7 +17238,7 @@ msgstr ""
 msgid "planung"
 msgstr ""
 
-#: templates/admin/ops.html:143
+#: templates/admin/ops.html:155
 msgid "plausibel"
 msgstr ""
 
@@ -17242,7 +17276,7 @@ msgstr ""
 msgid "und bleiben über"
 msgstr ""
 
-#: templates/admin/ops.html:141
+#: templates/admin/ops.html:153
 msgid "ungeprüft"
 msgstr ""
 
@@ -17456,7 +17490,7 @@ msgstr ""
 msgid "Ändern"
 msgstr ""
 
-#: sandbox_seed.py:44 sandbox_worker.py:107
+#: sandbox_seed.py:44 sandbox_worker.py:113
 msgid "Ändern Sie Verbrauch oder PV-Leistung im Energieprofil."
 msgstr ""
 

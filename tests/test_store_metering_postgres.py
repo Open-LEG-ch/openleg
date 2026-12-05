@@ -18,7 +18,7 @@ import pytest
 import database
 import sdat_import
 import store.metering
-from tests.sdat_import_helpers import delivery
+from tests.sdat_import_helpers import RECEIVER_EIC, SENDER_EIC, delivery
 
 POINT = "CH000000000000000000000000000001"
 MEASURED_AT = datetime(2026, 1, 5, 23, 0, tzinfo=UTC)
@@ -420,17 +420,20 @@ def test_an_unreadable_ledger_never_replays_over_a_stored_correction(
 
     with _temporary_database() as url, _pool_against(url):
         database.create_tables()
+        monkeypatch.setenv("SDAT_E66_RECEIVER_EIC", RECEIVER_EIC)
+        assert database.upsert_tenant("dietikon", {})
+        assert database.set_sdat_sender_eics("dietikon", [SENDER_EIC], actor="test")
         delivery(archive, "20260106_010000_original.xml", document_id="DOC-1")
-        assert sdat_import.import_paths([str(archive)]).succeeded
+        assert sdat_import.import_paths([str(archive)], territory="dietikon").succeeded
         original, _ = _stored_state()
         delivery(
             later, "20260107_010000_correction.xml", document_id="DOC-2", corrected=True
         )
-        assert sdat_import.import_paths([str(later)]).succeeded
+        assert sdat_import.import_paths([str(later)], territory="dietikon").succeeded
         before = _stored_state()
 
         _ledger_read_fails(monkeypatch)
-        replay = sdat_import.import_paths([str(archive)])
+        replay = sdat_import.import_paths([str(archive)], territory="dietikon")
 
         after = _stored_state()
 

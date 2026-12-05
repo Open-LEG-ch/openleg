@@ -21077,3 +21077,45 @@ msgid ""
 msgstr ""
 "Si cette adresse est éligible et que nous pouvons vous envoyer un e-mail, vous recevrez un lien. "
 "Si vous ne recevez aucun e-mail, réessayez dans une heure."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:210
+msgid "Geben Sie EICs mit 16 Zeichen und gültigem Prüfzeichen ein."
+msgstr "Saisissez des EIC de 16 caractères avec un caractère de contrôle valide."
+
+#. Draft translation; native language and domain review pending.
+#: sdat_eic.py:46
+msgid "Hinterlegen Sie einen gültigen Empfänger-EIC für den E66-Import."
+msgstr "Configurez un EIC de destinataire valide pour l’importation E66."
+
+#. Draft translation; native language and domain review pending.
+#: sdat_eic.py:48
+msgid "Geben Sie das Gebiet für den E66-Import an."
+msgstr "Indiquez le territoire pour l’importation E66."
+
+#. Draft translation; native language and domain review pending.
+#: sdat_eic.py:50
+msgid "Hinterlegen Sie die erwarteten Absender-EICs für das Gebiet."
+msgstr "Configurez les EIC des expéditeurs attendus pour ce territoire."
+
+#. Draft translation; native language and domain review pending.
+#: sdat_eic.py:53
+msgid "Der Absender-EIC der E66-Datei stimmt nicht mit der Gebietskonfiguration überein."
+msgstr "L’EIC de l’expéditeur dans le fichier E66 ne correspond pas à la configuration du territoire."
+
+#. Draft translation; native language and domain review pending.
+#: sdat_eic.py:57
+msgid "Der Empfänger-EIC der E66-Datei stimmt nicht mit der Konfiguration überein."
+msgstr "L’EIC du destinataire dans le fichier E66 ne correspond pas à la configuration."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/ops.html:77
+msgid "Erwartete E66-Absender-EICs"
+msgstr "EIC des expéditeurs E66 attendus"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/ops.html:78
+msgid ""
+"Trennen Sie mehrere EICs durch Kommas. Leeren Sie das Feld, um E66-Importe für das Gebiet zu "
+"sperren."
+msgstr "Séparez les EIC par des virgules. Videz le champ pour bloquer les importations E66 pour ce territoire."

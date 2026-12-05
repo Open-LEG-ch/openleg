@@ -21,7 +21,14 @@ import community_archive
 import sdat_import
 from tests import test_billing_precision_postgres as precision
 from tests import test_e66_evidence_postgres as e66
-from tests.sdat_import_helpers import FIXTURE_READINGS, delivery
+from tests.sdat_import_helpers import (
+    DOCUMENT_ID,
+    FIXTURE_READINGS,
+    OTHER_EIC,
+    RECEIVER_EIC,
+    SENDER_EIC,
+    delivery,
+)
 from tests.test_sdat_import_postgres import POINTS, _register_point
 
 interest_database = e66.interest_database
@@ -62,6 +69,11 @@ def clean_destination(db, monkeypatch):
         admin.close()
 
 
+def _configure_destination_eics(db, sender=SENDER_EIC):
+    assert db.upsert_tenant("dietikon", {})
+    assert db.set_sdat_sender_eics("dietikon", [sender], actor="test")
+
+
 def test_accepted_e66_reference_survives_clean_database_archive(
     configured_e66, monkeypatch
 ):
@@ -83,6 +95,7 @@ def test_accepted_e66_reference_survives_clean_database_archive(
     original_reference = db.get_validated_calculated_values(cid, start, end)
     archive = community_archive.export_community_archive(cid)
     with clean_destination(db, monkeypatch):
+        _configure_destination_eics(db)
         dry_run = community_archive.restore_community_archive(archive, dry_run=True)
         assert dry_run == {"valid": True, "errors": [], "conflicts": []}
         assert db.fetch_user_communities("member") == []
@@ -98,6 +111,101 @@ def test_accepted_e66_reference_survives_clean_database_archive(
         assert actual == expected
         assert bytes(actual["evidence_bytes"]) == source
         assert community_archive.restore_community_archive(archive)["restored"] is True
+
+
+@pytest.mark.parametrize("configured_sender", [None, OTHER_EIC])
+def test_restore_quarantines_unverified_e66_until_configuration_matches(
+    configured_e66, monkeypatch, configured_sender
+):
+    client, db, payload, source = configured_e66
+    accepted = e66.post_e66(client, source)
+    assert accepted.status_code == 201
+    delivery_id = accepted.get_json()["id"]
+    cid = payload["community_id"]
+    period = tuple(
+        datetime.fromisoformat(payload[key]) for key in ("period_start", "period_end")
+    )
+    archive = community_archive.export_community_archive(cid)
+
+    with clean_destination(db, monkeypatch):
+        if configured_sender:
+            _configure_destination_eics(db, configured_sender)
+        restored = community_archive.restore_community_archive(archive)
+        assert restored["restored"]
+        assert db.get_validated_calculated_values(cid, *period) is None
+        assert db.get_period_readings(cid, *period) == []
+        assert db.get_sdat_import("SYNTHETIC-E66-1") is None
+        status, reason = (
+            ("eic_rejected", "sender_mismatch")
+            if configured_sender
+            else ("config_invalid", "sender_not_configured")
+        )
+        assert restored["quarantined_e66"] == [
+            {"delivery_id": delivery_id, "status": status, "reason": reason}
+        ]
+        with db.get_connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT status, reason, content_sha256 FROM sdat_e66_rejections"
+            )
+            assert cur.fetchall() == [
+                {
+                    "status": status,
+                    "reason": reason,
+                    "content_sha256": hashlib.sha256(source).hexdigest(),
+                }
+            ]
+            cur.execute("""
+                SELECT nextval(pg_get_serial_sequence(
+                    'vnb_calculated_values_deliveries', 'id'
+                )) AS next_id
+            """)
+            assert cur.fetchone()["next_id"] > delivery_id
+        _configure_destination_eics(db)
+        restored = community_archive.restore_community_archive(archive)
+        assert restored["restored"]
+        assert "quarantined_e66" not in restored
+        assert db.get_validated_calculated_values(cid, *period)["id"] == delivery_id
+        assert db.get_period_readings(cid, *period)
+
+
+@pytest.mark.parametrize("physical_sender", [SENDER_EIC, OTHER_EIC])
+def test_restore_checks_physical_parties_when_admitted_bytes_differ(
+    configured_e66, monkeypatch, physical_sender
+):
+    client, db, payload, source = configured_e66
+    assert e66.post_e66(client, source).status_code == 201
+    cid = payload["community_id"]
+    period = tuple(
+        datetime.fromisoformat(payload[key]) for key in ("period_start", "period_end")
+    )
+    archive = json.loads(community_archive.export_community_archive(cid))
+    # The archived XML stays immutable when the physical ledger records a correction.
+    ledger = archive["datasets"]["sdat_imports"][0]
+    correction = e66.synthetic_e66(local="0.251", residual="0.749").replace(
+        SENDER_EIC.encode(), physical_sender.encode()
+    )
+    ledger["sender_id"] = physical_sender
+    ledger["admitted_content_sha256"] = hashlib.sha256(correction).hexdigest()
+    _rehash(archive, "sdat_imports")
+
+    with clean_destination(db, monkeypatch):
+        _configure_destination_eics(db)
+        restored = community_archive.restore_community_archive(json.dumps(archive))
+
+        assert restored["restored"]
+        if physical_sender == SENDER_EIC:
+            assert "quarantined_e66" not in restored
+            assert db.get_period_readings(cid, *period)
+        else:
+            assert restored.get("quarantined_e66") == [
+                {
+                    "document_id": ledger["document_id"],
+                    "status": "eic_rejected",
+                    "reason": "sender_mismatch",
+                }
+            ]
+            assert db.get_metering_point_reading_stats()["total_readings"] == 0
+            assert db.get_period_readings(cid, *period) == []
 
 
 @pytest.mark.parametrize("state", ["draft", "corrected_issued"])
@@ -144,8 +252,13 @@ def test_billing_and_withdrawal_history_survive_clean_restore(
         ):
             cur.execute(f"SELECT * FROM {table} ORDER BY 1")
             expected[table] = [dict(row) for row in cur.fetchall()]
+    for row in expected["sdat_imports"]:
+        assert row["party_eics_verified"]
+        # The archive does not transfer the source's local replay shortcut.
+        row["party_eics_verified"] = False
     archive = community_archive.export_community_archive(cid)
     with clean_destination(db, monkeypatch):
+        _configure_destination_eics(db)
         restored = community_archive.restore_community_archive(archive)
         assert restored["valid"], restored
         assert community_archive.restore_community_archive(archive)["restored"] is True
@@ -199,6 +312,8 @@ def test_verified_replacement_rebuilds_a_restored_draft_with_missing_source(
 
     with db.get_connection() as conn, conn.cursor() as cur:
         cur.execute("UPDATE buildings SET city_id = 'baden'")
+    assert db.upsert_tenant("baden", {})
+    assert db.set_sdat_sender_eics("baden", [e66.SENDER_EIC], actor="test")
     replacement = e66.post_e66(
         client,
         source.replace(b"SYNTHETIC-E66-1", b"SYNTHETIC-E66-2"),
@@ -211,6 +326,8 @@ def test_verified_replacement_rebuilds_a_restored_draft_with_missing_source(
     assert [row["id"] for row in exported] == [evidence["id"]]
 
     with clean_destination(db, monkeypatch):
+        assert db.upsert_tenant("baden", {})
+        assert db.set_sdat_sender_eics("baden", [e66.SENDER_EIC], actor="test")
         restored = community_archive.restore_community_archive(archive)
         assert restored.get("restored"), restored
         assert db.get_billing_period(original["period_id"], cid)["status"] == "draft"
@@ -433,6 +550,7 @@ def test_old_archive_keeps_readings_in_their_original_scope(
     datasets = archive["datasets"]
     readings_table = "metering_point_readings"
     point = datasets[readings_table][0]["metering_point_id"]
+    datasets["sdat_imports"][0]["admitted_content_sha256"] = None
     for row in datasets[readings_table]:
         row.pop("source_territory", None)
         row.pop("restored_community_id", None)
@@ -445,6 +563,10 @@ def test_old_archive_keeps_readings_in_their_original_scope(
                 "source_document_id": "NEWER-SCOPED",
                 "source_territory": "dietikon",
             }
+        )
+        ledger = datasets["sdat_imports"][0]
+        datasets["sdat_imports"].append(
+            {**ledger, "id": ledger["id"] + 1, "document_id": "NEWER-SCOPED"}
         )
     elif provenance != "ledger":
         datasets["sdat_imports"][0]["admitted_territory"] = None
@@ -465,6 +587,7 @@ def test_old_archive_keeps_readings_in_their_original_scope(
         reading_territories = {"SYNTHETIC-E66-1": None, "NEWER-SCOPED": "dietikon"}
 
     with clean_destination(db, monkeypatch):
+        _configure_destination_eics(db)
         restored = community_archive.restore_community_archive(json.dumps(archive))
         assert restored["valid"], restored
         assert db.get_sdat_import("SYNTHETIC-E66-1")["admitted_territory"] == expected
@@ -511,8 +634,11 @@ def test_old_archive_keeps_readings_in_their_original_scope(
 
 
 @pytest.fixture
-def operator_archive(interest_database, tmp_path):
+def operator_archive(interest_database, monkeypatch, tmp_path):
     db = interest_database
+    monkeypatch.setenv("SDAT_E66_RECEIVER_EIC", RECEIVER_EIC)
+    assert db.upsert_tenant("dietikon", {})
+    assert db.set_sdat_sender_eics("dietikon", [SENDER_EIC], actor="test")
     leg = _register_point(db, "operator-admin", "dietikon")
     assert db.upsert_metering_points(
         [{"metering_point_id": point, "community_id": leg} for point in POINTS]
@@ -523,6 +649,57 @@ def operator_archive(interest_database, tmp_path):
         == FIXTURE_READINGS
     )
     return leg, community_archive.export_community_archive(leg)
+
+
+@pytest.mark.parametrize("configured_sender", [None, OTHER_EIC])
+def test_restore_quarantines_cli_readings_and_flags_until_parties_match(
+    interest_database, monkeypatch, operator_archive, configured_sender
+):
+    db = interest_database
+    leg, _ = operator_archive
+    period = (datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC))
+    assert db.record_sdat_veracity_flags(
+        DOCUMENT_ID,
+        [
+            {
+                "metering_point_id": POINTS[0],
+                "direction": "consumption",
+                "window_start": datetime(2026, 1, 5, 23, tzinfo=UTC),
+                "kind": "flatline",
+            }
+        ],
+    )
+    archive = community_archive.export_community_archive(leg)
+    expected_readings = db.get_period_readings(leg, *period)
+    expected_flags = db.get_sdat_veracity_flags(*period)
+    assert len(expected_readings) == FIXTURE_READINGS
+    assert len(expected_flags) == 1
+    assert len(json.loads(archive)["datasets"]["sdat_veracity_flags"]) == 1
+
+    with clean_destination(db, monkeypatch):
+        if configured_sender:
+            _configure_destination_eics(db, configured_sender)
+        restored = community_archive.restore_community_archive(archive)
+        assert restored["restored"]
+        assert db.get_period_readings(leg, *period) == []
+        assert db.get_sdat_import(DOCUMENT_ID) is None
+        assert db.get_sdat_veracity_flags(*period) == []
+        status, reason = (
+            ("eic_rejected", "sender_mismatch")
+            if configured_sender
+            else ("config_invalid", "sender_not_configured")
+        )
+        assert restored["quarantined_e66"] == [
+            {"document_id": DOCUMENT_ID, "status": status, "reason": reason}
+        ]
+
+        _configure_destination_eics(db)
+        restored = community_archive.restore_community_archive(archive)
+        assert restored["restored"]
+        assert "quarantined_e66" not in restored
+        assert len(db.get_period_readings(leg, *period)) == len(expected_readings)
+        assert db.get_sdat_import(DOCUMENT_ID)["row_count"] == FIXTURE_READINGS
+        assert db.get_sdat_veracity_flags(*period) == expected_flags
 
 
 def test_new_live_document_releases_restored_binding_after_meter_move(
@@ -538,10 +715,13 @@ def test_new_live_document_releases_restored_binding_after_meter_move(
     _rehash(archive, "metering_point_readings")
 
     with clean_destination(db, monkeypatch):
+        _configure_destination_eics(db)
         assert community_archive.restore_community_archive(json.dumps(archive))[
             "restored"
         ]
         assert len(db.get_period_readings(original_leg, *period)) == FIXTURE_READINGS
+        assert db.upsert_tenant("baden", {})
+        assert db.set_sdat_sender_eics("baden", [SENDER_EIC], actor="test")
         new_leg = _register_point(db, "new-admin", "baden")
         assert db.upsert_metering_points(
             [{"metering_point_id": point, "community_id": new_leg} for point in POINTS]
@@ -589,6 +769,37 @@ def test_live_unscoped_readings_allow_same_database_restore(
     )
 
 
+@pytest.mark.parametrize("ledger_type", [None, "E31"])
+def test_restore_quarantines_readings_without_an_e66_ledger(
+    interest_database, monkeypatch, operator_archive, ledger_type
+):
+    db = interest_database
+    leg, exported = operator_archive
+    archive = json.loads(exported)
+    ledger = archive["datasets"]["sdat_imports"]
+    if ledger_type is None:
+        ledger.clear()
+    else:
+        ledger[0]["doc_type"] = ledger_type
+    _rehash(archive, "sdat_imports")
+    period = (datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC))
+
+    with clean_destination(db, monkeypatch):
+        _configure_destination_eics(db)
+        restored = community_archive.restore_community_archive(json.dumps(archive))
+
+        assert restored["restored"]
+        assert restored.get("quarantined_e66") == [
+            {
+                "document_id": DOCUMENT_ID,
+                "status": "provenance_unverified",
+                "reason": "missing_e66_ledger",
+            }
+        ]
+        assert db.get_metering_point_reading_stats()["total_readings"] == 0
+        assert db.get_period_readings(leg, *period) == []
+
+
 @pytest.mark.parametrize("archived_territory", ["dietikon", None])
 def test_legacy_archive_readings_require_the_archived_territory(
     interest_database, monkeypatch, operator_archive, archived_territory
@@ -599,17 +810,42 @@ def test_legacy_archive_readings_require_the_archived_territory(
     datasets = archive["datasets"]
     for row in datasets["metering_point_readings"]:
         row.pop("operator_territory")
+        row.pop("source_document_id")
     _rehash(archive, "metering_point_readings")
     datasets["buildings"][0]["city_id"] = archived_territory
     _rehash(archive, "buildings")
+    datasets["sdat_imports"].clear()
+    _rehash(archive, "sdat_imports")
 
     period = (datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC))
     with clean_destination(db, monkeypatch):
-        assert community_archive.restore_community_archive(json.dumps(archive))[
-            "restored"
-        ]
         if archived_territory:
-            assert len(db.get_period_readings(leg, *period)) == FIXTURE_READINGS
+            _configure_destination_eics(db)
+        restored = community_archive.restore_community_archive(json.dumps(archive))
+        assert restored["restored"]
+        assert "quarantined_e66" not in restored
+        assert (
+            db.get_metering_point_reading_stats()["total_readings"] == FIXTURE_READINGS
+        )
+        assert len(db.get_period_readings(leg, *period)) == (
+            FIXTURE_READINGS if archived_territory else 0
+        )
         with db.get_connection() as conn, conn.cursor() as cur:
             cur.execute("UPDATE buildings SET city_id = 'baden'")
         assert db.get_period_readings(leg, *period) == []
+
+
+def test_archive_cannot_supply_local_eic_verification(operator_archive):
+    _, source = operator_archive
+    archive = json.loads(source)
+    (entry,) = archive["datasets"]["sdat_imports"]
+    assert "party_eics_verified" not in entry
+    entry["party_eics_verified"] = True
+    _rehash(archive, "sdat_imports")
+
+    restored = community_archive.restore_community_archive(
+        json.dumps(archive), dry_run=True
+    )
+
+    assert not restored["valid"]
+    assert "Unknown columns in sdat_imports" in restored["errors"]

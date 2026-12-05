@@ -1065,6 +1065,8 @@ def test_billing_rebuild_replaces_a_draft_from_the_previous_territory(
             original["period_id"], cid, approver_id="producer"
         )
 
+    assert db.upsert_tenant("baden", {})
+    assert db.set_sdat_sender_eics("baden", [e66.SENDER_EIC], actor="test")
     replacement = e66.post_e66(
         client,
         source.replace(b"SYNTHETIC-E66-1", b"SYNTHETIC-E66-2"),

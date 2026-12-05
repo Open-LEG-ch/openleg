@@ -19903,3 +19903,39 @@ msgid ""
 msgstr ""
 "Falls die Adresse berechtigt ist und wir eine E-Mail senden können, erhalten Sie einen Link. "
 "Falls keine E-Mail ankommt, versuchen Sie es in einer Stunde erneut."
+
+#: admin.py:210
+msgid "Geben Sie EICs mit 16 Zeichen und gültigem Prüfzeichen ein."
+msgstr "Geben Sie EICs mit 16 Zeichen und gültigem Prüfzeichen ein."
+
+#: sdat_eic.py:46
+msgid "Hinterlegen Sie einen gültigen Empfänger-EIC für den E66-Import."
+msgstr "Hinterlegen Sie einen gültigen Empfänger-EIC für den E66-Import."
+
+#: sdat_eic.py:48
+msgid "Geben Sie das Gebiet für den E66-Import an."
+msgstr "Geben Sie das Gebiet für den E66-Import an."
+
+#: sdat_eic.py:50
+msgid "Hinterlegen Sie die erwarteten Absender-EICs für das Gebiet."
+msgstr "Hinterlegen Sie die erwarteten Absender-EICs für das Gebiet."
+
+#: sdat_eic.py:53
+msgid "Der Absender-EIC der E66-Datei stimmt nicht mit der Gebietskonfiguration überein."
+msgstr "Der Absender-EIC der E66-Datei stimmt nicht mit der Gebietskonfiguration überein."
+
+#: sdat_eic.py:57
+msgid "Der Empfänger-EIC der E66-Datei stimmt nicht mit der Konfiguration überein."
+msgstr "Der Empfänger-EIC der E66-Datei stimmt nicht mit der Konfiguration überein."
+
+#: templates/admin/ops.html:77
+msgid "Erwartete E66-Absender-EICs"
+msgstr "Erwartete E66-Absender-EICs"
+
+#: templates/admin/ops.html:78
+msgid ""
+"Trennen Sie mehrere EICs durch Kommas. Leeren Sie das Feld, um E66-Importe für das Gebiet zu "
+"sperren."
+msgstr ""
+"Trennen Sie mehrere EICs durch Kommas. Leeren Sie das Feld, um E66-Importe für das Gebiet zu "
+"sperren."

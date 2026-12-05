@@ -69,12 +69,22 @@ def ingest_e66_calculated_values(territory, document, evidence):
     """Commit source evidence, physical readings and the import ledger together."""
     import e66_evidence
     import vnb_calculated_values
-    from store import metering
+    from store import metering, sdat_ingestion
 
     with _get_connection() as conn, conn.cursor() as cur:
         admission = metering.lock_sdat_import(
             document["document_id"], document["point_ids"], connection=conn
         )
+        document = {
+            **document,
+            "admitted_content_sha256": document["evidence_sha256"],
+        }
+        failure = sdat_ingestion.check_sdat_party_eics(
+            [territory], territory=territory, document=document, connection=conn
+        )
+        if failure:
+            status, reason = failure
+            return {"status": status, "error": reason}
         previous = _find_e66_replay(cur, territory, document["evidence_sha256"])
         if previous:
             return previous
@@ -179,6 +189,7 @@ def ingest_e66_calculated_values(territory, document, evidence):
         metering.record_sdat_import(
             {
                 **document,
+                "party_eics_verified": True,
                 "admitted_territory": territory,
                 "row_count": len(document["rows"]),
                 "new_count": counts["new"],

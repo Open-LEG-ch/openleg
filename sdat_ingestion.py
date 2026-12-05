@@ -19,6 +19,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import sdat_datahub
+import sdat_eic
 import sdat_import
 
 logger = logging.getLogger(__name__)
@@ -28,10 +29,11 @@ DEFAULT_LOCAL_DIR = "data/sdat"
 class IngestionError(RuntimeError):
     """A pipeline stage failed with a safe operator-facing error code."""
 
-    def __init__(self, code: str, counts: dict | None = None):
+    def __init__(self, code: str, counts: dict | None = None, *, reason=None):
         super().__init__(code)
         self.code = code
         self.counts = counts or {}
+        self.reason = reason
 
 
 class DatabaseStore:
@@ -100,7 +102,9 @@ def _default_import(directory: str, *, territory: str) -> dict:
     """
     if not territory:
         raise IngestionError(sdat_import.TERRITORY_BINDING_FAILED)
-    report = sdat_import.import_paths([directory], territory=territory)
+    report = sdat_import.import_paths(
+        [directory], territory=territory, skip_settled=True
+    )
     readings = report.readings
     counts = {
         "files_imported": report.count(sdat_import.IMPORTED),
@@ -108,6 +112,12 @@ def _default_import(directory: str, *, territory: str) -> dict:
         "readings_imported": readings.new + readings.corrected,
     }
     if not report.succeeded:
+        for file in report.files:
+            for diagnostic in file.diagnostics:
+                if diagnostic.code in sdat_eic.NON_RETRYABLE:
+                    raise IngestionError(
+                        diagnostic.code, counts, reason=diagnostic.detail
+                    )
         binding_failures = [
             diagnostic.detail
             for file in report.files
@@ -117,6 +127,7 @@ def _default_import(directory: str, *, territory: str) -> dict:
         for code in (
             sdat_import.LEDGER_TERRITORY_CONFLICT,
             sdat_import.LEDGER_VNB_LEG_CONFLICT,
+            sdat_import.LEDGER_PARTY_CONFLICT,
         ):
             if any(
                 diagnostic.code == code
@@ -199,7 +210,7 @@ def run(
                         imported_totals[key] += exc.counts.get(key, 0)
                 else:
                     code = f"{stage}_failed"
-                if invalid_config or attempt == max_attempts:
+                if attempt == max_attempts or code in sdat_eic.NON_RETRYABLE:
                     report = {
                         "status": "failure",
                         "territory": territory,
@@ -213,6 +224,8 @@ def run(
                         "imported_readings": imported_totals["readings_imported"],
                         "error": code,
                     }
+                    if isinstance(exc, IngestionError) and exc.reason:
+                        report["reason"] = exc.reason
                     logger.warning(
                         "SDAT ingestion failed for tenant %s: %s", territory, code
                     )

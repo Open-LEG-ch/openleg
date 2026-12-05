@@ -183,6 +183,25 @@ FIXTURE_MANIFEST = {
 }
 
 
+def _seed_tenant(db):
+    with db.get_connection() as connection, connection.cursor() as cursor:
+        cursor.execute(
+            """INSERT INTO white_label_configs (territory, utility_name, config)
+               VALUES ('zurich', 'Sonnwil Energie (Simulation)', %s)
+               ON CONFLICT (territory) DO NOTHING""",
+            (
+                json.dumps(
+                    {
+                        "city_name": "Sonnwil",
+                        "platform_name": "OpenLEG",
+                        "ga4_id": "",
+                        "seed_version": SEED_VERSION,
+                    }
+                ),
+            ),
+        )
+
+
 def seed_village(db, directory):
     """Seed fictional accounts and metering assignments, then save registration proofs."""
     manifest = Path(directory) / "fixture.json"
@@ -199,6 +218,7 @@ def seed_village(db, directory):
             )
         ):
             raise RuntimeError("sandbox fixture identity unavailable; reset required")
+        _seed_tenant(db)
         return identities
     with db.get_connection() as connection, connection.cursor() as cursor:
         cursor.execute("SELECT EXISTS (SELECT 1 FROM buildings) AS has_buildings")
@@ -228,25 +248,11 @@ def seed_village(db, directory):
             has_solar=solar,
         ):
             raise RuntimeError("fictional village seed failed")
-    with db.get_connection() as connection, connection.cursor() as cursor:
-        cursor.execute(
-            """INSERT INTO white_label_configs (territory, utility_name, config)
-               VALUES ('zurich', 'Sonnwil Energie (Simulation)', %s)
-               ON CONFLICT (territory) DO NOTHING""",
-            (
-                json.dumps(
-                    {
-                        "city_name": "Sonnwil",
-                        "platform_name": "OpenLEG",
-                        "ga4_id": "",
-                        "seed_version": SEED_VERSION,
-                    }
-                ),
-            ),
-        )
+    _seed_tenant(db)
     seed_accounts(db)
-    from sandbox_metering_fixtures import seed_metering
+    from sandbox_metering_fixtures import configure_sender, seed_metering
 
+    configure_sender(db)
     seed_metering(db, "2026-08")
     seed_billing_draft(db)
     # August evidence freezes its dated mapping; leave September ready for intake.

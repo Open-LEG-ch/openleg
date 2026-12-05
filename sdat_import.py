@@ -58,6 +58,7 @@ INCOMPLETE_PERSISTENCE = "incomplete_persistence"
 LEDGER_NOT_RECORDED = "ledger_not_recorded"
 LEDGER_TERRITORY_CONFLICT = "ledger_territory_conflict"
 LEDGER_VNB_LEG_CONFLICT = "ledger_vnb_leg_conflict"
+LEDGER_PARTY_CONFLICT = "ledger_party_conflict"
 VERACITY_FLAGS_NOT_RECORDED = "veracity_flags_not_recorded"
 COMPRESSION_FAILED = "compression_failed"
 
@@ -164,6 +165,7 @@ class _Options:
     force: bool
     compress: bool
     territory: str | None
+    skip_settled: bool
 
 
 def import_paths(
@@ -173,6 +175,7 @@ def import_paths(
     force: bool = False,
     compress: bool = True,
     territory: str | None = None,
+    skip_settled: bool = False,
     initialize: Callable[[], bool] | None = None,
     reporter: Reporter | None = None,
 ) -> ImportReport:
@@ -183,12 +186,15 @@ def import_paths(
     run without files never touch storage. ``initialize`` runs once, only when
     a live import with files needs storage; a false result stops the run, and
     so does an unreadable ledger unless ``force`` is set.
-    A scoped import checks the LEG territory of every assigned point.
-    Unknown and unassigned points can stage readings.
+    A scoped import checks the LEG territory of every assigned point and can
+    stage unassigned readings. Without a scope, every point needs an existing
+    territory unless the ledger already binds the document to a territory.
+    Scheduled imports use ``skip_settled`` to bypass admissions for exact
+    copies in the same territory and refusals under the current party settings.
     ``reporter`` receives each run diagnostic and file outcome as it settles;
     the returned report never depends on it.
     """
-    options = _Options(dry_run, force, compress, territory)
+    options = _Options(dry_run, force, compress, territory or None, skip_settled)
     files, missing = _candidate_files(paths)
     run_diagnostics: list[Diagnostic] = []
 
@@ -201,24 +207,15 @@ def import_paths(
         note(Diagnostic(MISSING_PATH, path))
 
     storage = None
-    known: set[str] = set()
-    admitted_hashes: set[str] = set()
+    import_index = {}
     if files and not dry_run:
         if initialize is not None and not initialize():
             note(Diagnostic(STORAGE_UNAVAILABLE))
             return ImportReport(diagnostics=tuple(run_diagnostics))
         storage = _storage()
-        # Preserve the fail-closed ledger preflight and the CLI's header shortcut.
         if not force:
             try:
-                index = storage.get_sdat_import_index()
-                known = set(index["document_ids"])
-                if territory is not None:
-                    admitted_hashes = {
-                        digest
-                        for admitted_territory, digest in index["admitted_files"]
-                        if admitted_territory == territory
-                    }
+                import_index = storage.get_sdat_import_index()
             except Exception:
                 # An unreadable ledger is not an empty one. Replaying a settled
                 # delivery could overwrite its later correction (#941).
@@ -227,7 +224,7 @@ def import_paths(
 
     outcomes = []
     for path in sorted(files, key=_sort_key):
-        outcome = _import_file(path, options, storage, known, admitted_hashes)
+        outcome = _import_file(path, options, storage, import_index)
         outcomes.append(outcome)
         if reporter is not None:
             reporter(outcome)
@@ -379,15 +376,6 @@ def _compress(path: str, options: _Options) -> tuple[Diagnostic, ...]:
     return ()
 
 
-def _already_imported(
-    document_id: str | None, options: _Options, known: set[str]
-) -> bool:
-    """Can the operator import skip this ID without inspecting its bindings?"""
-    if options.territory is not None or options.force or not document_id:
-        return False
-    return document_id in known
-
-
 def _summary(document: dict[str, Any]) -> DocumentSummary:
     return DocumentSummary(
         doc_type=document["doc_type"],
@@ -406,8 +394,7 @@ def _import_file(
     path: str,
     options: _Options,
     storage: Any,
-    known: set[str],
-    admitted_hashes: set[str],
+    import_index: dict,
 ) -> FileOutcome:
     """Settle one file, reusing a scoped admission for exact XML copies."""
     name = _plain_name(os.path.basename(path))
@@ -420,32 +407,40 @@ def _import_file(
     except _READ_ERRORS as exc:
         return outcome(FAILED, Diagnostic(UNREADABLE, str(exc)))
 
-    if not sdat_e66.is_e66_document(head):
-        # E31 siblings arrive with every download and count as skipped. A
-        # recognised E31 is packed: nobody reads it again. Any other file stays
-        # readable, because it may be a delivery problem someone must inspect.
-        if sdat_e66.is_e31_document(head):
-            return outcome(SKIPPED, *_compress(path, options))
-        return outcome(SKIPPED)
-
-    # The ID from the head is the identity. When it is unreadable, the file is
-    # processed in full rather than skipped.
-    if not options.dry_run and _already_imported(
-        sdat_e66.extract_document_id(head), options, known
-    ):
-        return outcome(ALREADY, *_compress(path, options))
-
+    is_e66 = sdat_e66.is_e66_document(head)
+    verified_admissions = import_index.get("verified_admissions", {})
+    is_e31 = sdat_e66.is_e31_document(head)
+    # A long XML prolog can hide the E66 root or contain an E31 marker.
+    # Only a confirmed E31 header can bypass the scoped digest lookup.
+    content = None
     try:
-        content = _read_text(path)
+        if is_e66 or (
+            options.territory
+            and verified_admissions
+            and not (is_e31 and sdat_e66.has_e31_header(head))
+        ):
+            content = _read_text(path)
     except _READ_ERRORS as exc:
-        return outcome(FAILED, Diagnostic(UNREADABLE, str(exc)))
+        if is_e66:
+            return outcome(FAILED, Diagnostic(UNREADABLE, str(exc)))
 
     content_sha256 = None
-    if not options.dry_run and (options.territory is not None or options.force):
+    admission = None
+    if content is not None and not options.dry_run:
         content_sha256 = hashlib.sha256(content.encode("utf-8")).hexdigest()
-        # The bytes include the document ID and are independent of gzip packaging.
-        if content_sha256 in admitted_hashes:
+        admission = verified_admissions.get((options.territory, content_sha256))
+        if options.skip_settled and admission is not None:
             return outcome(ALREADY, *_compress(path, options))
+
+    if content is None or (not is_e66 and admission is None):
+        # Pack E31 siblings and leave other unknown files readable for review.
+        if is_e31:
+            return outcome(SKIPPED, *_compress(path, options))
+        return outcome(SKIPPED)
+    if options.skip_settled and (options.territory, content_sha256) in import_index.get(
+        "rejected_files", ()
+    ):
+        return outcome(SKIPPED)
 
     document, errors = sdat_e66.parse_e66_xml(content)
     if errors:
@@ -459,10 +454,17 @@ def _import_file(
     summary = _summary(document)
     if options.dry_run:
         return outcome(IMPORTED, document=summary)
-
-    # Fallback: the head gave no ID, but the parsed ID is already in the ledger.
-    if _already_imported(document["document_id"], options, known):
-        return outcome(ALREADY, *_compress(path, options), document=summary)
+    if admission is not None:
+        try:
+            with storage.get_connection() as connection:
+                diagnostic = _check_party_eics(
+                    storage, document, options.territory, connection
+                )
+        except Exception:
+            return outcome(FAILED, Diagnostic(INCOMPLETE_PERSISTENCE))
+        if diagnostic:
+            return outcome(FAILED, diagnostic)
+        return outcome(ALREADY, *_compress(path, options))
 
     result, diagnostic = _persist_document(storage, options, document)
     if diagnostic:
@@ -478,7 +480,6 @@ def _import_file(
     ):
         diagnostics.append(Diagnostic(VERACITY_FLAGS_NOT_RECORDED))
 
-    known.add(document["document_id"])
     readings = ReadingCounts(
         new=result["new"],
         corrected=result["corrected"],
@@ -503,7 +504,13 @@ def _persist_document(storage, options, document):
             territory = options.territory
             if previous is not None and territory is None:
                 territory = previous["admitted_territory"]
-            if diagnostic := _check_bindings(storage, document, territory, connection):
+            if diagnostic := _check_party_eics(
+                storage, document, territory, connection
+            ):
+                return None, diagnostic
+            if territory and (
+                diagnostic := _check_bindings(storage, document, territory, connection)
+            ):
                 return None, diagnostic
 
             if previous is not None:
@@ -514,6 +521,11 @@ def _persist_document(storage, options, document):
                     previous["vnb_community_id"] != document.get("vnb_community_id")
                 ):
                     return None, Diagnostic(LEDGER_VNB_LEG_CONFLICT)
+                if previous.get("party_eics_verified") and (
+                    previous["sender_id"] != document["sender_id"]
+                    or previous["receiver_id"] != document["receiver_id"]
+                ):
+                    return None, Diagnostic(LEDGER_PARTY_CONFLICT)
                 # A legacy document ID does not prove a scoped admission.
                 if not options.force and (
                     territory is None or previous_territory is not None
@@ -541,6 +553,7 @@ def _persist_document(storage, options, document):
                 {
                     **document,
                     "admitted_territory": territory,
+                    "party_eics_verified": True,
                     "admitted_content_sha256": document["admitted_content_sha256"]
                     if territory
                     else None,
@@ -554,6 +567,20 @@ def _persist_document(storage, options, document):
     except Exception:
         return None, Diagnostic(failure)
     return result, None
+
+
+def _check_party_eics(storage, document, territory, connection):
+    territories = (
+        [territory]
+        if territory
+        else storage.get_sdat_point_territories(
+            document["declared_point_ids"], connection=connection
+        )
+    )
+    failure = storage.check_sdat_party_eics(
+        territories, territory=territory, document=document, connection=connection
+    )
+    return Diagnostic(*failure) if failure else None
 
 
 def _check_bindings(storage, document, territory, connection):

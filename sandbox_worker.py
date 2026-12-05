@@ -30,6 +30,7 @@ def create_worker():
 
     if not db.init_db():
         raise RuntimeError("sandbox PostgreSQL required")
+    from sandbox_metering_fixtures import TERRITORY, configure_sender
     from sandbox_seed import ACCOUNTS, seed_village
     from translation_markers import gettext_noop as _N
 
@@ -41,6 +42,11 @@ def create_worker():
             "restore destination identity unavailable; reset source required"
         )
     seed_identities = seed_village(db, directory)
+    if not any(
+        row["territory"] == TERRITORY and row["sender_eics"] is not None
+        for row in db.list_sdat_sender_eics()
+    ):
+        configure_sender(db)
     web = create_app(
         {
             "SESSION_COOKIE_NAME": "openleg_product",

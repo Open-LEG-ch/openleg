@@ -183,6 +183,31 @@ write permissions to that data root and its existing tenant directories.
 The application source stays owned by root. The normal service runs as UID
 `10001`.
 
+### E66 party configuration
+
+Before enabling or resuming scheduled imports after upgrading, confirm the VNB
+sender EICs and the operator's receiver EIC from an authorised delivery
+([issue #751](https://github.com/Open-LEG-ch/openleg/issues/751)). Set the receiver
+in `SDAT_E66_RECEIVER_EIC` for both the application and the manual CLI. In
+**Admin → Ops → SDAT-Import**, save one or more expected sender EICs for each
+territory, including territories that only use manual imports. Saving an empty
+list blocks E66 imports for that territory.
+
+The sender form posts to `POST /admin/sdat-schedules/<territory>/sender-eics`.
+It requires an admin browser session and its CSRF token. Each validated
+replacement appends the set, timestamp and authenticated session identifier to
+`sdat_e66_sender_changes`. The audit identifies which session made the change.
+The admin login uses a shared credential.
+EICs use the 16-character [ENTSO-E checksum](https://eepublicdownloads.entsoe.eu/clean-documents/EDI/Library/cim_based/EIC_Data_Exchange_IG_v1.2.pdf#page=21).
+
+All E66 writers compare the declared parties with these settings. Missing or
+invalid configuration produces `config_invalid`. A mismatch produces
+`eic_rejected` and identifies the sender or receiver in the reason code. Both
+outcomes leave readings and any previous successful ledger row untouched. The
+`sdat_e66_rejections` ledger stores the territory when scoped, document ID,
+content digest, status, reason and timestamp. This check compares identifiers
+against trusted configuration. Keep using authenticated delivery channels.
+
 ### Scheduled fetch and import
 
 The application can run the same fetch and import path once a day per tenant.
@@ -225,8 +250,11 @@ Recovery by error code:
 | `config_invalid` | The Datahub configuration cannot be used, so the run stops without retrying. Check that the Datahub credentials are set, remove `SWISSELDEX_FTPS_VERIFY_TLS`, and make sure the PEM file in `SWISSELDEX_FTPS_CA_BUNDLE`, if set, exists, is readable and contains certificates. Then trigger a manual run. Files downloaded before the failure stay in place and are imported by that run. |
 | `fetch_partial_failure` | Keep the remote files in place, check connectivity and disk space, then retry. Existing downloads are skipped. |
 | `import_failed` | Run `scripts/import_sdat.py <local_dir> --dry-run`, correct the reported document or database problem, then retry. An unreadable import ledger also fails the run before any write; restore database access and retry without `--force`. |
+| `config_invalid` | Set the sender EICs for the territory and a valid `SDAT_E66_RECEIVER_EIC`, then rerun. The scheduler stops after one attempt. |
+| `eic_rejected` | Check the recorded reason and verify the delivery with the VNB. The scheduler stops after one attempt. |
 | `territory_binding_failed` | Check the LEG and masked point in the worker log. Verify the administrator's territory and retry the delivery. |
 | `ledger_territory_conflict` | Verify the delivery with the VNB. The document ID is already recorded for another territory. The file stays unpacked. |
+| `ledger_party_conflict` | The sender and receiver EICs of a verified document ID must stay the same. A different sender must deliver under a new document ID. |
 | `import_report_unavailable` | Recorded only by releases that read the import command's printed summary. Current releases no longer produce it; retry after deploying a current release. |
 
 Disabling a schedule stops future due runs without deleting files or history.
@@ -618,7 +646,7 @@ or customer data when filing an issue.
 
 ```bash
 python scripts/import_sdat.py data/<gemeinde> --dry-run
-python scripts/import_sdat.py data/<gemeinde>
+python scripts/import_sdat.py data/<gemeinde> --territory <territory>
 python scripts/import_metering_points.py data/<gemeinde>/teilnehmer.csv
 ```
 
@@ -633,43 +661,25 @@ rejects the entire file. The job records the failure in `sdat_ingestion_runs`
 and leaves the file in place. Unknown points get stubs, and points without a
 LEG assignment can stage readings for later onboarding.
 
-The operator CLI accepts verified deliveries across territories, including
-replays with `--force`. The ledger records the VNB community identifier and
-sender and receiver IDs as provenance supplied by the file. Scheduled admission
-uses stored LEG assignments.
+For a manual import, pass `--territory` to check the configured sender for that
+territory and stage readings for unknown or unassigned points. Without a flag,
+a replay uses its existing ledger territory. A new import without a flag
+requires a stored LEG territory for every declared point and checks the sender
+against every affected territory. This supports an operator delivery spanning
+multiple territories when each one expects the sender.
 
 Readings, any new point stubs, and the successful import ledger row commit in
 one transaction per file. A database failure rolls them back together.
 
 ### Skipping what is already imported
 
-A municipality directory grows with every delivery and never shrinks, so a run
-must avoid fully parsing settled files where possible. The operator CLI
-can decide identity from the document header before parsing:
-
-| Key | Cost per settled file |
-| --- | --- |
-| document id, from the first 16 KB | one small read, no full parse |
-
-`get_sdat_import_index` loads known IDs and prior scheduled admissions once
-per run. A scheduled import records its territory and the SHA-256 of the
-uncompressed XML alongside the document ID. Later runs in that territory can
-verify an exact copy without parsing it or locking its points. A copy with
-different bytes, a copy in another territory, or a legacy ledger entry without
-an admission record goes through the current territory check. The ledger is
-checked under a document lock before accepting a parsed file as already
-imported or writing its readings. A schedule that passes the territory check
-for a previously unscoped document writes a new scoped series and records the
-admission. A recorded admission for a different
-territory blocks the scheduled file even when its points now match the schedule.
-
-A missing header ID makes the CLI parse the file before checking the ID.
-`--force` replays files with any territory already recorded in the ledger.
-The replay checks current point assignments against that territory before
-writing. Skipping a delivery the ledger
-does not know about would lose it silently, so uncertainty costs time rather
-than data. If the head itself is unreadable, the import reports the file as
-failed and leaves it in place.
+`get_sdat_import_index` loads scoped admissions once per run. An exact copy of
+XML previously admitted with the party check can skip parsing and point locks
+after matching the admitted parties against current configuration. Files with
+different bytes, a different scope or only a legacy ledger row are parsed and
+checked under the document and point locks before any write or successful skip.
+A recorded admission for a different territory blocks the file. If the head
+itself is unreadable, the import reports the file as failed and leaves it in place.
 
 A failed ledger read is not an empty ledger. The reading upsert does not check
 which document is newer, so an older delivery imported again without its
@@ -699,7 +709,7 @@ this costs around a tenth of the space. The unpacked files are the bulk of
 A file is packed once it is settled:
 
 - an E66 whose rows the run just wrote
-- an E66 already recorded in `sdat_imports`
+- an admitted E66 that passes the current party check
 - an E31 sibling, which the import skips by design and which arrives with every
   delivery
 
@@ -721,8 +731,7 @@ the importer and `--force` still works afterwards. That is also why
 stays packed. The importer can read it directly when needed.
 
 A directory that predates packing holds plain, already imported XML. Those files
-are packed once. The operator CLI can pack them on the skip path without
-parsing them.
+are packed once. An exact copy of a verified scoped admission can use the skip path.
 
 Metering point IDs are personal data as soon as they link to the register.
 Output and logs show only the last six digits. Real exports live under `data/`

@@ -23432,3 +23432,45 @@ msgid ""
 msgstr ""
 "If this address is eligible and we can send an email, you’ll receive a link. "
 "If no email arrives, try again in an hour."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:210
+msgid "Geben Sie EICs mit 16 Zeichen und gültigem Prüfzeichen ein."
+msgstr "Enter EICs with 16 characters and a valid check character."
+
+#. Draft translation; native language and domain review pending.
+#: sdat_eic.py:46
+msgid "Hinterlegen Sie einen gültigen Empfänger-EIC für den E66-Import."
+msgstr "Configure a valid receiver EIC for the E66 import."
+
+#. Draft translation; native language and domain review pending.
+#: sdat_eic.py:48
+msgid "Geben Sie das Gebiet für den E66-Import an."
+msgstr "Specify the territory for the E66 import."
+
+#. Draft translation; native language and domain review pending.
+#: sdat_eic.py:50
+msgid "Hinterlegen Sie die erwarteten Absender-EICs für das Gebiet."
+msgstr "Configure the expected sender EICs for the territory."
+
+#. Draft translation; native language and domain review pending.
+#: sdat_eic.py:53
+msgid "Der Absender-EIC der E66-Datei stimmt nicht mit der Gebietskonfiguration überein."
+msgstr "The sender EIC in the E66 file does not match the territory configuration."
+
+#. Draft translation; native language and domain review pending.
+#: sdat_eic.py:57
+msgid "Der Empfänger-EIC der E66-Datei stimmt nicht mit der Konfiguration überein."
+msgstr "The receiver EIC in the E66 file does not match the configuration."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/ops.html:77
+msgid "Erwartete E66-Absender-EICs"
+msgstr "Expected E66 sender EICs"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/ops.html:78
+msgid ""
+"Trennen Sie mehrere EICs durch Kommas. Leeren Sie das Feld, um E66-Importe für das Gebiet zu "
+"sperren."
+msgstr "Separate multiple EICs with commas. Clear the field to block E66 imports for this territory."

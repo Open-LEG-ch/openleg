@@ -250,7 +250,9 @@ def restore_community_archive(archive: bytes | str, *, dry_run=False, store=None
     result = {"valid": not errors, "errors": errors, "conflicts": conflicts}
     if errors or conflicts or dry_run:
         return result
-    store.restore_community(decoded)
+    quarantined = store.restore_community(decoded)
+    if quarantined:
+        result["quarantined_e66"] = quarantined
     return {**result, "restored": True}
 
 
@@ -400,12 +402,18 @@ _ARCHIVE_DATASETS = {
     SCHEMA_VERSION: _DATASETS,
 }
 
-ARCHIVE_SEQUENCE_FUNCTION = "public.openleg_archive_sequences(text[], boolean)"
+ARCHIVE_SEQUENCE_FUNCTION = "public.openleg_archive_sequences(text[], boolean, jsonb)"
+_QUARANTINED_SEQUENCE_TABLES = (
+    "metering_point_readings",
+    "sdat_veracity_flags",
+    "vnb_calculated_values_deliveries",
+    "vnb_calculated_values_events",
+)
 
 # Keep catalog discovery identical for dry-run and restore.
 _SERIAL_SEQUENCES = sql.SQL("""
     SELECT t.relname AS table_name, a.attname AS column_name,
-           c.relname AS sequence_name, s.seqincrement, s.seqcache
+           c.relname AS sequence_name, s.seqincrement, s.seqcache, s.seqmax
     FROM pg_catalog.pg_class c
     JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
     JOIN pg_catalog.pg_sequence s ON s.seqrelid = c.oid
@@ -423,16 +431,19 @@ def install_archive_sequence_function(cur):
     """Install the owner operation for the archive's public-schema tables."""
     tables = sql.Literal([table for table, _, _ in _DATASETS])
     cur.execute(
+        "DROP FUNCTION IF EXISTS public.openleg_archive_sequences(text[], boolean)"
+    )
+    cur.execute(
         sql.SQL("""
             CREATE OR REPLACE FUNCTION public.openleg_archive_sequences(
-                restore_tables text[], advance boolean
+                restore_tables text[], advance boolean, quarantined_ids jsonb DEFAULT '{{}}'::jsonb
             ) RETURNS boolean
             LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
             AS $archive_sequences$
             DECLARE
                 seq record;
-                next_id bigint;
-                max_id bigint;
+                next_id numeric;
+                max_id numeric;
             BEGIN
                 FOR seq IN {sequences}
                 LOOP
@@ -445,12 +456,18 @@ def install_archive_sequence_function(cur):
                                    seq.sequence_name, seq.seqincrement);
                     IF advance THEN
                         EXECUTE format(
-                            'SELECT last_value + CASE WHEN is_called THEN $1 ELSE 0 END
+                            'SELECT last_value::numeric + CASE WHEN is_called THEN $1 ELSE 0 END
                              FROM public.%I', seq.sequence_name
                         ) INTO next_id USING seq.seqincrement;
                         EXECUTE format('SELECT max(%I) FROM public.%I',
                                        seq.column_name, seq.table_name) INTO max_id;
+                        IF seq.column_name = 'id' AND seq.table_name = ANY({quarantinable}) THEN
+                            max_id := GREATEST(max_id, (quarantined_ids->>seq.table_name)::bigint);
+                        END IF;
                         IF max_id + seq.seqincrement > next_id THEN
+                            IF max_id + seq.seqincrement > seq.seqmax THEN
+                                RETURN false;
+                            END IF;
                             EXECUTE format('ALTER SEQUENCE public.%I RESTART WITH %s',
                                            seq.sequence_name, max_id + seq.seqincrement);
                         END IF;
@@ -460,10 +477,11 @@ def install_archive_sequence_function(cur):
             END
             $archive_sequences$
         """).format(
+            quarantinable=sql.Literal(list(_QUARANTINED_SEQUENCE_TABLES)),
             sequences=_SERIAL_SEQUENCES.format(
                 tables=sql.SQL("restore_tables"),
                 scope=sql.SQL("AND t.relname = ANY({})").format(tables),
-            )
+            ),
         )
     )
     cur.execute(
@@ -693,6 +711,8 @@ def _validate_operating_relations(datasets):
 class PostgresArchiveStore:
     """PostgreSQL adapter for the community archive interface."""
 
+    expected_e66_receiver = None
+
     @staticmethod
     def _connection():
         import database
@@ -714,6 +734,9 @@ class PostgresArchiveStore:
                     {"community_id": community_id},
                 )
                 result[table] = [dict(row) for row in cur.fetchall()]
+        for row in result["sdat_imports"]:
+            # The replay shortcut attests to a local admission of the XML bytes.
+            row.pop("party_eics_verified", None)
         scoped_documents = {
             row["document_id"]
             for row in result["sdat_imports"]
@@ -851,6 +874,7 @@ class PostgresArchiveStore:
         )
         for record in cur.fetchall():
             allowed.setdefault(record["table_name"], set()).add(record["column_name"])
+        allowed.get("sdat_imports", set()).discard("party_eics_verified")
         return allowed
 
     def decode_records(self, datasets):
@@ -897,8 +921,108 @@ class PostgresArchiveStore:
                     errors.append(f"Unknown columns in {table}")
         return errors
 
+    def _check_restored_e66(self, datasets, connection):
+        import e66_evidence
+        from store.sdat_ingestion import check_sdat_party_eics
+
+        def check(territory, document, **identity):
+            failure = check_sdat_party_eics(
+                [territory] if territory else [],
+                territory=territory,
+                document=document,
+                connection=connection,
+                expected_receiver=self.expected_e66_receiver,
+            )
+            if failure:
+                status, reason = failure
+                quarantined.append({**identity, "status": status, "reason": reason})
+                documents.add(document["document_id"])
+
+        quarantined = []
+        documents = set()
+        evidence_admissions = set()
+        for row in datasets.get("vnb_calculated_values_deliveries", []):
+            if row["format_version"] != "e66/1":
+                continue
+            document = e66_evidence.parse_source(bytes(row["evidence_bytes"]))
+            document["admitted_content_sha256"] = row["evidence_sha256"]
+            evidence_admissions.add((document["document_id"], row["evidence_sha256"]))
+            check(row["territory"], document, delivery_id=row["id"])
+
+        admin_id = datasets["communities"][0].get("admin_building_id")
+        admin_territory = next(
+            (
+                row.get("city_id")
+                for row in datasets["buildings"]
+                if row["building_id"] == admin_id
+            ),
+            None,
+        )
+        e66_documents = set()
+        for row in datasets["sdat_imports"]:
+            if row.get("doc_type") != "E66":
+                continue
+            document_id = row["document_id"]
+            e66_documents.add(document_id)
+            if (document_id, row.get("admitted_content_sha256")) in evidence_admissions:
+                continue
+            # A physical correction may have different parties from the archived XML.
+            # Check the ledger parties without treating its digest as raw evidence.
+            check(
+                row.get("admitted_territory") or admin_territory,
+                {**row, "admitted_content_sha256": None},
+                document_id=document_id,
+            )
+
+        source_documents = {
+            row["source_document_id"]
+            for row in datasets["metering_point_readings"]
+            if row.get("source_document_id") is not None
+        }
+        for document_id in sorted(source_documents - e66_documents):
+            quarantined.append(
+                {
+                    "document_id": document_id,
+                    "status": "provenance_unverified",
+                    "reason": "missing_e66_ledger",
+                }
+            )
+            documents.add(document_id)
+        return quarantined, documents
+
+    @staticmethod
+    def _without_quarantined_e66(datasets, documents):
+        deliveries = "vnb_calculated_values_deliveries"
+        delivery_ids = {
+            row["id"]
+            for row in datasets.get(deliveries, [])
+            if row["format_version"] == "e66/1" and row["vnb_case_id"] in documents
+        }
+        # Keep all copies of the rejected source in the input archive. Restoring
+        # it again after configuration changes can admit the same records.
+        references = {
+            deliveries: ("id", delivery_ids),
+            "vnb_calculated_values_events": ("delivery_id", delivery_ids),
+            "sdat_imports": ("document_id", documents),
+            "sdat_veracity_flags": ("document_id", documents),
+            "metering_point_readings": ("source_document_id", documents),
+        }
+        return {
+            **datasets,
+            **{
+                table: [
+                    row for row in datasets.get(table, []) if row.get(key) not in ids
+                ]
+                for table, (key, ids) in references.items()
+            },
+        }
+
     def restore_community(self, datasets):
         with self._connection() as conn, conn.cursor() as cur:
+            quarantined, documents = self._check_restored_e66(datasets, conn)
+            archived_datasets = datasets
+            if quarantined:
+                datasets = self._without_quarantined_e66(datasets, documents)
             allowed_columns = self._allowed_columns(cur)
             cur.execute(
                 "SELECT table_name, column_name FROM information_schema.columns "
@@ -908,7 +1032,9 @@ class PostgresArchiveStore:
                 (row["table_name"], row["column_name"]) for row in cur.fetchall()
             }
             primary_keys = self._primary_keys(cur)
-            tables = [table for table, _, _ in _DATASETS if datasets.get(table)]
+            tables = [
+                table for table, _, _ in _DATASETS if archived_datasets.get(table)
+            ]
             # Lock before inserting explicit IDs. Otherwise a writer can reserve
             # the same ID and wait on our row while we wait on its sequence lock.
             self._restore_sequences(cur, tables, advance=False)
@@ -969,7 +1095,19 @@ class PostgresArchiveStore:
                         existing = cur.fetchone()
                         if not self._same_record(existing, archived, archived):
                             raise ArchiveError(f"Conflicting record: {table}")
-            self._restore_sequences(cur, tables, advance=True)
+            quarantined_ids = {}
+            if quarantined:
+                for table in _QUARANTINED_SEQUENCE_TABLES:
+                    retained_ids = {row["id"] for row in datasets.get(table, [])}
+                    skipped_ids = {
+                        row["id"] for row in archived_datasets.get(table, [])
+                    } - retained_ids
+                    if skipped_ids:
+                        quarantined_ids[table] = max(skipped_ids)
+            self._restore_sequences(
+                cur, tables, advance=True, quarantined_ids=quarantined_ids
+            )
+        return quarantined
 
     @staticmethod
     def _same_record(existing, row, columns):
@@ -1056,10 +1194,10 @@ class PostgresArchiveStore:
                     raise ArchiveError(f"Conflicting record: {table}")
 
     @staticmethod
-    def _restore_sequences(cur, tables, *, advance):
+    def _restore_sequences(cur, tables, *, advance, quarantined_ids=None):
         cur.execute(
-            "SELECT public.openleg_archive_sequences(%s, %s) AS ready",
-            (tables, advance),
+            "SELECT public.openleg_archive_sequences(%s, %s, %s) AS ready",
+            (tables, advance, Json(quarantined_ids or {})),
         )
         if not cur.fetchone()["ready"]:
             raise ArchiveError("Restore requires ascending sequences with CACHE 1")

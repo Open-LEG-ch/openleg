@@ -3,6 +3,7 @@
 
 import gzip
 import hashlib
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from threading import Event
 from types import SimpleNamespace
@@ -16,11 +17,27 @@ import sdat_ingestion
 from community_archive import PostgresArchiveStore
 from scripts import import_sdat
 from tests import test_interest_postgres
-from tests.sdat_import_helpers import DOCUMENT_ID, FIXTURE_READINGS, delivery
+from tests.sdat_import_helpers import (
+    DOCUMENT_ID,
+    FIXTURE_READINGS,
+    OTHER_EIC,
+    RECEIVER_EIC,
+    SENDER_EIC,
+    delivery,
+)
 
 interest_database = test_interest_postgres.interest_database
 pytestmark = pytest.mark.integration
 POINTS = ("CH000000000000000000000000000001", "CH000000000000000000000000000002")
+
+
+@pytest.fixture(autouse=True)
+def configured_parties(interest_database, monkeypatch):
+    db = interest_database
+    monkeypatch.setenv("SDAT_E66_RECEIVER_EIC", RECEIVER_EIC)
+    for territory in ("dietikon", "baden"):
+        assert db.upsert_tenant(territory, {})
+        assert db.set_sdat_sender_eics(territory, [SENDER_EIC], actor="test")
 
 
 def _register_point(db, point, territory):
@@ -106,7 +123,7 @@ def test_ledger_failure_rolls_back_readings_and_stubs(interest_database, tmp_pat
     with db.get_connection() as conn, conn.cursor() as cur:
         cur.execute("ALTER TABLE sdat_imports ADD CHECK (document_id <> 'TESTDOC-1')")
 
-    report = sdat_import.import_paths([str(source)])
+    report = sdat_import.import_paths([str(source)], territory="dietikon")
 
     assert not report.succeeded
     assert report.files[0].diagnostics[0].code == sdat_import.LEDGER_NOT_RECORDED
@@ -131,8 +148,8 @@ def test_scheduled_import_accepts_same_territory_and_records_claimed_provenance(
     assert db.get_metering_point_reading_stats()["total_readings"] == FIXTURE_READINGS
     entry = db.get_sdat_import(DOCUMENT_ID)
     assert entry["row_count"] == FIXTURE_READINGS
-    assert entry["sender_id"] == "12X-TEST-SENDER-1"
-    assert entry["receiver_id"] == "12X-TEST-RECV-1"
+    assert entry["sender_id"] == SENDER_EIC
+    assert entry["receiver_id"] == RECEIVER_EIC
     assert entry["admitted_territory"] == "dietikon"
     with gzip.open(source.with_suffix(".xml.gz"), "rb") as packed:
         assert (
@@ -323,7 +340,8 @@ def test_legacy_ledger_migration_preserves_the_row_and_requires_current_admissio
             DROP VIEW eligible_metering_point_readings;
             ALTER TABLE sdat_imports
                 DROP COLUMN sender_id, DROP COLUMN receiver_id,
-                DROP COLUMN admitted_territory, DROP COLUMN admitted_content_sha256
+                DROP COLUMN admitted_territory, DROP COLUMN admitted_content_sha256,
+                DROP COLUMN party_eics_verified
         """)
         cur.execute(
             "INSERT INTO sdat_imports (document_id, row_count, file_name) VALUES (%s, %s, %s)",
@@ -342,6 +360,7 @@ def test_legacy_ledger_migration_preserves_the_row_and_requires_current_admissio
         "receiver_id": None,
         "admitted_territory": None,
         "admitted_content_sha256": None,
+        "party_eics_verified": False,
     }
     report, source = _run_schedule(db, monkeypatch, tmp_path)
 
@@ -359,7 +378,14 @@ def test_scheduled_import_readmits_legacy_document_before_onboarding(
 ):
     db = interest_database
     legacy = delivery(tmp_path)
-    assert sdat_import.import_paths([str(legacy)], compress=False).succeeded
+    document, errors = sdat_import.sdat_e66.parse_e66_xml(legacy.read_text())
+    assert not errors
+    # Stage the old unscoped series the pre-admission importer could write.
+    assert (
+        db.save_metering_point_readings(document["rows"], DOCUMENT_ID)["new"]
+        == FIXTURE_READINGS
+    )
+    assert db.record_sdat_import(document)
     # This interval shares the document ID, but is not in the scheduled file.
     with db.get_connection() as conn, conn.cursor() as cur:
         cur.execute(
@@ -793,7 +819,9 @@ def test_live_operator_readings_keep_their_import_territory_on_meter_move(
     db = interest_database
     dietikon = _register_point(db, POINTS[0], "dietikon")
     source = delivery(tmp_path)
-    assert sdat_import.import_paths([str(source)], compress=False).succeeded
+    assert sdat_import.import_paths(
+        [str(source)], territory="dietikon", compress=False
+    ).succeeded
     period = (datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC))
     original = db.get_period_readings(dietikon, *period)
     assert original and all(row["metering_point_id"] == POINTS[0] for row in original)
@@ -860,7 +888,9 @@ def test_forced_replay_refreshes_the_scoped_series(interest_database, tmp_path):
     assert sdat_import.import_paths(
         [str(first)], territory="dietikon", compress=False
     ).succeeded
-    assert sdat_import.import_paths([str(operator)], compress=False).succeeded
+    assert sdat_import.import_paths(
+        [str(operator)], territory="dietikon", compress=False
+    ).succeeded
     assert db.get_period_readings(community_id, *period)[0]["community_kwh"] == 0.041
 
     report = sdat_import.import_paths(
@@ -909,6 +939,48 @@ def test_forced_replay_cannot_change_the_vnb_leg_of_a_scoped_document(
     assert db.get_period_readings(cid, *period) == readings
     assert db.get_metering_point_readings(new_point) == []
     assert db.get_unassigned_period_metering_point_ids(cid, *period) == [POINTS[1]]
+
+
+@pytest.mark.parametrize("party", ["sender", "receiver"])
+def test_forced_correction_cannot_change_verified_parties(
+    interest_database, monkeypatch, tmp_path, party
+):
+    db = interest_database
+    first = delivery(tmp_path)
+    assert sdat_import.import_paths(
+        [str(first)], territory="dietikon", compress=False
+    ).succeeded
+    ledger = db.get_sdat_import(DOCUMENT_ID)
+    assert ledger["party_eics_verified"]
+    readings = {point: db.get_metering_point_readings(point) for point in POINTS}
+    assert all(readings.values())
+
+    if party == "sender":
+        assert db.set_sdat_sender_eics("dietikon", [OTHER_EIC], actor="test")
+        previous_eic = SENDER_EIC
+    else:
+        monkeypatch.setenv("SDAT_E66_RECEIVER_EIC", OTHER_EIC)
+        previous_eic = RECEIVER_EIC
+    correction = delivery(tmp_path, "correction.xml", corrected=True)
+    new_point = POINTS[0][:-1] + "3"
+    correction.write_text(
+        correction.read_text()
+        .replace(previous_eic, OTHER_EIC)
+        .replace(POINTS[1], new_point)
+    )
+
+    report = sdat_import.import_paths([str(correction)], force=True)
+
+    assert report.files[0].status == sdat_import.FAILED
+    assert [item.code for item in report.files[0].diagnostics] == [
+        "ledger_party_conflict"
+    ]
+    assert correction.exists()
+    assert db.get_sdat_import(DOCUMENT_ID) == ledger
+    assert {
+        point: db.get_metering_point_readings(point) for point in POINTS
+    } == readings
+    assert db.get_metering_point(new_point) is None
 
 
 def test_startup_waits_before_metering_ddl_when_import_holds_the_ledger(
@@ -1052,7 +1124,9 @@ def test_billing_ignores_unassigned_points_from_superseded_reading(
         == 1
     )
     old_file = delivery(tmp_path)
-    assert sdat_import.import_paths([str(old_file)], compress=False).succeeded
+    assert sdat_import.import_paths(
+        [str(old_file)], territory="dietikon", compress=False
+    ).succeeded
     corrected_file = delivery(
         tmp_path, "corrected.xml", document_id="SCOPED-CORRECTION"
     )
@@ -1097,14 +1171,32 @@ def test_scheduled_readmission_replaces_the_ledger_vnb_leg(
 ):
     db = interest_database
     cid = _register_point(db, POINTS[0], "dietikon")
+    # Both points need a trusted territory while the original ledger stays unscoped.
+    assert (
+        db.upsert_metering_points(
+            [{"metering_point_id": POINTS[1], "community_id": cid}]
+        )
+        == 1
+    )
     original = delivery(tmp_path)
     assert sdat_import.import_paths([str(original)], compress=False).succeeded
+    assert db.get_sdat_import(DOCUMENT_ID)["admitted_territory"] is None
+
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE metering_points SET community_id = NULL WHERE metering_point_id = %s",
+            (POINTS[1],),
+        )
 
     staged = delivery(tmp_path, "old-staged.xml", document_id="OLD-STAGED")
     staged.write_text(staged.read_text().replace(POINTS[0], POINTS[0][:-1] + "4"))
     assert sdat_import.import_paths(
         [str(staged)], territory="dietikon", compress=False
     ).succeeded
+
+    assert {
+        row["source_document_id"] for row in db.get_metering_point_readings(POINTS[1])
+    } == {DOCUMENT_ID, "OLD-STAGED"}
 
     assert db.upsert_tenant("dietikon", {})
     monkeypatch.setenv("SWISSELDEX_SDAT_DIR", str(tmp_path))
@@ -1187,3 +1279,240 @@ def test_billing_matches_only_the_latest_eligible_staged_reading(
         == 1
     )
     assert db.get_unassigned_period_metering_point_ids(cid, *period) == []
+
+
+@pytest.mark.parametrize("scheduled", [False, True])
+@pytest.mark.parametrize(
+    "case,status,reason",
+    [
+        ("sender", "eic_rejected", "sender_mismatch"),
+        ("receiver", "eic_rejected", "receiver_mismatch"),
+        ("missing_receiver", "config_invalid", "receiver_not_configured"),
+        ("missing_sender", "config_invalid", "sender_not_configured"),
+    ],
+)
+def test_e66_expected_parties_gate(
+    interest_database, monkeypatch, tmp_path, scheduled, case, status, reason
+):
+    db = interest_database
+    directory = tmp_path / "dietikon"
+    directory.mkdir()
+    source = delivery(directory)
+    if case in ("sender", "receiver"):
+        claimed = SENDER_EIC if case == "sender" else RECEIVER_EIC
+        source.write_text(source.read_text().replace(claimed, OTHER_EIC))
+    elif case == "missing_receiver":
+        monkeypatch.setenv("SDAT_E66_RECEIVER_EIC", "")
+    else:
+        assert db.set_sdat_sender_eics("dietikon", [], actor="test")
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+
+    if scheduled:
+        monkeypatch.setenv("SWISSELDEX_SDAT_DIR", str(tmp_path))
+        report = sdat_ingestion.run(
+            "dietikon",
+            {"max_attempts": 3, "retry_seconds": 0},
+            fetcher=lambda _: {"downloaded": [source.name]},
+        )
+        assert report["error"] == status
+        assert report["reason"] == reason
+        assert report["attempts"] == 1
+    else:
+        monkeypatch.setattr(db, "init_db", lambda: True)
+        assert import_sdat.main([str(source), "--territory", "dietikon"]) == 1
+
+    assert db.get_metering_point_reading_stats()["total_readings"] == 0
+    assert db.get_sdat_import(DOCUMENT_ID) is None
+    assert source.exists()
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT territory, document_id, content_sha256, status, reason FROM sdat_e66_rejections"
+        )
+        assert cur.fetchall() == [
+            {
+                "territory": "dietikon",
+                "document_id": DOCUMENT_ID,
+                "content_sha256": digest,
+                "status": status,
+                "reason": reason,
+            }
+        ]
+        if scheduled:
+            cur.execute("SELECT error_code FROM sdat_ingestion_runs")
+            assert cur.fetchall() == [{"error_code": status}]
+
+
+@pytest.mark.parametrize(
+    "role,eic", [("sender", SENDER_EIC), ("receiver", RECEIVER_EIC)]
+)
+@pytest.mark.parametrize(
+    "attributes",
+    ["", ' schemeAgencyID="260"', ' schemeAgencyID="305" schemeID="OTHER"'],
+)
+def test_scheduled_import_requires_swiss_eic_scheme(
+    interest_database, monkeypatch, tmp_path, role, eic, attributes
+):
+    db = interest_database
+    monkeypatch.setenv("SWISSELDEX_SDAT_DIR", str(tmp_path))
+    directory = tmp_path / "dietikon"
+    directory.mkdir()
+    source = delivery(directory)
+    source.write_text(
+        source.read_text().replace(
+            f' schemeAgencyID="305">{eic}', f"{attributes}>{eic}"
+        )
+    )
+
+    result = sdat_ingestion.run("dietikon", {"max_attempts": 1}, fetcher=lambda _: {})
+
+    assert result["error"] == "eic_rejected"
+    assert result["reason"] == f"{role}_mismatch"
+    assert db.get_sdat_import(DOCUMENT_ID) is None
+    assert db.get_metering_point_reading_stats()["total_readings"] == 0
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT status, reason FROM sdat_e66_rejections")
+        assert cur.fetchall() == [
+            {"status": "eic_rejected", "reason": f"{role}_mismatch"}
+        ]
+
+
+@pytest.mark.parametrize(
+    "sender_eics,status,reason",
+    [
+        ([OTHER_EIC], "eic_rejected", "sender_mismatch"),
+        ([], "config_invalid", "sender_not_configured"),
+    ],
+)
+def test_rotation_skips_settled_scheduled_files_but_checks_explicit_replay(
+    interest_database, monkeypatch, tmp_path, sender_eics, status, reason
+):
+    db = interest_database
+    first, source = _run_schedule(db, monkeypatch, tmp_path)
+    assert first["status"] == "success"
+    original = db.get_sdat_import(DOCUMENT_ID)
+    assert db.set_sdat_sender_eics("dietikon", sender_eics, actor="test")
+    packed = source.with_suffix(".xml.gz")
+    assert packed.exists()
+    schedule = {"max_attempts": 1}
+
+    result = sdat_ingestion.run("dietikon", schedule, fetcher=lambda _: {})
+    assert result["status"] == "success"
+    assert result["existing_files"] == 1
+
+    replay = sdat_import.import_paths([str(packed)], territory="dietikon")
+    assert replay.files[0].diagnostics == (sdat_import.Diagnostic(status, reason),)
+
+    new = delivery(source.parent, "new.xml", document_id="REJECTED-NEW")
+    rejected = sdat_ingestion.run("dietikon", schedule, fetcher=lambda _: {})
+    assert rejected["error"] == status
+    assert rejected["reason"] == reason
+    assert new.exists()
+
+    result = sdat_ingestion.run("dietikon", schedule, fetcher=lambda _: {})
+    assert result["status"] == "success"
+    assert result["existing_files"] == 1
+    assert db.get_sdat_import(DOCUMENT_ID) == original
+    assert db.get_metering_point_reading_stats()["total_readings"] == FIXTURE_READINGS
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT document_id FROM sdat_e66_rejections ORDER BY id")
+        assert cur.fetchall() == [
+            {"document_id": DOCUMENT_ID},
+            {"document_id": "REJECTED-NEW"},
+        ]
+
+
+@pytest.mark.parametrize("missing", ["sender", "receiver"])
+def test_schedule_retries_refused_file_after_party_configuration_changes(
+    interest_database, monkeypatch, tmp_path, missing
+):
+    db = interest_database
+    if missing == "sender":
+        assert db.set_sdat_sender_eics("dietikon", [], actor="test")
+    else:
+        monkeypatch.delenv("SDAT_E66_RECEIVER_EIC")
+
+    refused, source = _run_schedule(db, monkeypatch, tmp_path)
+    assert refused["error"] == "config_invalid"
+    assert refused["reason"] == f"{missing}_not_configured"
+    assert db.get_sdat_import(DOCUMENT_ID) is None
+
+    schedule = {"max_attempts": 1}
+    unchanged = sdat_ingestion.run("dietikon", schedule, fetcher=lambda _: {})
+    assert unchanged["status"] == "success"
+    assert unchanged["imported_files"] == 0
+    assert source.exists()
+
+    if missing == "sender":
+        assert db.set_sdat_sender_eics("dietikon", [SENDER_EIC], actor="test")
+    else:
+        monkeypatch.setenv("SDAT_E66_RECEIVER_EIC", RECEIVER_EIC)
+    recovered = sdat_ingestion.run("dietikon", schedule, fetcher=lambda _: {})
+    assert recovered["status"] == "success"
+    assert recovered["imported_readings"] == FIXTURE_READINGS
+    assert not source.exists()
+    assert source.with_suffix(".xml.gz").exists()
+    assert db.get_sdat_import(DOCUMENT_ID)["row_count"] == FIXTURE_READINGS
+
+
+def test_party_check_refuses_territory_created_after_configuration_lock(
+    interest_database,
+):
+    db = interest_database
+    territory = "late-territory"
+
+    class ConcurrentInsert:
+        @contextmanager
+        def cursor(self):
+            with conn.cursor() as cur:
+
+                class Cursor:
+                    def execute(self, query, parameters):
+                        cur.execute(query, parameters)
+                        if "FOR SHARE" in query:
+                            assert db.upsert_tenant(territory, {})
+                            assert db.set_sdat_sender_eics(
+                                territory, [SENDER_EIC], actor="test"
+                            )
+
+                    fetchall = cur.fetchall
+
+                yield Cursor()
+
+    with db.get_connection() as conn:
+        result = db.check_sdat_party_eics(
+            ["dietikon", territory],
+            territory=territory,
+            document={
+                "sender_id": SENDER_EIC,
+                "receiver_id": RECEIVER_EIC,
+                "document_id": DOCUMENT_ID,
+                "admitted_content_sha256": "a" * 64,
+            },
+            connection=ConcurrentInsert(),
+        )
+
+    assert result == ("config_invalid", "sender_not_configured")
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT territory, status, reason FROM sdat_e66_rejections")
+        assert cur.fetchall() == [
+            {
+                "territory": territory,
+                "status": "config_invalid",
+                "reason": "sender_not_configured",
+            }
+        ]
+
+
+def test_unscoped_import_checks_each_mapped_territory(interest_database, tmp_path):
+    db = interest_database
+    _register_point(db, POINTS[0], "dietikon")
+    _register_point(db, POINTS[1], "baden")
+    assert db.set_sdat_sender_eics("baden", [OTHER_EIC], actor="test")
+    source = delivery(tmp_path)
+
+    report = sdat_import.import_paths([str(source)], force=True)
+
+    assert report.files[0].diagnostics == (
+        sdat_import.Diagnostic("eic_rejected", "sender_mismatch"),
+    )
+    assert db.get_metering_point_reading_stats()["total_readings"] == 0

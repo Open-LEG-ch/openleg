@@ -13,12 +13,17 @@ import database
 
 FIXTURE = Path(__file__).with_name("fixtures") / "sdat_e66_sample.xml"
 DOCUMENT_ID = "TESTDOC-1"
+SENDER_EIC = "00X-TEST-SEN---H"
+RECEIVER_EIC = "00X-TEST-RECV--P"
+OTHER_EIC = "00X-TEST-OTHER-Q"
 
 STORAGE_FUNCTIONS = (
     "get_connection",
     "init_db",
     "get_sdat_import",
     "get_sdat_import_index",
+    "get_sdat_point_territories",
+    "check_sdat_party_eics",
     "lock_sdat_import",
     "save_metering_point_readings",
     "record_sdat_import",
@@ -47,6 +52,19 @@ class ImportStorageStub:
     """Transaction and territory assertions use the PostgreSQL tests."""
 
     get_connection = staticmethod(nullcontext)
+
+    def get_sdat_point_territories(self, point_ids, *, connection):
+        return ["dietikon"]
+
+    def check_sdat_party_eics(self, territories, *, territory, document, connection):
+        from sdat_eic import check_parties
+
+        return check_parties(
+            territories,
+            {name: [SENDER_EIC] for name in territories},
+            document["sender_id"],
+            document["receiver_id"],
+        )
 
     def get_sdat_import_binding_failures(self, point_ids, territory, *, connection):
         return []
@@ -139,6 +157,7 @@ class MemoryLedger(ImportStorageStub):
 
 def use_storage(monkeypatch, storage):
     """Route the database functions the import calls to ``storage``."""
+    monkeypatch.setenv("SDAT_E66_RECEIVER_EIC", RECEIVER_EIC)
     for name in STORAGE_FUNCTIONS:
         monkeypatch.setattr(database, name, getattr(storage, name))
     return storage

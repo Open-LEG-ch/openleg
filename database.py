@@ -341,6 +341,7 @@ from store.metering import (  # noqa: F401
     get_sdat_import,
     get_sdat_import_binding_failures,
     get_sdat_import_index,
+    get_sdat_point_territories,
     get_sdat_veracity_flags,
     get_unassigned_period_metering_point_ids,
     lock_sdat_import,
@@ -414,9 +415,12 @@ from store.registry import (  # noqa: F401
 from store.schema import create_tables
 from store.sdat_ingestion import (  # noqa: F401
     acquire_sdat_ingestion_lock,
+    check_sdat_party_eics,
     list_sdat_ingestion_schedules,
+    list_sdat_sender_eics,
     record_sdat_ingestion_run,
     release_sdat_ingestion_lock,
+    set_sdat_sender_eics,
     upsert_sdat_ingestion_schedule,
 )
 from store.tenant import (  # noqa: F401

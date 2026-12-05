@@ -297,10 +297,8 @@ def _lock_point_bindings(cur, point_ids):
         )
 
 
-def get_sdat_import_binding_failures(point_ids, territory, *, connection):
-    """Check and lock LEG bindings after the import has locked its points."""
-    if territory is None:
-        return []
+def _sdat_point_bindings(point_ids, *, connection):
+    """Resolve and lock the current LEG territory of each registered point."""
     with connection.cursor() as cur:
         cur.execute(
             """
@@ -320,16 +318,32 @@ def get_sdat_import_binding_failures(point_ids, territory, *, connection):
                 ORDER BY building_id FOR SHARE
             )
             SELECT p.metering_point_id, p.community_id,
-                   NULLIF(btrim(b.city_id), '') IS NULL AS unresolved
+                   CASE WHEN btrim(b.city_id) <> '' THEN b.city_id END AS territory
             FROM points p
             LEFT JOIN leg_admins l ON l.community_id = p.community_id
             LEFT JOIN admin_buildings b ON b.building_id = l.admin_building_id
-            WHERE p.community_id IS NOT NULL AND b.city_id IS DISTINCT FROM %s
             ORDER BY p.metering_point_id
             """,
-            (point_ids, territory),
+            (point_ids,),
         )
         return cur.fetchall()
+
+
+def get_sdat_import_binding_failures(point_ids, territory, *, connection):
+    """Reject assigned points outside the import territory, allowing staging."""
+    return [
+        {**point, "unresolved": point["territory"] is None}
+        for point in _sdat_point_bindings(point_ids, connection=connection)
+        if point["community_id"] is not None and point["territory"] != territory
+    ]
+
+
+def get_sdat_point_territories(point_ids, *, connection):
+    """Unscoped operator imports require a trusted territory for every point."""
+    points = _sdat_point_bindings(point_ids, connection=connection)
+    if len(points) != len(point_ids) or any(not point["territory"] for point in points):
+        return []
+    return sorted({point["territory"] for point in points})
 
 
 def lock_sdat_schema(cur, *, shared=False):
@@ -351,8 +365,9 @@ def lock_sdat_import(document_id, point_ids, *, connection):
             "SELECT pg_advisory_xact_lock(hashtext(%s))",
             (f"sdat-document:{document_id}",),
         )
+        # The lock must also work before startup adds missing ledger columns.
         cur.execute(
-            "SELECT admitted_territory, vnb_community_id FROM sdat_imports WHERE document_id = %s",
+            "SELECT * FROM sdat_imports WHERE document_id = %s",
             (document_id,),
         )
         return cur.fetchone()
@@ -819,16 +834,19 @@ def record_sdat_import(document, *, connection=None):
                         document_id, doc_type, file_name, vnb_community_id,
                         document_created_at, period_start, period_end,
                         block_count, row_count, new_count, corrected_count,
-                        sender_id, receiver_id, admitted_territory, admitted_content_sha256
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        sender_id, receiver_id, admitted_territory, admitted_content_sha256, party_eics_verified
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (document_id) DO UPDATE SET
                         file_name = EXCLUDED.file_name,
                         block_count = EXCLUDED.block_count,
                         row_count = EXCLUDED.row_count,
                         new_count = EXCLUDED.new_count,
                         corrected_count = EXCLUDED.corrected_count,
-                        sender_id = COALESCE(sdat_imports.sender_id, EXCLUDED.sender_id),
-                        receiver_id = COALESCE(sdat_imports.receiver_id, EXCLUDED.receiver_id),
+                        sender_id = CASE WHEN EXCLUDED.party_eics_verified THEN EXCLUDED.sender_id
+                            ELSE COALESCE(sdat_imports.sender_id, EXCLUDED.sender_id) END,
+                        receiver_id = CASE WHEN EXCLUDED.party_eics_verified THEN EXCLUDED.receiver_id
+                            ELSE COALESCE(sdat_imports.receiver_id, EXCLUDED.receiver_id) END,
+                        party_eics_verified = EXCLUDED.party_eics_verified,
                         vnb_community_id = CASE WHEN sdat_imports.admitted_territory IS NULL
                             AND EXCLUDED.admitted_territory IS NOT NULL
                             THEN EXCLUDED.vnb_community_id
@@ -855,6 +873,7 @@ def record_sdat_import(document, *, connection=None):
                         document.get("receiver_id"),
                         document.get("admitted_territory"),
                         document.get("admitted_content_sha256"),
+                        document.get("party_eics_verified", False),
                     ),
                 )
                 return True
@@ -954,24 +973,61 @@ def get_sdat_import_index():
     gemeldet: ein bereits importiertes älteres Dokument würde sonst erneut
     geschrieben und könnte eine spätere Korrektur überschreiben (#941).
     """
+    from sdat_eic import configured_receiver_eic
+
     try:
         with _get_connection() as conn:
             with conn.cursor() as cur:
-                cur.execute("""
-                    SELECT document_id, file_name, admitted_territory, admitted_content_sha256
+                cur.execute(
+                    """
+                    SELECT document_id, file_name, admitted_territory, admitted_content_sha256,
+                           party_eics_verified, sender_id, receiver_id, FALSE AS rejected
                     FROM sdat_imports
-                """)
-                rows = cur.fetchall()
+                    UNION ALL
+                    SELECT DISTINCT NULL, NULL, territory, content_sha256,
+                                    FALSE, NULL, NULL, TRUE
+                    FROM sdat_e66_rejections rejection
+                    WHERE territory IS NOT NULL
+                      AND expected_receiver_eic = %s
+                      AND sender_change_id IS NOT DISTINCT FROM (
+                          SELECT id FROM sdat_e66_sender_changes
+                          WHERE territory = rejection.territory
+                          ORDER BY id DESC LIMIT 1
+                      )
+                    """,
+                    (configured_receiver_eic(),),
+                )
+                accepted, rejected = [], set()
+                for row in cur.fetchall():
+                    if row.get("rejected"):
+                        rejected.add(
+                            (row["admitted_territory"], row["admitted_content_sha256"])
+                        )
+                    else:
+                        accepted.append(row)
                 return {
                     "document_ids": frozenset(
-                        row["document_id"] for row in rows if row["document_id"]
+                        row["document_id"] for row in accepted if row["document_id"]
                     ),
                     "file_names": frozenset(
-                        row["file_name"] for row in rows if row["file_name"]
+                        row["file_name"] for row in accepted if row["file_name"]
                     ),
+                    "verified_admissions": {
+                        (row["admitted_territory"], row["admitted_content_sha256"]): {
+                            "document_id": row["document_id"],
+                            "sender_id": row["sender_id"],
+                            "receiver_id": row["receiver_id"],
+                            "admitted_content_sha256": row["admitted_content_sha256"],
+                        }
+                        for row in accepted
+                        if row.get("party_eics_verified")
+                        and row["admitted_territory"]
+                        and row["admitted_content_sha256"]
+                    },
+                    "rejected_files": frozenset(rejected),
                     "admitted_files": frozenset(
                         (row["admitted_territory"], row["admitted_content_sha256"])
-                        for row in rows
+                        for row in accepted
                         if row["admitted_territory"] and row["admitted_content_sha256"]
                     ),
                 }

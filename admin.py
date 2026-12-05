@@ -29,6 +29,7 @@ import billing_workspace
 import database as db
 import e66_evidence
 import leg_registry
+import sdat_eic
 import sdat_ingestion
 import vnb_calculated_values
 from i18n import gettext as _
@@ -82,6 +83,7 @@ _E66_ERROR_CODES = {
 _ADMIN_BROWSER_ENDPOINTS = frozenset(
     {
         "admin.admin_ops",
+        "admin.admin_set_sdat_sender_eics",
         "admin.admin_billing_workspace",
         "admin.admin_registry_approve",
         "admin.admin_registry_reject",
@@ -102,16 +104,19 @@ def _grant_admin_browser(token):
     session["admin_auth"] = _admin_fingerprint(token)
     session["admin_expires"] = time.time() + _ADMIN_SESSION_SECONDS
     session["admin_csrf"] = secrets.token_urlsafe(32)
+    session["admin_actor"] = "admin-session:" + secrets.token_urlsafe(18)
 
 
-def require_admin():
+def require_admin(*, session_only=False):
     admin_token = os.getenv("ADMIN_TOKEN", "").strip()
     if not admin_token:
         abort(404)
     if "token" in request.args or "token" in request.form:
         abort(400)
     token = request.headers.get("X-Admin-Token") or ""
-    if hmac.compare_digest(token.encode("utf-8"), admin_token.encode("utf-8")):
+    if not session_only and hmac.compare_digest(
+        token.encode("utf-8"), admin_token.encode("utf-8")
+    ):
         if request.endpoint in _ADMIN_BROWSER_ENDPOINTS:
             _grant_admin_browser(admin_token)
         return
@@ -155,7 +160,7 @@ def admin_session():
 @admin_bp.route("/admin/logout", methods=["POST"])
 def admin_logout():
     require_admin()
-    for key in ("admin_auth", "admin_expires", "admin_csrf"):
+    for key in ("admin_auth", "admin_expires", "admin_csrf", "admin_actor"):
         session.pop(key, None)
     return redirect("/admin/login")
 
@@ -183,6 +188,32 @@ _TERRITORY_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 def admin_sdat_schedules():
     require_admin()
     return jsonify({"schedules": db.list_sdat_ingestion_schedules()})
+
+
+@admin_bp.route("/admin/sdat-schedules/<territory>/sender-eics", methods=["POST"])
+def admin_set_sdat_sender_eics(territory):
+    require_admin(session_only=True)
+    actor = session.get("admin_actor")
+    if not actor:
+        abort(403)
+    if not _TERRITORY_RE.fullmatch(territory):
+        abort(404)
+    raw = request.form.get("sender_eics")
+    if raw is None:
+        abort(400)
+    sender_eics = raw.replace(",", " ").split()
+    try:
+        saved = db.set_sdat_sender_eics(territory, sender_eics, actor=actor)
+    except ValueError:
+        abort(
+            400,
+            description=_(
+                "Geben Sie EICs mit 16 Zeichen und gültigem Prüfzeichen ein."
+            ),
+        )
+    if not saved:
+        abort(404)
+    return redirect("/admin/ops#sdat-import-heading", code=303)
 
 
 @admin_bp.route("/admin/vnb-calculated-values/<territory>", methods=["GET", "POST"])
@@ -237,6 +268,8 @@ def admin_e66_calculated_values(territory):
         return jsonify(error=_E66_ERROR_CODES.get(str(error), "invalid_e66")), 422
     except psycopg2.Error:
         return jsonify(error="calculated_values_unavailable"), 503
+    if result["status"] in sdat_eic.NON_RETRYABLE:
+        return jsonify(**result, message=sdat_eic.message(result["error"])), 422
     if result["status"] != "accepted":
         return jsonify(result), 422
     return jsonify(result), 200 if result.get("replayed") else 201
@@ -545,7 +578,11 @@ def admin_ops():
                     entry, profiles
                 )
         return render_template(
-            "admin/ops.html", csrf_token=session["admin_csrf"], **response
+            "admin/ops.html",
+            csrf_token=session["admin_csrf"],
+            sdat_sender_settings=db.list_sdat_sender_eics(),
+            sdat_eic_message=sdat_eic.message,
+            **response,
         )
     return Response(
         json.dumps(response, default=str),

@@ -13,13 +13,13 @@
     <rsm:HeaderVersion>1.0</rsm:HeaderVersion>
     <rsm:Sender>
       <rsm:ID>
-        <rsm:EICID schemeAgencyID="305">12X-TEST-SENDER-1</rsm:EICID>
+        <rsm:EICID schemeAgencyID="305">00X-TEST-SEN---H</rsm:EICID>
       </rsm:ID>
       <rsm:Role>MDR</rsm:Role>
     </rsm:Sender>
     <rsm:Receiver>
       <rsm:ID>
-        <rsm:EICID schemeAgencyID="305">12X-TEST-RECV-1</rsm:EICID>
+        <rsm:EICID schemeAgencyID="305">00X-TEST-RECV--P</rsm:EICID>
       </rsm:ID>
       <rsm:Role>CEM</rsm:Role>
     </rsm:Receiver>

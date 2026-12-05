@@ -12,6 +12,7 @@ from flask import Response, abort, redirect, render_template, request, session
 from psycopg2.extras import RealDictCursor
 
 import community_archive
+from sandbox_metering_fixtures import RECEIVER_EIC
 from sandbox_runtime import RetirementConflict
 from sandbox_urls import scope_page
 
@@ -20,6 +21,8 @@ MAX_ARCHIVE_BYTES = 50 * 1024 * 1024
 
 class DestinationStore(community_archive.PostgresArchiveStore):
     """Use the existing restore transaction on a server-owned scratch database."""
+
+    expected_e66_receiver = RECEIVER_EIC
 
     def __init__(self, villages, destination):
         """Bind the restore store to the gateway-owned destination database."""

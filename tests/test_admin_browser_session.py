@@ -20,6 +20,7 @@ def browser(app_module, monkeypatch):
         "list_registry_entries_needing_municipality",
         "get_registry_entries_needing_verification",
         "list_sdat_ingestion_schedules",
+        "list_sdat_sender_eics",
         "get_operator_interest_records",
     ):
         monkeypatch.setattr(app_module.db, name, lambda **kwargs: [])

@@ -398,7 +398,7 @@ def test_restore_archive_route_advances_runtime_sequence(split_database, monkeyp
         cur.execute("""
             SELECT pg_get_userbyid(a.grantee)
             FROM pg_proc p, LATERAL aclexplode(p.proacl) AS a
-            WHERE p.oid = 'public.openleg_archive_sequences(text[], boolean)'::regprocedure
+            WHERE p.oid = 'public.openleg_archive_sequences(text[], boolean, jsonb)'::regprocedure
               AND a.privilege_type = 'EXECUTE'
         """)
         assert {name for (name,) in cur.fetchall()} == {owner, runtime}

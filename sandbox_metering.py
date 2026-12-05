@@ -19,6 +19,7 @@ from flask import abort, redirect, render_template, request, send_file
 import community_access
 import database as db
 import e66_evidence
+import sdat_eic
 import sdat_ingestion
 from dashboard_routes import (
     _dashboard_csrf_token,
@@ -122,6 +123,8 @@ def _record_attempt(name, evidence, result):
         "lifecycle_state",
     )
     saved = {key: result[key] for key in fields if key in result}
+    if result["status"] in sdat_eic.NON_RETRYABLE:
+        saved["eic_error"] = result["error"]
     saved.update(
         name=name,
         attempted_at=datetime.now(UTC).isoformat(),
@@ -163,6 +166,10 @@ def _run_local(territory, schedule, fail_source=False):
         """Import the staged fixture and report accepted or replayed counts."""
         source = Path(directory) / "simulation-sonnwil-valid.xml.gz"
         result = _intake(_expand(source.read_bytes()))
+        if result["status"] in sdat_eic.NON_RETRYABLE:
+            raise sdat_ingestion.IngestionError(
+                result["status"], reason=result["error"]
+            )
         if result["status"] != "accepted":
             raise sdat_ingestion.IngestionError("import_failed")
         replayed = bool(result.get("replayed"))
@@ -226,6 +233,7 @@ def _present(selected=None, status=200):
         deliveries=deliveries,
         fixture_labels=FIXTURE_LABELS,
         diagnostics=DIAGNOSTICS,
+        sdat_eic_message=sdat_eic.message,
         points=points,
         zurich=ZoneInfo("Europe/Zurich"),
         schedules=[
