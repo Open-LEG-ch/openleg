@@ -12882,7 +12882,7 @@ msgstr ""
 msgid "Prüfen Sie die vollständigen datierten Messwerte und die aktuelle Mitgliedschaft."
 msgstr ""
 
-#: public_data_quality.py:336
+#: public_data_quality.py:342
 #, python-format
 msgid ""
 "Prüfen Sie die zurückgehaltene Lieferung %(batch)s (%(source)s, %(scope)s, %(rule)s) unter /admin"
@@ -17649,7 +17649,7 @@ msgstr ""
 msgid "Öffentliche Beitragshistorie ansehen"
 msgstr ""
 
-#: public_data_quality.py:343
+#: public_data_quality.py:349
 msgid "Öffentliche Datenlieferung prüfen"
 msgstr ""
 
