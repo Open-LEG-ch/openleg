@@ -51,7 +51,7 @@ class _FakeCursor:
     def fetchone(self):
         # PostgreSQL always answers current_schema(); create_tables reads it.
         if self.executed and "current_schema()" in self.executed[-1]:
-            return {"namespace": "public"}
+            return {"is_public": True}
         return None
 
     def __enter__(self):

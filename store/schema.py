@@ -2451,7 +2451,10 @@ def create_tables(connection=None):
                 ALTER TABLE oauth_grants ADD COLUMN IF NOT EXISTS last_used_at TIMESTAMPTZ;
                 ALTER TABLE oauth_grants ADD COLUMN IF NOT EXISTS downstream_hash TEXT
             """)
-            cur.execute("SELECT current_schema() AS namespace")
-            if cur.fetchone()["namespace"] == "public":
+            cur.execute("SELECT current_schema() = 'public' AS is_public")
+            row = cur.fetchone()
+            # Workspace connections may use plain tuple cursors.
+            is_public = row["is_public"] if hasattr(row, "keys") else row[0]
+            if is_public:
                 install_archive_sequence_function(cur)
             logger.info("[DB] Tables and indexes created successfully")
