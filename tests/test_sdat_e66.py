@@ -787,7 +787,8 @@ def test_mask_point_id_hides_all_but_the_last_six_digits():
 def test_mask_point_id_tolerates_short_and_empty_values():
     assert sdat_e66.mask_point_id("") == ""
     assert sdat_e66.mask_point_id(None) == ""
-    assert sdat_e66.mask_point_id("abc")
+    assert sdat_e66.mask_point_id("abc") == "..."
+    assert sdat_e66.mask_point_id("malformed\n00001") == "..."
 
 
 # ==== Module boundary ====

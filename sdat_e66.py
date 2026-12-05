@@ -129,7 +129,11 @@ def mask_point_id(metering_point_id) -> str:
     """
     if not metering_point_id:
         return ""
-    return "..." + str(metering_point_id)[-6:]
+    point_id = str(metering_point_id)
+    suffix = point_id[-6:]
+    return "..." + (
+        suffix if len(point_id) > 6 and suffix.isascii() and suffix.isalnum() else ""
+    )
 
 
 def is_e66_document(xml_content) -> bool:
@@ -397,6 +401,7 @@ def _parse_document(root, *, include_evidence_metadata=False):
         "vnb_community_id": None,
         "block_count": 0,
         "point_ids": [],
+        "declared_point_ids": set(),
         "rows": [],
         "warnings": [],
         "veracity_flags": [],
@@ -440,6 +445,7 @@ def _parse_document(root, *, include_evidence_metadata=False):
 
     document["warnings"] = warnings
     document["point_ids"] = sorted({point for point, _ in groups})
+    document["declared_point_ids"] = sorted(document["declared_point_ids"])
     document["rows"] = _build_rows(groups, warnings)
     _warn_on_balance(document["rows"], warnings)
     _warn_on_interval_count(document, groups, warnings)
@@ -462,6 +468,16 @@ def _collect_groups(root, document, required_resolution=None):
         # Checked before any skip, so a skipped block cannot hide a resolution
         # the document must refuse (#1057).
         resolution = _resolution_minutes(block, required_resolution)
+        for element in block:
+            if _local_name(element.tag) in (
+                "ConsumptionMeteringPoint",
+                "ProductionMeteringPoint",
+            ):
+                for identity in element:
+                    if _local_name(identity.tag) == "VSENationalID" and (
+                        declared := (identity.text or "").strip()
+                    ):
+                        document["declared_point_ids"].add(declared)
         if "evidence_metadata" in document:
             product = _path(block, "Product", "ID")
             document["evidence_metadata"]["blocks"].append(

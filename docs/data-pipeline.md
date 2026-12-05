@@ -205,9 +205,9 @@ The job downloads into `SWISSELDEX_SDAT_DIR/<territory>` unless `local_dir` is
 set to another relative directory below `SWISSELDEX_SDAT_DIR`. Absolute paths
 and parent traversal are rejected. It
 then runs `sdat_import.import_paths`, the import behind `scripts/import_sdat.py`,
-including the document ledger and idempotent reading writes. It reads only
-structured counts, never the command's printed text. A PostgreSQL advisory lock prevents two application
-processes from running the same tenant concurrently. Configure the external
+with the schedule's territory. It reads structured counts and error codes.
+A PostgreSQL advisory lock prevents two application processes from running the
+same tenant concurrently. Configure the external
 cron at least as often as the precision needed for `local_time`, for example
 every five minutes.
 
@@ -225,6 +225,8 @@ Recovery by error code:
 | `config_invalid` | The Datahub configuration cannot be used, so the run stops without retrying. Check that the Datahub credentials are set, remove `SWISSELDEX_FTPS_VERIFY_TLS`, and make sure the PEM file in `SWISSELDEX_FTPS_CA_BUNDLE`, if set, exists, is readable and contains certificates. Then trigger a manual run. Files downloaded before the failure stay in place and are imported by that run. |
 | `fetch_partial_failure` | Keep the remote files in place, check connectivity and disk space, then retry. Existing downloads are skipped. |
 | `import_failed` | Run `scripts/import_sdat.py <local_dir> --dry-run`, correct the reported document or database problem, then retry. An unreadable import ledger also fails the run before any write; restore database access and retry without `--force`. |
+| `territory_binding_failed` | Check the LEG and masked point in the worker log. Verify the administrator's territory and retry the delivery. |
+| `ledger_territory_conflict` | Verify the delivery with the VNB. The document ID is already recorded for another territory. The file stays unpacked. |
 | `import_report_unavailable` | Recorded only by releases that read the import command's printed summary. Current releases no longer produce it; retry after deploying a current release. |
 
 Disabling a schedule stops future due runs without deleting files or history.
@@ -255,7 +257,7 @@ and `billing_readings.py` turns a period into frames for `billing_engine.py`.
 | Table | Holds |
 | --- | --- |
 | `metering_points` | One row per metering point, with the mapping to an OpenLEG `building_id` and `community_id` |
-| `metering_point_readings` | One row per (point, direction, interval) |
+| `metering_point_readings` | One row per (point, direction, interval, source territory) |
 | `sdat_imports` | File ledger, one row per imported document |
 
 `metering_point_readings` is the canonical readings table. The older
@@ -398,8 +400,49 @@ because the local day loses or gains an hour. Never assume a fixed count.
 
 ### Delivery and corrections
 
-Daily deliveries cover five days and overlap by four, so later files correct
-earlier values. The import therefore upserts with last write wins.
+Daily deliveries cover five days and overlap by four. A later file corrects an
+earlier row from the same source territory. LEG and building reads take the
+latest eligible row per interval. New and corrected readings use the write
+statement's timestamp to establish precedence, including inside transactions
+that started before another import.
+
+Scheduled E66 readings retain the schedule's territory. The calculated E66
+endpoint records the authenticated territory on the readings and in the import
+ledger in the same transaction. Readings staged before
+a point has a LEG assignment become eligible when the LEG administrator's
+territory matches. A different assignment leaves the rows in storage for
+operators and logs the LEG, masked point and number of withheld readings.
+Operators can inspect the original rows by source territory and document ID.
+A CLI replay with `--force` keeps any prior scoped admission. For a scoped
+delivery, it refreshes the reading timestamps and counts refreshed rows as
+corrections, so the replay takes precedence over an overlapping unscoped series.
+
+Register writes that specify a LEG require its administrator to have a
+territory. The schema upgrade fills missing administrator territories when the
+building's BFS number maps through the municipality register to a configured
+territory, including LEGs without meters. The CSV command exits with an error
+if the registry refuses the batch. Other unresolved assignments still block
+scheduled deliveries.
+
+Startup recovers ledger territories from accepted calculated E66 evidence and
+copies older ledger admissions without a content hash to readings in batches.
+A scheduled admission with a content hash scopes the readings written from
+that file. Older rows sharing its document ID keep their original provenance
+and stay out of LEG reads.
+
+Live operator imports without an explicit territory record the point's LEG
+territory at the time of the import. A later assignment cannot establish a
+territory for staged or legacy readings. Rows without provenance remain
+available for operator review. Archive restore can recover territory from
+validated evidence or a legacy ledger admission. When the archive supplies
+only a LEG, new rows are bound to that LEG. An identical existing row keeps
+its binding. A new live document can replace a restored row and release its
+archive binding, while a replay of the same document preserves the binding.
+
+Startup checks the catalog before changing metering tables. It takes an
+exclusive advisory lock before schema changes, and E66 imports take a shared
+lock before touching the ledger or the reading tables. Startup retries lock
+timeouts and releases the lock during the concurrent interval index build.
 
 `Condition` flags individual values but does not reliably predict corrections.
 Do not rely on it.
@@ -579,26 +622,51 @@ python scripts/import_sdat.py data/<gemeinde>
 python scripts/import_metering_points.py data/<gemeinde>/teilnehmer.csv
 ```
 
-The import skips documents it already read, tracked in `sdat_imports`.
-`--force` reads them again. `--dry-run` needs no database.
+The import tracks settled documents in `sdat_imports`. The operator can use
+`--force` to replay them and `--dry-run` to parse files without database access.
+
+For each assigned point, the scheduled import follows
+`metering_points.community_id` to the LEG and uses `buildings.city_id` on the
+LEG's `admin_building_id` as its territory. An assignment outside the scheduled
+territory, including an assignment whose LEG territory cannot be resolved,
+rejects the entire file. The job records the failure in `sdat_ingestion_runs`
+and leaves the file in place. Unknown points get stubs, and points without a
+LEG assignment can stage readings for later onboarding.
+
+The operator CLI accepts verified deliveries across territories, including
+replays with `--force`. The ledger records the VNB community identifier and
+sender and receiver IDs as provenance supplied by the file. Scheduled admission
+uses stored LEG assignments.
+
+Readings, any new point stubs, and the successful import ledger row commit in
+one transaction per file. A database failure rolls them back together.
 
 ### Skipping what is already imported
 
 A municipality directory grows with every delivery and never shrinks, so a run
-must avoid fully parsing settled files. The importer decides identity from the
-document header before parsing:
+must avoid fully parsing settled files where possible. The operator CLI
+can decide identity from the document header before parsing:
 
 | Key | Cost per settled file |
 | --- | --- |
 | document id, from the first 16 KB | one small read, no full parse |
 
-`get_sdat_import_index` replaces one ledger query per file with a single query
-per run. Only a genuinely new E66 is read in full and parsed. On
-the test fixture a full parse is 0.736 ms against 0.0003 ms for a head scan, and
-the gap widens with file size.
+`get_sdat_import_index` loads known IDs and prior scheduled admissions once
+per run. A scheduled import records its territory and the SHA-256 of the
+uncompressed XML alongside the document ID. Later runs in that territory can
+verify an exact copy without parsing it or locking its points. A copy with
+different bytes, a copy in another territory, or a legacy ledger entry without
+an admission record goes through the current territory check. The ledger is
+checked under a document lock before accepting a parsed file as already
+imported or writing its readings. A schedule that passes the territory check
+for a previously unscoped document writes a new scoped series and records the
+admission. A recorded admission for a different
+territory blocks the scheduled file even when its points now match the schedule.
 
-Every readable but uncertain case does the full work instead of skipping: a
-head that yields no document id, and `--force`. Skipping a delivery the ledger
+A missing header ID makes the CLI parse the file before checking the ID.
+`--force` replays files with any territory already recorded in the ledger.
+The replay checks current point assignments against that territory before
+writing. Skipping a delivery the ledger
 does not know about would lose it silently, so uncertainty costs time rather
 than data. If the head itself is unreadable, the import reports the file as
 failed and leaves it in place.
@@ -611,8 +679,8 @@ before the first file: it writes no readings and no ledger rows and packs
 nothing. The command prints `Fehler: Import-Ledger nicht lesbar, keine Datei
 importiert.` and exits with 1. Scheduled ingestion records `import_failed` and
 retries within its attempt budget. An empty ledger that was read successfully
-still imports every delivery. `--force` ignores the ledger and does not read
-it, and `--dry-run` never touches the database, so neither is affected.
+still processes every delivery. `--force` skips the bulk ledger read, and
+`--dry-run` never touches the database.
 
 Two consequences worth knowing:
 
@@ -628,7 +696,7 @@ Once a document's rows are in the database, the import packs its XML back into
 this costs around a tenth of the space. The unpacked files are the bulk of
 `data/` and nothing reads them again after the import.
 
-A file is packed once it is settled, meaning nothing will read it again:
+A file is packed once it is settled:
 
 - an E66 whose rows the run just wrote
 - an E66 already recorded in `sdat_imports`
@@ -650,11 +718,11 @@ off.
 The import reads `*.xml.gz` directly, so packing never hides a file from
 the importer and `--force` still works afterwards. That is also why
 `sdat_pipeline.sh` no longer unpacks the municipality directory: a settled file
-stays packed and is never opened again. Unpacking it for the importer to repack
-it was work that grew with the archive and produced nothing.
+stays packed. The importer can read it directly when needed.
 
 A directory that predates packing holds plain, already imported XML. Those files
-are packed once, on the skip path, without being parsed.
+are packed once. The operator CLI can pack them on the skip path without
+parsing them.
 
 Metering point IDs are personal data as soon as they link to the register.
 Output and logs show only the last six digits. Real exports live under `data/`

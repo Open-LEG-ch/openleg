@@ -13,6 +13,9 @@ from itertools import groupby, islice
 from psycopg2 import sql
 from psycopg2.extras import Json, execute_values
 
+from store.calculated_values import CALCULATED_VALUES_TERRITORY_JOIN
+from store.metering import VERACITY_FLAG_READING_MATCH_SQL
+
 LEGACY_SCHEMA_VERSION = "openleg-community-archive/1"
 PREVIOUS_SCHEMA_VERSION = "openleg-community-archive/2"
 SCHEMA_VERSION = "openleg-community-archive/3"
@@ -198,6 +201,7 @@ def restore_community_archive(archive: bytes | str, *, dry_run=False, store=None
             errors.append(f"Member scope violation: {name}")
     if any(
         row.get("metering_point_id") not in metering_ids
+        or row.get("restored_community_id") not in (None, community_id)
         for row in dataset_rows("metering_point_readings")
     ):
         errors.append("Metering scope violation: metering_point_readings")
@@ -235,6 +239,8 @@ def restore_community_archive(archive: bytes | str, *, dry_run=False, store=None
     if not errors:
         errors.extend(_validate_vnb_evidence(decoded))
         errors.extend(_validate_operating_relations(decoded))
+    if not errors and hasattr(store, "recover_metering_provenance"):
+        errors.extend(store.recover_metering_provenance(decoded, datasets))
 
     conflicts = (
         store.find_conflicts(community_id, datasets)
@@ -279,17 +285,20 @@ _LEGACY_DATASETS = (
     ("metering_points", "community_id = %s", "community_id"),
     (
         "sdat_imports",
-        "document_id IN (SELECT DISTINCT r.source_document_id FROM metering_point_readings r JOIN metering_points p USING (metering_point_id) WHERE p.community_id = %s AND r.source_document_id IS NOT NULL)",
+        "document_id IN (SELECT r.source_document_id FROM eligible_metering_point_readings r WHERE r.community_id = %s AND r.source_document_id IS NOT NULL)",
         "community_id",
     ),
     (
         "metering_point_readings",
-        "metering_point_id IN (SELECT metering_point_id FROM metering_points WHERE community_id = %s)",
+        "id IN (SELECT id FROM eligible_metering_point_readings WHERE community_id = %s)",
         "community_id",
     ),
     (
         "sdat_veracity_flags",
-        "metering_point_id IN (SELECT metering_point_id FROM metering_points WHERE community_id = %s)",
+        f"""EXISTS (
+            SELECT 1 FROM eligible_metering_point_readings r
+            WHERE r.community_id = %s AND {VERACITY_FLAG_READING_MATCH_SQL}
+        )""",
         "community_id",
     ),
     ("billing_tariffs", "community_id = %s", "community_id"),
@@ -308,11 +317,9 @@ _LEGACY_DATASETS = (
 
 # An accepted source belongs to the LEG only while its tenant matches the
 # administrator's tenant. Refused intake may contain unassigned private data.
-_OWNED_DELIVERY_IDS = """SELECT d.id FROM vnb_calculated_values_deliveries d
-    JOIN communities c ON c.community_id = d.community_id
-    JOIN buildings b ON b.building_id = c.admin_building_id
-    WHERE d.community_id = %s AND d.territory = b.city_id
-      AND d.status = 'accepted'"""
+_OWNED_DELIVERY_IDS = f"""SELECT d.id FROM vnb_calculated_values_deliveries d
+    {CALCULATED_VALUES_TERRITORY_JOIN}
+    WHERE d.community_id = %s AND d.status = 'accepted'"""
 _DATASETS = tuple(
     (
         table,
@@ -605,6 +612,7 @@ def _validate_e66_ledger(source, datasets):
         or ledger.get("period_end") != document["period_end"]
         or ledger.get("document_created_at") != document["document_created_at"]
         or ledger.get("doc_type") != "E66"
+        or ledger.get("admitted_territory") not in (None, source["territory"])
     ):
         return ["VNB E66 source or ledger identity mismatch"]
     return []
@@ -706,7 +714,81 @@ class PostgresArchiveStore:
                     {"community_id": community_id},
                 )
                 result[table] = [dict(row) for row in cur.fetchall()]
+        scoped_documents = {
+            row["document_id"]
+            for row in result["sdat_imports"]
+            if row["admitted_territory"] is not None
+        }
+        for row in result["metering_point_readings"]:
+            # The manifest already identifies the LEG for legacy rows. Omit
+            # the redundant binding so export bytes survive a clean restore.
+            if row["restored_community_id"] is None or (
+                row["source_territory"] is None
+                and row["source_document_id"] not in scoped_documents
+            ):
+                del row["restored_community_id"]
         return result if result["communities"] else None
+
+    @staticmethod
+    def recover_metering_provenance(decoded, encoded):
+        # The evidence and its physical document identity have already been validated.
+        evidence_territories = {
+            row["vnb_case_id"]: row["territory"]
+            for row in decoded.get("vnb_calculated_values_deliveries", [])
+            if row.get("format_version") == "e66/1"
+        }
+        ledger_territories = {}
+        reading_territories = {}
+        for row, archived in zip(
+            decoded["sdat_imports"], encoded["sdat_imports"], strict=True
+        ):
+            document_id = row["document_id"]
+            territory = row.get("admitted_territory") or evidence_territories.get(
+                document_id
+            )
+            if territory is not None:
+                ledger_territories[document_id] = territory
+                row["admitted_territory"] = archived["admitted_territory"] = territory
+                if row.get("admitted_content_sha256") is None:
+                    reading_territories[document_id] = territory
+
+        table = "metering_point_readings"
+        rows = decoded[table]
+
+        def slot(row, territory):
+            return (
+                row["metering_point_id"],
+                row["direction"],
+                row["measured_at"],
+                territory,
+            )
+
+        occupied = {
+            slot(row, row["source_territory"])
+            for row in rows
+            if row.get("source_territory")
+        }
+        for row, archived in zip(rows, encoded[table], strict=True):
+            document_id = row.get("source_document_id")
+            if row.get("source_territory") is not None:
+                territory = ledger_territories.get(document_id)
+                if territory is not None and row["source_territory"] != territory:
+                    return ["Metering source territory conflicts with the ledger"]
+                continue
+            territory = reading_territories.get(document_id)
+            if territory is None and row.get("restored_community_id") is None:
+                # Treat NULL provenance like omitted columns so restore can
+                # derive it from the archive and accept a replay of the same row.
+                for column in ("restored_community_id", "operator_territory"):
+                    if row.get(column) is None:
+                        row.pop(column, None)
+                        archived.pop(column, None)
+            if territory is not None and slot(row, territory) not in occupied:
+                row["source_territory"] = archived["source_territory"] = territory
+                occupied.add(slot(row, territory))
+            # If that series already exists, keep both histories. Reads enforce
+            # the ledger territory on the older row even without its own territory.
+        return []
 
     def find_conflicts(self, community_id, datasets):
         decoded = self.decode_records(datasets)
@@ -832,6 +914,11 @@ class PostgresArchiveStore:
             self._restore_sequences(cur, tables, advance=False)
             for table, _, _ in _DATASETS:
                 rows = datasets.get(table, [])
+                insert_rows = (
+                    self._bind_restored_metering_readings(rows, datasets)
+                    if table == "metering_point_readings" and rows
+                    else rows
+                )
                 if (
                     table in {"meter_readings", "metering_point_readings"}
                     and primary_keys.get(table) == ["id"]
@@ -839,10 +926,14 @@ class PostgresArchiveStore:
                     and all(isinstance(row, dict) and "id" in row for row in rows)
                 ):
                     self._restore_readings(
-                        cur, table, rows, allowed_columns[table], json_columns
+                        cur,
+                        table,
+                        zip(rows, insert_rows, strict=True),
+                        allowed_columns[table],
+                        json_columns,
                     )
                     continue
-                for row in rows:
+                for archived, row in zip(rows, insert_rows, strict=True):
                     if not isinstance(row, dict) or not row:
                         raise ArchiveError(f"Invalid record: {table}")
                     # Column names are always derived from the database
@@ -876,7 +967,7 @@ class PostgresArchiveStore:
                             tuple(row[key] for key in keys),
                         )
                         existing = cur.fetchone()
-                        if not self._same_record(existing, row, columns):
+                        if not self._same_record(existing, archived, archived):
                             raise ArchiveError(f"Conflicting record: {table}")
             self._restore_sequences(cur, tables, advance=True)
 
@@ -892,17 +983,49 @@ class PostgresArchiveStore:
             for column in columns
         )
 
-    def _restore_readings(self, cur, table, rows, catalog_columns, json_columns):
+    @staticmethod
+    def _bind_restored_metering_readings(rows, datasets):
+        """Bind legacy readings to the LEG and territory recorded in the archive."""
+        community = datasets["communities"][0]
+        owner = next(
+            (
+                row
+                for row in datasets["buildings"]
+                if row.get("building_id") == community.get("admin_building_id")
+            ),
+            {},
+        )
+        scoped_documents = {
+            row["document_id"]
+            for row in datasets.get("sdat_imports", [])
+            if row.get("admitted_territory")
+            and row.get("admitted_content_sha256") is None
+        }
+        return [
+            {
+                **row,
+                "restored_community_id": community["community_id"],
+                "operator_territory": row.get(
+                    "operator_territory", owner.get("city_id")
+                ),
+            }
+            if row.get("source_territory") is None
+            and row.get("source_document_id") not in scoped_documents
+            and "restored_community_id" not in row
+            else row
+            for row in rows
+        ]
+
+    def _restore_readings(self, cur, table, pairs, catalog_columns, json_columns):
         """Bound database round trips while retaining every row conflict check."""
-        for row in rows:
+
+        def insert_columns(pair):
+            _, row = pair
             if not set(row) <= catalog_columns:
                 raise ArchiveError(f"Unknown column: {table}")
-        for columns, group in groupby(
-            rows,
-            key=lambda row: tuple(
-                column for column in sorted(catalog_columns) if column in row
-            ),
-        ):
+            return tuple(column for column in sorted(catalog_columns) if column in row)
+
+        for columns, group in groupby(pairs, key=insert_columns):
             while batch := list(islice(group, 500)):
                 inserted = execute_values(
                     cur,
@@ -916,19 +1039,19 @@ class PostgresArchiveStore:
                             else row[column]
                             for column in columns
                         )
-                        for row in batch
+                        for _, row in batch
                     ],
                     page_size=500,
                     fetch=True,
                 )
                 stored = {row["id"]: row for row in inserted}
-                missing = [row["id"] for row in batch if row["id"] not in stored]
+                missing = [row["id"] for _, row in batch if row["id"] not in stored]
                 if missing:
                     cur.execute(f"SELECT * FROM {table} WHERE id = ANY(%s)", (missing,))
                     stored.update((row["id"], row) for row in cur.fetchall())
                 if any(
-                    not self._same_record(stored.get(row["id"]), row, columns)
-                    for row in batch
+                    not self._same_record(stored.get(row["id"]), archived, archived)
+                    for archived, row in batch
                 ):
                     raise ArchiveError(f"Conflicting record: {table}")
 

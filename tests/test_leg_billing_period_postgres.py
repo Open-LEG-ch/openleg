@@ -273,6 +273,21 @@ def test_period_shows_scoped_checks_and_draft_amounts(workspace):  # noqa: F811
                VALUES (%s,%s)""",
             [("LOCAL", COMMUNITY), ("FOREIGN", OTHER)],
         )
+        cur.execute(
+            "UPDATE buildings SET city_id = 'dietikon' WHERE building_id = %s", (ADMIN,)
+        )
+        cur.execute(
+            "UPDATE communities SET admin_building_id = %s WHERE community_id IN (%s, %s)",
+            (ADMIN, COMMUNITY, OTHER),
+        )
+        cur.executemany(
+            """INSERT INTO metering_point_readings
+                   (metering_point_id, direction, measured_at, resolution_minutes,
+                    total_kwh, source_document_id, source_territory)
+               VALUES (%s, 'consumption', '2026-08-04 12:00+02', 15,
+                       1, 'swisseldex-bkw-2026-01', 'dietikon')""",
+            [("LOCAL",), ("FOREIGN",)],
+        )
         cur.executemany(
             """INSERT INTO sdat_veracity_flags
                   (document_id, metering_point_id, direction, kind, window_start)

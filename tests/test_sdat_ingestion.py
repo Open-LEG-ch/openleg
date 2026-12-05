@@ -248,7 +248,7 @@ def test_nonexistent_spring_time_runs_at_first_tick_after_local_time():
 
 
 def test_established_importer_adapter_returns_machine_counts(tmp_path):
-    assert sdat_ingestion._default_import(str(tmp_path)) == {
+    assert sdat_ingestion._default_import(str(tmp_path), territory="dietikon") == {
         "files_imported": 0,
         "files_existing": 0,
         "readings_imported": 0,
@@ -258,6 +258,7 @@ def test_established_importer_adapter_returns_machine_counts(tmp_path):
 def test_importer_reuses_live_database_pool(monkeypatch, tmp_path):
     import database
 
+    use_storage(monkeypatch, MemoryLedger())
     fixture = Path(__file__).with_name("fixtures") / "sdat_e66_sample.xml"
     copyfile(fixture, tmp_path / fixture.name)
     monkeypatch.setattr(
@@ -265,25 +266,7 @@ def test_importer_reuses_live_database_pool(monkeypatch, tmp_path):
         "init_db",
         lambda: (_ for _ in ()).throw(AssertionError("must reuse live pool")),
     )
-    monkeypatch.setattr(
-        database,
-        "get_sdat_import_index",
-        lambda: {"document_ids": frozenset(), "file_names": frozenset()},
-    )
-    monkeypatch.setattr(
-        database,
-        "save_metering_point_readings",
-        lambda rows, **_kwargs: {
-            "new": len(rows),
-            "corrected": 0,
-            "unchanged": 0,
-            "samples": [],
-        },
-    )
-    monkeypatch.setattr(database, "record_sdat_import", lambda _document: True)
-    monkeypatch.setattr(database, "record_sdat_veracity_flags", lambda *_args: True)
-
-    result = sdat_ingestion._default_import(str(tmp_path))
+    result = sdat_ingestion._default_import(str(tmp_path), territory="dietikon")
     assert result["files_imported"] == 1
     assert result["readings_imported"] > 0
 
@@ -343,7 +326,7 @@ def test_presentation_wording_cannot_change_scheduled_counts(
 
     monkeypatch.setattr(builtins, "print", english_print)
 
-    assert sdat_ingestion._default_import(str(tmp_path)) == {
+    assert sdat_ingestion._default_import(str(tmp_path), territory="dietikon") == {
         "files_imported": files,
         "files_existing": 0,
         "readings_imported": files * FIXTURE_READINGS,
@@ -359,7 +342,12 @@ def test_scheduled_import_does_not_load_the_command_script(monkeypatch, tmp_path
 
     monkeypatch.setattr(importlib.util, "spec_from_file_location", refuse)
 
-    assert sdat_ingestion._default_import(str(tmp_path))["files_imported"] == 1
+    assert (
+        sdat_ingestion._default_import(str(tmp_path), territory="dietikon")[
+            "files_imported"
+        ]
+        == 1
+    )
 
 
 def test_scheduled_import_leaves_other_threads_output_alone(
@@ -382,7 +370,9 @@ def test_scheduled_import_leaves_other_threads_output_alone(
     )
     results = []
     worker = threading.Thread(
-        target=lambda: results.append(sdat_ingestion._default_import(str(tmp_path)))
+        target=lambda: results.append(
+            sdat_ingestion._default_import(str(tmp_path), territory="dietikon")
+        )
     )
     worker.start()
     try:
@@ -452,7 +442,7 @@ def test_an_unreadable_ledger_is_a_retried_error_that_writes_nothing(
     directory = tmp_path / "dietikon"
     directory.mkdir()
     settled = delivery(directory, "20260807_120000_settled.xml")
-    sdat_import.import_paths([str(directory)], compress=False)
+    sdat_import.import_paths([str(directory)], territory="dietikon", compress=False)
     readings = dict(storage.readings)
     index_reads = []
 

@@ -43,6 +43,13 @@ _MESSAGES = {
     ),
     sdat_import.UNREADABLE: "  Fehler: Datei nicht lesbar ({detail})",
     sdat_import.INVALID_DOCUMENT: "  Fehler: {detail}",
+    sdat_import.LEDGER_TERRITORY_CONFLICT: (
+        "  Fehler: Dokument wurde bereits für ein anderes Gebiet importiert."
+    ),
+    sdat_import.LEDGER_VNB_LEG_CONFLICT: (
+        "  Fehler: Dokument wurde bereits mit einer anderen VNB-LEG-ID importiert."
+    ),
+    sdat_import.TERRITORY_BINDING_FAILED: "  Fehler: Gebietszuordnung fehlgeschlagen. {detail}",
     sdat_import.INCOMPLETE_PERSISTENCE: (
         "  Fehler: Import unvollständig, Datei bleibt liegen"
     ),

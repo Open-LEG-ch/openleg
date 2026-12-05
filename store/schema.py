@@ -10,6 +10,7 @@ from store import (
     advisories,
     contact_request,
     equipment,
+    metering,
     telemetry,
     verein,
     verein_finance,
@@ -19,6 +20,10 @@ from store import (
 
 logger = logging.getLogger(__name__)
 
+_READING_PROVENANCE_BATCH_SIZE = 10_000
+_SCHEMA_LOCK_TIMEOUT = "2s"
+_SCHEMA_LOCK_ATTEMPTS = 5
+
 
 def _get_connection():
     import database
@@ -26,10 +31,32 @@ def _get_connection():
     return database.get_connection()
 
 
-def create_tables(connection=None):
-    """Create tables and indexes, then run inline idempotent migrations."""
+def _set_schema_lock_timeout(cur):
+    cur.execute("SELECT set_config('lock_timeout', %s, true)", (_SCHEMA_LOCK_TIMEOUT,))
+
+
+def _lock_sdat_schema(cur):
+    _set_schema_lock_timeout(cur)
+    metering.lock_sdat_schema(cur)
+
+
+def _has_columns(cur, table, *columns):
+    cur.execute(
+        """
+        SELECT count(*) = %s AS ready FROM pg_attribute
+        WHERE attrelid = %s::regclass AND attname = ANY(%s) AND NOT attisdropped
+        """,
+        (len(columns), table, list(columns)),
+    )
+    return cur.fetchone()["ready"]
+
+
+def _create_base_schema(connection=None):
     with _get_connection() if connection is None else nullcontext(connection) as conn:
         with conn.cursor() as cur:
+            # Imports take the shared gate before any table locks. Base DDL
+            # also touches buildings and communities, so take our gate first.
+            _lock_sdat_schema(cur)
             # Users/Buildings table
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS buildings (
@@ -2127,14 +2154,23 @@ def create_tables(connection=None):
                     updated_at TIMESTAMPTZ DEFAULT NOW()
                 )
             """)
-            cur.execute("""
-                ALTER TABLE metering_points
-                    ADD COLUMN IF NOT EXISTS assignment_effective_from TIMESTAMPTZ,
-                    ADD COLUMN IF NOT EXISTS assignment_effective_until TIMESTAMPTZ,
-                    ADD COLUMN IF NOT EXISTS assignment_reference VARCHAR(128),
-                    ADD COLUMN IF NOT EXISTS assignment_actor VARCHAR(64),
-                    ADD COLUMN IF NOT EXISTS assignment_recorded_at TIMESTAMPTZ
-            """)
+            if not _has_columns(
+                cur,
+                "metering_points",
+                "assignment_effective_from",
+                "assignment_effective_until",
+                "assignment_reference",
+                "assignment_actor",
+                "assignment_recorded_at",
+            ):
+                cur.execute("""
+                    ALTER TABLE metering_points
+                        ADD COLUMN IF NOT EXISTS assignment_effective_from TIMESTAMPTZ,
+                        ADD COLUMN IF NOT EXISTS assignment_effective_until TIMESTAMPTZ,
+                        ADD COLUMN IF NOT EXISTS assignment_reference VARCHAR(128),
+                        ADD COLUMN IF NOT EXISTS assignment_actor VARCHAR(64),
+                        ADD COLUMN IF NOT EXISTS assignment_recorded_at TIMESTAMPTZ
+                """)
             cur.execute("""
                 DO $$ BEGIN
                     IF NOT EXISTS (
@@ -2165,57 +2201,56 @@ def create_tables(connection=None):
             # Migration: add expected_directions to existing metering_points
             # tables. Legacy rows stay NULL: the migration must not invent a
             # direction for existing citizen data.
+            if not _has_columns(cur, "metering_points", "expected_directions"):
+                cur.execute("""
+                    ALTER TABLE metering_points
+                        ADD COLUMN expected_directions VARCHAR(16)[] CHECK (
+                            expected_directions IS NULL OR (
+                                cardinality(expected_directions) > 0
+                                AND expected_directions <@ ARRAY['consumption', 'production']::VARCHAR(16)[]
+                            )
+                        )
+                """)
             cur.execute("""
-                DO $$
-                BEGIN
+                DO $migration$ BEGIN
                     IF NOT EXISTS (
-                        SELECT 1 FROM information_schema.columns
-                        WHERE table_name = 'metering_points'
-                          AND column_name = 'expected_directions'
+                        SELECT 1 FROM pg_trigger
+                        WHERE tgrelid = 'metering_points'::regclass
+                          AND tgname = 'metering_assignment_binding_changed'
                     ) THEN
-                        ALTER TABLE metering_points
-                            ADD COLUMN expected_directions VARCHAR(16)[] CHECK (
-                                expected_directions IS NULL OR (
-                                    cardinality(expected_directions) > 0
-                                    AND expected_directions <@ ARRAY['consumption', 'production']::VARCHAR(16)[]
-                                )
-                            );
+                        CREATE OR REPLACE FUNCTION clear_metering_assignment_validity()
+                        RETURNS TRIGGER AS $trigger$
+                        BEGIN
+                            NEW.assignment_effective_from := NULL;
+                            NEW.assignment_effective_until := NULL;
+                            NEW.assignment_reference := NULL;
+                            NEW.assignment_actor := NULL;
+                            NEW.assignment_recorded_at := NULL;
+                            RETURN NEW;
+                        END;
+                        $trigger$ LANGUAGE plpgsql;
+
+                        CREATE TRIGGER metering_assignment_binding_changed
+                        BEFORE UPDATE OF vnb_community_id, community_id, building_id,
+                            expected_directions ON metering_points
+                        FOR EACH ROW
+                        WHEN ((OLD.vnb_community_id, OLD.community_id, OLD.building_id,
+                               OLD.expected_directions) IS DISTINCT FROM
+                              (NEW.vnb_community_id, NEW.community_id, NEW.building_id,
+                               NEW.expected_directions))
+                        EXECUTE FUNCTION clear_metering_assignment_validity();
                     END IF;
-                END $$
+                    IF to_regclass('idx_metering_points_building') IS NULL THEN
+                        CREATE INDEX IF NOT EXISTS idx_metering_points_building ON metering_points(building_id);
+                    END IF;
+                    IF to_regclass('idx_metering_points_community') IS NULL THEN
+                        CREATE INDEX IF NOT EXISTS idx_metering_points_community ON metering_points(community_id);
+                    END IF;
+                    IF to_regclass('idx_metering_points_vnb_community') IS NULL THEN
+                        CREATE INDEX IF NOT EXISTS idx_metering_points_vnb_community ON metering_points(vnb_community_id);
+                    END IF;
+                END $migration$
             """)
-            cur.execute("""
-                CREATE OR REPLACE FUNCTION clear_metering_assignment_validity()
-                RETURNS TRIGGER AS $$
-                BEGIN
-                    NEW.assignment_effective_from := NULL;
-                    NEW.assignment_effective_until := NULL;
-                    NEW.assignment_reference := NULL;
-                    NEW.assignment_actor := NULL;
-                    NEW.assignment_recorded_at := NULL;
-                    RETURN NEW;
-                END;
-                $$ LANGUAGE plpgsql
-            """)
-            cur.execute("""
-                CREATE OR REPLACE TRIGGER metering_assignment_binding_changed
-                BEFORE UPDATE OF vnb_community_id, community_id, building_id,
-                    expected_directions ON metering_points
-                FOR EACH ROW
-                WHEN ((OLD.vnb_community_id, OLD.community_id, OLD.building_id,
-                       OLD.expected_directions) IS DISTINCT FROM
-                      (NEW.vnb_community_id, NEW.community_id, NEW.building_id,
-                       NEW.expected_directions))
-                EXECUTE FUNCTION clear_metering_assignment_validity()
-            """)
-            cur.execute(
-                "CREATE INDEX IF NOT EXISTS idx_metering_points_building ON metering_points(building_id)"
-            )
-            cur.execute(
-                "CREATE INDEX IF NOT EXISTS idx_metering_points_community ON metering_points(community_id)"
-            )
-            cur.execute(
-                "CREATE INDEX IF NOT EXISTS idx_metering_points_vnb_community ON metering_points(vnb_community_id)"
-            )
 
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS metering_point_readings (
@@ -2232,16 +2267,26 @@ def create_tables(connection=None):
                     community_kwh NUMERIC(12, 4),
                     condition_code VARCHAR(8),
                     source_document_id VARCHAR(64),
-                    imported_at TIMESTAMPTZ DEFAULT NOW(),
-                    UNIQUE (metering_point_id, direction, measured_at)
+                    source_territory VARCHAR(64),
+                    restored_community_id VARCHAR(64),
+                    operator_territory VARCHAR(64),
+                    imported_at TIMESTAMPTZ DEFAULT statement_timestamp(),
+                    CONSTRAINT mpr_interval_source_key UNIQUE NULLS NOT DISTINCT
+                        (metering_point_id, direction, measured_at, source_territory)
                 )
             """)
-            cur.execute(
-                "CREATE INDEX IF NOT EXISTS idx_mpr_measured_at ON metering_point_readings(measured_at)"
-            )
-            cur.execute(
-                "CREATE INDEX IF NOT EXISTS idx_mpr_document ON metering_point_readings(source_document_id)"
-            )
+            cur.execute("""
+                DO $$ BEGIN
+                    IF to_regclass('idx_mpr_measured_at') IS NULL THEN
+                        CREATE INDEX IF NOT EXISTS idx_mpr_measured_at
+                        ON metering_point_readings(measured_at);
+                    END IF;
+                    IF to_regclass('idx_mpr_document') IS NULL THEN
+                        CREATE INDEX IF NOT EXISTS idx_mpr_document
+                        ON metering_point_readings(source_document_id);
+                    END IF;
+                END $$;
+            """)
 
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS sdat_imports (
@@ -2260,9 +2305,43 @@ def create_tables(connection=None):
                     imported_at TIMESTAMPTZ DEFAULT NOW()
                 )
             """)
-            cur.execute(
-                "CREATE INDEX IF NOT EXISTS idx_sdat_imports_period ON sdat_imports(period_start)"
-            )
+            cur.execute("""
+                DO $$ BEGIN
+                    IF to_regclass('idx_sdat_imports_period') IS NULL THEN
+                        CREATE INDEX IF NOT EXISTS idx_sdat_imports_period ON sdat_imports(period_start);
+                    END IF;
+                END $$;
+            """)
+            if not _has_columns(
+                cur,
+                "sdat_imports",
+                "sender_id",
+                "receiver_id",
+                "admitted_territory",
+                "admitted_content_sha256",
+            ):
+                cur.execute("""
+                    ALTER TABLE sdat_imports
+                        ADD COLUMN IF NOT EXISTS sender_id TEXT,
+                        ADD COLUMN IF NOT EXISTS receiver_id TEXT,
+                        ADD COLUMN IF NOT EXISTS admitted_territory TEXT,
+                        ADD COLUMN IF NOT EXISTS admitted_content_sha256 TEXT
+                """)
+
+            # Match the administrator's recorded BFS number to a configured
+            # territory through the municipality register.
+            cur.execute("""
+                UPDATE buildings admin
+                SET city_id = tenant.territory
+                FROM municipalities municipality
+                JOIN white_label_configs tenant ON tenant.territory = municipality.subdomain
+                WHERE admin.city_id IS NULL
+                  AND admin.bfs_number = municipality.bfs_number
+                  AND EXISTS (
+                      SELECT 1 FROM communities leg
+                      WHERE leg.admin_building_id = admin.building_id
+                  )
+            """)
 
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS vnb_calculated_values_deliveries (
@@ -2303,6 +2382,15 @@ def create_tables(connection=None):
                 CREATE INDEX IF NOT EXISTS idx_vnb_e66_evidence_hash
                 ON vnb_calculated_values_deliveries (territory, evidence_sha256)
                 WHERE format_version = 'e66/1'
+            """)
+            cur.execute("""
+                DO $$ BEGIN
+                    IF to_regclass('idx_vnb_e66_accepted_document') IS NULL THEN
+                        CREATE INDEX idx_vnb_e66_accepted_document
+                        ON vnb_calculated_values_deliveries (vnb_case_id, territory)
+                        WHERE format_version = 'e66/1' AND status = 'accepted';
+                    END IF;
+                END $$;
             """)
 
             # Withdrawals preserve the original VNB delivery and its evidence.
@@ -2492,3 +2580,249 @@ def create_tables(connection=None):
             if is_public:
                 install_archive_sequence_function(cur)
             logger.info("[DB] Tables and indexes created successfully")
+
+
+def create_tables(connection=None):
+    """Create tables and indexes, then run inline idempotent migrations."""
+    from psycopg2.errors import DeadlockDetected, LockNotAvailable
+
+    if connection is not None:
+        # The migration runner owns the transaction and records the release
+        # revision and grants only after the schema and backfills succeed.
+        _create_base_schema(connection)
+        with connection.cursor() as cur:
+            _apply_metering_reading_provenance(connection, cur, phased=False)
+        return
+
+    for attempt in range(_SCHEMA_LOCK_ATTEMPTS):
+        try:
+            _create_base_schema()
+            _migrate_metering_reading_provenance()
+            break
+        except (LockNotAvailable, DeadlockDetected):
+            if attempt + 1 == _SCHEMA_LOCK_ATTEMPTS:
+                raise
+    logger.info("[DB] Tables and indexes created successfully")
+
+
+def _has_reading_provenance_key(cur):
+    cur.execute("""
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'metering_point_readings'::regclass
+          AND conname = 'mpr_interval_source_key'
+    """)
+    return cur.fetchone() is not None
+
+
+_READING_PROVENANCE_VIEW_VERSION = "Restored readings require territory evidence"
+
+
+def _has_current_reading_provenance_view(cur):
+    cur.execute("""
+        SELECT obj_description(to_regclass('eligible_metering_point_readings'), 'pg_class')
+               AS version
+    """)
+    return cur.fetchone()["version"] == _READING_PROVENANCE_VIEW_VERSION
+
+
+def _migrate_metering_reading_provenance():
+    # Serialize this migration across commits. Release the importer gate before
+    # the concurrent index build so PostgreSQL can wait out existing snapshots.
+    with _get_connection() as conn, conn.cursor() as cur:
+        _set_schema_lock_timeout(cur)
+        cur.execute("SELECT pg_advisory_lock(hashtext('metering-reading-provenance'))")
+        try:
+            _apply_metering_reading_provenance(conn, cur, phased=True)
+        finally:
+            conn.rollback()
+            cur.execute(
+                "SELECT pg_advisory_unlock(hashtext('metering-reading-provenance'))"
+            )
+
+
+def _apply_metering_reading_provenance(conn, cur, *, phased):
+    needs_key = not _has_reading_provenance_key(cur)
+    if not _has_columns(
+        cur,
+        "metering_point_readings",
+        "source_territory",
+        "restored_community_id",
+        "operator_territory",
+    ):
+        _lock_sdat_schema(cur)
+        cur.execute("""
+            ALTER TABLE metering_point_readings
+                ADD COLUMN IF NOT EXISTS source_territory VARCHAR(64),
+                ADD COLUMN IF NOT EXISTS restored_community_id VARCHAR(64),
+                ADD COLUMN IF NOT EXISTS operator_territory VARCHAR(64)
+        """)
+    cur.execute("""
+        SELECT pg_get_expr(d.adbin, d.adrelid) AS default_expression
+        FROM pg_attribute a
+        LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+        WHERE a.attrelid = 'metering_point_readings'::regclass
+          AND a.attname = 'imported_at' AND NOT a.attisdropped
+    """)
+    if cur.fetchone()["default_expression"] != "statement_timestamp()":
+        _lock_sdat_schema(cur)
+        cur.execute("""
+            ALTER TABLE metering_point_readings
+            ALTER COLUMN imported_at SET DEFAULT statement_timestamp()
+        """)
+    if not _has_current_reading_provenance_view(cur):
+        _lock_sdat_schema(cur)
+        cur.execute("""
+            CREATE OR REPLACE VIEW eligible_metering_point_readings AS
+            SELECT r.id, r.metering_point_id, r.direction, r.measured_at,
+                   r.resolution_minutes, r.total_kwh, r.grid_kwh, r.community_kwh,
+                   r.source_document_id, r.imported_at, r.source_territory,
+                   mp.community_id, mp.building_id, r.restored_community_id,
+                   r.operator_territory
+            FROM metering_point_readings r
+            JOIN metering_points mp USING (metering_point_id)
+            LEFT JOIN communities leg ON leg.community_id = mp.community_id
+            LEFT JOIN buildings admin ON admin.building_id = leg.admin_building_id
+            LEFT JOIN sdat_imports ledger ON ledger.document_id = r.source_document_id
+            WHERE (r.restored_community_id IS NULL OR r.restored_community_id = mp.community_id)
+              AND (
+                  r.source_territory = admin.city_id
+                  OR (r.source_territory IS NULL
+                      AND ledger.admitted_content_sha256 IS NULL
+                      AND (
+                          ledger.admitted_territory = admin.city_id
+                          OR (ledger.admitted_territory IS NULL
+                              AND r.operator_territory = admin.city_id)
+                      )
+                      AND NOT EXISTS (
+                          SELECT 1 FROM vnb_calculated_values_deliveries evidence
+                          WHERE evidence.vnb_case_id = r.source_document_id
+                            AND evidence.format_version = 'e66/1' AND evidence.status = 'accepted'
+                            AND evidence.territory IS DISTINCT FROM admin.city_id
+                      ))
+              )
+        """)
+        cur.execute(
+            "COMMENT ON VIEW eligible_metering_point_readings IS %s",
+            (_READING_PROVENANCE_VIEW_VERSION,),
+        )
+    if phased:
+        conn.commit()
+    _set_schema_lock_timeout(cur)
+    _recover_sdat_ledger_territories(cur)
+    if phased:
+        conn.commit()
+    _backfill_reading_provenance(conn, cur, phased=phased)
+    if needs_key:
+        if phased:
+            _build_reading_provenance_index(conn, cur)
+            _lock_sdat_schema(cur)
+        else:
+            _ensure_reading_provenance_index(cur, concurrent=False)
+        cur.execute("""
+            ALTER TABLE metering_point_readings
+                DROP CONSTRAINT IF EXISTS
+                    metering_point_readings_metering_point_id_direction_measure_key,
+                ADD CONSTRAINT mpr_interval_source_key
+                    UNIQUE USING INDEX mpr_interval_source_key
+        """)
+    if phased:
+        conn.commit()
+
+
+def _recover_sdat_ledger_territories(cur):
+    # Accepted E66 evidence has a validated physical document ID, also used
+    # by the ledger. Recover old rows even when the schema is already current.
+    cur.execute("""
+        WITH calculated AS (
+            SELECT vnb_case_id AS document_id, min(territory) AS territory
+            FROM vnb_calculated_values_deliveries
+            WHERE format_version = 'e66/1' AND status = 'accepted'
+            GROUP BY vnb_case_id HAVING count(DISTINCT territory) = 1
+        )
+        UPDATE sdat_imports ledger SET admitted_territory = calculated.territory
+        FROM calculated
+        WHERE ledger.document_id = calculated.document_id
+          AND ledger.admitted_territory IS NULL
+    """)
+
+
+def _build_reading_provenance_index(conn, cur):
+    # PostgreSQL leaves an invalid index if a concurrent build is interrupted.
+    conn.autocommit = True
+    cur.execute("SHOW lock_timeout")
+    previous_timeout = cur.fetchone()["lock_timeout"]
+    try:
+        cur.execute(
+            "SELECT set_config('lock_timeout', %s, false)", (_SCHEMA_LOCK_TIMEOUT,)
+        )
+        _ensure_reading_provenance_index(cur, concurrent=True)
+    finally:
+        try:
+            cur.execute(
+                "SELECT set_config('lock_timeout', %s, false)", (previous_timeout,)
+            )
+        finally:
+            conn.autocommit = False
+
+
+def _ensure_reading_provenance_index(cur, *, concurrent):
+    modifier = "CONCURRENTLY" if concurrent else ""
+    cur.execute("""
+        SELECT indisvalid FROM pg_index
+        WHERE indexrelid = to_regclass('mpr_interval_source_key')
+    """)
+    index = cur.fetchone()
+    if index is not None and not index["indisvalid"]:
+        cur.execute(f"DROP INDEX {modifier} mpr_interval_source_key")
+    if index is None or not index["indisvalid"]:
+        cur.execute(f"""
+            CREATE UNIQUE INDEX {modifier} mpr_interval_source_key
+            ON metering_point_readings (metering_point_id, direction, measured_at, source_territory)
+            NULLS NOT DISTINCT
+        """)
+
+
+def _backfill_reading_provenance(conn, cur, *, phased):
+    # A scheduled admission authenticates the rows written from its hashed
+    # file. Other rows sharing that document ID cannot inherit its territory.
+    _set_schema_lock_timeout(cur)
+    cur.execute("""
+        SELECT min(r.id) AS first_id, max(r.id) AS last_id
+        FROM metering_point_readings r
+        JOIN sdat_imports ledger ON ledger.document_id = r.source_document_id
+        WHERE r.source_territory IS NULL AND ledger.admitted_territory IS NOT NULL
+          AND ledger.admitted_content_sha256 IS NULL
+    """)
+    bounds = cur.fetchone()
+    if phased:
+        conn.commit()
+    first_id, last_id = bounds["first_id"], bounds["last_id"]
+    while first_id is not None and first_id <= last_id:
+        _lock_sdat_schema(cur)
+        cur.execute(
+            """
+            WITH batch AS MATERIALIZED (
+                SELECT id FROM metering_point_readings
+                WHERE id BETWEEN %s AND %s ORDER BY id LIMIT %s
+            ), updated AS (
+                UPDATE metering_point_readings r
+                SET source_territory = ledger.admitted_territory
+                FROM batch, sdat_imports ledger
+                WHERE r.id = batch.id AND ledger.document_id = r.source_document_id
+                  AND ledger.admitted_territory IS NOT NULL AND r.source_territory IS NULL
+                  AND ledger.admitted_content_sha256 IS NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM metering_point_readings scoped
+                      WHERE scoped.metering_point_id = r.metering_point_id
+                        AND scoped.direction = r.direction AND scoped.measured_at = r.measured_at
+                        AND scoped.source_territory = ledger.admitted_territory
+                  )
+            )
+            SELECT max(id) AS last_id FROM batch
+            """,
+            (first_id, last_id, _READING_PROVENANCE_BATCH_SIZE),
+        )
+        end = cur.fetchone()["last_id"]
+        if phased:
+            conn.commit()
+        first_id = end + 1 if end is not None else None

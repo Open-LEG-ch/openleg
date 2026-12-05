@@ -23,70 +23,6 @@ from tests.sdat_import_helpers import delivery
 POINT = "CH000000000000000000000000000001"
 MEASURED_AT = datetime(2026, 1, 5, 23, 0, tzinfo=UTC)
 
-METERING_SCHEMA = """
-    CREATE TABLE buildings (building_id VARCHAR(64) PRIMARY KEY, referral_code TEXT);
-    CREATE TABLE metering_points (
-        metering_point_id VARCHAR(64) PRIMARY KEY,
-        vnb_community_id VARCHAR(64),
-        community_id VARCHAR(64),
-        building_id VARCHAR(64),
-        alias VARCHAR(128),
-        address TEXT,
-        active BOOLEAN DEFAULT TRUE,
-        expected_directions VARCHAR(16)[],
-        updated_at TIMESTAMPTZ DEFAULT NOW()
-    );
-    CREATE TABLE community_members (
-        id SERIAL PRIMARY KEY,
-        community_id VARCHAR(64),
-        building_id VARCHAR(64),
-        role VARCHAR(20) DEFAULT 'member',
-        status VARCHAR(20) DEFAULT 'invited',
-        UNIQUE (community_id, building_id)
-    );
-    CREATE TABLE metering_point_readings (
-        id BIGSERIAL PRIMARY KEY,
-        metering_point_id VARCHAR(64) NOT NULL
-            REFERENCES metering_points(metering_point_id),
-        direction VARCHAR(16) NOT NULL,
-        measured_at TIMESTAMPTZ NOT NULL,
-        resolution_minutes SMALLINT NOT NULL,
-        total_kwh NUMERIC(12, 4),
-        grid_kwh NUMERIC(12, 4),
-        community_kwh NUMERIC(12, 4),
-        condition_code VARCHAR(8),
-        source_document_id VARCHAR(64),
-        imported_at TIMESTAMPTZ DEFAULT NOW(),
-        UNIQUE (metering_point_id, direction, measured_at)
-    );
-    CREATE TABLE sdat_imports (
-        id SERIAL PRIMARY KEY,
-        document_id VARCHAR(64) NOT NULL UNIQUE,
-        doc_type VARCHAR(8),
-        file_name VARCHAR(255),
-        vnb_community_id VARCHAR(64),
-        document_created_at TIMESTAMPTZ,
-        period_start TIMESTAMPTZ,
-        period_end TIMESTAMPTZ,
-        block_count INTEGER DEFAULT 0,
-        row_count INTEGER DEFAULT 0,
-        new_count INTEGER DEFAULT 0,
-        corrected_count INTEGER DEFAULT 0,
-        imported_at TIMESTAMPTZ DEFAULT NOW()
-    );
-    CREATE TABLE sdat_veracity_flags (
-        id SERIAL PRIMARY KEY,
-        document_id VARCHAR(64) NOT NULL,
-        metering_point_id VARCHAR(64) NOT NULL,
-        direction VARCHAR(16) NOT NULL,
-        window_start TIMESTAMPTZ,
-        window_end TIMESTAMPTZ,
-        kind VARCHAR(32) NOT NULL,
-        detail TEXT,
-        created_at TIMESTAMPTZ DEFAULT NOW()
-    )
-"""
-
 
 @contextmanager
 def _temporary_database():
@@ -151,18 +87,13 @@ def _reading(sequence, *, community_kwh="0.040"):
     }
 
 
-def _setup_schema():
-    with database.get_connection() as conn, conn.cursor() as cur:
-        cur.execute(METERING_SCHEMA)
-
-
 @pytest.mark.integration
 def test_reading_counts_and_corrections_are_transaction_visible():
     if not os.environ.get("DATABASE_URL"):
         pytest.skip("needs a live database")
 
     with _temporary_database() as url, _pool_against(url):
-        _setup_schema()
+        database.create_tables()
         pristine = [_reading(1), _reading(2)]
 
         created = database.save_metering_point_readings(
@@ -410,7 +341,7 @@ def test_sdat_ledger_conflict_updates_audit_fields_without_replacing_identity():
     }
 
     with _temporary_database() as url, _pool_against(url):
-        _setup_schema()
+        database.create_tables()
         assert database.record_sdat_import(original) is True
         first = database.get_sdat_import("DOC-1")
 
@@ -488,7 +419,7 @@ def test_an_unreadable_ledger_never_replays_over_a_stored_correction(
     later.mkdir()
 
     with _temporary_database() as url, _pool_against(url):
-        _setup_schema()
+        database.create_tables()
         delivery(archive, "20260106_010000_original.xml", document_id="DOC-1")
         assert sdat_import.import_paths([str(archive)]).succeeded
         original, _ = _stored_state()
@@ -539,8 +470,19 @@ def test_billable_period_snapshot_holds_under_concurrent_assignment(monkeypatch)
     period_end = datetime(2026, 2, 1, tzinfo=UTC)
 
     with _temporary_database() as url, _pool_against(url):
-        _setup_schema()
+        database.create_tables()
+        assert database.save_building(
+            "admin",
+            "admin@example.invalid",
+            {"address": "Testweg 1", "lat": 47.2, "lon": 8.2},
+            {},
+            city_id="dietikon",
+        )
         with database.get_connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO communities (community_id, name, admin_building_id) VALUES (%s, %s, 'admin')",
+                (community_id, "Snapshot LEG"),
+            )
             cur.execute(
                 """
                 INSERT INTO metering_points
@@ -568,12 +510,12 @@ def test_billable_period_snapshot_holds_under_concurrent_assignment(monkeypatch)
                 INSERT INTO metering_point_readings
                     (metering_point_id, direction, measured_at,
                      resolution_minutes, total_kwh, grid_kwh, community_kwh,
-                     source_document_id)
+                     source_document_id, source_territory)
                 VALUES
                     (%(assigned)s, 'consumption', %(at)s, 15,
-                     0.1, 0.06, 0.04, 'DOC-ASSIGNED'),
+                     0.1, 0.06, 0.04, 'DOC-ASSIGNED', 'dietikon'),
                     (%(unassigned)s, 'consumption', %(at)s, 15,
-                     0.1, 0.06, 0.04, 'DOC-UNASSIGNED')
+                     0.1, 0.06, 0.04, 'DOC-UNASSIGNED', 'dietikon')
                 """,
                 {
                     "assigned": assigned_point,

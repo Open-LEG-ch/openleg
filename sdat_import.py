@@ -19,6 +19,7 @@ still works after packing.
 from __future__ import annotations
 
 import gzip
+import hashlib
 import os
 import secrets
 import shutil
@@ -49,11 +50,14 @@ MISSING_PATH = "missing_path"
 STORAGE_UNAVAILABLE = "storage_unavailable"
 LEDGER_UNREADABLE = "ledger_unreadable"
 
-# File diagnostics. The first four fail the file; the last two are warnings.
+# File diagnostics. The last two are warnings.
 UNREADABLE = "unreadable"
 INVALID_DOCUMENT = "invalid_document"
+TERRITORY_BINDING_FAILED = "territory_binding_failed"
 INCOMPLETE_PERSISTENCE = "incomplete_persistence"
 LEDGER_NOT_RECORDED = "ledger_not_recorded"
+LEDGER_TERRITORY_CONFLICT = "ledger_territory_conflict"
+LEDGER_VNB_LEG_CONFLICT = "ledger_vnb_leg_conflict"
 VERACITY_FLAGS_NOT_RECORDED = "veracity_flags_not_recorded"
 COMPRESSION_FAILED = "compression_failed"
 
@@ -159,6 +163,7 @@ class _Options:
     dry_run: bool
     force: bool
     compress: bool
+    territory: str | None
 
 
 def import_paths(
@@ -167,6 +172,7 @@ def import_paths(
     dry_run: bool = False,
     force: bool = False,
     compress: bool = True,
+    territory: str | None = None,
     initialize: Callable[[], bool] | None = None,
     reporter: Reporter | None = None,
 ) -> ImportReport:
@@ -177,10 +183,12 @@ def import_paths(
     run without files never touch storage. ``initialize`` runs once, only when
     a live import with files needs storage; a false result stops the run, and
     so does an unreadable ledger unless ``force`` is set.
+    A scoped import checks the LEG territory of every assigned point.
+    Unknown and unassigned points can stage readings.
     ``reporter`` receives each run diagnostic and file outcome as it settles;
     the returned report never depends on it.
     """
-    options = _Options(dry_run=dry_run, force=force, compress=compress)
+    options = _Options(dry_run, force, compress, territory)
     files, missing = _candidate_files(paths)
     run_diagnostics: list[Diagnostic] = []
 
@@ -194,16 +202,23 @@ def import_paths(
 
     storage = None
     known: set[str] = set()
+    admitted_hashes: set[str] = set()
     if files and not dry_run:
         if initialize is not None and not initialize():
             note(Diagnostic(STORAGE_UNAVAILABLE))
             return ImportReport(diagnostics=tuple(run_diagnostics))
         storage = _storage()
-        # One ledger query per run instead of one per file. ``force`` ignores
-        # the ledger, so it never reads it.
+        # Preserve the fail-closed ledger preflight and the CLI's header shortcut.
         if not force:
             try:
-                known = set(storage.get_sdat_import_index()["document_ids"])
+                index = storage.get_sdat_import_index()
+                known = set(index["document_ids"])
+                if territory is not None:
+                    admitted_hashes = {
+                        digest
+                        for admitted_territory, digest in index["admitted_files"]
+                        if admitted_territory == territory
+                    }
             except Exception:
                 # An unreadable ledger is not an empty one. Replaying a settled
                 # delivery could overwrite its later correction (#941).
@@ -212,7 +227,7 @@ def import_paths(
 
     outcomes = []
     for path in sorted(files, key=_sort_key):
-        outcome = _import_file(path, options, storage, known)
+        outcome = _import_file(path, options, storage, known, admitted_hashes)
         outcomes.append(outcome)
         if reporter is not None:
             reporter(outcome)
@@ -335,11 +350,9 @@ def _sort_key(path: str) -> str:
 
 
 def _read_text(path: str) -> str:
-    """Read the whole file, unpacking ``.gz`` transparently."""
-    if path.lower().endswith(GZ_SUFFIX):
-        with gzip.open(path, "rt", encoding="utf-8") as handle:
-            return handle.read()
-    with open(path, encoding="utf-8") as handle:
+    """Read UTF-8 XML without changing the bytes used to verify identity."""
+    opener = gzip.open if path.lower().endswith(GZ_SUFFIX) else open
+    with opener(path, "rt", encoding="utf-8", newline="") as handle:
         return handle.read()
 
 
@@ -369,8 +382,8 @@ def _compress(path: str, options: _Options) -> tuple[Diagnostic, ...]:
 def _already_imported(
     document_id: str | None, options: _Options, known: set[str]
 ) -> bool:
-    """Is this document in the ledger? ``force`` ignores the ledger."""
-    if options.force or not document_id:
+    """Can the operator import skip this ID without inspecting its bindings?"""
+    if options.territory is not None or options.force or not document_id:
         return False
     return document_id in known
 
@@ -390,14 +403,13 @@ def _summary(document: dict[str, Any]) -> DocumentSummary:
 
 
 def _import_file(
-    path: str, options: _Options, storage: Any, known: set[str]
+    path: str,
+    options: _Options,
+    storage: Any,
+    known: set[str],
+    admitted_hashes: set[str],
 ) -> FileOutcome:
-    """Settle one file.
-
-    Cheap decisions come first: the head, then the ID, and only for a new
-    delivery the whole file. A full parse costs about 2500 head scans and grows
-    with the file.
-    """
+    """Settle one file, reusing a scoped admission for exact XML copies."""
     name = _plain_name(os.path.basename(path))
 
     def outcome(status: str, *diagnostics: Diagnostic, **fields: Any) -> FileOutcome:
@@ -428,6 +440,13 @@ def _import_file(
     except _READ_ERRORS as exc:
         return outcome(FAILED, Diagnostic(UNREADABLE, str(exc)))
 
+    content_sha256 = None
+    if not options.dry_run and (options.territory is not None or options.force):
+        content_sha256 = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        # The bytes include the document ID and are independent of gzip packaging.
+        if content_sha256 in admitted_hashes:
+            return outcome(ALREADY, *_compress(path, options))
+
     document, errors = sdat_e66.parse_e66_xml(content)
     if errors:
         return outcome(
@@ -435,6 +454,8 @@ def _import_file(
         )
 
     document["file_name"] = name
+    document["admitted_territory"] = options.territory
+    document["admitted_content_sha256"] = content_sha256
     summary = _summary(document)
     if options.dry_run:
         return outcome(IMPORTED, document=summary)
@@ -443,29 +464,11 @@ def _import_file(
     if _already_imported(document["document_id"], options, known):
         return outcome(ALREADY, *_compress(path, options), document=summary)
 
-    result = storage.save_metering_point_readings(
-        document["rows"], source_document_id=document["document_id"]
-    )
-    # Storage must account for every parsed row. One missing row means the
-    # delivery is not stored: no ledger entry, no success, no packing.
-    persisted = (
-        result["new"]
-        + result["corrected"]
-        + result.get("source_only", 0)
-        + result["unchanged"]
-    )
-    if persisted != len(document["rows"]):
-        return outcome(FAILED, Diagnostic(INCOMPLETE_PERSISTENCE), document=summary)
-
-    if not storage.record_sdat_import(
-        {
-            **document,
-            "row_count": len(document["rows"]),
-            "new_count": result["new"],
-            "corrected_count": result["corrected"],
-        }
-    ):
-        return outcome(FAILED, Diagnostic(LEDGER_NOT_RECORDED), document=summary)
+    result, diagnostic = _persist_document(storage, options, document)
+    if diagnostic:
+        return outcome(FAILED, diagnostic, document=summary)
+    if result is None:
+        return outcome(ALREADY, *_compress(path, options), document=summary)
 
     # Veracity flags (#517) block nothing. If recording them fails, the import
     # stays valid; only their visibility is missing.
@@ -485,3 +488,90 @@ def _import_file(
     )
     diagnostics.extend(_compress(path, options))
     return outcome(IMPORTED, *diagnostics, document=summary, readings=readings)
+
+
+def _persist_document(storage, options, document):
+    document_id = document["document_id"]
+    rows = document["rows"]
+    failure = LEDGER_NOT_RECORDED
+    try:
+        with storage.get_connection() as connection:
+            previous = storage.lock_sdat_import(
+                document_id, document["declared_point_ids"], connection=connection
+            )
+            failure = INCOMPLETE_PERSISTENCE
+            territory = options.territory
+            if previous is not None and territory is None:
+                territory = previous["admitted_territory"]
+            if diagnostic := _check_bindings(storage, document, territory, connection):
+                return None, diagnostic
+
+            if previous is not None:
+                previous_territory = previous["admitted_territory"]
+                if previous_territory is not None and previous_territory != territory:
+                    return None, Diagnostic(LEDGER_TERRITORY_CONFLICT)
+                if previous_territory is not None and (
+                    previous["vnb_community_id"] != document.get("vnb_community_id")
+                ):
+                    return None, Diagnostic(LEDGER_VNB_LEG_CONFLICT)
+                # A legacy document ID does not prove a scoped admission.
+                if not options.force and (
+                    territory is None or previous_territory is not None
+                ):
+                    return None, None
+
+            result = storage.save_metering_point_readings(
+                rows,
+                source_document_id=document_id,
+                source_territory=territory,
+                refresh_precedence=options.force and territory is not None,
+                connection=connection,
+            )
+            persisted = (
+                result["new"]
+                + result["corrected"]
+                + result.get("source_only", 0)
+                + result["unchanged"]
+            )
+            if persisted != len(rows):
+                raise RuntimeError(failure)
+
+            failure = LEDGER_NOT_RECORDED
+            if not storage.record_sdat_import(
+                {
+                    **document,
+                    "admitted_territory": territory,
+                    "admitted_content_sha256": document["admitted_content_sha256"]
+                    if territory
+                    else None,
+                    "row_count": len(rows),
+                    "new_count": result["new"],
+                    "corrected_count": result["corrected"],
+                },
+                connection=connection,
+            ):
+                raise RuntimeError(failure)
+    except Exception:
+        return None, Diagnostic(failure)
+    return result, None
+
+
+def _check_bindings(storage, document, territory, connection):
+    failures = storage.get_sdat_import_binding_failures(
+        document["declared_point_ids"], territory, connection=connection
+    )
+    if not failures:
+        return None
+    details = []
+    for binding in failures[:10]:
+        point = sdat_e66.mask_point_id(binding["metering_point_id"])
+        leg = binding["community_id"]
+        reason = (
+            "administrator territory unresolved"
+            if binding["unresolved"]
+            else "assigned to another territory"
+        )
+        details.append(f"Point {point}, LEG {leg}, {reason}")
+    if len(failures) > 10:
+        details.append(f"{len(failures) - 10} more points")
+    return Diagnostic(TERRITORY_BINDING_FAILED, ". ".join(details))

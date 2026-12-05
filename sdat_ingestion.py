@@ -14,6 +14,7 @@ import os
 import re
 import time
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -92,13 +93,14 @@ def resolve_tenant_directory(territory: str, configured: str | None = None) -> s
     return str(candidate)
 
 
-def _default_import(directory: str) -> dict:
+def _default_import(directory: str, *, territory: str) -> dict:
     """Import one tenant directory through the shared SDAT import.
 
-    Reuses the application's live pool and reads only structured counts, so
-    command wording and file diagnostics never reach scheduler reports or logs.
+    Reuses the application's live pool and reports counts and safe error codes.
     """
-    report = sdat_import.import_paths([directory])
+    if not territory:
+        raise IngestionError(sdat_import.TERRITORY_BINDING_FAILED)
+    report = sdat_import.import_paths([directory], territory=territory)
     readings = report.readings
     counts = {
         "files_imported": report.count(sdat_import.IMPORTED),
@@ -106,6 +108,29 @@ def _default_import(directory: str) -> dict:
         "readings_imported": readings.new + readings.corrected,
     }
     if not report.succeeded:
+        binding_failures = [
+            diagnostic.detail
+            for file in report.files
+            for diagnostic in file.diagnostics
+            if diagnostic.code == sdat_import.TERRITORY_BINDING_FAILED
+        ]
+        for code in (
+            sdat_import.LEDGER_TERRITORY_CONFLICT,
+            sdat_import.LEDGER_VNB_LEG_CONFLICT,
+        ):
+            if any(
+                diagnostic.code == code
+                for file in report.files
+                for diagnostic in file.diagnostics
+            ):
+                raise IngestionError(code, counts)
+        if binding_failures:
+            for detail in binding_failures:
+                if detail:
+                    logger.warning(
+                        "SDAT territory binding for tenant %s. %s", territory, detail
+                    )
+            raise IngestionError(sdat_import.TERRITORY_BINDING_FAILED, counts)
         raise IngestionError("import_failed", counts)
     return counts
 
@@ -125,7 +150,7 @@ def run(
     retry_seconds = max(0, min(int(schedule.get("retry_seconds", 30)), 300))
     directory = resolve_tenant_directory(territory, schedule.get("local_dir"))
     fetcher = fetcher or _default_fetch
-    importer = importer or _default_import
+    importer = importer or partial(_default_import, territory=territory)
     if not store.acquire(territory):
         return {"status": "locked", "territory": territory}
 

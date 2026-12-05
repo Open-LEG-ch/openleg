@@ -995,3 +995,98 @@ def test_consumer_limited_source_uses_rounded_producer_credits(rounded_delivery)
         period["reconciliation"]["precision_policy"]["intervals"][0]["limiting_side"]
         == "consumption"
     )
+
+
+@pytest.mark.parametrize("reader", ["lookup", "runner", "approval", "operator"])
+def test_previous_territory_delivery_cannot_supply_current_billing(
+    rounded_delivery, reader
+):
+    client, db, payload, source = rounded_delivery
+    assert e66.post_e66(client, source).status_code == 201
+    cid = payload["community_id"]
+    start, end = (
+        datetime.fromisoformat(payload[key]).astimezone(ZoneInfo("Europe/Zurich"))
+        for key in ("period_start", "period_end")
+    )
+    previous = db.get_period_readings(cid, start, end)
+    assert previous and {row["source_document_id"] for row in previous} == {
+        "SYNTHETIC-E66-1"
+    }
+    if reader == "approval":
+        prepared = billing_runner.run_billing_period(
+            cid, start, end, prepared_by="member"
+        )
+        assert prepared["status"] == "created"
+
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE buildings SET city_id = 'baden' WHERE building_id = 'member'"
+        )
+    current = [{**row, "source_document_id": "BADEN-READINGS"} for row in previous]
+    assert db.save_metering_point_readings(current, source_territory="baden")[
+        "new"
+    ] == len(current)
+    assert {
+        row["source_document_id"] for row in db.get_period_readings(cid, start, end)
+    } == {"BADEN-READINGS"}
+
+    if reader == "lookup":
+        assert db.get_validated_calculated_values(cid, start, end) is None
+    elif reader == "runner":
+        with pytest.raises(billing_runner.BillingRunError) as error:
+            billing_runner.run_billing_period(cid, start, end, prepared_by="member")
+        assert error.value.code == "vnb_evidence_missing"
+    elif reader == "approval":
+        with pytest.raises(billing_approval.BillingApprovalError, match="VNB"):
+            billing_approval.approve_billing_period(
+                prepared["period_id"], cid, approver_id="producer"
+            )
+        assert db.list_community_invoices(cid) == []
+    else:
+        assert db.list_operator_calculated_deliveries(cid) == ([], None)
+
+
+def test_billing_rebuild_replaces_a_draft_from_the_previous_territory(
+    rounded_delivery,
+):
+    client, db, payload, source = rounded_delivery
+    assert e66.post_e66(client, source).status_code == 201
+    cid = payload["community_id"]
+    start, end = (
+        datetime.fromisoformat(payload[key]) for key in ("period_start", "period_end")
+    )
+    original = billing_runner.run_billing_period(cid, start, end, prepared_by="member")
+    assert original["status"] == "created"
+
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute("UPDATE buildings SET city_id = 'baden'")
+    with pytest.raises(billing_approval.BillingApprovalError, match="VNB"):
+        billing_approval.approve_billing_period(
+            original["period_id"], cid, approver_id="producer"
+        )
+
+    replacement = e66.post_e66(
+        client,
+        source.replace(b"SYNTHETIC-E66-1", b"SYNTHETIC-E66-2"),
+        territory="baden",
+    )
+    assert replacement.status_code == 201, replacement.get_json()
+    rebuilt = billing_runner.run_billing_period(cid, start, end, prepared_by="member")
+
+    assert rebuilt["status"] == "created"
+    assert rebuilt["period_id"] != original["period_id"]
+    retired = db.get_billing_period(original["period_id"], cid)
+    assert retired["status"] == "invalidated"
+    assert (
+        retired["reconciliation"]["invalidation_reason"] == "source_territory_changed"
+    )
+    current = db.get_billing_period(rebuilt["period_id"], cid)
+    assert current["status"] == "draft"
+    assert (
+        current["calculated_values_fingerprint"]
+        == replacement.get_json()["fingerprint"]
+    )
+    assert billing_runner.run_billing_period(cid, start, end) == {
+        "status": "already_processed",
+        "period_id": rebuilt["period_id"],
+    }

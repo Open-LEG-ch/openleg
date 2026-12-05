@@ -437,6 +437,68 @@ def post_e66(client, source, *, territory="dietikon", token="synthetic-admin"):
     )
 
 
+@pytest.mark.parametrize("legacy", [False, True])
+def test_calculated_e66_cli_replays_keep_territory(configured_e66, tmp_path, legacy):
+    import sdat_import
+
+    client, db, payload, source = configured_e66
+    assert post_e66(client, source).status_code == 201
+    if legacy:
+        with db.get_connection() as conn, conn.cursor() as cur:
+            cur.execute("""
+                DROP VIEW eligible_metering_point_readings;
+                ALTER TABLE metering_point_readings
+                    DROP CONSTRAINT mpr_interval_source_key, DROP COLUMN source_territory,
+                    ADD UNIQUE (metering_point_id, direction, measured_at);
+                UPDATE sdat_imports SET admitted_territory = NULL;
+            """)
+        db.create_tables()
+
+    document_id = "SYNTHETIC-E66-1"
+    assert db.get_sdat_import(document_id)["admitted_territory"] == "dietikon"
+    path = tmp_path / "replay.xml"
+    path.write_bytes(source)
+
+    replay = sdat_import.import_paths([str(path)], compress=False)
+    assert replay.count(sdat_import.ALREADY) == 1
+    replay = sdat_import.import_paths([str(path)], force=True, compress=False)
+    assert replay.count(sdat_import.IMPORTED) == 1
+    assert replay.readings.new == 0
+    point = "SYNTHETIC-METER-1"
+    readings = db.get_metering_point_readings(point)
+    assert [row["source_territory"] for row in readings] == ["dietikon"]
+
+    assert db.save_building(
+        "baden-admin",
+        "baden-admin@example.invalid",
+        {"address": "Testweg 1", "lat": 47.2, "lon": 8.2},
+        {},
+        city_id="baden",
+    )
+    other_leg = db.create_community_record("Baden LEG", "baden-admin", "simple", "")
+    assert (
+        db.upsert_metering_points(
+            [
+                {
+                    "metering_point_id": point,
+                    "community_id": other_leg,
+                    "building_id": "baden-admin",
+                }
+            ]
+        )
+        == 1
+    )
+    replay = sdat_import.import_paths([str(path)], force=True)
+    assert not replay.succeeded
+    assert replay.files[0].diagnostics[0].code == sdat_import.TERRITORY_BINDING_FAILED
+    assert path.exists()
+    start, end = (
+        datetime.fromisoformat(payload[key]) for key in ("period_start", "period_end")
+    )
+    assert db.get_period_readings(other_leg, start, end) == []
+    assert db.get_metering_point_readings(point) == readings
+
+
 @pytest.mark.parametrize(
     "problem",
     [

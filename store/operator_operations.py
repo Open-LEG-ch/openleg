@@ -5,6 +5,7 @@ import hashlib
 import json
 
 from operator_errors import IdempotencyConflict
+from store.calculated_values import CALCULATED_VALUES_TERRITORY_JOIN
 
 
 def _get_connection():
@@ -166,11 +167,12 @@ def release_ingestion_retry(community_id, job_id, key):
 
 def list_calculated_deliveries(community_id, *, status=None, limit=50, cursor=None):
     return _page(
-        """SELECT id,contract_version,format_version,transport,community_id,
-                  period_start,period_end,status,diagnostics,record_count,received_at
-             FROM vnb_calculated_values_deliveries
-            WHERE community_id=%s AND (%s IS NULL OR status=%s) AND id>%s
-            ORDER BY id LIMIT %s""",
+        f"""SELECT d.id,d.contract_version,d.format_version,d.transport,d.community_id,
+                   d.period_start,d.period_end,d.status,d.diagnostics,d.record_count,d.received_at
+              FROM vnb_calculated_values_deliveries d
+              {CALCULATED_VALUES_TERRITORY_JOIN}
+             WHERE d.community_id=%s AND (%s IS NULL OR d.status=%s) AND d.id>%s
+             ORDER BY d.id LIMIT %s""",
         (community_id, status, status),
         limit=limit,
         cursor=cursor,

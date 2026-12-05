@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 import sdat_import
-from tests.sdat_import_helpers import use_storage
+from tests.sdat_import_helpers import ImportStorageStub, use_storage
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "import_sdat.py"
@@ -48,7 +48,7 @@ def importer():
     return module
 
 
-class _FakeDb:
+class _FakeDb(ImportStorageStub):
     """A ledger that already holds whatever the test says it holds."""
 
     def __init__(self, file_names=(), document_ids=()):
@@ -58,6 +58,7 @@ class _FakeDb:
         }
         self.index_calls = 0
         self.point_queries = []
+        self.locked = []
         self.saved = []
 
     def get_sdat_import_index(self):
@@ -72,11 +73,27 @@ class _FakeDb:
             else None
         )
 
-    def save_metering_point_readings(self, rows, source_document_id=None):
+    def lock_sdat_import(self, document_id, point_ids, *, connection):
+        self.locked.append(document_id)
+        return (
+            {"admitted_territory": None}
+            if document_id in self.index["document_ids"]
+            else None
+        )
+
+    def save_metering_point_readings(
+        self,
+        rows,
+        source_document_id=None,
+        *,
+        source_territory=None,
+        refresh_precedence=False,
+        connection,
+    ):
         self.saved.append(source_document_id)
         return {"new": len(rows), "corrected": 0, "unchanged": 0, "samples": []}
 
-    def record_sdat_import(self, document):
+    def record_sdat_import(self, document, *, connection):
         return True
 
     def record_sdat_veracity_flags(self, document_id, flags):
@@ -151,7 +168,8 @@ def test_the_ledger_is_read_once_per_run(importer, tmp_path, monkeypatch):
     importer.main([str(tmp_path)])
 
     assert fake.index_calls == 1
-    assert fake.point_queries == [], "no per-file ledger query may remain"
+    assert fake.point_queries == [], "no unlocked per-file ledger query may remain"
+    assert fake.locked == [DOCUMENT_ID], "only a candidate write rechecks the ledger"
 
 
 def test_a_known_name_still_plain_is_packed_once(importer, tmp_path, monkeypatch):

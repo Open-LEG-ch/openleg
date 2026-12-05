@@ -916,3 +916,21 @@ def test_unexpected_withdrawal_validation_error_stays_private(
     assert response.get_json() == {"error": "invalid_calculated_values_request"}
     assert response.headers["Cache-Control"] == "no-store"
     assert marker not in response.text + caplog.text
+
+
+def test_draft_saved_after_territory_move_is_invalidated(calculated_client):
+    _, db, _ = calculated_client
+    payload, _, summary = _invoice_evidence(calculated_client)
+    cid = payload["community_id"]
+    start, end = (
+        datetime.fromisoformat(payload[key]) for key in ("period_start", "period_end")
+    )
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE buildings SET city_id = 'baden' WHERE building_id = 'member'"
+        )
+
+    period_id = db.save_billing_period(cid, start, end, summary)
+
+    assert db.get_billing_period(period_id)["status"] == "invalidated"
+    assert db.get_billing_period_for_window(cid, start, end) is None

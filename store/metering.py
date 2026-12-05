@@ -14,6 +14,8 @@ did not change and report how many rows were new versus corrected.
 import logging
 from contextlib import nullcontext
 
+from sdat_e66 import mask_point_id
+
 logger = logging.getLogger(__name__)
 
 _NUMERIC_FIELDS = ("total_kwh", "grid_kwh", "community_kwh")
@@ -28,6 +30,8 @@ _READING_COLUMNS = (
     "community_kwh",
     "condition_code",
     "source_document_id",
+    "source_territory",
+    "operator_territory",
 )
 
 _POINT_STUB_SQL = """
@@ -55,15 +59,27 @@ _READING_LOCK_SQL = """
 _READING_UPSERT_SQL = f"""
     INSERT INTO metering_point_readings ({", ".join(_READING_COLUMNS)})
     VALUES %s
-    ON CONFLICT (metering_point_id, direction, measured_at) DO UPDATE SET
+    ON CONFLICT (metering_point_id, direction, measured_at, source_territory) DO UPDATE SET
         total_kwh = EXCLUDED.total_kwh,
         grid_kwh = EXCLUDED.grid_kwh,
         community_kwh = EXCLUDED.community_kwh,
         condition_code = EXCLUDED.condition_code,
         resolution_minutes = EXCLUDED.resolution_minutes,
+        operator_territory = CASE
+            WHEN metering_point_readings.source_document_id
+                 IS DISTINCT FROM EXCLUDED.source_document_id
+            THEN EXCLUDED.operator_territory
+            ELSE metering_point_readings.operator_territory
+        END,
+        restored_community_id = CASE
+            WHEN metering_point_readings.source_document_id
+                 IS NOT DISTINCT FROM EXCLUDED.source_document_id
+            THEN metering_point_readings.restored_community_id
+        END,
         source_document_id = EXCLUDED.source_document_id,
-        imported_at = NOW()
-    WHERE metering_point_readings.total_kwh
+        imported_at = statement_timestamp()
+    WHERE {{refresh_precedence}}
+       OR metering_point_readings.total_kwh
               IS DISTINCT FROM EXCLUDED.total_kwh
        OR metering_point_readings.grid_kwh
               IS DISTINCT FROM EXCLUDED.grid_kwh
@@ -88,6 +104,8 @@ _READING_UPSERT_SQL = f"""
                       = metering_point_readings.metering_point_id
               AND previous.direction = metering_point_readings.direction
               AND previous.measured_at = metering_point_readings.measured_at
+              AND previous.source_territory
+                      IS NOT DISTINCT FROM metering_point_readings.source_territory
               AND previous.total_kwh
                       IS NOT DISTINCT FROM metering_point_readings.total_kwh
               AND previous.grid_kwh
@@ -144,67 +162,79 @@ _COMMUNITY_POINTS_SQL = """
     ORDER BY mp.metering_point_id
 """
 
-_PERIOD_READINGS_SQL = """
-    SELECT r.metering_point_id,
-           r.direction,
-           r.measured_at,
-           r.resolution_minutes,
-           r.total_kwh,
-           r.grid_kwh,
-           r.community_kwh,
-           r.source_document_id
-    FROM metering_point_readings r
-    JOIN metering_points mp
-      ON mp.metering_point_id = r.metering_point_id
-    WHERE mp.community_id = %s
-      AND r.measured_at >= %s
-      AND r.measured_at < %s
-    ORDER BY r.measured_at, r.metering_point_id, r.direction
+# A scoped series and a legacy series can overlap. Keep the last import
+# among eligible rows so an interval is only counted once.
+LATEST_PERIOD_READINGS_SQL = """
+    SELECT DISTINCT ON (measured_at, metering_point_id, direction)
+           metering_point_id, direction, measured_at, resolution_minutes,
+           total_kwh, grid_kwh, community_kwh, source_document_id
+    FROM eligible_metering_point_readings mp
+    WHERE {scope}
+      AND measured_at >= {start}
+      AND measured_at < {end}
+    ORDER BY measured_at, metering_point_id, direction,
+             imported_at DESC NULLS LAST, id DESC
+"""
+_PERIOD_READINGS_SQL = LATEST_PERIOD_READINGS_SQL.format(
+    scope="mp.community_id = %s", start="%s", end="%s"
+)
+_BUILDING_PERIOD_READINGS_SQL = LATEST_PERIOD_READINGS_SQL.format(
+    scope="mp.building_id = %s", start="%s", end="%s"
+)
+
+# The flag window ends at the timestamp of its last flagged interval.
+VERACITY_FLAG_READING_MATCH_SQL = """
+    r.metering_point_id = sdat_veracity_flags.metering_point_id
+    AND r.source_document_id = sdat_veracity_flags.document_id
+    AND r.direction = sdat_veracity_flags.direction
+    AND r.measured_at BETWEEN sdat_veracity_flags.window_start
+                          AND COALESCE(sdat_veracity_flags.window_end, sdat_veracity_flags.window_start)
 """
 
-_BUILDING_PERIOD_READINGS_SQL = """
-    SELECT r.metering_point_id,
-           r.direction,
-           r.measured_at,
-           r.resolution_minutes,
-           r.total_kwh,
-           r.grid_kwh,
-           r.community_kwh,
-           r.source_document_id
-    FROM metering_point_readings r
-    JOIN metering_points mp
-      ON mp.metering_point_id = r.metering_point_id
-    WHERE mp.building_id = %s
-      AND r.measured_at >= %s
-      AND r.measured_at < %s
-    ORDER BY r.measured_at, r.metering_point_id, r.direction
-"""
+_ASSIGNED_PERIOD_READINGS_SQL = LATEST_PERIOD_READINGS_SQL.format(
+    scope="mp.community_id = leg.community_id", start="%s", end="%s"
+)
 
-_UNASSIGNED_PERIOD_POINTS_SQL = """
-    SELECT DISTINCT mp.metering_point_id
-    FROM metering_points mp
-    JOIN metering_point_readings r
-      ON r.metering_point_id = mp.metering_point_id
-     AND r.measured_at >= %s
-     AND r.measured_at < %s
-    JOIN sdat_imports si
-      ON si.document_id = r.source_document_id
-    WHERE mp.community_id IS NULL
-      AND mp.active = TRUE
-      AND si.vnb_community_id IN (
+_UNASSIGNED_PERIOD_POINTS_SQL = f"""
+    SELECT DISTINCT staged.metering_point_id
+    FROM communities leg
+    LEFT JOIN buildings admin ON admin.building_id = leg.admin_building_id
+    CROSS JOIN LATERAL (
+        SELECT DISTINCT ON (r.measured_at, r.metering_point_id, r.direction)
+               r.metering_point_id, si.vnb_community_id
+        FROM metering_points mp
+        JOIN metering_point_readings r USING (metering_point_id)
+        LEFT JOIN sdat_imports si ON si.document_id = r.source_document_id
+        WHERE r.measured_at >= %s
+          AND r.measured_at < %s
+          AND mp.community_id IS NULL
+          AND mp.active = TRUE
+          AND r.restored_community_id IS NULL
+          AND (
+              r.source_territory = admin.city_id
+              OR (r.source_territory IS NULL
+                  AND si.admitted_content_sha256 IS NULL
+                  AND COALESCE(si.admitted_territory, r.operator_territory) = admin.city_id
+                  AND NOT EXISTS (
+                      SELECT 1 FROM vnb_calculated_values_deliveries evidence
+                      WHERE evidence.vnb_case_id = r.source_document_id
+                        AND evidence.format_version = 'e66/1' AND evidence.status = 'accepted'
+                        AND evidence.territory IS DISTINCT FROM admin.city_id
+                  ))
+          )
+        ORDER BY r.measured_at, r.metering_point_id, r.direction,
+                 r.imported_at DESC NULLS LAST, r.id DESC
+    ) staged
+    WHERE leg.community_id = %s
+      AND staged.vnb_community_id IN (
           SELECT DISTINCT si2.vnb_community_id
-          FROM metering_points mp2
-          JOIN metering_point_readings r2
-            ON r2.metering_point_id = mp2.metering_point_id
-           AND r2.measured_at >= %s
-           AND r2.measured_at < %s
-          JOIN sdat_imports si2
-            ON si2.document_id = r2.source_document_id
-          WHERE mp2.community_id = %s
-            AND mp2.active = TRUE
+          FROM ({_ASSIGNED_PERIOD_READINGS_SQL}) selected
+          JOIN metering_points mp2 USING (metering_point_id)
+          JOIN sdat_imports si2 ON si2.document_id = selected.source_document_id
+          WHERE mp2.active = TRUE
             AND si2.vnb_community_id IS NOT NULL
       )
-    ORDER BY mp.metering_point_id
+    ORDER BY staged.metering_point_id
 """
 
 
@@ -258,8 +288,84 @@ def _dedupe(rows):
     return list(unique.values())
 
 
+def _lock_point_bindings(cur, point_ids):
+    # Configuration and evidence writers take these before community locks.
+    for point_id in sorted(set(point_ids)):
+        cur.execute(
+            "SELECT pg_advisory_xact_lock(hashtext(%s))",
+            (f"metering-point-binding:{point_id}",),
+        )
+
+
+def get_sdat_import_binding_failures(point_ids, territory, *, connection):
+    """Check and lock LEG bindings after the import has locked its points."""
+    if territory is None:
+        return []
+    with connection.cursor() as cur:
+        cur.execute(
+            """
+            WITH points AS MATERIALIZED (
+                SELECT metering_point_id, community_id
+                FROM metering_points WHERE metering_point_id = ANY(%s)
+                ORDER BY metering_point_id FOR SHARE
+            ), leg_admins AS MATERIALIZED (
+                SELECT community_id, admin_building_id
+                FROM communities WHERE community_id IN (SELECT community_id FROM points)
+                ORDER BY community_id FOR SHARE
+            ), admin_buildings AS MATERIALIZED (
+                SELECT building_id, city_id
+                FROM buildings WHERE building_id IN (
+                    SELECT admin_building_id FROM leg_admins
+                )
+                ORDER BY building_id FOR SHARE
+            )
+            SELECT p.metering_point_id, p.community_id,
+                   NULLIF(btrim(b.city_id), '') IS NULL AS unresolved
+            FROM points p
+            LEFT JOIN leg_admins l ON l.community_id = p.community_id
+            LEFT JOIN admin_buildings b ON b.building_id = l.admin_building_id
+            WHERE p.community_id IS NOT NULL AND b.city_id IS DISTINCT FROM %s
+            ORDER BY p.metering_point_id
+            """,
+            (point_ids, territory),
+        )
+        return cur.fetchall()
+
+
+def lock_sdat_schema(cur, *, shared=False):
+    """Take the schema gate before relational locks used by an E66 import."""
+    sql = (
+        "SELECT pg_advisory_xact_lock_shared(hashtext('sdat-schema'))"
+        if shared
+        else "SELECT pg_advisory_xact_lock(hashtext('sdat-schema'))"
+    )
+    cur.execute(sql)
+
+
+def lock_sdat_import(document_id, point_ids, *, connection):
+    """Lock the schema, points, then the document before resolving LEG bindings."""
+    with connection.cursor() as cur:
+        lock_sdat_schema(cur, shared=True)
+        _lock_point_bindings(cur, point_ids)
+        cur.execute(
+            "SELECT pg_advisory_xact_lock(hashtext(%s))",
+            (f"sdat-document:{document_id}",),
+        )
+        cur.execute(
+            "SELECT admitted_territory, vnb_community_id FROM sdat_imports WHERE document_id = %s",
+            (document_id,),
+        )
+        return cur.fetchone()
+
+
 def save_metering_point_readings(
-    rows, source_document_id=None, batch_size=5000, *, connection=None
+    rows,
+    source_document_id=None,
+    batch_size=5000,
+    *,
+    source_territory=None,
+    refresh_precedence=False,
+    connection=None,
 ):
     """E66 Zeilen schreiben, unveränderte überspringen.
 
@@ -294,21 +400,45 @@ def save_metering_point_readings(
                 # registration, and holding reading locks then could deadlock.
                 cur.execute(_READING_LOCK_SQL, (points,))
 
+                operator_territories = {}
+                if source_territory is None:
+                    cur.execute(
+                        """
+                        SELECT mp.metering_point_id, admin.city_id AS territory
+                        FROM metering_points mp
+                        JOIN communities leg ON leg.community_id = mp.community_id
+                        JOIN buildings admin ON admin.building_id = leg.admin_building_id
+                        WHERE mp.metering_point_id = ANY(%s)
+                          AND NULLIF(btrim(admin.city_id), '') IS NOT NULL
+                        """,
+                        (points,),
+                    )
+                    operator_territories = {
+                        row["metering_point_id"]: row["territory"]
+                        for row in cur.fetchall()
+                    }
                 values = [
                     tuple(
-                        row.get(column)
-                        if column != "source_document_id"
-                        else row.get(column, source_document_id)
-                        for column in _READING_COLUMNS
+                        row.get(column, source_document_id)
+                        if column == "source_document_id"
+                        else row.get(column)
+                        for column in _READING_COLUMNS[:-2]
+                    )
+                    + (
+                        source_territory,
+                        operator_territories.get(row["metering_point_id"]),
                     )
                     for row in rows
                 ]
+                upsert = _READING_UPSERT_SQL.format(
+                    refresh_precedence="TRUE" if refresh_precedence else "FALSE"
+                )
                 changed = []
                 for start in range(0, len(values), batch_size):
                     batch = values[start : start + batch_size]
                     returned = execute_values(
                         cur,
-                        _READING_UPSERT_SQL,
+                        upsert,
                         batch,
                         page_size=1000,
                         fetch=True,
@@ -359,11 +489,7 @@ def upsert_metering_points(points):
             with conn.cursor() as cur:
                 # Match evidence/configuration writers: point locks precede
                 # community/FK locks, with a stable order for multi-point calls.
-                for point_id in sorted({str(p["metering_point_id"]) for p in points}):
-                    cur.execute(
-                        "SELECT pg_advisory_xact_lock(hashtext(%s))",
-                        (f"metering-point-binding:{point_id}",),
-                    )
+                _lock_point_bindings(cur, (str(p["metering_point_id"]) for p in points))
                 values = [
                     (
                         point["metering_point_id"],
@@ -376,11 +502,78 @@ def upsert_metering_points(points):
                     )
                     for point in points
                 ]
+                assigned = [(point_id, leg) for point_id, _, leg, *_ in values if leg]
+                if assigned and not _validate_assignment_territories(cur, assigned):
+                    return 0
                 execute_values(cur, _POINT_UPSERT_SQL, values)
-                return len(values)
+                conflicts = (
+                    _assignment_reading_conflicts(
+                        cur, [point_id for point_id, _ in assigned]
+                    )
+                    if assigned
+                    else []
+                )
+        for row in conflicts:
+            logger.warning(
+                "SDAT point %s in LEG %s has %s readings retained for operator review "
+                "from territory %s",
+                mask_point_id(row["metering_point_id"]),
+                row["community_id"],
+                row["reading_count"],
+                row["source_territory"],
+            )
+        return len(values)
     except Exception as e:
         logger.error(f"[DB] Error upserting metering points: {e}")
         return 0
+
+
+def _validate_assignment_territories(cur, assignments):
+    cur.execute(
+        """
+        WITH legs AS MATERIALIZED (
+            SELECT community_id, admin_building_id FROM communities
+            WHERE community_id = ANY(%s) ORDER BY community_id FOR SHARE
+        ), admins AS MATERIALIZED (
+            SELECT building_id, city_id FROM buildings
+            WHERE building_id IN (SELECT admin_building_id FROM legs)
+            ORDER BY building_id FOR SHARE
+        )
+        SELECT leg.community_id
+        FROM legs leg JOIN admins admin ON admin.building_id = leg.admin_building_id
+        WHERE NULLIF(btrim(admin.city_id), '') IS NOT NULL
+        """,
+        (sorted({leg for _, leg in assignments}),),
+    )
+    resolved = {row["community_id"] for row in cur.fetchall()}
+    unresolved = [(point, leg) for point, leg in assignments if leg not in resolved]
+    for point, leg in unresolved:
+        logger.warning(
+            "Cannot assign SDAT point %s to LEG %s without an administrator territory",
+            mask_point_id(point),
+            leg,
+        )
+    return not unresolved
+
+
+def _assignment_reading_conflicts(cur, point_ids):
+    cur.execute(
+        """
+        SELECT r.metering_point_id, mp.community_id, r.source_territory,
+               COUNT(*) AS reading_count
+        FROM metering_point_readings r
+        JOIN metering_points mp USING (metering_point_id)
+        JOIN communities leg ON leg.community_id = mp.community_id
+        JOIN buildings admin ON admin.building_id = leg.admin_building_id
+        WHERE r.metering_point_id = ANY(%s)
+          AND r.source_territory IS NOT NULL
+          AND r.source_territory IS DISTINCT FROM admin.city_id
+        GROUP BY r.metering_point_id, mp.community_id, r.source_territory
+        ORDER BY r.metering_point_id, r.source_territory
+        """,
+        (point_ids,),
+    )
+    return cur.fetchall()
 
 
 def get_metering_points(community_id=None, active_only=True):
@@ -488,7 +681,7 @@ def get_unassigned_period_metering_point_ids(community_id, period_start, period_
         with conn.cursor() as cur:
             cur.execute(
                 _UNASSIGNED_PERIOD_POINTS_SQL,
-                (period_start, period_end, period_start, period_end, community_id),
+                (period_start, period_end, community_id, period_start, period_end),
             )
             return [row["metering_point_id"] for row in cur.fetchall()]
 
@@ -560,7 +753,7 @@ def get_billable_period_snapshot(community_id, period_start, period_end):
             readings = [_floatify(row) for row in cur.fetchall()]
             cur.execute(
                 _UNASSIGNED_PERIOD_POINTS_SQL,
-                (period_start, period_end, period_start, period_end, community_id),
+                (period_start, period_end, community_id, period_start, period_end),
             )
             unassigned = [row["metering_point_id"] for row in cur.fetchall()]
             cur.execute(
@@ -625,14 +818,25 @@ def record_sdat_import(document, *, connection=None):
                     INSERT INTO sdat_imports (
                         document_id, doc_type, file_name, vnb_community_id,
                         document_created_at, period_start, period_end,
-                        block_count, row_count, new_count, corrected_count
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        block_count, row_count, new_count, corrected_count,
+                        sender_id, receiver_id, admitted_territory, admitted_content_sha256
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (document_id) DO UPDATE SET
                         file_name = EXCLUDED.file_name,
                         block_count = EXCLUDED.block_count,
                         row_count = EXCLUDED.row_count,
                         new_count = EXCLUDED.new_count,
                         corrected_count = EXCLUDED.corrected_count,
+                        sender_id = COALESCE(sdat_imports.sender_id, EXCLUDED.sender_id),
+                        receiver_id = COALESCE(sdat_imports.receiver_id, EXCLUDED.receiver_id),
+                        vnb_community_id = CASE WHEN sdat_imports.admitted_territory IS NULL
+                            AND EXCLUDED.admitted_territory IS NOT NULL
+                            THEN EXCLUDED.vnb_community_id
+                            ELSE sdat_imports.vnb_community_id END,
+                        admitted_territory = COALESCE(EXCLUDED.admitted_territory, sdat_imports.admitted_territory),
+                        admitted_content_sha256 = CASE WHEN EXCLUDED.admitted_territory IS NULL
+                            THEN sdat_imports.admitted_content_sha256
+                            ELSE EXCLUDED.admitted_content_sha256 END,
                         imported_at = NOW()
                 """,
                     (
@@ -647,6 +851,10 @@ def record_sdat_import(document, *, connection=None):
                         document.get("row_count", 0),
                         document.get("new_count", 0),
                         document.get("corrected_count", 0),
+                        document.get("sender_id"),
+                        document.get("receiver_id"),
+                        document.get("admitted_territory"),
+                        document.get("admitted_content_sha256"),
                     ),
                 )
                 return True
@@ -749,7 +957,10 @@ def get_sdat_import_index():
     try:
         with _get_connection() as conn:
             with conn.cursor() as cur:
-                cur.execute("SELECT document_id, file_name FROM sdat_imports")
+                cur.execute("""
+                    SELECT document_id, file_name, admitted_territory, admitted_content_sha256
+                    FROM sdat_imports
+                """)
                 rows = cur.fetchall()
                 return {
                     "document_ids": frozenset(
@@ -757,6 +968,11 @@ def get_sdat_import_index():
                     ),
                     "file_names": frozenset(
                         row["file_name"] for row in rows if row["file_name"]
+                    ),
+                    "admitted_files": frozenset(
+                        (row["admitted_territory"], row["admitted_content_sha256"])
+                        for row in rows
+                        if row["admitted_territory"] and row["admitted_content_sha256"]
                     ),
                 }
     except Exception as e:

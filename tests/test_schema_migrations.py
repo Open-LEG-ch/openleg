@@ -748,27 +748,19 @@ def test_unassigned_period_points_are_scoped_by_public_vnb_leg_identifier():
     start = datetime(2026, 1, 1, tzinfo=UTC)
     end = datetime(2026, 2, 1, tzinfo=UTC)
     with _temporary_database() as url, _pool_against(url):
+        database.create_tables()
+        assert database.save_building(
+            "ADMIN",
+            "admin@example.invalid",
+            {"address": "Testweg 1", "lat": 47.2, "lon": 8.2},
+            {},
+            city_id="dietikon",
+        )
         with database.get_connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
-                CREATE TABLE metering_points (
-                    metering_point_id VARCHAR(64) PRIMARY KEY,
-                    community_id VARCHAR(64),
-                    active BOOLEAN NOT NULL DEFAULT TRUE
-                );
-                CREATE TABLE sdat_imports (
-                    document_id VARCHAR(64) PRIMARY KEY,
-                    vnb_community_id VARCHAR(64)
-                );
-                CREATE TABLE metering_point_readings (
-                    metering_point_id VARCHAR(64) NOT NULL,
-                    measured_at TIMESTAMPTZ NOT NULL,
-                    source_document_id VARCHAR(64)
-                )
-                """
-            )
-            cur.execute(
-                """
+                INSERT INTO communities (community_id, name, admin_building_id)
+                VALUES ('LEG-A', 'LEG A', 'ADMIN'), ('LEG-B', 'LEG B', 'ADMIN');
                 INSERT INTO metering_points (
                     metering_point_id, community_id, active
                 ) VALUES
@@ -794,22 +786,22 @@ def test_unassigned_period_points_are_scoped_by_public_vnb_leg_identifier():
                     ('DOC-END-ANCHOR', 'VNB-END-ANCHOR'),
                     ('DOC-INACTIVE-ANCHOR', 'VNB-INACTIVE-ANCHOR');
                 INSERT INTO metering_point_readings (
-                    metering_point_id, measured_at, source_document_id
+                    metering_point_id, direction, measured_at, source_territory, source_document_id
                 ) VALUES
-                    ('POINT-A', %s, 'DOC-A-OWNED'),
-                    ('POINT-B', %s, 'DOC-B-OWNED'),
-                    ('INACTIVE-ANCHOR', %s, 'DOC-INACTIVE-ANCHOR'),
-                    ('END-ANCHOR', %s, 'DOC-END-ANCHOR'),
-                    ('A-FIRST', %s, 'DOC-A-STRAY'),
-                    ('A-LAST', %s, 'DOC-A-STRAY'),
-                    ('A-LAST', %s, 'DOC-A-STRAY'),
-                    ('OTHER-LEG', %s, 'DOC-B-STRAY'),
-                    ('ASSIGNED-ELSEWHERE', %s, 'DOC-A-STRAY'),
-                    ('INACTIVE-CANDIDATE', %s, 'DOC-A-STRAY'),
-                    ('BEFORE-START', %s, 'DOC-A-STRAY'),
-                    ('AT-END', %s, 'DOC-A-STRAY'),
-                    ('END-ANCHOR-CANDIDATE', %s, 'DOC-END-ANCHOR'),
-                    ('INACTIVE-ANCHOR-CANDIDATE', %s, 'DOC-INACTIVE-ANCHOR')
+                    ('POINT-A', 'consumption', %s, 'dietikon', 'DOC-A-OWNED'),
+                    ('POINT-B', 'consumption', %s, 'dietikon', 'DOC-B-OWNED'),
+                    ('INACTIVE-ANCHOR', 'consumption', %s, 'dietikon', 'DOC-INACTIVE-ANCHOR'),
+                    ('END-ANCHOR', 'consumption', %s, 'dietikon', 'DOC-END-ANCHOR'),
+                    ('A-FIRST', 'consumption', %s, 'dietikon', 'DOC-A-STRAY'),
+                    ('A-LAST', 'consumption', %s, 'dietikon', 'DOC-A-STRAY'),
+                    ('A-LAST', 'production', %s, 'dietikon', 'DOC-A-STRAY'),
+                    ('OTHER-LEG', 'consumption', %s, 'dietikon', 'DOC-B-STRAY'),
+                    ('ASSIGNED-ELSEWHERE', 'consumption', %s, 'dietikon', 'DOC-A-STRAY'),
+                    ('INACTIVE-CANDIDATE', 'consumption', %s, 'dietikon', 'DOC-A-STRAY'),
+                    ('BEFORE-START', 'consumption', %s, 'dietikon', 'DOC-A-STRAY'),
+                    ('AT-END', 'consumption', %s, 'dietikon', 'DOC-A-STRAY'),
+                    ('END-ANCHOR-CANDIDATE', 'consumption', %s, 'dietikon', 'DOC-END-ANCHOR'),
+                    ('INACTIVE-ANCHOR-CANDIDATE', 'consumption', %s, 'dietikon', 'DOC-INACTIVE-ANCHOR')
                 """,
                 (
                     start,

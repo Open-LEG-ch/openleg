@@ -12731,7 +12731,7 @@ msgstr ""
 msgid "Prüfen Sie die Anzeige am Gerät und die Hinweise des Herstellers."
 msgstr ""
 
-#: dashboard.py:1395 store/billing.py:1825
+#: dashboard.py:1395 store/billing.py:1875
 msgid "Prüfen Sie die Buchung erneut."
 msgstr ""
 
@@ -13108,7 +13108,7 @@ msgstr ""
 msgid "Rechnung für die Übungsdateien"
 msgstr ""
 
-#: dashboard.py:1820 dashboard.py:1855 dashboard.py:1864 store/billing.py:976
+#: dashboard.py:1820 dashboard.py:1855 dashboard.py:1864 store/billing.py:1026
 msgid "Rechnung nicht gefunden."
 msgstr ""
 
@@ -17015,15 +17015,15 @@ msgstr ""
 msgid "geschätztes Dachpotenzial minus installierte Leistung."
 msgstr ""
 
-#: store/billing.py:1616
+#: store/billing.py:1666
 msgid "gleiche Bankreferenz"
 msgstr ""
 
-#: store/billing.py:1618
+#: store/billing.py:1668
 msgid "gleiche Zahlungsreferenz"
 msgstr ""
 
-#: store/billing.py:1614
+#: store/billing.py:1664
 msgid "gleicher Betrag innerhalb von 3 Tagen"
 msgstr ""
 
