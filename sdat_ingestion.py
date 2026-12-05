@@ -164,13 +164,17 @@ def run(
                 }
                 break
             except Exception as exc:
-                code = (
-                    exc.code if isinstance(exc, IngestionError) else f"{stage}_failed"
-                )
-                if isinstance(exc, IngestionError):
+                invalid_config = isinstance(exc, sdat_datahub.ConfigError)
+                if invalid_config:
+                    code = "config_invalid"
+                    logger.warning("SDAT ingestion for tenant %s: %s", territory, exc)
+                elif isinstance(exc, IngestionError):
+                    code = exc.code
                     for key in imported_totals:
                         imported_totals[key] += exc.counts.get(key, 0)
-                if attempt == max_attempts:
+                else:
+                    code = f"{stage}_failed"
+                if invalid_config or attempt == max_attempts:
                     report = {
                         "status": "failure",
                         "territory": territory,
@@ -187,8 +191,8 @@ def run(
                     logger.warning(
                         "SDAT ingestion failed for tenant %s: %s", territory, code
                     )
-                else:
-                    sleeper(min(retry_seconds * (2 ** (attempt - 1)), 300))
+                    break
+                sleeper(min(retry_seconds * (2 ** (attempt - 1)), 300))
         store.record(territory, report)
         return report
     finally:

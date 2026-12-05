@@ -2,12 +2,14 @@
 """Scheduled SDAT ingestion behaviour at its public module interface."""
 
 import builtins
+import ftplib
 import importlib.util
 import sys
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
 from shutil import copyfile
+from unittest.mock import Mock
 
 import pytest
 
@@ -153,6 +155,67 @@ def test_failure_is_actionable_without_exposing_exception_or_meter_data():
     assert result["error"] == "fetch_failed"
     assert "hunter2" not in str(result)
     assert "CH123" not in str(result)
+
+
+def test_transient_network_error_retries():
+    fetch = Mock(side_effect=[TimeoutError(), {}])
+    sleeps = []
+
+    result = sdat_ingestion.run(
+        "dietikon",
+        {"max_attempts": 3, "retry_seconds": 4},
+        store=MemoryStore(),
+        fetcher=fetch,
+        importer=Mock(return_value={}),
+        sleeper=sleeps.append,
+    )
+
+    assert result["status"] == "success"
+    assert result["attempts"] == 2
+    assert sleeps == [4]
+
+
+@pytest.mark.parametrize("setting", ["tls_opt_out", "missing_pem", "malformed_pem"])
+def test_run_stops_on_invalid_tls_configuration(setting, tmp_path, monkeypatch, caplog):
+    monkeypatch.setenv("SWISSELDEX_FTPS_USER", "test-user")
+    monkeypatch.setenv("SWISSELDEX_FTPS_PASSWORD", "test-password")
+    monkeypatch.setenv("SWISSELDEX_FTPS_VERIFY_TLS", "true")
+    monkeypatch.setenv("SWISSELDEX_FTPS_CA_BUNDLE", "")
+    open_control = Mock(side_effect=AssertionError("Unexpected FTP connection"))
+    monkeypatch.setattr(ftplib.FTP_TLS, "connect", open_control)
+    if setting == "tls_opt_out":
+        unsafe_value = "invalid-test-value"
+        monkeypatch.setenv("SWISSELDEX_FTPS_VERIFY_TLS", unsafe_value)
+        guidance = "Entfernen Sie SWISSELDEX_FTPS_VERIFY_TLS."
+    else:
+        bundle = tmp_path / "private-ca.pem"
+        if setting == "malformed_pem":
+            bundle.write_text("kein Zertifikat", encoding="utf-8")
+        unsafe_value = str(bundle)
+        monkeypatch.setenv("SWISSELDEX_FTPS_CA_BUNDLE", unsafe_value)
+        guidance = (
+            "Prüfen Sie, ob die PEM-Datei für SWISSELDEX_FTPS_CA_BUNDLE "
+            "existiert, lesbar ist und Zertifikate enthält."
+        )
+    store = MemoryStore()
+    importer = Mock()
+    sleeper = Mock()
+
+    result = sdat_ingestion.run(
+        "dietikon", {"max_attempts": 3}, store=store, importer=importer, sleeper=sleeper
+    )
+
+    assert result["status"] == "failure"
+    assert result["error"] == "config_invalid"
+    assert result["attempts"] == 1
+    assert store.runs == [("dietikon", result)]
+    assert not store.locked
+    sleeper.assert_not_called()
+    importer.assert_not_called()
+    open_control.assert_not_called()
+    assert guidance in caplog.text
+    assert unsafe_value not in caplog.text
+    assert unsafe_value not in str(result)
 
 
 def test_due_schedule_uses_local_calendar_date_across_dst_boundary():

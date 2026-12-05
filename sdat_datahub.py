@@ -35,7 +35,7 @@ _TRUE_VALUES = {"1", "true", "yes", "on"}
 
 
 class ConfigError(RuntimeError):
-    """Datahub credentials or connection settings are missing."""
+    """Invalid Datahub settings with guidance safe to log."""
 
 
 class TransferError(RuntimeError):
@@ -63,7 +63,6 @@ class DatahubConfig:
     timeout: int = DEFAULT_TIMEOUT
     retries: int = DEFAULT_RETRIES
     passive: bool = True
-    verify_tls: bool = True
     ca_bundle: str | None = None
 
     def __repr__(self) -> str:  # pragma: no cover - trivial, but keeps secrets out
@@ -115,9 +114,16 @@ def load_config(env: dict[str, str] | None = None) -> DatahubConfig:
     """Build a config from environment variables.
 
     Raises:
-        ConfigError: if user or password is missing.
+        ConfigError: if credentials are missing or a setting would disable TLS verification.
     """
     env = dict(os.environ if env is None else env)
+
+    if not _flag(env, "SWISSELDEX_FTPS_VERIFY_TLS", True):
+        raise ConfigError(
+            "Die TLS-Prüfung ist für den Datahub erforderlich. "
+            "Entfernen Sie SWISSELDEX_FTPS_VERIFY_TLS. "
+            "Verwenden Sie SWISSELDEX_FTPS_CA_BUNDLE für eine private CA."
+        )
 
     user = (env.get("SWISSELDEX_FTPS_USER") or "").strip()
     password = env.get("SWISSELDEX_FTPS_PASSWORD") or ""
@@ -148,7 +154,6 @@ def load_config(env: dict[str, str] | None = None) -> DatahubConfig:
         timeout=_int(env, "SWISSELDEX_FTPS_TIMEOUT", DEFAULT_TIMEOUT),
         retries=max(0, _int(env, "SWISSELDEX_FTPS_RETRIES", DEFAULT_RETRIES)),
         passive=_flag(env, "SWISSELDEX_FTPS_PASSIVE", True),
-        verify_tls=_flag(env, "SWISSELDEX_FTPS_VERIFY_TLS", True),
         ca_bundle=(env.get("SWISSELDEX_FTPS_CA_BUNDLE") or "").strip() or None,
     )
 
@@ -172,15 +177,15 @@ class _SessionReusingFTP_TLS(ftplib.FTP_TLS):
 
 
 def _build_ssl_context(config: DatahubConfig) -> ssl.SSLContext:
-    context = ssl.create_default_context(cafile=config.ca_bundle)
-    if not config.verify_tls:
-        logger.warning(
-            "[SDAT] TLS-Prüfung ist deaktiviert (SWISSELDEX_FTPS_VERIFY_TLS=false). "
-            "Nur für Tests gegen ein privates Zertifikat nutzen."
-        )
-        context.check_hostname = False
-        context.verify_mode = ssl.CERT_NONE
-    return context
+    if config.ca_bundle is None:
+        return ssl.create_default_context()
+    try:
+        return ssl.create_default_context(cafile=config.ca_bundle)
+    except OSError:
+        raise ConfigError(
+            "Prüfen Sie, ob die PEM-Datei für SWISSELDEX_FTPS_CA_BUNDLE "
+            "existiert, lesbar ist und Zertifikate enthält."
+        ) from None
 
 
 def connect(config: DatahubConfig) -> ftplib.FTP_TLS:
@@ -476,6 +481,7 @@ def _reconnect(client, config: DatahubConfig):
     relative to it.
 
     Raises:
+        ConfigError: if TLS settings prevent opening a new session.
         SessionLost: if a new session cannot be opened.
     """
     try:
@@ -487,6 +493,8 @@ def _reconnect(client, config: DatahubConfig):
         fresh = connect(config)
         if config.remote_dir:
             fresh.cwd(config.remote_dir)
+    except ConfigError:
+        raise
     except Exception as exc:
         if fresh is not None:
             # Eine offene Sitzung, die von hier an niemand mehr erreicht,
@@ -632,6 +640,8 @@ def fetch_latest(
                     len(remaining),
                 )
                 break
+            except ConfigError:
+                raise
             except Exception as exc:
                 summary["failed"].append(remote.path)
                 logger.error(

@@ -82,6 +82,14 @@ SWISSELDEX_FTPS_REMOTE_DIR=/
 SWISSELDEX_SDAT_DIR=data/sdat
 ```
 
+FTPS always verifies the server certificate and hostname on the control and
+data channels. It uses the system trust store by default. To configure a
+private CA for the Datahub, set `SWISSELDEX_FTPS_CA_BUNDLE` to the path of its
+PEM bundle.
+Remove `SWISSELDEX_FTPS_VERIFY_TLS` from existing deployments. Legacy values
+that disabled verification now cause a configuration error. Legacy true
+values are accepted for compatibility.
+
 Run manually:
 
 ```bash
@@ -174,6 +182,7 @@ Recovery by error code:
 | Code | Action |
 | --- | --- |
 | `fetch_failed` | Check Datahub reachability, TLS settings, and credentials, then trigger the cron endpoint again. |
+| `config_invalid` | The Datahub configuration cannot be used, so the run stops without retrying. Check that the Datahub credentials are set, remove `SWISSELDEX_FTPS_VERIFY_TLS`, and make sure the PEM file in `SWISSELDEX_FTPS_CA_BUNDLE`, if set, exists, is readable and contains certificates. Then trigger a manual run. Files downloaded before the failure stay in place and are imported by that run. |
 | `fetch_partial_failure` | Keep the remote files in place, check connectivity and disk space, then retry. Existing downloads are skipped. |
 | `import_failed` | Run `scripts/import_sdat.py <local_dir> --dry-run`, correct the reported document or database problem, then retry. An unreadable import ledger also fails the run before any write; restore database access and retry without `--force`. |
 | `import_report_unavailable` | Recorded only by releases that read the import command's printed summary. Current releases no longer produce it; retry after deploying a current release. |
