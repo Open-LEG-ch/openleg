@@ -40,11 +40,9 @@ class TestRateLimiterRedis:
 
     def test_required_security_extensions_are_enforced_at_runtime(self, monkeypatch):
         import app as app_module
-        import municipality
+        from tests.mail_queue_helpers import fake_queue
 
-        monkeypatch.setattr(
-            municipality.db, "get_municipality_by_admin_email", lambda _email: None
-        )
+        fake_queue(monkeypatch)
         application = app_module.create_app(
             {
                 "TESTING": True,

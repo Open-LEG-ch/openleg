@@ -49,9 +49,8 @@ def test_register_accepts_known_municipality(monkeypatch):
         "validate_email_address",
         lambda email: (True, email.strip().lower(), ""),
     )
-    monkeypatch.setattr(municipality.db, "save_municipality", lambda **_kwargs: 1)
     monkeypatch.setattr(
-        municipality.db, "update_municipality_status", lambda *_args, **_kwargs: True
+        municipality.db, "submit_municipality_claim", lambda *_args, **_kwargs: 1
     )
     monkeypatch.setattr(municipality.db, "track_event", lambda *_args, **_kwargs: True)
 
@@ -61,7 +60,10 @@ def test_register_accepts_known_municipality(monkeypatch):
     )
 
     assert response.status_code == 200
-    assert response.get_json()["municipality_id"] == 1
+    assert response.get_json() == {
+        "success": True,
+        "message": "Falls wir Ihre Anfrage freigeben, senden wir Ihnen einen Zugangslink per E-Mail.",
+    }
 
 
 def test_register_rejects_unknown_municipality(monkeypatch):
@@ -106,7 +108,7 @@ def test_public_municipality_profile_route_is_restored(monkeypatch):
         "pv_score_pct": 42.0,
     }
     monkeypatch.setattr(
-        municipality.db, "get_municipality_profile", lambda _bfs: profile
+        municipality.db, "get_municipality_profile", lambda _bfs, **kwargs: profile
     )
     monkeypatch.setattr(
         municipality.db, "get_elcom_tariffs", lambda *_args, **_kwargs: []
@@ -120,10 +122,13 @@ def test_public_municipality_profile_route_is_restored(monkeypatch):
     )
 
     response = _client().get("/gemeinde/profil/261")
+    html = response.get_data(as_text=True)
 
     assert response.status_code == 200
-    assert "Dietikon" in response.get_data(as_text=True)
-    assert "&lt; 3 bestätigte Interessierte" in response.get_data(as_text=True)
+    assert "Dietikon" in html
+    assert "&lt; 3 bestätigte Interessierte" in html
+    assert '<img src="/rangliste/badge/261.svg?lang=de-CH"' in html
+    assert "http://localhost/rangliste/badge/261.svg?lang=de-CH" in html
 
 
 def test_verzeichnis_renders_empty_state_with_canonical(monkeypatch):
@@ -202,7 +207,11 @@ def test_verzeichnis_filters_by_query_and_projects_ranking(monkeypatch):
     response = _client().get("/gemeinde/verzeichnis?q=Diet&kanton=ZH&sort=population")
     html = response.get_data(as_text=True)
 
-    assert captured == {"kanton": "ZH", "order_by": "population"}
+    assert captured == {
+        "kanton": "ZH",
+        "order_by": "population",
+        "descending": False,
+    }
     assert response.status_code == 200
     assert "Dietikon" in html
     assert "Winterthur" not in html

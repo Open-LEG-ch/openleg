@@ -14,10 +14,12 @@ import os
 import re
 import time
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import sdat_datahub
+import sdat_eic
 import sdat_import
 
 logger = logging.getLogger(__name__)
@@ -27,10 +29,11 @@ DEFAULT_LOCAL_DIR = "data/sdat"
 class IngestionError(RuntimeError):
     """A pipeline stage failed with a safe operator-facing error code."""
 
-    def __init__(self, code: str, counts: dict | None = None):
+    def __init__(self, code: str, counts: dict | None = None, *, reason=None):
         super().__init__(code)
         self.code = code
         self.counts = counts or {}
+        self.reason = reason
 
 
 class DatabaseStore:
@@ -92,13 +95,16 @@ def resolve_tenant_directory(territory: str, configured: str | None = None) -> s
     return str(candidate)
 
 
-def _default_import(directory: str) -> dict:
+def _default_import(directory: str, *, territory: str) -> dict:
     """Import one tenant directory through the shared SDAT import.
 
-    Reuses the application's live pool and reads only structured counts, so
-    command wording and file diagnostics never reach scheduler reports or logs.
+    Reuses the application's live pool and reports counts and safe error codes.
     """
-    report = sdat_import.import_paths([directory])
+    if not territory:
+        raise IngestionError(sdat_import.TERRITORY_BINDING_FAILED)
+    report = sdat_import.import_paths(
+        [directory], territory=territory, skip_settled=True
+    )
     readings = report.readings
     counts = {
         "files_imported": report.count(sdat_import.IMPORTED),
@@ -106,6 +112,36 @@ def _default_import(directory: str) -> dict:
         "readings_imported": readings.new + readings.corrected,
     }
     if not report.succeeded:
+        for file in report.files:
+            for diagnostic in file.diagnostics:
+                if diagnostic.code in sdat_eic.NON_RETRYABLE:
+                    raise IngestionError(
+                        diagnostic.code, counts, reason=diagnostic.detail
+                    )
+        binding_failures = [
+            diagnostic.detail
+            for file in report.files
+            for diagnostic in file.diagnostics
+            if diagnostic.code == sdat_import.TERRITORY_BINDING_FAILED
+        ]
+        for code in (
+            sdat_import.LEDGER_TERRITORY_CONFLICT,
+            sdat_import.LEDGER_VNB_LEG_CONFLICT,
+            sdat_import.LEDGER_PARTY_CONFLICT,
+        ):
+            if any(
+                diagnostic.code == code
+                for file in report.files
+                for diagnostic in file.diagnostics
+            ):
+                raise IngestionError(code, counts)
+        if binding_failures:
+            for detail in binding_failures:
+                if detail:
+                    logger.warning(
+                        "SDAT territory binding for tenant %s. %s", territory, detail
+                    )
+            raise IngestionError(sdat_import.TERRITORY_BINDING_FAILED, counts)
         raise IngestionError("import_failed", counts)
     return counts
 
@@ -125,7 +161,7 @@ def run(
     retry_seconds = max(0, min(int(schedule.get("retry_seconds", 30)), 300))
     directory = resolve_tenant_directory(territory, schedule.get("local_dir"))
     fetcher = fetcher or _default_fetch
-    importer = importer or _default_import
+    importer = importer or partial(_default_import, territory=territory)
     if not store.acquire(territory):
         return {"status": "locked", "territory": territory}
 
@@ -164,13 +200,17 @@ def run(
                 }
                 break
             except Exception as exc:
-                code = (
-                    exc.code if isinstance(exc, IngestionError) else f"{stage}_failed"
-                )
-                if isinstance(exc, IngestionError):
+                invalid_config = isinstance(exc, sdat_datahub.ConfigError)
+                if invalid_config:
+                    code = "config_invalid"
+                    logger.warning("SDAT ingestion for tenant %s: %s", territory, exc)
+                elif isinstance(exc, IngestionError):
+                    code = exc.code
                     for key in imported_totals:
                         imported_totals[key] += exc.counts.get(key, 0)
-                if attempt == max_attempts:
+                else:
+                    code = f"{stage}_failed"
+                if attempt == max_attempts or code in sdat_eic.NON_RETRYABLE:
                     report = {
                         "status": "failure",
                         "territory": territory,
@@ -184,11 +224,13 @@ def run(
                         "imported_readings": imported_totals["readings_imported"],
                         "error": code,
                     }
+                    if isinstance(exc, IngestionError) and exc.reason:
+                        report["reason"] = exc.reason
                     logger.warning(
                         "SDAT ingestion failed for tenant %s: %s", territory, code
                     )
-                else:
-                    sleeper(min(retry_seconds * (2 ** (attempt - 1)), 300))
+                    break
+                sleeper(min(retry_seconds * (2 ** (attempt - 1)), 300))
         store.record(territory, report)
         return report
     finally:

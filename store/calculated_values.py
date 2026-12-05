@@ -10,6 +10,12 @@ from types import SimpleNamespace
 
 from store.operator_api import enqueue_event
 
+# Community-facing readers resolve territory through the current LEG administrator.
+CALCULATED_VALUES_TERRITORY_JOIN = """
+    JOIN communities c ON c.community_id = d.community_id
+    JOIN buildings b ON b.building_id = c.admin_building_id AND b.city_id = d.territory
+"""
+
 
 class CalculatedValuesLifecycleMissing(ValueError):
     """The authenticated tenant has no such accepted delivery."""
@@ -63,14 +69,22 @@ def ingest_e66_calculated_values(territory, document, evidence):
     """Commit source evidence, physical readings and the import ledger together."""
     import e66_evidence
     import vnb_calculated_values
-    from store import metering
+    from store import metering, sdat_ingestion
 
     with _get_connection() as conn, conn.cursor() as cur:
-        for point in sorted(document["point_ids"]):
-            cur.execute(
-                "SELECT pg_advisory_xact_lock(hashtext(%s))",
-                (f"metering-point-binding:{point}",),
-            )
+        admission = metering.lock_sdat_import(
+            document["document_id"], document["point_ids"], connection=conn
+        )
+        document = {
+            **document,
+            "admitted_content_sha256": document["evidence_sha256"],
+        }
+        failure = sdat_ingestion.check_sdat_party_eics(
+            [territory], territory=territory, document=document, connection=conn
+        )
+        if failure:
+            status, reason = failure
+            return {"status": status, "error": reason}
         previous = _find_e66_replay(cur, territory, document["evidence_sha256"])
         if previous:
             return previous
@@ -93,15 +107,7 @@ def ingest_e66_calculated_values(territory, document, evidence):
         previous = _find_e66_replay(cur, territory, document["evidence_sha256"])
         if previous:
             return previous
-        cur.execute(
-            "SELECT pg_advisory_xact_lock(hashtext(%s))",
-            (f"sdat-document:{document['document_id']}",),
-        )
-        cur.execute(
-            "SELECT 1 FROM sdat_imports WHERE document_id = %s",
-            (document["document_id"],),
-        )
-        if cur.fetchone():
+        if admission is not None:
             raise e66_evidence.E66EvidenceError("e66_document_identity_conflict")
         cur.execute(
             """SELECT mp.metering_point_id, mp.community_id, mp.building_id,
@@ -177,11 +183,14 @@ def ingest_e66_calculated_values(territory, document, evidence):
         counts = metering.save_metering_point_readings(
             document["rows"],
             source_document_id=document["document_id"],
+            source_territory=territory,
             connection=conn,
         )
         metering.record_sdat_import(
             {
                 **document,
+                "party_eics_verified": True,
+                "admitted_territory": territory,
                 "row_count": len(document["rows"]),
                 "new_count": counts["new"],
                 "corrected_count": counts["corrected"],
@@ -313,9 +322,10 @@ def find_overlapping_calculated_values(
         conn.cursor() as cur,
     ):
         cur.execute(
-            """
-            SELECT content_fingerprint FROM vnb_calculated_values_deliveries d
-            WHERE territory = %s AND community_id = %s AND status = 'accepted'
+            f"""
+            SELECT d.content_fingerprint FROM vnb_calculated_values_deliveries d
+            {CALCULATED_VALUES_TERRITORY_JOIN}
+            WHERE d.territory = %s AND d.community_id = %s AND d.status = 'accepted'
               AND period_start < %s AND period_end > %s
               AND NOT EXISTS (SELECT 1 FROM vnb_calculated_values_events e WHERE e.delivery_id = d.id)
             """,
@@ -439,10 +449,11 @@ def save_calculated_values_delivery(delivery, *, connection=None):
 def get_validated_calculated_values(community_id, period_start, period_end):
     with _get_connection() as conn, conn.cursor() as cur:
         cur.execute(
-            """
-            SELECT * FROM vnb_calculated_values_deliveries d
-            WHERE community_id = %s AND period_start = %s AND period_end = %s
-              AND status = 'accepted'
+            f"""
+            SELECT d.* FROM vnb_calculated_values_deliveries d
+            {CALCULATED_VALUES_TERRITORY_JOIN}
+            WHERE d.community_id = %s AND d.period_start = %s AND d.period_end = %s
+              AND d.status = 'accepted'
               AND NOT EXISTS (SELECT 1 FROM vnb_calculated_values_events e WHERE e.delivery_id = d.id)
             ORDER BY received_at DESC LIMIT 1
             """,

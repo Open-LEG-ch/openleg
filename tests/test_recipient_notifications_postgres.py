@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Municipality notices use verified recipient choices, never caller language."""
 
-from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from flask import Flask
 
 import email_automation
-import interest_intake
 from tests import test_interest_postgres
+from tests.mail_queue_helpers import process_mail
+from tests.security_review_fixtures import make_web
 
 interest_database = test_interest_postgres.interest_database
 pytestmark = pytest.mark.integration
@@ -99,21 +100,26 @@ def test_coverage_confirmation_uses_its_explicit_language_outside_flask(
     interest_database,
 ):
     captured = []
-    result = interest_intake.submit(
-        {
-            "email": "synthetic@example.invalid",
-            "plz": "8000",
-            "municipality_name": "Synthetic municipality",
-            "preferred_locale": "fr-CH",
-        },
-        db=interest_database,
-        security=SimpleNamespace(
-            validate_email_address=lambda email: (True, email, None),
-            sanitize_string=lambda value, **kwargs: value,
-        ),
-        base_url="https://example.invalid",
-        send_email=lambda *args: captured.append(args),
-    )
+    import email_utils
+
+    client = make_web().test_client()
+    with patch.object(
+        email_utils,
+        "send_email",
+        side_effect=lambda *args, **kwargs: captured.append(args) or True,
+    ):
+        response = client.post(
+            "/api/register_interest",
+            json={
+                "email": "synthetic@example.ch",
+                "plz": "8000",
+                "municipality_name": "Synthetic municipality",
+                "preferred_locale": "fr-CH",
+            },
+        )
+        assert response.status_code == 202
+        process_mail(client)
+    result = response.json
     assert result["accepted"] is True
     assert len(captured) == 1
     _email, subject, body = captured[0]

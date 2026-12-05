@@ -1,0 +1,369 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Check credential route coverage and request log redaction."""
+
+import logging
+import re
+import runpy
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from http.client import HTTPConnection
+from pathlib import Path
+from socket import create_connection
+from types import SimpleNamespace
+from unittest.mock import Mock
+from urllib.parse import unquote
+
+import pytest
+from gunicorn.config import Config
+from gunicorn.glogging import SafeAtoms
+from gunicorn.workers.base import Worker
+from werkzeug.serving import make_server
+
+from app import create_app
+from gunicorn_config import logger_class
+from private_http import TOKEN_PATH_PREFIXES
+from sandbox_runtime import create_gateway
+from scripts import sandbox
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize("oauth_enabled", [False, True], ids=["default", "oauth"])
+def test_token_route_inventory_covers_the_app_url_map(monkeypatch, oauth_enabled):
+    monkeypatch.delenv("OPENLEG_OAUTH_ISSUER", raising=False)
+    monkeypatch.delenv("OPENLEG_OAUTH_CLIENTS", raising=False)
+    config = {"TESTING": True, "RATELIMIT_STORAGE_URI": "memory://"}
+    if oauth_enabled:
+        config.update(
+            OAUTH_ISSUER="https://auth.example.invalid",
+            OAUTH_RESOURCE="https://mcp.example.invalid/mcp",
+            OAUTH_INTROSPECTION_SECRET="test-introspection-secret" * 2,
+            OAUTH_DOWNSTREAM_KEY="0123456789abcdef" * 4,  # gitleaks:allow
+            OAUTH_CLIENTS={},
+        )
+    app = create_app(config, load_environment=False, check_database=False)
+    rules = list(app.url_map.iter_rules())
+    assert any(rule.rule == "/oauth/authorize" for rule in rules) == oauth_enabled
+    _assert_token_routes_are_inventoried(rules)
+
+
+def test_token_route_inventory_covers_the_sandbox_gateway(monkeypatch, tmp_path):
+    # The gateway registers its real routes without starting its PostgreSQL manager.
+    monkeypatch.setattr(
+        "sandbox_runtime.Villages",
+        lambda *args, **kwargs: SimpleNamespace(
+            max_upload_bytes=kwargs["max_upload_bytes"]
+        ),
+    )
+    gateway = create_gateway(tmp_path)
+    rules = list(gateway.url_map.iter_rules())
+    assert any(rule.rule == "/sandbox/start" for rule in rules)
+    _assert_token_routes_are_inventoried(rules)
+
+
+def test_token_route_inventory_covers_the_sandbox_worker(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("OPENLEG_SANDBOX_WORKER", "1")
+    monkeypatch.setenv("OPENLEG_SANDBOX_DIRECTORY", str(tmp_path))
+    monkeypatch.setenv("OPENLEG_SANDBOX_WORKSPACE", "test-workspace")
+    monkeypatch.setenv("OPENLEG_SANDBOX_MAX_UPLOAD_BYTES", "65536")
+    monkeypatch.delenv("OPENLEG_SANDBOX_RESTORE_SOURCE", raising=False)
+    monkeypatch.setattr("sandbox_network.deny_internet", lambda: None)
+    monkeypatch.setattr("database.init_db", lambda: True)
+    monkeypatch.setattr("database.is_db_available", lambda: True)
+    monkeypatch.setattr("sandbox_seed.seed_village", lambda db, directory: {})
+
+    worker = runpy.run_path(str(ROOT / "sandbox_worker.py"))["application"]
+    rules = list(worker.url_map.iter_rules())
+    assert any(rule.rule == "/sandbox/metering" for rule in rules)
+    _assert_token_routes_are_inventoried(rules)
+
+
+def _assert_token_routes_are_inventoried(rules):
+    # Match names like token, code, access_token and verification_code.
+    credential_names = {"token", "code", "secret", "key", "credential"}
+    missing = []
+    for rule in rules:
+        if any(
+            name.lower().rsplit("_", 1)[-1] in credential_names
+            for name in rule.arguments
+        ):
+            # The inventory currently models a literal prefix and one final
+            # credential segment. A new route shape must extend that model.
+            match = re.fullmatch(r"([^<>]*/)<[^<>]+>/?", rule.rule)
+            if match is None or match[1] not in TOKEN_PATH_PREFIXES:
+                missing.append(rule.rule)
+    assert not missing, f"Credential routes missing from the inventory: {missing}"
+
+
+def _access_record(uri, *, referer="-", location="-", status="404 Not Found", sent=123):
+    path, _, query = uri.partition("?")
+    config = Config()
+    logger = logger_class(config)
+    atoms = logger.atoms(
+        SimpleNamespace(status=status, sent=sent, headers={"Location": location}),
+        {"Referer": referer},
+        {
+            "REQUEST_METHOD": "GET",
+            "RAW_URI": uri,
+            "PATH_INFO": unquote(path),
+            "QUERY_STRING": query,
+            "SERVER_PROTOCOL": "HTTP/1.1",
+            "HTTP_REFERER": referer,
+        },
+        timedelta(seconds=1),
+    )
+    # Include alternate atoms for raw paths, bare queries and redirects.
+    log_format = (
+        config.access_log_format
+        + " %(U)s %(q)s %({raw_uri}e)s %({query_string}e)s %({referer}i)s %({location}o)s"
+    )
+    return log_format % SafeAtoms(atoms)
+
+
+@pytest.mark.parametrize("prefix", TOKEN_PATH_PREFIXES)
+def test_access_log_redacts_every_inventory_path(prefix):
+    token = "synthetic-path-credential"
+    path = prefix + token
+    record = _access_record(
+        path + "?lang=fr",
+        referer="https://example.invalid" + path,
+        location=path,
+    )
+    assert token not in record
+    assert f'"GET {prefix}[redacted]?lang=fr HTTP/1.1" 404 123' in record
+
+
+def test_access_log_redacts_encoded_route_with_repeated_slashes():
+    token = "synthetic-path-credential"
+    record = _access_record("/dashboard%2F/access//" + token)
+    assert token not in record
+    assert "GET /dashboard%2F/access//[redacted] HTTP/1.1" in record
+
+
+@pytest.mark.parametrize(
+    "parameter",
+    [
+        "token",
+        "access_token",
+        "verification_token",
+        "secret",
+        "code",
+        "state",
+        "refresh_token",
+        "client_secret",
+        "code_verifier",
+        "id_token",
+        "password",
+    ],
+)
+def test_query_credentials_are_redacted(parameter):
+    token = "synthetic-query-credential"
+    # Percent-encode the first character of the name twice. Access logging
+    # sees raw URLs and bare query strings before Flask parses the parameters.
+    encoded_parameter = f"%25{ord(parameter[0]):02x}{parameter[1:]}"
+    query = f"{encoded_parameter}={token}%26opaque={token}"
+    record = _access_record(
+        "/login?" + query + "&lang=fr",
+        referer="https://example.invalid/callback?lang=fr&" + query,
+        location="/callback?" + query,
+    )
+    assert token not in record
+    assert f"GET /login?{encoded_parameter}=[redacted]&lang=fr HTTP/1.1" in record
+
+
+def test_access_log_keeps_oauth_paths_and_query_keys():
+    authorize = _access_record(
+        "/oauth/authorize?code=synthetic-code&state=synthetic-state&lang=de",
+        status="302 Found",
+        sent=433,
+    )
+    callback = _access_record(
+        "/oauth/callback?state=synthetic-state", status="302 Found", sent=433
+    )
+
+    assert (
+        '"GET /oauth/authorize?code=[redacted]&state=[redacted]&lang=de HTTP/1.1" 302 433'
+        in authorize
+    )
+    assert '"GET /oauth/callback?state=[redacted] HTTP/1.1" 302 433' in callback
+    assert "synthetic-" not in authorize + callback
+
+
+@pytest.mark.parametrize(
+    "path", ["/dashboard/access/request", "/gemeinde/access/request"]
+)
+def test_access_log_keeps_static_access_request_routes(path):
+    record = _access_record(path + "?token=synthetic-credential")
+
+    assert f"GET {path}?token=[redacted] HTTP/1.1" in record
+    assert "synthetic-credential" not in record
+
+
+def test_access_log_hides_the_whole_line_for_encodings_beyond_the_cap():
+    deep = "synthetic-credential"
+    for _ in range(10):
+        deep = deep.replace("%", "%25") if "%" in deep else "%73" + deep[1:]
+    record = _access_record("/livez?note=" + deep + "%2522public-suffix")
+
+    assert "ynthetic-credential" not in record
+    assert "public-suffix" not in record
+
+
+@pytest.mark.parametrize("prefix", ["/confirm/", "/utility/access/", "/unsubscribe/"])
+def test_static_route_exception_is_limited_to_two_routes(prefix):
+    record = _access_record(prefix + "request")
+
+    assert f"GET {prefix}[redacted] HTTP/1.1" in record
+
+
+def test_access_log_keeps_encoded_url_query_boundaries():
+    record = _access_record(
+        "/login",
+        referer="https%3A%2F%2Fexample.invalid%2Fcallback%3Fstate%3Dsynthetic%2526credential%26lang%3Dfr",
+    )
+
+    assert "%3Fstate%3D[redacted]%26lang%3Dfr" in record
+    assert "synthetic" not in record
+    assert "credential" not in record
+
+
+def test_python_app_redacts_werkzeug_access_records(monkeypatch, caplog):
+    werkzeug_log = logging.getLogger("werkzeug")
+    monkeypatch.setattr(werkzeug_log, "filters", list(werkzeug_log.filters))
+    caplog.set_level(logging.INFO, logger="werkzeug")
+    token = "synthetic-dev-credential"
+
+    def serve_requests(host, _port, application, **_options):
+        with make_server(host, 0, application) as server, ThreadPoolExecutor(1) as pool:
+            server.timeout = 5
+            for target, status in [
+                (f"/confirm/{token}", 404),
+                ("/livez?state=synthetic%22quoted%27credential&lang=fr", 200),
+                ("/livez", 200),
+            ]:
+                request = pool.submit(server.handle_request)
+                connection = HTTPConnection(host, server.server_port, timeout=5)
+                try:
+                    connection.request("GET", target)
+                    response = connection.getresponse()
+                    assert response.status == status
+                    response.read()
+                finally:
+                    connection.close()
+                request.result(timeout=5)
+
+    monkeypatch.setenv("APP_BASE_URL", "http://127.0.0.1:5003")
+    monkeypatch.setenv("REDIS_URL", "memory://")
+    monkeypatch.setenv("FLASK_DEBUG", "0")
+    monkeypatch.setattr("dotenv.load_dotenv", lambda: None)
+    monkeypatch.setattr("database.is_db_available", lambda: True)
+    monkeypatch.setattr("werkzeug.serving.run_simple", serve_requests)
+    runpy.run_path(str(ROOT / "app.py"), run_name="__main__")
+
+    assert token not in caplog.text
+    assert "quoted" not in caplog.text
+    assert "GET /confirm/[redacted] HTTP/1.1" in caplog.text
+    assert "GET /livez?state=[redacted]&lang=fr HTTP/1.1" in caplog.text
+    assert "GET /livez HTTP/1.1" in caplog.text
+
+
+def test_sandbox_runner_redacts_werkzeug_parser_errors(monkeypatch, caplog, tmp_path):
+    werkzeug_log = logging.getLogger("werkzeug")
+    monkeypatch.setattr(werkzeug_log, "filters", [])
+    caplog.set_level(logging.WARNING, logger="werkzeug")
+    token = "synthetic-parser-credential"
+
+    def serve_malformed_request(host, _port, application, **_options):
+        with make_server(host, 0, application) as server, ThreadPoolExecutor(1) as pool:
+            server.timeout = 5
+            request = pool.submit(server.handle_request)
+            with create_connection((host, server.server_port), timeout=5) as connection:
+                connection.sendall(
+                    f"GET /confirm/{token} unexpected HTTP/1.1\r\n\r\n".encode()
+                )
+                with connection.makefile("rb") as response:
+                    assert response.readline().split()[1] == b"400"
+            request.result(timeout=5)
+
+    monkeypatch.setattr(sandbox.signal, "signal", lambda *_args: None)
+    monkeypatch.setattr(
+        "sandbox_runtime.Villages",
+        lambda *args, **kwargs: SimpleNamespace(
+            max_upload_bytes=kwargs["max_upload_bytes"], close=lambda: None
+        ),
+    )
+    monkeypatch.setattr("werkzeug.serving.run_simple", serve_malformed_request)
+    monkeypatch.setattr(
+        "sys.argv", ["sandbox.py", "--directory", str(tmp_path / "sandbox")]
+    )
+    sandbox.main()
+
+    assert token not in caplog.text
+    assert "Bad request syntax" in caplog.text
+    assert "GET /confirm/[redacted] unexpected HTTP/1.1" in caplog.text
+
+
+def test_flask_exception_record_redacts_urls_throughout_traceback(monkeypatch, caplog):
+    app = create_app(
+        {"APP_BASE_URL": "http://localhost", "RATELIMIT_STORAGE_URI": "memory://"},
+        load_environment=False,
+        check_database=False,
+    )
+
+    def fail(token):
+        path = f"/confirm/{token}"
+        query = "/oauth/callback?state=synthetic-flask-cause"
+        try:
+            raise ValueError(f"Failed to parse {query}")
+        except ValueError as cause:
+            raise RuntimeError(f"Failed to serve {path}") from cause
+
+    monkeypatch.setitem(app.view_functions, "main.confirm_interest", fail)
+    response = app.test_client().get("/confirm/synthetic-flask-credential")
+    assert response.status_code == 500
+    assert "Exception on /confirm/[redacted] [GET]" in caplog.text
+    assert "synthetic-flask-" not in caplog.text
+    assert "in fail" in caplog.text
+    assert "ValueError: Failed to parse /oauth/callback?state=[redacted]" in caplog.text
+    assert "the direct cause of the following exception" in caplog.text
+    assert "RuntimeError: Failed to serve /confirm/[redacted]" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "/confirm/synthetic-worker-credential",
+        "/other?%2573tate=synthetic-worker-credential",
+    ],
+)
+def test_gunicorn_worker_error_record_redacts_the_raw_uri(capsys, uri):
+    config = Config()
+    logger = logger_class(config)
+    worker = SimpleNamespace(cfg=config, log=logger)
+    client = Mock()
+    request = SimpleNamespace(
+        uri=uri, method="GET", body=None, query=uri.partition("?")[2], version=(1, 1)
+    )
+
+    def fail():
+        cause_url = "/unsubscribe/synthetic-worker-cause"
+        try:
+            raise ValueError(f"Failed to parse {cause_url}")
+        except ValueError as cause:
+            raise RuntimeError(f"Failed to serve {uri}") from cause
+
+    try:
+        fail()
+    except RuntimeError as error:
+        Worker.handle_error(worker, request, client, ("127.0.0.1", 1234), error)
+
+    assert client.sendall.call_args.args[0].startswith(b"HTTP/1.1 500")
+    record = capsys.readouterr().err
+    assert "synthetic-worker-" not in record
+    sanitized_uri = uri.replace("synthetic-worker-credential", "[redacted]")
+    assert f"Error handling request GET {sanitized_uri}" in record
+    assert "in fail" in record
+    assert "ValueError: Failed to parse /unsubscribe/[redacted]" in record
+    assert "the direct cause of the following exception" in record
+    assert f"RuntimeError: Failed to serve {sanitized_uri}" in record

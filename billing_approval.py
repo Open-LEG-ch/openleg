@@ -1152,13 +1152,13 @@ def approve_billing_period(
 
     The exact active community row is locked first, so invoice numbering is
     serialised across concurrent approvals of different periods of the same
-    community; then the period row is locked. Every invoice is inserted with
-    its frozen policy/provenance/line snapshots in one transaction, and only
-    then does the period flip to ``issued``. Retrying an already issued
-    period is a no-op that returns the stored invoices.
+    community; then the period row is locked. The transaction inserts every
+    frozen invoice before it marks the period issued and records the approval.
+    A retry returns the stored invoices.
 
     Dashboard callers require the approval capability to be rechecked under
-    lock even when dual control is disabled.
+    lock even when dual control is disabled. Trusted callers can supply the
+    actor directly or omit it when dual control is disabled.
 
     Domain conflicts (unknown/inactive community, unknown, stale, or
     unreconciled draft) raise ``BillingApprovalError``;
@@ -1257,7 +1257,7 @@ def approve_billing_period(
                     snapshot,
                     provenance_snapshot,
                 )
-            billing_store.mark_billing_period_issued(cur, period_id)
+            billing_store.mark_billing_period_issued(cur, period_id, approver_id)
             return billing_store.list_period_invoices(cur, period_id)
     except billing_store.BillingApprovalIdentitiesBusy as e:
         raise BillingApprovalConflict(

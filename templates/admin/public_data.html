@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="{{ current_locale|default('de') }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ _('Öffentliche Datenlieferungen') }}</title>
+  <link rel="stylesheet" href="/static/css/openleg.css">
+</head>
+<body class="bg-gray-950 text-white min-h-screen">
+<main class="max-w-7xl mx-auto px-4 py-8">
+  <a href="/admin/ops">{{ _('Ops Dashboard') }}</a>
+  <h1 class="text-2xl font-bold mb-6">{{ _('Öffentliche Datenlieferungen') }}</h1>
+  <div class="overflow-x-auto">
+    <table class="w-full text-left">
+      <thead>
+        <tr>
+          <th scope="col">{{ _('Lieferung') }}</th>
+          <th scope="col">{{ _('Quelle') }}</th>
+          <th scope="col">{{ _('Geltungsbereich') }}</th>
+          <th scope="col">{{ _('Regel') }}</th>
+          <th scope="col">{{ _('Zurückgehalten am') }}</th>
+          <th scope="col">{{ _('Entscheid') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% set rules = {
+        'record_count_drop': _('Die Anzahl Datensätze ist stark gesunken.'),
+        'record_change': _('Ein Wert hat sich stark verändert.'),
+        'record_range': _('Ein Wert liegt ausserhalb des gültigen Bereichs.'),
+        'forecast_range': _('Ein Strahlungswert überschreitet den Grenzwert.'),
+        'forecast_coverage': _('Zu viele Prognosepunkte haben zu wenige Stundenwerte.')
+      } %}
+      {% for batch in batches %}
+        <tr>
+          <td>
+            {{ batch.id }}
+            {% if not batch.decision %}
+              <a href="{{ url_for('admin.admin_public_data_payload', batch_id=batch.id) }}">{{ _('Daten herunterladen') }}</a>
+            {% endif %}
+          </td>
+          <td>{{ {'elcom': 'ElCom', 'sonnendach': 'Sonnendach', 'energie_reporter': 'Energie Reporter', 'solar_forecast': 'MeteoSwiss'}[batch.source] }}</td>
+          <td>{{ batch.scope }}</td>
+          <td>{{ rules[batch.rule] }}</td>
+          <td><time datetime="{{ batch.held_at.isoformat() }}">{{ batch.held_at | timestamplabel }}</time></td>
+          <td>
+          {% if batch.decision %}
+            {% if batch.decision == 'released' %}{{ _('Freigegeben') }}{% else %}{{ _('Verworfen') }}{% endif %}
+            <br>{{ batch.reviewed_by }} · <time datetime="{{ batch.reviewed_at.isoformat() }}">{{ batch.reviewed_at | timestamplabel }}</time>
+          {% else %}
+            <form method="post">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" formaction="{{ url_for('admin.admin_review_public_data', batch_id=batch.id, action='release') }}">{{ _('Freigeben') }}</button>
+              <button type="submit" formaction="{{ url_for('admin.admin_review_public_data', batch_id=batch.id, action='discard') }}">{{ _('Verwerfen') }}</button>
+            </form>
+          {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6">{{ _('Keine zurückgehaltenen Lieferungen.') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</main>
+</body>
+</html>

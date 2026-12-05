@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from flask import Flask, render_template
 
-from i18n import init_app
+from i18n import gettext, init_app
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -193,6 +193,25 @@ def test_api_controls_are_local_and_translated(public_language_app):
     )
     assert '"Communes"' in rendered
     assert "swagger-ui-dist" not in rendered
+
+
+def test_public_api_explains_an_unusable_h4_tariff(public_language_app):
+    rendered = render_public(public_language_app, "api_docs")
+    match = re.search(r'"No usable H4 tariff found":\s*(".*?")', rendered)
+    assert match is not None
+    assert json.loads(match.group(1)) == (
+        "Le calcul de la CEL nécessite des données tarifaires H4 valides pour l’année choisie."
+    )
+
+
+@pytest.mark.parametrize(
+    ("language", "expected"),
+    [("en", "Out of date"), ("fr-CH", "Données anciennes"), ("it-CH", "Dati obsoleti")],
+)
+def test_stale_amount_label(public_language_app, language, expected):
+    public_language_app.config["SITE_RELEASE_ENABLED"] = True
+    with public_language_app.test_request_context("/?lang=" + language):
+        assert gettext("Veraltet") == expected
 
 
 @pytest.mark.parametrize(

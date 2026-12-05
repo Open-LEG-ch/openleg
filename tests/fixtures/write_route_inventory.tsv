@@ -1,0 +1,172 @@
+factories	endpoint	rule	methods	policy	reason
+default,oauth,worker	admin.admin_billing_workspace	/admin/abrechnungen	GET HEAD OPTIONS POST	session_csrf	Read-only billing form uses the admin session and CSRF, or X-Admin-Token.
+default,oauth,worker	admin.admin_calculated_meter_assignment	/admin/vnb-calculated-values/<territory>/mappings/<metering_point_id>	OPTIONS POST	token	X-Admin-Token required by require_admin for machine endpoints.
+default,oauth,worker	admin.admin_e66_calculated_values	/admin/vnb-calculated-values/<territory>/e66	OPTIONS POST	token	X-Admin-Token required by require_admin for machine endpoints.
+default,oauth,worker	admin.admin_logout	/admin/logout	OPTIONS POST	session_csrf	Admin session and CSRF, or X-Admin-Token, through require_admin.
+default,oauth,worker	admin.admin_review_public_data	/admin/public-data/<int:batch_id>/<any(release,discard):action>	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
+default,oauth,worker	admin.admin_resend_municipality_access	/admin/municipality-claims/<int:claim_id>/resend	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
+default,oauth,worker	admin.admin_review_municipality_claim	/admin/municipality-claims/<int:claim_id>/<decision>	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
+default,oauth,worker	admin.admin_set_sdat_sender_eics	/admin/sdat-schedules/<territory>/sender-eics	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
+default,oauth,worker	admin.admin_registry_approve	/admin/registry/<int:entry_id>/approve	OPTIONS POST	session_csrf	Admin session and CSRF, or X-Admin-Token, through require_admin.
+default,oauth,worker	admin.admin_registry_reject	/admin/registry/<int:entry_id>/reject	OPTIONS POST	session_csrf	Admin session and CSRF, or X-Admin-Token, through require_admin.
+default,oauth,worker	admin.admin_run_sdat_schedule	/admin/sdat-schedules/<territory>/run	OPTIONS POST	token	X-Admin-Token required by require_admin for machine endpoints.
+default,oauth,worker	admin.admin_session	/admin/session	OPTIONS POST	token	X-Admin-Token establishes the short-lived browser grant.
+default,oauth,worker	admin.admin_update_sdat_schedule	/admin/sdat-schedules/<territory>	OPTIONS PUT	token	X-Admin-Token required by require_admin for machine endpoints.
+default,oauth,worker	admin.admin_vnb_calculated_values	/admin/vnb-calculated-values/<territory>	GET HEAD OPTIONS POST	token	X-Admin-Token required by require_admin for machine endpoints.
+default,oauth,worker	admin.admin_withdraw_calculated_values	/admin/vnb-calculated-values/<territory>/<int:delivery_id>/withdrawals	OPTIONS POST	token	X-Admin-Token required by require_admin for machine endpoints.
+default,oauth,worker	admin.api_internal_agentmail	/api/internal/agentmail	OPTIONS POST	token	Svix webhook signature, or X-Internal-Token when signing is unconfigured.
+default,oauth,worker	admin.api_internal_lea_report	/api/internal/lea-report	OPTIONS POST	token	X-Internal-Token from an internal job.
+default,oauth,worker	admin.api_internal_ops_snapshot	/api/internal/ops-snapshot	OPTIONS POST	token	X-Internal-Token from an internal job.
+default,oauth,worker	advisories.catalog	/api/admin/advisories/v1/catalog	GET HEAD OPTIONS POST	token	X-Admin-Token required by the advisory catalog admin gate.
+default,oauth,worker	advisories.owner_action	/api/equipment/v1/records/<uuid:equipment_id>/advisories/<uuid:advisory_id>/<int:revision>/actions	OPTIONS POST	session_csrf	Dashboard owner session and advisory _actor CSRF check.
+default,oauth,worker	advisories.owner_form_action	/dashboard/equipment/<uuid:equipment_id>/advisories/<uuid:advisory_id>/<int:revision>/actions	OPTIONS POST	session_csrf	Dashboard owner session and advisory _actor CSRF check.
+default,oauth,worker	advisories.publish	/api/admin/advisories/v1/catalog/<uuid:advisory_id>/revisions/<int:revision>/publish	OPTIONS POST	token	X-Admin-Token required by the advisory catalog admin gate.
+default,oauth,worker	advisories.revise	/api/admin/advisories/v1/catalog/<uuid:advisory_id>/revisions	OPTIONS POST	token	X-Admin-Token required by the advisory catalog admin gate.
+default,oauth,worker	advisories.source_policy	/api/admin/advisories/v1/source-policy	GET HEAD OPTIONS POST	token	X-Admin-Token required by the advisory catalog admin gate.
+default,oauth,worker	advisories.source_reviews	/api/admin/advisories/v1/source-reviews	GET HEAD OPTIONS POST	token	X-Admin-Token required by the advisory catalog admin gate.
+worker	archive_authorize	/sandbox/archive/authorize	OPTIONS POST	session_csrf	Dashboard session and CSRF plus confirmed community administrator authority.
+gateway	archive_discard	/v/<identifier>/sandbox/archive/discard	OPTIONS POST	session_csrf	Gateway workspace ownership and source worker archive CSRF and authority checks.
+gateway	archive_open	/v/<identifier>/sandbox/archive/open	OPTIONS POST	session_csrf	Gateway workspace ownership and source worker archive CSRF and authority checks.
+gateway	archive_prepare	/v/<identifier>/sandbox/archive/prepare	OPTIONS POST	session_csrf	Gateway workspace ownership and source worker archive CSRF and authority checks.
+gateway	archive_restore	/v/<identifier>/sandbox/archive/restore	OPTIONS POST	session_csrf	Gateway workspace ownership and source worker archive CSRF and authority checks.
+worker	change_persona	/sandbox/persona	OPTIONS POST	session_csrf	Village session token on the persona-switch form.
+default,oauth,worker	cron.api_cron_backfill_elcom	/api/cron/backfill-elcom	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
+default,oauth,worker	cron.api_cron_cleanup_interest	/api/cron/cleanup-interest	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
+default,oauth,worker	cron.api_cron_cleanup_telemetry	/api/cron/cleanup-telemetry	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
+default,oauth,worker	cron.api_cron_import_sdat	/api/cron/import-sdat	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
+default,oauth,worker	cron.api_cron_invoice_query_reminders	/api/cron/invoice-query-reminders	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
+default,oauth,worker	cron.api_cron_process_billing	/api/cron/process-billing	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
+default,oauth,worker	cron.api_cron_process_emails	/api/cron/process-emails	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
+default,oauth,worker	cron.api_cron_process_operator_webhooks	/api/cron/process-operator-webhooks	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
+default,oauth,worker	cron.api_cron_refresh_public_data	/api/cron/refresh-public-data	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
+default,oauth,worker	cron.api_cron_refresh_solar_forecast	/api/cron/refresh-solar-forecast	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
+default,oauth,worker	cron.api_cron_verify_registry_entries	/api/cron/verify-registry-entries	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
+default,oauth,worker	cron.expire_agent_confirmations	/api/cron/expire-agent-confirmations	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
+default,oauth,worker	equipment.edit	/dashboard/equipment/<uuid:record_id>	GET HEAD OPTIONS POST	session_csrf	Dashboard owner session and equipment _actor CSRF check.
+default,oauth,worker	equipment.edit	/dashboard/equipment/new	GET HEAD OPTIONS POST	session_csrf	Dashboard owner session and equipment _actor CSRF check.
+default,oauth,worker	equipment.handoff	/api/equipment/v1/records/<uuid:record_id>/handoff	OPTIONS POST	session_csrf	Dashboard owner session and equipment _actor CSRF check.
+default,oauth,worker	equipment.handoff	/dashboard/equipment/<uuid:record_id>/handoff	OPTIONS POST	session_csrf	Dashboard owner session and equipment _actor CSRF check.
+default,oauth,worker	equipment.record	/api/equipment/v1/records/<uuid:record_id>	DELETE GET HEAD OPTIONS PUT	session_csrf	Dashboard owner session and equipment _actor CSRF check.
+default,oauth,worker	equipment.records	/api/equipment/v1/records	GET HEAD OPTIONS POST	session_csrf	Dashboard owner session and equipment _actor CSRF check.
+default,oauth,worker	equipment.remove	/dashboard/equipment/<uuid:record_id>/delete	OPTIONS POST	session_csrf	Dashboard owner session and equipment _actor CSRF check.
+default,oauth,worker	main.api_calculate_savings	/api/calculate_savings	OPTIONS POST	public	Anonymous savings estimate.
+default,oauth,worker	main.api_check_potential	/api/check_potential	OPTIONS POST	public	Anonymous address and provisional match lookup.
+default,oauth,worker	main.api_formation_financial_model	/api/formation/financial-model	OPTIONS POST	public	Anonymous LEG savings projection.
+default,oauth,worker	main.api_formation_optimize	/api/formation/optimize	OPTIONS POST	public	Read-only cluster lookup using the dashboard session, with no CSRF requirement.
+default,oauth,worker	main.api_meter_data_upload	/api/meter-data/upload	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.api_register_anonymous	/api/register_anonymous	OPTIONS POST	public	Anonymous address registration intake.
+default,oauth,worker	main.api_register_full	/api/register_full	OPTIONS POST	public	Public resident registration followed by email confirmation.
+default,oauth,worker	main.api_register_interest	/api/register_interest	OPTIONS POST	public	Public interest intake followed by email confirmation.
+default,oauth,worker	main.dashboard_access_request	/dashboard/access/request	OPTIONS POST	public	Public request to send a dashboard access link.
+default,oauth,worker	main.dashboard_contact_request	/dashboard/contacts	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.dashboard_contact_transition	/dashboard/contacts/<request_id>/<action>	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.dashboard_invoice_query_open	/dashboard/invoices/<int:invoice_id>/queries	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.dashboard_invoice_query_reply	/dashboard/invoices/<int:invoice_id>/queries/<int:query_id>/reply	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.dashboard_language_update	/dashboard/language	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.dashboard_logout	/dashboard/logout	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.dashboard_profile_update	/dashboard/profile	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.dashboard_telemetry_notice_acknowledge	/dashboard/telemetry/<uuid:installation>/notices/<uuid:notice_id>/acknowledge	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_billing_invoice_cancel	/leg/community/<community_id>/billing/invoice/<int:invoice_id>/cancel	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_billing_invoice_correct	/leg/community/<community_id>/billing/invoice/<int:invoice_id>/correct	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_billing_invoice_deliver	/leg/community/<community_id>/billing/invoice/<int:invoice_id>/deliver	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_billing_invoice_delivery_confirmed	/leg/community/<community_id>/billing/invoice/<int:invoice_id>/delivery-confirmed	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_billing_invoice_paid	/leg/community/<community_id>/billing/invoice/<int:invoice_id>/paid	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_billing_period_approve	/leg/community/<community_id>/billing/period/<int:period_id>/approve	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_billing_period_prepare	/leg/community/<community_id>/billing/period/<int:period_id>/prepare	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_billing_policy_save	/leg/community/<community_id>/billing-policy	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_billing_query_update	/leg/community/<community_id>/billing/queries/<int:query_id>	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_billing_statement_assign	/leg/community/<community_id>/billing/statements/<int:entry_id>/assign	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_billing_statement_import	/leg/community/<community_id>/billing/statements	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_community_access_policy	/leg/community/<community_id>/access-policy	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_community_activate	/leg/community/<community_id>/activate	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_community_archive_dry_run	/leg/community/<community_id>/archive/dry-run	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_community_archive_restore	/leg/community/<community_id>/archive/restore	OPTIONS POST	session_csrf	Dashboard session and CSRF plus platform admin authorization.
+default,oauth,worker	main.leg_community_battery	/leg/community/<community_id>/battery	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_community_confirm	/leg/community/<community_id>/confirm	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_community_correspondence	/leg/community/<community_id>/correspondence	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_community_create	/leg/community/create	GET HEAD OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_community_documents	/leg/community/<community_id>/documents	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_community_invite	/leg/community/<community_id>/invite	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_community_member_roles	/leg/community/<community_id>/members/<member_building_id>/roles	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_community_start_confirmation	/leg/community/<community_id>/vnb-start-confirmation	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_community_start_formation	/leg/community/<community_id>/start-formation	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_community_vnb_delivered	/leg/community/<community_id>/vnb-submissions/<case_id>/delivered	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_community_vnb_mutation	/leg/community/<community_id>/vnb-mutations	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_community_vnb_mutation_delivered	/leg/community/<community_id>/vnb-mutations/<case_id>/delivered	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_community_vnb_retry	/leg/community/<community_id>/vnb-submissions/<case_id>/retry	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.leg_community_vnb_submission	/leg/community/<community_id>/vnb-submissions	OPTIONS POST	session_csrf	Dashboard session and dashboard CSRF check.
+default,oauth,worker	main.unsubscribe_page	/unsubscribe	GET HEAD OPTIONS POST	public	Public request to send a deletion confirmation link.
+default,oauth,worker	main.unsubscribe_token	/unsubscribe/<token>	GET HEAD OPTIONS POST	token	Email action token for deleting a single profile or interest record.
+default,oauth,worker	main.verify_registry_entry	/registry/verify/<token>	GET HEAD OPTIONS POST	token	Email verification token plus a session-bound form CSRF token.
+default,oauth,worker	main.webhook_deepsign	/webhook/deepsign	OPTIONS POST	token	DeepSign signature over the request body.
+default,oauth,worker	municipality.access_request	/gemeinde/access/request	OPTIONS POST	public	Public request to send a municipality access link.
+default,oauth,worker	municipality.logout	/gemeinde/logout	OPTIONS POST	session_csrf	Municipality session and its logout form token.
+default,oauth,worker	municipality.register	/gemeinde/register	OPTIONS POST	public	Public municipality onboarding intake.
+oauth	oauth.authorize	/oauth/authorize	GET HEAD OPTIONS POST	session_csrf	Confirmed dashboard administrator session and CSRF for consent.
+oauth	oauth.introspect	/oauth/introspect	OPTIONS POST	token	Bearer introspection secret for the resource server.
+oauth	oauth.token	/oauth/token	OPTIONS POST	token	Authorization code with PKCE or refresh token bound to the client.
+default,oauth,worker	operator_api.agent_confirmation_page	/leg/community/<community_id>/operator-api/confirmations/<request_id>	GET HEAD OPTIONS POST	session_csrf	Dashboard session and operator _require_csrf check.
+default,oauth,worker	operator_api.confirm_payment_match	/api/operator/v1/communities/<community_id>/payments/matches/<int:entry_id>/confirm	OPTIONS POST	token	Capability-scoped bearer credential checked by require_operator.
+default,oauth,worker	operator_api.create_credential	/leg/community/<community_id>/operator-api/credentials	OPTIONS POST	session_csrf	Dashboard session and operator _require_csrf check.
+default,oauth,worker	operator_api.respond_invoice_case	/api/operator/v1/communities/<community_id>/billing/cases/<int:case_id>/responses	OPTIONS POST	token	Capability-scoped bearer credential checked by require_operator.
+default,oauth,worker	operator_api.retry_metering_job	/api/operator/v1/communities/<community_id>/metering/jobs/<int:job_id>/retry	OPTIONS POST	token	Capability-scoped bearer credential checked by require_operator.
+default,oauth,worker	operator_api.retry_webhook_delivery	/leg/community/<community_id>/operator-api/deliveries/<delivery_id>/retry	OPTIONS POST	session_csrf	Dashboard session and operator _require_csrf check.
+default,oauth,worker	operator_api.revoke_credential	/leg/community/<community_id>/operator-api/credentials/<client_id>/revoke	OPTIONS POST	session_csrf	Dashboard session and operator _require_csrf check.
+default,oauth,worker	operator_api.revoke_oauth_grant	/leg/community/<community_id>/operator-api/credentials/grants/<grant_id>/revoke	OPTIONS POST	session_csrf	Dashboard session and operator _require_csrf check.
+default,oauth,worker	operator_api.rotate_credential	/leg/community/<community_id>/operator-api/credentials/<client_id>/rotate	OPTIONS POST	session_csrf	Dashboard session and operator _require_csrf check.
+default,oauth,worker	operator_api.submit_formation	/api/operator/v1/communities/<community_id>/formation/submissions	OPTIONS POST	token	Capability-scoped bearer credential checked by require_operator.
+default,oauth,worker	operator_api.submit_membership_mutation	/api/operator/v1/communities/<community_id>/membership-mutations	OPTIONS POST	token	Capability-scoped bearer credential checked by require_operator.
+gateway	product	/v/<identifier>/	DELETE GET HEAD OPTIONS PATCH POST PUT	session_csrf	Requires an owned workspace session and delegates CSRF or other request policy to the matched worker route.
+gateway	product	/v/<identifier>/<path:path>	DELETE GET HEAD OPTIONS PATCH POST PUT	session_csrf	Requires an owned workspace session and delegates CSRF or other request policy to the matched worker route.
+default,oauth,worker	public_api.leg_cluster	/api/v1/leg/cluster	OPTIONS POST	public	Public clustering calculation on submitted buildings.
+default,oauth,worker	public_api.leg_financial_model	/api/v1/leg/financial-model	OPTIONS POST	public	Public financial projection on submitted inputs.
+default,oauth,worker	public_api.leg_value_gap	/api/v1/leg/value-gap	OPTIONS POST	public	Public estimate for a municipality and submitted assumptions.
+default,oauth,worker	registry_api.api_registry_publish	/api/registry/publish	OPTIONS POST	public	Public self-hosted registry intake pending moderation.
+gateway	retire	/v/<identifier>/sandbox/discard	OPTIONS POST	session_csrf	Gateway visitor session, lifecycle CSRF token and workspace ownership.
+gateway	retire	/v/<identifier>/sandbox/reset	OPTIONS POST	session_csrf	Gateway visitor session, lifecycle CSRF token and workspace ownership.
+worker	sandbox_billing_prepare	/sandbox/billing/prepare	OPTIONS POST	session_csrf	Dashboard session, CSRF and village billing preparation role.
+worker	sandbox_metering_import	/sandbox/metering/import	OPTIONS POST	session_csrf	Dashboard session, CSRF and village metering role.
+worker	sandbox_metering_jobs	/sandbox/metering/jobs	OPTIONS POST	session_csrf	Dashboard session, CSRF and village metering role.
+worker	sandbox_metering_withdraw	/sandbox/metering/withdraw/<int:delivery_id>	OPTIONS POST	session_csrf	Dashboard session, CSRF and village metering role.
+worker	sandbox_mutation_response	/sandbox/formation/<cid>/mutation-response	OPTIONS POST	session_csrf	Dashboard session, CSRF and village membership management role.
+worker	sandbox_operator_dispatch	/sandbox/operator/dispatch	OPTIONS POST	session_csrf	Dashboard session, CSRF and village administrator role.
+worker	sandbox_payment_confirm	/sandbox/payments/confirm/<int:entry_id>	OPTIONS POST	session_csrf	Dashboard session, CSRF and confirmed village administrator role.
+worker	sandbox_question_respond	/sandbox/questions/<int:case_id>/respond	OPTIONS POST	session_csrf	Dashboard session, CSRF and village billing case authority.
+worker	sandbox_signatures	/sandbox/formation/<cid>/signatures	OPTIONS POST	session_csrf	Dashboard session and CSRF for the current household's receipt.
+worker	sandbox_telemetry.sandbox_telemetry_control	/sandbox/telemetry/<uuid:installation>/<action>	OPTIONS POST	session_csrf	Dashboard session, CSRF and village telemetry owner authority.
+worker	sandbox_telemetry.sandbox_telemetry_enroll	/sandbox/telemetry/enroll	OPTIONS POST	session_csrf	Dashboard session, CSRF and village telemetry owner authority.
+worker	sandbox_vnb	/sandbox/formation/<cid>/vnb	OPTIONS POST	session_csrf	Dashboard session, CSRF and village document management role.
+gateway	start	/sandbox/start	OPTIONS POST	session_csrf	Gateway visitor session and entry form token before provisioning.
+default,oauth,worker	telemetry.acknowledge_notice	/api/telemetry/v1/communities/<community>/installations/<uuid:installation>/notices/<uuid:notice_id>/acknowledge	OPTIONS POST	session_csrf	Dashboard session and telemetry _actor CSRF check.
+default,oauth,worker	telemetry.change	/api/telemetry/v1/communities/<community>/installations/<uuid:installation>/<action>	OPTIONS POST	session_csrf	Dashboard session and telemetry _actor CSRF check.
+default,oauth,worker	telemetry.delete	/api/telemetry/v1/communities/<community>/installations/<uuid:installation>	DELETE OPTIONS	session_csrf	Dashboard session and telemetry _actor CSRF check.
+default,oauth,worker	telemetry.installations	/api/telemetry/v1/communities/<community>/installations	GET HEAD OPTIONS POST	session_csrf	Dashboard session and telemetry _actor CSRF check.
+default,oauth,worker	telemetry.samples	/api/telemetry/v1/communities/<community>/installations/<uuid:installation>/samples	GET HEAD OPTIONS POST	token	Installation bearer credential for POST ingestion.
+gateway	unscoped	/<path:path>	DELETE GET HEAD OPTIONS PATCH POST PUT	public	Unscoped catch-all redirects or returns an expired page without dispatching a write.
+default,oauth,worker	utility.generate_api_key	/utility/api-key	OPTIONS POST	session_csrf	Utility session and client-bound _require_credential_csrf check.
+default,oauth,worker	utility.login_submit	/utility/login	OPTIONS POST	public	Public request to send a utility login link.
+default,oauth,worker	utility.logout	/utility/logout	OPTIONS POST	session_csrf	Utility session and client-bound _require_credential_csrf check.
+default,oauth,worker	utility.register	/utility/register	OPTIONS POST	public	Public utility registration intake.
+default,oauth,worker	utility.revoke_api_key	/utility/api-key/revoke	OPTIONS POST	session_csrf	Utility session and client-bound _require_credential_csrf check.
+default,oauth,worker	utility.settings_page	/utility/settings	GET HEAD OPTIONS POST	session_csrf	Utility session and separate settings form CSRF token.
+default,oauth,worker	verein.appeal	/verein/mitglied/beschwerde	OPTIONS POST	session_csrf	Verein session and require_csrf form check.
+default,oauth,worker	verein.applicant_logout	/verein/mitglied/logout	OPTIONS POST	session_csrf	Verein session and require_csrf form check.
+default,oauth,worker	verein.application_detail	/verein/vorstand/antraege/<identifier>	GET HEAD OPTIONS POST	session_csrf	Verein session and require_csrf form check.
+default,oauth,worker	verein.board_login	/verein/vorstand/login	GET HEAD OPTIONS POST	session_csrf	Reviewer login requires the visitor session's CSRF token before credential checks.
+default,oauth,worker	verein.board_logout	/verein/vorstand/logout	OPTIONS POST	session_csrf	Verein session and require_csrf form check.
+default,oauth,worker	verein.deliver_notifications	/verein/vorstand/benachrichtigungen	OPTIONS POST	session_csrf	Verein session and require_csrf form check.
+default,oauth,worker	verein.join	/verein/beitreten	GET HEAD OPTIONS POST	session_csrf	Public application form uses require_csrf with a visitor session.
+default,oauth,worker	verein.member_access	/verein/mitglied/zugang	GET HEAD OPTIONS POST	session_csrf	Public request for an access link uses require_csrf with a visitor session.
+default,oauth,worker	verein.record_received_payment	/verein/vorstand/antraege/<identifier>/payment	OPTIONS POST	session_csrf	Verein session and require_csrf form check.
+default,oauth,worker	verein.remind_member	/verein/vorstand/antraege/<identifier>/reminder	OPTIONS POST	session_csrf	Verein session and require_csrf form check.
+default,oauth,worker	verein.renew_contributions	/verein/vorstand/beitraege/erneuern	OPTIONS POST	session_csrf	Verein session and require_csrf form check.
+default,oauth,worker	verein.resign	/verein/mitglied/austritt	OPTIONS POST	session_csrf	Verein session and require_csrf form check.
+default,oauth,worker	verein.resolve_request	/verein/vorstand/gesuche/<identifier>	OPTIONS POST	session_csrf	Verein session and require_csrf form check.
+default,oauth,worker	verein.terminate_member	/verein/vorstand/antraege/<identifier>/terminate	OPTIONS POST	session_csrf	Verein session and require_csrf form check.
+default,oauth,worker	verein_events.edit	/verein/vorstand/treffen	GET HEAD OPTIONS POST	session_csrf	Verein reviewer session and require_csrf form check.
+default,oauth,worker	verein_events.notes	/verein/vorstand/treffen/<uuid:identifier>/notizen	OPTIONS POST	session_csrf	Verein reviewer session and require_csrf form check.
+default,oauth,worker	verein_finance.prepare	/verein/vorstand/finanzen	GET HEAD OPTIONS POST	session_csrf	Verein reviewer session and require_csrf form check.
+default,oauth,worker	verein_finance.publish	/verein/vorstand/finanzen/<identifier>/freigeben	OPTIONS POST	session_csrf	Verein reviewer session and require_csrf form check.
+default,oauth,worker	verein_payments.approve	/verein/vorstand/zahlungsempfaenger/<identifier>/freigeben	OPTIONS POST	session_csrf	Verein reviewer session and require_csrf form check.
+default,oauth,worker	verein_payments.prepare	/verein/vorstand/zahlungsempfaenger	GET HEAD OPTIONS POST	session_csrf	Verein reviewer session and require_csrf form check.
+default,oauth,worker	verein_payments.withdraw	/verein/vorstand/zahlungsempfaenger/<identifier>/zurueckziehen	OPTIONS POST	session_csrf	Verein reviewer session and require_csrf form check.

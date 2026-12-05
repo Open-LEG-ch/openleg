@@ -18,6 +18,7 @@ import pytest
 from psycopg2 import sql
 from psycopg2.extensions import make_dsn
 
+from sandbox_metering_fixtures import RECEIVER_EIC
 from sandbox_seed import SEED_VERSION
 
 
@@ -67,6 +68,36 @@ def _enter(client):
     assert "Sonnwil" in dashboard.text
     assert "Simulation" in dashboard.text
     return dashboard
+
+
+def test_gateway_restricts_objects_base_urls_forms_and_framing(village):
+    page = village.test_client().get("/sandbox")
+    assert page.status_code == 200
+    assert page.content_security_policy.object_src == "'none'"
+    assert page.content_security_policy.base_uri == "'self'"
+    assert page.content_security_policy.form_action == "'self'"
+    assert page.content_security_policy.frame_ancestors == "'none'"
+    assert page.headers["X-Frame-Options"] == "DENY"
+
+
+@pytest.mark.integration
+def test_gateway_and_product_worker_use_same_origin_styles(village):
+    from sandbox_runtime import UnixConnection
+
+    client = village.test_client()
+    gateway_response = _enter(client)
+    identifier = client.village_prefix.rsplit("/", 1)[1]
+    workspace = village.extensions["villages"].workspaces[identifier]
+    with UnixConnection(workspace["socket"]) as connection:
+        connection.request("GET", "/login")
+        worker_response = connection.getresponse()
+        assert worker_response.status == 200
+        worker_csp = worker_response.getheader("Content-Security-Policy")
+
+    for csp in (gateway_response.headers["Content-Security-Policy"], worker_csp):
+        assert ["style-src", "'self'"] in [
+            directive.split() for directive in csp.split(";")
+        ]
 
 
 @pytest.mark.integration
@@ -494,6 +525,7 @@ def test_worker_requires_explicit_mode_even_with_an_otherwise_valid_workspace(
         "REDIS_URL": "memory://",
         "DB_POOL_MIN": "1",
         "DB_POOL_MAX": "2",
+        "SDAT_E66_RECEIVER_EIC": RECEIVER_EIC,
     }
     enabled = subprocess.run(
         [

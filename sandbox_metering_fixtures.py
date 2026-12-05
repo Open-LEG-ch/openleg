@@ -9,6 +9,8 @@ from zoneinfo import ZoneInfo
 COMMUNITY = "sonnwil-operating-leg"
 EXTERNAL_COMMUNITY = "SONNWIL-SIMULATION-LEG"
 TERRITORY = "zurich"
+SENDER_EIC = "00X-DEMO-VNB---3"
+RECEIVER_EIC = "00X-DEMO-CEM---O"
 START = "2026-08-31T22:00:00Z"
 END = "2026-09-30T22:00:00Z"
 INTERVALS = 2880
@@ -34,6 +36,11 @@ def period_window(period):
         end.isoformat().replace("+00:00", "Z"),
         int((end - start).total_seconds() // 900),
     )
+
+
+def configure_sender(db):
+    if not db.set_sdat_sender_eics(TERRITORY, [SENDER_EIC], actor="sandbox-seed"):
+        raise RuntimeError("fictional E66 sender configuration failed")
 
 
 def seed_metering(db, period="2026-09"):
@@ -141,8 +148,8 @@ def fixture(kind, period="2026-09"):
         "<ValidatedMeteredData_16><ValidatedMeteredData_HeaderInformation>"
         f"<InstanceDocument><DocumentID>{identifier}</DocumentID><DocumentType><ebIXCode>E66</ebIXCode></DocumentType>"
         f"<Status>{'5' if corrected else '9'}</Status><Creation>2026-10-02T04:00:00Z</Creation></InstanceDocument>"
-        "<Sender><ID><EICID>SONNWIL-SIMULATION-VNB</EICID></ID></Sender>"
-        "<Receiver><ID><EICID>SONNWIL-SIMULATION-CEM</EICID></ID></Receiver>"
+        f'<Sender><ID><EICID schemeAgencyID="305">{SENDER_EIC}</EICID></ID></Sender>'
+        f'<Receiver><ID><EICID schemeAgencyID="305">{RECEIVER_EIC}</EICID></ID></Receiver>'
         f"<BusinessScopeProcess><ReportPeriod><StartDateTime>{start}</StartDateTime><EndDateTime>{end}</EndDateTime>"
         "</ReportPeriod></BusinessScopeProcess></ValidatedMeteredData_HeaderInformation>"
         + "".join(blocks)

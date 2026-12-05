@@ -41,6 +41,8 @@
       {% if step.key == 'prepared' and step.complete %}
       <p class="text-sm text-ink-muted wrap-anywhere">{{ _('Vorbereitet durch:') }} <span class="font-semibold">{{ period.prepared_by }}</span></p>
       {% if not step.at %}<p class="text-sm text-ink-muted">{{ _('Zeitpunkt nicht erfasst') }}</p>{% endif %}
+      {% elif step.key == 'approved' and step.complete and period.approved_by %}
+      <p class="text-sm text-ink-muted wrap-anywhere">{{ _('%(approver)s hat die Rechnungen freigegeben.', approver=period.approved_by) }}</p>
       {% endif %}
     </li>
     {% endfor %}

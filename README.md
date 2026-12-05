@@ -68,6 +68,8 @@ Community activation requires recorded VNB start evidence and an explicit
 administrator action on or after the confirmed date. See the
 [operating-start workflow](docs/vnb-exchange.md#confirmed-operating-start).
 
+Operators can review unusual upstream updates in the Ops Dashboard. The [data pipeline guide](docs/data-pipeline.md#public-data-review) explains the rules and how to release or discard a delivery.
+
 The admin API can withdraw a VNB calculated-values delivery while preserving its source and audit record. Dependent drafts become invalid; issued invoices remain unchanged. The [data pipeline guide](docs/data-pipeline.md#withdrawal-of-calculated-vnb-evidence) documents correction and retry handling.
 
 ### What this repo is
@@ -116,7 +118,7 @@ counts of one or two remain hidden as `< 3`.
 
 The path from raw metering data to a member invoice runs as one workflow in this repository:
 
-1. **Import.** `scripts/fetch_sdat.py` collects SDAT files from the Swisseldex Datahub, `scripts/import_sdat.py` parses ebIX E66 documents into `store/metering.py`; `sdat_datahub.py` and `sdat_e66.py` hold the transport and parsing logic, `scripts/sdat_pipeline.sh` chains the steps. `scripts/import_metering_points.py` maps metering points to buildings.
+1. **Import.** `scripts/fetch_sdat.py` collects SDAT files from the Swisseldex Datahub, `scripts/import_sdat.py` parses ebIX E66 documents into `store/metering.py`; `sdat_datahub.py` and `sdat_e66.py` hold the transport and parsing logic, `scripts/sdat_pipeline.sh` chains the steps. `scripts/import_metering_points.py` maps metering points to buildings. Set the [E66 sender and receiver](docs/data-pipeline.md#e66-party-configuration) before importing.
 2. **Allocation.** `billing_readings.py` turns point-keyed readings into participant frames and refuses a period it cannot bill. `billing_engine.py` allocates the quarter hours and produces an auditable draft with positive `consumer_charge` items and negative `producer_credit` items; `store/billing.py` persists period, price snapshot, and signed line items. `billing_runner.py` orchestrates one period, and `POST /api/cron/process-billing` in `cron.py` runs the previous complete month for every active community.
 3. **Policy and approval.** The operator maintains a versioned tariff at `/leg/community/<community_id>/billing-policy` (`billing_policy.py`, `templates/leg_billing_policy.html`) and reviews the draft at `/leg/community/<community_id>/billing` (`templates/leg_billing.html`). Approval freezes one immutable invoice per participant from the persisted policy snapshot (`billing_approval.py`).
 4. **Lifecycle and delivery.** An issued invoice moves through `issued`, `delivered`, `paid`, `cancelled`, and `corrected` (`billing_lifecycle.py`). Members read their own invoices at `/dashboard/invoices`, `/dashboard/invoices/<invoice_id>`, and `/dashboard/invoices/<invoice_id>/pdf` (`member_invoices.py`, `templates/member_invoices.html`, `templates/member_invoice_detail.html`).
@@ -133,6 +135,9 @@ addressed record's saved choice.
 Existing registrations default to German;
 changing the page language alone does not change a saved preference. See
 [recipient language](docs/internationalization.md#recipient-language).
+
+Public forms acknowledge email requests when they enter the queue. The scheduled
+mail queue checks eligibility and sends links. See [public mail requests](docs/client-address-forwarding.md#public-mail-requests).
 
 Complete E66 LEG deliveries can also enter the calculated-values evidence path
 directly. An administrator records explicit meter-assignment validity, then
@@ -293,7 +298,8 @@ Read the [engineering contract](docs/engineering-contract.md), [architecture](do
 - `/dashboard` owner dashboard and secure access request; signed-in founders can create a LEG at `/leg/community/create`
 - `/leg/dashboard` LEG operator dashboard
 - After VNB submission, a confirmed LEG administrator can record the actual VNB start confirmation from the correspondence journal and explicitly activate the LEG on or after its confirmed start date. See [VNB exchange](docs/vnb-exchange.md).
-- `/gemeinde/dashboard` municipality dashboard and secure access request
+- `/gemeinde/dashboard` municipality dashboard and secure access request after
+  [operator approval](docs/admin-access.md#municipality-dashboard-access)
 - `/utility/login` grid-operator login
 - `/api/v1/docs` public API documentation
 - `/health` and `/livez` runtime checks
@@ -357,6 +363,8 @@ Die Aktivierung einer Gemeinschaft verlangt einen erfassten VNB-Startbeleg
 und eine ausdrückliche Handlung der Administration ab dem bestätigten Datum.
 Der [Startablauf](docs/vnb-exchange.md#confirmed-operating-start) beschreibt die Schritte.
 
+Betreiber können auffällige Datenlieferungen im Ops Dashboard prüfen. Die [Datenpipeline](docs/data-pipeline.md#public-data-review) erklärt die Regeln und zeigt, wie Betreiber eine Lieferung freigeben oder verwerfen.
+
 Über die Admin-API können Betreiber berechnete VNB-Werte zurückziehen. Quelle und Prüfverlauf bleiben erhalten. Abhängige Entwürfe verlieren ihre Gültigkeit; ausgestellte Rechnungen bleiben unverändert. Die [Datenpipeline](docs/data-pipeline.md#withdrawal-of-calculated-vnb-evidence) dokumentiert Korrekturen und Wiederholungen.
 
 ### Was dieses Repo enthält
@@ -407,7 +415,7 @@ die Sortierung nach Namen. Öffentliche Zahlen von eins oder zwei bleiben als
 
 Der Weg von Rohmessdaten zur Mitgliederrechnung läuft als ein Ablauf in diesem Repo:
 
-1. **Import.** `scripts/fetch_sdat.py` holt SDAT-Dateien vom Swisseldex Datahub, `scripts/import_sdat.py` liest ebIX-E66-Dokumente nach `store/metering.py`; `sdat_datahub.py` und `sdat_e66.py` enthalten Transport und Parsing, `scripts/sdat_pipeline.sh` verkettet die Schritte. `scripts/import_metering_points.py` ordnet Messpunkte den Gebäuden zu.
+1. **Import.** `scripts/fetch_sdat.py` holt SDAT-Dateien vom Swisseldex Datahub, `scripts/import_sdat.py` liest ebIX-E66-Dokumente nach `store/metering.py`; `sdat_datahub.py` und `sdat_e66.py` enthalten Transport und Parsing, `scripts/sdat_pipeline.sh` verkettet die Schritte. `scripts/import_metering_points.py` ordnet Messpunkte den Gebäuden zu. Hinterlegen Sie vor dem Import die [E66-Absender und den Empfänger](docs/data-pipeline.md#e66-party-configuration).
 
    Vollständige E66-LEG-Lieferungen lassen sich mit ausdrücklich bestätigter
    Messpunktzuordnung direkt als Berechnungsbeleg übernehmen. Der Admin-Endpunkt
@@ -443,6 +451,10 @@ die gespeicherte Sprache, ebenso die Benachrichtigung über eine freigegebene
 Rechnung und die Löschbestätigung für den jeweiligen Eintrag. Bestehende Anmeldungen
 behalten Deutsch. Ein Sprachwechsel auf der Seite ändert diese Einstellung nicht.
 Siehe [E-Mail-Sprache](docs/internationalization.md#recipient-language).
+
+Öffentliche Formulare bestätigen den Eingang der Anfrage. Die E-Mail-Warteschlange
+prüft die Berechtigung und sendet die Links. Siehe
+[öffentliche E-Mail-Anfragen](docs/client-address-forwarding.md#public-mail-requests).
 
 ### Schnellstart
 
@@ -493,7 +505,8 @@ Lesen Sie den [Entwicklungsvertrag](docs/engineering-contract.md), die [Architek
 - `/dashboard` Eigentümer-Dashboard mit sicherer Zugangsanfrage; angemeldete Gründer legen unter `/leg/community/create` eine LEG an
 - `/leg/dashboard` Dashboard für LEG-Betreiber
 - Nach der VNB-Anmeldung erfasst eine bestätigte LEG-Administration die tatsächliche Startbestätigung aus dem Korrespondenzjournal und aktiviert die LEG frühestens am bestätigten Startdatum. Siehe [VNB-Austausch](docs/vnb-exchange.md).
-- `/gemeinde/dashboard` Gemeinde-Dashboard mit sicherer Zugangsanfrage
+- `/gemeinde/dashboard` Gemeinde-Dashboard mit sicherer Zugangsanfrage nach
+  [Freigabe durch den Betreiber](docs/admin-access.md#municipality-dashboard-access)
 - `/utility/login` Login für Netzbetreiber
 - `/api/v1/docs` öffentliche API-Dokumentation
 - `/health` und `/livez` Laufzeitprüfungen

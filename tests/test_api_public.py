@@ -2,6 +2,7 @@
 """Tests for api_public.py: REST API endpoints."""
 
 import re
+from pathlib import Path
 from typing import ClassVar
 from unittest.mock import patch
 
@@ -232,7 +233,7 @@ class TestLegPotentialEndpoint:
         assert resp.status_code == 404
         data = resp.get_json()
         assert data == {
-            "error": "No H4 tariff found. Refresh data first.",
+            "error": "No usable H4 tariff found",
             "bfs_number": 261,
         }
 
@@ -544,7 +545,7 @@ class TestLegToolkitEndpoints:
             json={"bfs_number": 261},
         )
         assert resp.status_code == 404
-        assert resp.get_json() == {"error": "No H4 tariff found"}
+        assert resp.get_json() == {"error": "No usable H4 tariff found"}
 
     @patch("api_public.db")
     def test_financial_model(self, mock_db, client):
@@ -620,7 +621,10 @@ class TestApiDocs:
         assert shared_classes, f"example pre blocks share no class: {opening_tags}"
         css_class = min(shared_classes)
 
-        css = "\n".join(re.findall(r"<style\b[^>]*>(.*?)</style>", html, re.DOTALL))
+        assert 'rel="stylesheet" href="/static/css/openleg.css"' in html
+        css = (
+            Path(__file__).resolve().parents[1] / "static/css/openleg.css"
+        ).read_text()
         media_match = re.search(
             r"@media[^{]*max-width:\s*639px[^{]*\{((?:[^{}]|\{[^{}]*\})*)\}", css
         )
@@ -631,7 +635,7 @@ class TestApiDocs:
             found = []
             for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css_fragment):
                 if re.search(rf"\.{re.escape(css_class)}(?![\w-])", selector):
-                    found.append(re.sub(r"\s+", " ", body).strip().lower())
+                    found.append(re.sub(r":\s*", ": ", body).strip().lower())
             return found
 
         desktop = declarations(css_outside_media)

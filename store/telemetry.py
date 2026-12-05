@@ -35,6 +35,38 @@ def _cursor():
 
 def create_tables(cur):
     cur.execute("""
+        CREATE TABLE IF NOT EXISTS telemetry_audit_events (
+            id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            created_at TIMESTAMPTZ NOT NULL,
+            event_type TEXT NOT NULL,
+            decision TEXT NOT NULL CONSTRAINT telemetry_audit_events_decision_kind_check
+                CHECK (decision IN ('allow', 'deny', 'dropped')),
+            reason TEXT,
+            action TEXT,
+            community_id TEXT,
+            installation_id UUID,
+            actor_type TEXT,
+            actor_id TEXT,
+            client_address TEXT NOT NULL,
+            budget_details JSONB
+        );
+        DO $$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1 FROM pg_constraint
+                WHERE conrelid = 'telemetry_audit_events'::regclass
+                    AND conname = 'telemetry_audit_events_decision_kind_check'
+            ) THEN
+                ALTER TABLE telemetry_audit_events
+                    DROP CONSTRAINT IF EXISTS telemetry_audit_events_decision_check,
+                    ADD CONSTRAINT telemetry_audit_events_decision_kind_check
+                        CHECK (decision IN ('allow', 'deny', 'dropped'));
+            END IF;
+        END $$;
+        ALTER TABLE telemetry_audit_events ADD COLUMN IF NOT EXISTS event_uuid UUID;
+        CREATE UNIQUE INDEX IF NOT EXISTS telemetry_audit_event_uuid
+            ON telemetry_audit_events (event_uuid);
+        CREATE INDEX IF NOT EXISTS telemetry_audit_created_at ON telemetry_audit_events (created_at);
         CREATE TABLE IF NOT EXISTS telemetry_installations (
             id UUID PRIMARY KEY,
             community_id VARCHAR(64) NOT NULL,
@@ -50,13 +82,15 @@ def create_tables(cur):
             notice_refresh_pending BOOLEAN NOT NULL DEFAULT FALSE,
             rate_window TIMESTAMPTZ,
             rate_count INTEGER NOT NULL DEFAULT 0,
+            ingest_audit_sampled BOOLEAN NOT NULL DEFAULT FALSE,
             created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (community_id, owner_building_id)
                 REFERENCES community_members (community_id, building_id) ON DELETE CASCADE
         );
         CREATE INDEX IF NOT EXISTS telemetry_owner ON telemetry_installations (owner_building_id);
         ALTER TABLE telemetry_installations
-            ADD COLUMN IF NOT EXISTS notice_refresh_pending BOOLEAN NOT NULL DEFAULT FALSE;
+            ADD COLUMN IF NOT EXISTS notice_refresh_pending BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS ingest_audit_sampled BOOLEAN NOT NULL DEFAULT FALSE;
         CREATE TABLE IF NOT EXISTS telemetry_samples (
             installation_id UUID NOT NULL REFERENCES telemetry_installations ON DELETE CASCADE,
             sample_id TEXT NOT NULL,
@@ -148,7 +182,9 @@ def _access(cur, community, installation, actor, *, owner=False):
             (installation, actor),
         )
         if owner or cur.fetchone() is None:
-            raise TelemetryError("telemetry_forbidden", 403)
+            raise TelemetryError(
+                "telemetry_forbidden", 403, community_id=row["community_id"]
+            )
     return row
 
 
@@ -168,6 +204,7 @@ def _public(row):
             "rate_count",
             "owner_building_id",
             "notice_refresh_pending",
+            "ingest_audit_sampled",
         }
     }
 
@@ -184,7 +221,7 @@ def enroll(community, actor, payload):
             (actor,),
         )
         if cur.fetchone()["n"] >= 20:
-            raise TelemetryError("installation_limit", 409)
+            raise TelemetryError("installation_limit", 409, community_id=community)
         cur.execute(
             """
             INSERT INTO telemetry_installations
@@ -249,30 +286,37 @@ def owner_overview(actor):
 
 def shared_overview(community, actor):
     now = datetime.now(UTC)
-    with _cursor() as cur:
-        _limit_overview_query(cur)
-        _member(cur, community, actor, lock=True)
-        cur.execute(
-            """
-            SELECT i.id FROM telemetry_installations i
-            JOIN community_members m ON m.community_id=i.community_id AND m.building_id=i.owner_building_id
-            JOIN buildings b ON b.building_id=i.owner_building_id AND b.verified=TRUE
-            WHERE i.community_id=%s AND m.status='confirmed' AND (
-                i.owner_building_id=%s OR EXISTS (
-                    SELECT 1 FROM telemetry_shares s
-                    JOIN consents c ON c.building_id=i.owner_building_id AND c.share_with_neighbors=TRUE
-                    WHERE s.installation_id=i.id AND s.community_id=i.community_id AND s.viewer_building_id=%s
+    verified_community = None
+    try:
+        with _cursor() as cur:
+            _limit_overview_query(cur)
+            _member(cur, community, actor, lock=True)
+            verified_community = community
+            cur.execute(
+                """
+                SELECT i.id FROM telemetry_installations i
+                JOIN community_members m ON m.community_id=i.community_id AND m.building_id=i.owner_building_id
+                JOIN buildings b ON b.building_id=i.owner_building_id AND b.verified=TRUE
+                WHERE i.community_id=%s AND m.status='confirmed' AND (
+                    i.owner_building_id=%s OR EXISTS (
+                        SELECT 1 FROM telemetry_shares s
+                        JOIN consents c ON c.building_id=i.owner_building_id AND c.share_with_neighbors=TRUE
+                        WHERE s.installation_id=i.id AND s.community_id=i.community_id AND s.viewer_building_id=%s
+                    )
                 )
+                ORDER BY i.id LIMIT 201 FOR SHARE OF i
+                """,
+                (community, actor, actor),
             )
-            ORDER BY i.id LIMIT 201 FOR SHARE OF i
-            """,
-            (community, actor, actor),
-        )
-        ids = [str(row["id"]) for row in cur.fetchall()]
-        if len(ids) > 200:
-            raise TelemetryError("telemetry_unavailable", 503)
-        installations = _owner_overview(cur, actor, now, ids, include_shared=True)
-        return telemetry_summary.view(installations, now, community)
+            ids = [str(row["id"]) for row in cur.fetchall()]
+            if len(ids) > 200:
+                raise TelemetryError("telemetry_unavailable", 503)
+            installations = _owner_overview(cur, actor, now, ids, include_shared=True)
+            return telemetry_summary.view(installations, now, community)
+    except TelemetryError as exc:
+        if verified_community is not None:
+            exc.community_id = verified_community
+        raise
 
 
 def _owner_overview(cur, actor, now, installation_ids, *, include_shared=False):
@@ -400,30 +444,37 @@ def _authenticate(row, token):
             row["credential_hash"], hashlib.sha256(token.encode()).hexdigest()
         )
     ):
-        raise TelemetryError("invalid_telemetry_credential", 401)
+        raise TelemetryError(
+            "invalid_telemetry_credential", 401, community_id=row["community_id"]
+        )
 
 
 def charge_ingestion(community, installation, token):
-    """Commit rate accounting even if subsequent payload validation fails."""
+    """Commit rate accounting and return the request's position in the minute."""
     with _cursor() as cur:
         row = _installation(cur, community, installation)
         _authenticate(row, token)
+        # The UPDATE starts after _installation has acquired the row lock.
         cur.execute(
             """
             UPDATE telemetry_installations SET
-                rate_count=CASE WHEN rate_window=date_trunc('minute',CURRENT_TIMESTAMP)
+                rate_count=CASE WHEN rate_window >= date_trunc('minute', statement_timestamp())
                     THEN rate_count+1 ELSE 1 END,
-                rate_window=date_trunc('minute',CURRENT_TIMESTAMP)
+                ingest_audit_sampled=CASE WHEN rate_window >= date_trunc('minute', statement_timestamp())
+                    THEN ingest_audit_sampled ELSE FALSE END,
+                rate_window=GREATEST(rate_window, date_trunc('minute', statement_timestamp()))
             WHERE id=%s RETURNING rate_count
         """,
             (installation,),
         )
         count = cur.fetchone()["rate_count"]
     if count > contract.RATE_PER_MINUTE:
-        raise TelemetryError("telemetry_rate_limit", 429)
+        raise TelemetryError("telemetry_rate_limit", 429, community_id=community)
+    return count
 
 
 def ingest(community, installation, token, payload):
+    """Return the ingestion result and whether this upload was sampled for audit."""
     with _cursor() as cur:
         row = _installation(cur, community, installation)
         # Recheck under the write lock: revocation may race with payload parsing.
@@ -500,7 +551,11 @@ def ingest(community, installation, token, payload):
                 )
             accepted += 1
         cur.execute(
-            "UPDATE telemetry_installations SET highwater=%s,notice_refresh_pending=notice_refresh_pending OR %s WHERE id=%s",
+            """
+            UPDATE telemetry_installations SET highwater=%s,
+                notice_refresh_pending=notice_refresh_pending OR %s, ingest_audit_sampled=TRUE
+            WHERE id=%s
+            """,
             (highwater, accepted > 0, installation),
         )
         cur.execute("SAVEPOINT notice_projection")
@@ -521,7 +576,7 @@ def ingest(community, installation, token, payload):
             "schema_version": contract.VERSION,
             "accepted": accepted,
             "duplicates": duplicates,
-        }
+        }, not row["ingest_audit_sampled"]
 
 
 def read(community, installation, actor, *, aggregates=False, after=0):
@@ -576,9 +631,24 @@ def read(community, installation, actor, *, aggregates=False, after=0):
         }
 
 
+@contextmanager
+def _owner_cursor(community, installation, actor, *, overview=False):
+    verified_community = None
+    try:
+        with _cursor() as cur:
+            if overview:
+                _limit_overview_query(cur)
+            row = _access(cur, community, installation, actor, owner=True)
+            verified_community = row["community_id"]
+            yield cur
+    except TelemetryError as exc:
+        if verified_community is not None:
+            exc.community_id = verified_community
+        raise
+
+
 def change(community, installation, actor, action, payload=None):
-    with _cursor() as cur:
-        _access(cur, community, installation, actor, owner=True)
+    with _owner_cursor(community, installation, actor) as cur:
         if action == "delete":
             cur.execute(
                 "DELETE FROM telemetry_installations WHERE id=%s", (installation,)
@@ -657,12 +727,30 @@ def _cleanup(cur, installation=None):
 
 def cleanup():
     with _cursor() as cur:
-        return _cleanup(cur)
+        result = _cleanup(cur)
+
+    # Commit each bounded audit batch separately from sample retention.
+    batch_size = 5000
+    deleted = 0
+    while True:
+        with _cursor() as cur:
+            cur.execute(
+                """
+                DELETE FROM telemetry_audit_events WHERE id IN (
+                    SELECT id FROM telemetry_audit_events
+                    WHERE created_at < CURRENT_TIMESTAMP - INTERVAL '90 days'
+                    ORDER BY created_at LIMIT %s
+                )
+                """,
+                (batch_size,),
+            )
+            batch = cur.rowcount
+        deleted += batch
+        if batch < batch_size:
+            return {**result, "audit_events_deleted": deleted}
 
 
-def _notice_snapshot(cur, community, installation, actor, now):
-    _limit_overview_query(cur)
-    _access(cur, community, installation, actor, owner=True)
+def _notice_snapshot(cur, installation, actor, now):
     installations = _owner_overview(cur, actor, now, [installation])
     if not installations:
         raise TelemetryError("telemetry_forbidden", 403)
@@ -671,11 +759,9 @@ def _notice_snapshot(cur, community, installation, actor, now):
 
 
 def owner_notices(community, installation, actor):
-    with _cursor() as cur:
+    with _owner_cursor(community, installation, actor, overview=True) as cur:
         return {
-            "notices": _notice_snapshot(
-                cur, community, installation, actor, datetime.now(UTC)
-            )
+            "notices": _notice_snapshot(cur, installation, actor, datetime.now(UTC))
         }
 
 
@@ -683,8 +769,8 @@ def acknowledge_notice(community, installation, actor, notice_id, payload):
     if not isinstance(payload, dict) or set(payload) != {"episode"}:
         raise TelemetryError()
     now = datetime.now(UTC)
-    with _cursor() as cur:
-        _notice_snapshot(cur, community, installation, actor, now)
+    with _owner_cursor(community, installation, actor, overview=True) as cur:
+        _notice_snapshot(cur, installation, actor, now)
         return notices.acknowledge(
             cur, installation, notice_id, payload["episode"], now
         )

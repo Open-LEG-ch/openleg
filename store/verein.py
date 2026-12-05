@@ -42,17 +42,21 @@ def transaction_cursor(*, policy_errors=()):
         raise VereinUnavailable("Association storage unavailable") from exc
 
 
-def request_applicant_access(email):
-    token = secrets.token_urlsafe(32)
+def request_applicant_access(email, *, reserve_mail=None):
+    delivery_address = email.strip()
+    email = delivery_address.casefold()
     with transaction_cursor() as cur:
         cur.execute(
             """SELECT id,preferred_locale FROM verein_applications
             WHERE email=%s AND confirmed_at IS NOT NULL AND status!='withdrawn' """,
-            (email.strip().casefold(),),
+            (email,),
         )
         row = cur.fetchone()
-        if not row:
+        if not row or (
+            reserve_mail is not None and not reserve_mail(delivery_address, cursor=cur)
+        ):
             return None
+        token = secrets.token_urlsafe(32)
         cur.execute(
             """INSERT INTO verein_applicant_access(token_hash,application_id,expires_at)
             VALUES (%s,%s,%s)""",
@@ -328,6 +332,7 @@ def create_tables(cur):
             decision_reason TEXT,
             decision_reviewer UUID
         );
+        ALTER TABLE verein_applications ADD COLUMN IF NOT EXISTS submission_queue_id BIGINT;
         CREATE TABLE IF NOT EXISTS verein_events (
             id BIGSERIAL PRIMARY KEY,
             application_id UUID REFERENCES verein_applications(id) ON DELETE CASCADE,
@@ -450,55 +455,127 @@ def token_digest(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
 
-def apply(*, email, name, affiliation, locale, privacy_version):
+class _ApplicationMailCapped(Exception):
+    """Roll back a new application if its confirmation mail cannot be reserved."""
+
+
+def apply(
+    *,
+    email,
+    name,
+    affiliation,
+    locale,
+    privacy_version,
+    reserve_mail=None,
+    on_prepared=None,
+    queue_id=None,
+):
     """Save or retry an unconfirmed application without exposing an existing member."""
+    delivery_address = email.strip()
+    email = delivery_address.casefold()
     identifier = str(uuid.uuid4())
-    token = secrets.token_urlsafe(32)
     now = datetime.now(UTC)
+    try:
+        with transaction_cursor(policy_errors=(_ApplicationMailCapped,)) as cur:
+            cur.execute(
+                """INSERT INTO verein_applications
+                    (id,email,name,affiliation,preferred_locale,policy_version,
+                     privacy_version,created_at)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+                    ON CONFLICT (email) DO NOTHING RETURNING id""",
+                (
+                    identifier,
+                    email,
+                    name,
+                    affiliation,
+                    locale,
+                    "2026-11-06",
+                    privacy_version,
+                    now,
+                ),
+            )
+            created = cur.fetchone() is not None
+            if not created:
+                cur.execute(
+                    """SELECT id, submission_queue_id FROM verein_applications
+                        WHERE email=%s AND status='unconfirmed' FOR UPDATE""",
+                    (email,),
+                )
+                row = cur.fetchone()
+                if not row:
+                    return None
+                previous_queue_id = row["submission_queue_id"]
+                if (
+                    queue_id is not None
+                    and previous_queue_id is not None
+                    and queue_id <= previous_queue_id
+                ):
+                    return None
+                identifier = row["id"]
+
+            if reserve_mail is not None and not reserve_mail(
+                delivery_address, cursor=cur
+            ):
+                raise _ApplicationMailCapped
+
+            token = secrets.token_urlsafe(32)
+            cur.execute(
+                """UPDATE verein_applications
+                    SET confirmation_hash=%s,confirmation_expires_at=%s,
+                        name=%s,affiliation=%s,preferred_locale=%s,
+                        privacy_version=%s,policy_version=%s,
+                        submission_queue_id=COALESCE(%s,submission_queue_id)
+                    WHERE id=%s""",
+                (
+                    token_digest(token),
+                    now + timedelta(hours=24),
+                    name,
+                    affiliation,
+                    locale,
+                    privacy_version,
+                    "2026-11-06",
+                    queue_id,
+                    identifier,
+                ),
+            )
+            if created:
+                cur.execute(
+                    "INSERT INTO verein_events (application_id,action) VALUES (%s,'submitted')",
+                    (identifier,),
+                )
+            if on_prepared is not None:
+                on_prepared(cur, token_digest(token))
+            return token
+    except _ApplicationMailCapped:
+        return None
+
+
+def retry_application_confirmation(email, prior_hash, *, reserve_mail, on_prepared):
+    """Retry only while the same unconfirmed submission is current."""
     with transaction_cursor() as cur:
         cur.execute(
-            """INSERT INTO verein_applications
-                (id,email,name,affiliation,preferred_locale,policy_version,
-                 privacy_version,confirmation_hash,confirmation_expires_at,created_at)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                ON CONFLICT (email) DO NOTHING RETURNING id""",
-            (
-                identifier,
-                email,
-                name,
-                affiliation,
-                locale,
-                "2026-11-06",
-                privacy_version,
-                token_digest(token),
-                now + timedelta(hours=24),
-                now,
-            ),
+            """
+            SELECT id, preferred_locale FROM verein_applications
+            WHERE email = %s AND status = 'unconfirmed' AND confirmation_hash = %s
+            FOR UPDATE
+            """,
+            (email.strip().casefold(), prior_hash),
         )
         row = cur.fetchone()
-        if row:
-            cur.execute(
-                "INSERT INTO verein_events (application_id,action) VALUES (%s,'submitted')",
-                (identifier,),
-            )
-            return token
+        if not row or not reserve_mail(email, cursor=cur):
+            return None
+        token = secrets.token_urlsafe(32)
+        digest = token_digest(token)
         cur.execute(
-            """UPDATE verein_applications
-                SET confirmation_hash=%s,confirmation_expires_at=%s
-                    ,name=%s,affiliation=%s,preferred_locale=%s,privacy_version=%s,policy_version=%s
-                WHERE email=%s AND status='unconfirmed' RETURNING id""",
-            (
-                token_digest(token),
-                now + timedelta(hours=24),
-                name,
-                affiliation,
-                locale,
-                privacy_version,
-                "2026-11-06",
-                email,
-            ),
+            """
+            UPDATE verein_applications
+            SET confirmation_hash = %s, confirmation_expires_at = CURRENT_TIMESTAMP + INTERVAL '24 hours'
+            WHERE id = %s
+            """,
+            (digest, row["id"]),
         )
-        return token if cur.fetchone() else None
+        on_prepared(cur, digest)
+        return token, row["preferred_locale"]
 
 
 def confirm(token):

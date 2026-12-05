@@ -33,13 +33,8 @@ def parse_source(evidence):
             raise E66EvidenceError("ambiguous_e66_identity")
         if metadata["document_status"] not in {"9", "5"}:
             raise E66EvidenceError("e66_function_requires_operator_review")
-        if (
-            not all(
-                isinstance(document[key], str) and document[key].strip()
-                for key in ("document_id", "sender_id", "receiver_id")
-            )
-            or len(document["document_id"]) > 64
-        ):
+        # Party claims, including missing or ambiguous IDs, go to the shared gate.
+        if not document["document_id"] or len(document["document_id"]) > 64:
             raise E66EvidenceError("missing_e66_provenance")
         _moment(metadata["created_at"])
         start, end = (_moment(metadata[key]) for key in ("period_start", "period_end"))

@@ -19,12 +19,15 @@ from tests.test_billing_member_invoices import DETAIL_VIEW
 
 @pytest.fixture
 def localized_app():
+    from admin import admin_bp
+
     app = Flask(__name__, template_folder=str(Path(__file__).parents[1] / "templates"))
     app.config.update(
         BABEL_TRANSLATION_DIRECTORIES=str(Path(__file__).parents[1] / "translations"),
         BABEL_DEFAULT_LOCALE="de_CH",
     )
     i18n.init_app(app)
+    app.register_blueprint(admin_bp)
     app.jinja_env.globals["public_site_url"] = lambda path: path
     return app
 

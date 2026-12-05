@@ -458,7 +458,8 @@ def test_dual_control_operation_rejects_shared_sign_in_address(
 def test_dual_control_rejects_sessions_from_one_mailbox(
     rounded_delivery, monkeypatch, stored_address, login_address
 ):
-    import app
+    import email_utils
+    from tests.mail_queue_helpers import process_mail
 
     client, db, _, _ = rounded_delivery
     cid = _enable_dual_control_with_second_admin(rounded_delivery)
@@ -466,20 +467,23 @@ def test_dual_control_rejects_sessions_from_one_mailbox(
     _give_admins_one_mailbox(
         db, stored_address=stored_address, login_address=login_address
     )
-    send = Mock()
-    monkeypatch.setattr(app, "send_email", send)
+    send = Mock(return_value=True)
+    monkeypatch.setattr(email_utils, "send_email", send)
     assert (
         client.post(
             "/dashboard/access/request", data={"email": f" {login_address.upper()} "}
         ).status_code
         == 200
     )
-    assert send.call_count == 2
+    send.assert_not_called()
+    assert process_mail(client) == {"sent": 1, "failed": 0, "total": 1}
+    send.assert_called_once()
+    recipient, _, body = send.call_args.args
+    assert recipient == login_address
+    links = re.findall(r"/dashboard/access/[A-Za-z0-9_-]+", body)
+    assert len(links) == 2
     sessions = {}
-    for call in send.call_args_list:
-        recipient, _, body = call.args
-        assert recipient == login_address
-        link = re.search(r"/dashboard/access/[A-Za-z0-9_-]+", body).group()
+    for link in links:
         session_client = client.application.test_client()
         assert session_client.get(link).status_code == 302
         with session_client.session_transaction() as state:
@@ -995,3 +999,100 @@ def test_consumer_limited_source_uses_rounded_producer_credits(rounded_delivery)
         period["reconciliation"]["precision_policy"]["intervals"][0]["limiting_side"]
         == "consumption"
     )
+
+
+@pytest.mark.parametrize("reader", ["lookup", "runner", "approval", "operator"])
+def test_previous_territory_delivery_cannot_supply_current_billing(
+    rounded_delivery, reader
+):
+    client, db, payload, source = rounded_delivery
+    assert e66.post_e66(client, source).status_code == 201
+    cid = payload["community_id"]
+    start, end = (
+        datetime.fromisoformat(payload[key]).astimezone(ZoneInfo("Europe/Zurich"))
+        for key in ("period_start", "period_end")
+    )
+    previous = db.get_period_readings(cid, start, end)
+    assert previous and {row["source_document_id"] for row in previous} == {
+        "SYNTHETIC-E66-1"
+    }
+    if reader == "approval":
+        prepared = billing_runner.run_billing_period(
+            cid, start, end, prepared_by="member"
+        )
+        assert prepared["status"] == "created"
+
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE buildings SET city_id = 'baden' WHERE building_id = 'member'"
+        )
+    current = [{**row, "source_document_id": "BADEN-READINGS"} for row in previous]
+    assert db.save_metering_point_readings(current, source_territory="baden")[
+        "new"
+    ] == len(current)
+    assert {
+        row["source_document_id"] for row in db.get_period_readings(cid, start, end)
+    } == {"BADEN-READINGS"}
+
+    if reader == "lookup":
+        assert db.get_validated_calculated_values(cid, start, end) is None
+    elif reader == "runner":
+        with pytest.raises(billing_runner.BillingRunError) as error:
+            billing_runner.run_billing_period(cid, start, end, prepared_by="member")
+        assert error.value.code == "vnb_evidence_missing"
+    elif reader == "approval":
+        with pytest.raises(billing_approval.BillingApprovalError, match="VNB"):
+            billing_approval.approve_billing_period(
+                prepared["period_id"], cid, approver_id="producer"
+            )
+        assert db.list_community_invoices(cid) == []
+    else:
+        assert db.list_operator_calculated_deliveries(cid) == ([], None)
+
+
+def test_billing_rebuild_replaces_a_draft_from_the_previous_territory(
+    rounded_delivery,
+):
+    client, db, payload, source = rounded_delivery
+    assert e66.post_e66(client, source).status_code == 201
+    cid = payload["community_id"]
+    start, end = (
+        datetime.fromisoformat(payload[key]) for key in ("period_start", "period_end")
+    )
+    original = billing_runner.run_billing_period(cid, start, end, prepared_by="member")
+    assert original["status"] == "created"
+
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute("UPDATE buildings SET city_id = 'baden'")
+    with pytest.raises(billing_approval.BillingApprovalError, match="VNB"):
+        billing_approval.approve_billing_period(
+            original["period_id"], cid, approver_id="producer"
+        )
+
+    assert db.upsert_tenant("baden", {})
+    assert db.set_sdat_sender_eics("baden", [e66.SENDER_EIC], actor="test")
+    replacement = e66.post_e66(
+        client,
+        source.replace(b"SYNTHETIC-E66-1", b"SYNTHETIC-E66-2"),
+        territory="baden",
+    )
+    assert replacement.status_code == 201, replacement.get_json()
+    rebuilt = billing_runner.run_billing_period(cid, start, end, prepared_by="member")
+
+    assert rebuilt["status"] == "created"
+    assert rebuilt["period_id"] != original["period_id"]
+    retired = db.get_billing_period(original["period_id"], cid)
+    assert retired["status"] == "invalidated"
+    assert (
+        retired["reconciliation"]["invalidation_reason"] == "source_territory_changed"
+    )
+    current = db.get_billing_period(rebuilt["period_id"], cid)
+    assert current["status"] == "draft"
+    assert (
+        current["calculated_values_fingerprint"]
+        == replacement.get_json()["fingerprint"]
+    )
+    assert billing_runner.run_billing_period(cid, start, end) == {
+        "status": "already_processed",
+        "period_id": rebuilt["period_id"],
+    }

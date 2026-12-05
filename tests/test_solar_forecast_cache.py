@@ -12,6 +12,7 @@ import pytest
 import redis
 
 import solar_forecast_cache as weather
+from tests import test_interest_postgres
 from tests.test_solar_forecast import (
     PREFIX,
     asset,
@@ -20,6 +21,7 @@ from tests.test_solar_forecast import (
     release_radiation,
 )
 
+interest_database = test_interest_postgres.interest_database
 pytestmark = pytest.mark.integration
 NOW = datetime(2026, 10, 25, 1, 30, tzinfo=UTC)
 POINTS = (
@@ -32,7 +34,7 @@ RADIATION = (
 
 
 @pytest.fixture
-def forecast_redis(monkeypatch):
+def forecast_redis(interest_database, monkeypatch):
     url = os.environ.get("OPENLEG_TEST_FORECAST_REDIS_URL")
     if not url:
         pytest.skip(
@@ -78,6 +80,12 @@ def responses(release="202610250100", radiation=RADIATION, points=POINTS):
         PREFIX + weather.POINTS_NAME: points,
         data["href"]: radiation,
     }
+
+
+@pytest.fixture(autouse=True)
+def allow_sparse_parser_fixtures(monkeypatch):
+    # Existing cache contract fixtures intentionally contain partial series.
+    monkeypatch.setenv("PUBLIC_DATA_FORECAST_MIN_HOURS", "0")
 
 
 def publish(

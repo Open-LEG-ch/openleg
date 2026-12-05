@@ -6,7 +6,9 @@ from unittest.mock import Mock
 
 import pytest
 
+import email_utils
 from tests import test_interest_postgres
+from tests.mail_queue_helpers import process_mail
 from tests.test_i18n import _synthetic_environment
 
 interest_database = test_interest_postgres.interest_database
@@ -21,7 +23,7 @@ def test_settings_persist_only_current_owners_locale_and_next_mail(
         assert db.save_utility_client(
             identity,
             identity + " grid",
-            identity + "@example.invalid",
+            identity + "@example.ch",
             contact_name="Synthetic Contact",
             preferred_locale="de_CH",
         )
@@ -29,7 +31,6 @@ def test_settings_persist_only_current_owners_locale_and_next_mail(
     other_before = db.get_utility_client("other")
     with _synthetic_environment():
         import app
-        import utility_portal
 
         web = app.create_app(
             {"TESTING": True, "RATELIMIT_STORAGE_URI": "memory://"},
@@ -72,10 +73,13 @@ def test_settings_persist_only_current_owners_locale_and_next_mail(
         assert after[key] == before[key], key
     assert db.get_utility_client("other") == other_before
     # Persistence, not request language, controls the next outbound login.
-    send = Mock()
-    monkeypatch.setattr(utility_portal, "send_email", send)
-    with web.test_request_context("/utility/login?lang=de-CH"):
-        utility_portal._send_magic_link("owner", "owner@example.invalid")
+    send = Mock(return_value=email_utils.SendOutcome.ACCEPTED)
+    monkeypatch.setattr(email_utils, "send_email", send)
+    assert (
+        client.post("/utility/login", json={"email": "owner@example.ch"}).status_code
+        == 200
+    )
+    assert process_mail(client)["sent"] == 1
     assert "Votre lien" in send.call_args.args[1]
     assert "lang=fr-CH" in send.call_args.args[2]
     anonymous = web.test_client()

@@ -21,14 +21,16 @@ from urllib.parse import quote, urlsplit
 
 import psycopg2
 from babel.units import format_unit
-from flask import Flask, Response, abort, redirect, render_template, request, session
+from flask import Response, abort, redirect, render_template, request, session
 from flask_babel import get_locale
 from psycopg2 import sql
 from psycopg2.extensions import make_dsn
 
 import i18n
 from app_config import MAX_UPLOAD_BYTES, TRUTHY, validated_public_site_url
+from private_http import PrivateURLFlask
 from sandbox_lifecycle import POSTGRES_CONTROL_TIMEOUT_SECONDS, ScratchOwner
+from sandbox_metering_fixtures import RECEIVER_EIC
 from sandbox_seed import ACCOUNTS, SEED_VERSION
 from sandbox_urls import scope_page, scope_url
 
@@ -400,6 +402,7 @@ class Villages:
                 )
                 or "de_CH",
                 "REDIS_URL": "memory://",
+                "SDAT_E66_RECEIVER_EIC": RECEIVER_EIC,
                 "DB_POOL_MIN": "1",
                 "DB_POOL_MAX": "4",
             }
@@ -426,6 +429,8 @@ class Villages:
                         "-m",
                         "gunicorn",
                         "sandbox_worker:application",
+                        "--config",
+                        "python:gunicorn_config",
                         "--bind",
                         "unix:" + str(socket_path),
                         "--workers",
@@ -737,7 +742,7 @@ def create_gateway(
         max_upload_bytes=max_upload_bytes,
         site_release_enabled=site_release_enabled,
     )
-    web = Flask(__name__)
+    web = PrivateURLFlask(__name__)
     web.config.update(
         SECRET_KEY=secrets.token_urlsafe(48),
         SESSION_COOKIE_NAME="openleg_sandbox",
@@ -788,11 +793,13 @@ def create_gateway(
         response.headers["Cache-Control"] = "no-store"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self' 'unsafe-inline'; "
-            "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+            "style-src 'self'; img-src 'self' data:; "
             "font-src 'self'; connect-src 'self'; frame-src 'none'; "
-            "form-action 'self'; base-uri 'self'; object-src 'none'"
+            "form-action 'self'; base-uri 'self'; object-src 'none'; "
+            "frame-ancestors 'none'"
         )
         return response
 

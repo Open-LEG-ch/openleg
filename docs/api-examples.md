@@ -17,7 +17,10 @@ Use this to discover BFS numbers and public municipality profile fields.
 curl "https://openleg.ch/api/v1/municipalities/261"
 ```
 
-Returns one municipality profile where public data is available.
+Returns one municipality profile where public data is available. The optional
+`leg_value_gap_stale` field is new in v1. When it is `true`, the latest refresh
+could not update the estimate and `leg_value_gap_chf` holds the last available
+amount. A null or missing flag means freshness is unknown.
 
 ## Tariffs
 
@@ -30,11 +33,12 @@ Returns public ElCom tariff rows for the municipality and year.
 ## LEG Potential
 
 ```bash
-curl "https://openleg.ch/api/v1/leg-potential/261?year=2026&grid_reduction_pct=40&participants=10"
+curl "https://openleg.ch/api/v1/municipalities/261/leg-potential?year=2026&grid_reduction_pct=40&participants=10"
 ```
 
-Returns an estimated public LEG value calculation. Treat it as planning support,
-not a binding tariff offer.
+Returns a LEG savings estimate for planning. This route and `POST /api/v1/leg/value-gap`
+return HTTP 404 with `No usable H4 tariff found` when the requested year has no
+H4 tariff with a positive, finite grid fee and total tariff.
 
 ## Search
 

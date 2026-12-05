@@ -9,8 +9,11 @@ suite needs no network, no credentials, and no live Datahub account.
 import ftplib
 import os
 import runpy
+import ssl
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -131,8 +134,90 @@ class TestLoadConfig:
         with pytest.raises(sdat_datahub.ConfigError):
             sdat_datahub.load_config({"SWISSELDEX_FTPS_USER": "leg-user"})
 
+    @pytest.mark.parametrize("value", ["0", "false", "no", "off", " FaLsE ", "invalid"])
+    def test_rejects_legacy_values_that_disabled_tls_verification(self, value):
+        env = {
+            "SWISSELDEX_FTPS_USER": "leg-user",
+            "SWISSELDEX_FTPS_PASSWORD": "secret",
+            "SWISSELDEX_FTPS_VERIFY_TLS": value,
+        }
+        with pytest.raises(
+            sdat_datahub.ConfigError,
+            match=r"TLS-Prüfung ist für den Datahub erforderlich\. "
+            r"Entfernen Sie SWISSELDEX_FTPS_VERIFY_TLS",
+        ):
+            sdat_datahub.load_config(env)
+
+    @pytest.mark.parametrize("value", ["", "1", " TrUe ", "yes", "on"])
+    def test_accepts_legacy_values_that_kept_tls_verification(self, value):
+        config = sdat_datahub.load_config(
+            {
+                "SWISSELDEX_FTPS_USER": "leg-user",
+                "SWISSELDEX_FTPS_PASSWORD": "secret",
+                "SWISSELDEX_FTPS_VERIFY_TLS": value,
+            }
+        )
+        assert config.user == "leg-user"
+
     def test_password_is_never_in_the_repr(self, config):
         assert "secret" not in repr(config)
+
+
+class TestConnectTLS:
+    @pytest.fixture(autouse=True)
+    def stub_ftp_commands(self, monkeypatch):
+        def open_control(client, *, host, port, timeout):
+            client.host = host
+
+        monkeypatch.setattr(ftplib.FTP_TLS, "connect", open_control)
+        monkeypatch.setattr(ftplib.FTP_TLS, "auth", Mock())
+        monkeypatch.setattr(ftplib.FTP_TLS, "login", Mock())
+        monkeypatch.setattr(ftplib.FTP_TLS, "voidcmd", Mock())
+
+    def test_default_context_requires_certificates_and_hostnames(self, config):
+        client = sdat_datahub.connect(config)
+
+        assert client.context.verify_mode == ssl.CERT_REQUIRED
+        assert client.context.check_hostname is True
+
+    def test_configured_ca_bundle_is_loaded(self, tmp_path, monkeypatch):
+        ca_bundle = str(tmp_path / "private-ca.pem")
+        config = sdat_datahub.load_config(
+            {
+                "SWISSELDEX_FTPS_USER": "leg-user",
+                "SWISSELDEX_FTPS_PASSWORD": "secret",
+                "SWISSELDEX_FTPS_CA_BUNDLE": ca_bundle,
+            }
+        )
+        load_ca = Mock()
+        monkeypatch.setattr(ssl.SSLContext, "load_verify_locations", load_ca)
+
+        client = sdat_datahub.connect(config)
+
+        load_ca.assert_called_once_with(ca_bundle, None, None)
+        assert client.context.verify_mode == ssl.CERT_REQUIRED
+        assert client.context.check_hostname is True
+
+    def test_data_channel_wrap_uses_the_configured_host_and_session(
+        self, config, monkeypatch
+    ):
+        client = sdat_datahub.connect(config)
+        session = object()
+        client.sock = SimpleNamespace(session=session)
+        data_socket = object()
+        monkeypatch.setattr(
+            ftplib.FTP, "ntransfercmd", Mock(return_value=(data_socket, 1))
+        )
+        wrap_socket = Mock()
+        monkeypatch.setattr(client.context, "wrap_socket", wrap_socket)
+
+        wrapped, size = client.ntransfercmd("RETR sample.xml")
+
+        wrap_socket.assert_called_once_with(
+            data_socket, server_hostname=config.host, session=session
+        )
+        assert wrapped is wrap_socket.return_value
+        assert size == 1
 
 
 # === Listing ===
@@ -728,6 +813,28 @@ class TestSessionRecovery:
         assert connects["n"] == 2, "nach einem toten Datahub wird nicht weiter gewählt"
         assert "Sitzung verloren" in caplog.text
 
+    def test_invalid_ca_bundle_on_reconnect_remains_a_configuration_error(
+        self, config, tmp_path, monkeypatch
+    ):
+        config.ca_bundle = str(tmp_path / "missing-ca.pem")
+        first = FakeFTP(self._outbox(1))
+        first.retrbinary = Mock(side_effect=ftplib.error_temp("426 Connection closed"))
+        connect = sdat_datahub.connect
+        sessions = iter([first])
+        monkeypatch.setattr(
+            sdat_datahub,
+            "connect",
+            lambda config: next(sessions, None) or connect(config),
+        )
+        open_control = Mock(side_effect=AssertionError("Unexpected FTP connection"))
+        monkeypatch.setattr(ftplib.FTP_TLS, "connect", open_control)
+
+        with pytest.raises(sdat_datahub.ConfigError, match="SWISSELDEX_FTPS_CA_BUNDLE"):
+            sdat_datahub.fetch_latest(config)
+
+        assert first.close_called
+        open_control.assert_not_called()
+
     def test_a_retry_reopens_the_configured_remote_directory(self, config, monkeypatch):
         """Remote-Pfade sind relativ: die neue Sitzung muss zurück ins Outbox."""
         outbox = self._outbox(1)
@@ -887,6 +994,40 @@ class TestDatahubContract:
         script = Path(PROJECT_ROOT, "scripts", "fetch_sdat.py")
         assert script.exists()
         assert os.access(script, os.X_OK)
+
+    @pytest.mark.parametrize("setting", ["tls_opt_out", "missing_pem", "malformed_pem"])
+    def test_cli_reports_invalid_tls_configuration(
+        self, setting, tmp_path, monkeypatch, capsys
+    ):
+        monkeypatch.setenv("SWISSELDEX_FTPS_USER", "test-user")
+        monkeypatch.setenv("SWISSELDEX_FTPS_PASSWORD", "test-password")
+        monkeypatch.setenv("SWISSELDEX_FTPS_VERIFY_TLS", "true")
+        monkeypatch.setenv("SWISSELDEX_FTPS_CA_BUNDLE", "")
+        open_control = Mock(side_effect=AssertionError("Unexpected FTP connection"))
+        monkeypatch.setattr(ftplib.FTP_TLS, "connect", open_control)
+        if setting == "tls_opt_out":
+            monkeypatch.setenv("SWISSELDEX_FTPS_VERIFY_TLS", "false")
+            expected = (
+                "Die TLS-Prüfung ist für den Datahub erforderlich. "
+                "Entfernen Sie SWISSELDEX_FTPS_VERIFY_TLS. "
+                "Verwenden Sie SWISSELDEX_FTPS_CA_BUNDLE für eine private CA."
+            )
+        else:
+            bundle = tmp_path / "private-ca.pem"
+            if setting == "malformed_pem":
+                bundle.write_text("kein Zertifikat", encoding="utf-8")
+            monkeypatch.setenv("SWISSELDEX_FTPS_CA_BUNDLE", str(bundle))
+            expected = (
+                "Prüfen Sie, ob die PEM-Datei für SWISSELDEX_FTPS_CA_BUNDLE "
+                "existiert, lesbar ist und Zertifikate enthält."
+            )
+
+        script = Path(PROJECT_ROOT, "scripts", "fetch_sdat.py")
+        namespace = runpy.run_path(str(script))
+
+        assert namespace["main"](["--list"]) == 2
+        assert capsys.readouterr().err == expected + "\n"
+        open_control.assert_not_called()
 
     def test_since_days_zero_remains_an_explicit_filter(self, monkeypatch):
         script = Path(PROJECT_ROOT, "scripts", "fetch_sdat.py")

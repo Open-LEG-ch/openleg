@@ -2,8 +2,8 @@
 """Contract for skipping SDAT files that are already in the database.
 
 A municipality directory grows with every delivery and never shrinks, so the
-cost of a run must stay far below a full parse of every file. The importer uses
-the document id from a bounded head read, backed by one bulk ledger query.
+cost of a run must stay far below a full parse of every file. The importer uses a bounded head read to classify the file and one bulk ledger
+query to discover verified scoped admissions.
 
 Anything whose identity cannot be established falls through to the full work.
 Skipping a file the ledger does not know about would silently lose a delivery,
@@ -13,13 +13,14 @@ could overwrite its later correction (#941).
 """
 
 import gzip
+import hashlib
 import importlib.util
 from pathlib import Path
 
 import pytest
 
 import sdat_import
-from tests.sdat_import_helpers import use_storage
+from tests.sdat_import_helpers import ImportStorageStub, use_storage
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "import_sdat.py"
@@ -48,7 +49,7 @@ def importer():
     return module
 
 
-class _FakeDb:
+class _FakeDb(ImportStorageStub):
     """A ledger that already holds whatever the test says it holds."""
 
     def __init__(self, file_names=(), document_ids=()):
@@ -58,6 +59,7 @@ class _FakeDb:
         }
         self.index_calls = 0
         self.point_queries = []
+        self.locked = []
         self.saved = []
 
     def get_sdat_import_index(self):
@@ -72,11 +74,28 @@ class _FakeDb:
             else None
         )
 
-    def save_metering_point_readings(self, rows, source_document_id=None):
+    def lock_sdat_import(self, document_id, point_ids, *, connection):
+        self.locked.append(document_id)
+        return (
+            {"admitted_territory": None}
+            if document_id in self.index["document_ids"]
+            else None
+        )
+
+    def save_metering_point_readings(
+        self,
+        rows,
+        source_document_id=None,
+        *,
+        source_territory=None,
+        refresh_precedence=False,
+        connection,
+    ):
         self.saved.append(source_document_id)
         return {"new": len(rows), "corrected": 0, "unchanged": 0, "samples": []}
 
-    def record_sdat_import(self, document):
+    def record_sdat_import(self, document, *, connection):
+        self.index["document_ids"] |= {document["document_id"]}
         return True
 
     def record_sdat_veracity_flags(self, document_id, flags):
@@ -151,7 +170,8 @@ def test_the_ledger_is_read_once_per_run(importer, tmp_path, monkeypatch):
     importer.main([str(tmp_path)])
 
     assert fake.index_calls == 1
-    assert fake.point_queries == [], "no per-file ledger query may remain"
+    assert fake.point_queries == [], "no unlocked per-file ledger query may remain"
+    assert fake.locked == [DOCUMENT_ID] * 3, "recheck the identity before skipping"
 
 
 def test_a_known_name_still_plain_is_packed_once(importer, tmp_path, monkeypatch):
@@ -196,10 +216,10 @@ def test_the_summary_reports_what_was_skipped(importer, tmp_path, monkeypatch, c
     )
 
 
-# ==== Known document ids skip the full parse ====
+# ==== Party checks precede skipping by document ID ====
 
 
-def test_a_renamed_file_is_caught_by_its_document_id(
+def test_a_renamed_file_checks_parties_before_skipping(
     importer, tmp_path, monkeypatch, counted_reads
 ):
     # The id inside the header matches, so it must not be parsed or imported again.
@@ -211,7 +231,7 @@ def test_a_renamed_file_is_caught_by_its_document_id(
 
     assert fake.saved == [], "a known document must not be stored twice"
     assert counted_reads["head"] == 1
-    assert counted_reads["full"] == 0, "a known id must not trigger a full read"
+    assert counted_reads["full"] == 1, "an ID alone cannot prove the claimed parties"
 
 
 def test_an_e31_is_classified_from_the_head_alone(
@@ -224,6 +244,25 @@ def test_an_e31_is_classified_from_the_head_alone(
 
     assert counted_reads["full"] == 0, "an E31 never needs its whole body"
     assert (tmp_path / "aggregate.xml.gz").exists()
+
+
+def test_an_archived_e31_stays_header_only_with_verified_admissions(
+    tmp_path, monkeypatch, counted_reads
+):
+    fake = _FakeDb()
+    digest = hashlib.sha256(_fixture_bytes()).hexdigest()
+    fake.index["verified_admissions"] = {("dietikon", digest): DOCUMENT_ID}
+    use_storage(monkeypatch, fake)
+    archive = tmp_path / "aggregate.xml.gz"
+    with gzip.open(archive, "wt", encoding="utf-8") as handle:
+        handle.write(E31_DOCUMENT)
+
+    report = sdat_import.import_paths(
+        [str(tmp_path)], territory="dietikon", skip_settled=True
+    )
+
+    assert [file.status for file in report.files] == [sdat_import.SKIPPED]
+    assert counted_reads == {"head": 1, "full": 0}
 
 
 def test_a_new_document_is_still_fully_imported(
@@ -374,7 +413,7 @@ def test_a_mixed_directory_only_works_on_what_is_new(
 
     assert exit_code == 0
     assert fake.saved == [DOCUMENT_ID], "only the new delivery reaches the database"
-    assert counted_reads["full"] == 1, "one full read, for the new delivery only"
+    assert counted_reads["full"] == 3, "all three E66 headers must be checked"
     assert sorted(p.name for p in tmp_path.iterdir()) == [
         "aggregate.xml.gz",
         "new_delivery.xml.gz",
@@ -413,6 +452,7 @@ def test_a_flagged_delivery_records_its_flags_and_still_imports(
 ):
     # 32+ identical nonzero intervals: the parser flags a flatline but the
     # import must proceed and the ledger must carry the flag.
+    from tests.sdat_import_helpers import RECEIVER_EIC, SENDER_EIC
     from tests.test_sdat_e66 import (
         POINT_ONE,
         TOTAL_ID,
@@ -422,9 +462,13 @@ def test_a_flagged_delivery_records_its_flags_and_still_imports(
     )
 
     observations = "\n".join(_observation(i, "0.750") for i in range(1, 41))
-    (tmp_path / "flat.xml").write_text(
-        _document(_block(TOTAL_ID, observations)), encoding="utf-8"
+    source = _document(_block(TOTAL_ID, observations)).replace(
+        "<rsm:InstanceDocument>",
+        f'<rsm:Sender><rsm:ID><rsm:EICID schemeAgencyID="305">{SENDER_EIC}</rsm:EICID></rsm:ID></rsm:Sender>'
+        f'<rsm:Receiver><rsm:ID><rsm:EICID schemeAgencyID="305">{RECEIVER_EIC}</rsm:EICID></rsm:ID></rsm:Receiver>'
+        "<rsm:InstanceDocument>",
     )
+    (tmp_path / "flat.xml").write_text(source, encoding="utf-8")
 
     fake = _VeracityDb()
     use_storage(monkeypatch, fake)

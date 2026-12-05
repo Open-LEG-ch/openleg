@@ -112,10 +112,11 @@ def test_text_on_dark_release_surfaces_is_white():
     script = (root / "static" / "js" / "install_console.js").read_text()
     assert "text-slate-400" not in script and "border-indigo-400" not in script
     api = (root / "templates" / "api_docs.html").read_text()
-    example = re.search(r"\.api-copy-example \{([^}]*)\}", api)
+    css = (root / "static" / "css" / "tailwind.css").read_text()
+    example = re.search(r"\.api-copy-example \{([^}]*)\}", css)
     assert example and "color: #ffffff;" in example.group(1)
     # No other rule or element inside the examples may set a different colour.
-    for selector, body in re.findall(r"([^{}]*api-copy-example[^{}]*)\{([^}]*)\}", api):
+    for selector, body in re.findall(r"([^{}]*api-copy-example[^{}]*)\{([^}]*)\}", css):
         colours = re.findall(r"(?<![-\w])color:\s*([^;]+);", body)
         assert colours in ([], ["#ffffff"]), (selector, colours)
     examples = re.findall(

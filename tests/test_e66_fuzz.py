@@ -458,7 +458,12 @@ def test_fuzzed_input_stays_within_the_documented_results(tmp_path):
         str(corpus),
         str(FIXTURES / "e66_fuzz"),
     ]
-    env = {**os.environ, "PYTHONPATH": str(ROOT)}
+    env = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join(
+            filter(None, (str(ROOT), os.getenv("PYTHONPATH")))
+        ),
+    }
     result = subprocess.run(
         command,
         cwd=ROOT,

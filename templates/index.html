@@ -15,8 +15,8 @@
 
 {% block head_extra %}
 {% if true %}
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" nonce="{{ csp_nonce() if csp_nonce is defined else '' }}"></script>
+<link rel="stylesheet" href="/static/vendor/leaflet-1.9.4/leaflet.css" />
+<script src="/static/vendor/leaflet-1.9.4/leaflet.js" nonce="{{ csp_nonce() if csp_nonce is defined else '' }}"></script>
 {% endif %}
 <script type="application/ld+json">
   {

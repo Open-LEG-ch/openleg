@@ -37,6 +37,8 @@ def save_utility_client(
     kanton: str = "",
     tier: str = "starter",
     preferred_locale: str | None = None,
+    *,
+    on_saved=None,
 ) -> bool:
     """Create or update a utility client."""
     if preferred_locale is not None:
@@ -75,6 +77,8 @@ def save_utility_client(
                     preferred_locale,
                 ),
             )
+            if on_saved is not None:
+                on_saved(cur)
             return True
     except Exception as e:
         logger.error(f"[DB] Error saving utility client: {e}")
@@ -95,7 +99,7 @@ def get_utility_client(client_id: str) -> dict | None:
         return None
 
 
-def get_utility_client_by_email(email: str) -> dict | None:
+def get_utility_client_by_email(email: str, *, raise_on_failure=False) -> dict | None:
     """Get a utility client by contact email."""
     try:
         with _get_connection() as conn, conn.cursor() as cur:
@@ -106,6 +110,8 @@ def get_utility_client_by_email(email: str) -> dict | None:
             row = cur.fetchone()
             return dict(row) if row else None
     except Exception as e:
+        if raise_on_failure:
+            raise
         logger.error(f"[DB] Error getting utility client by email: {e}")
         return None
 

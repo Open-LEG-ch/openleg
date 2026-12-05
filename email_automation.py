@@ -11,9 +11,11 @@ from flask import current_app, has_app_context
 
 import access_token
 import database as db
+import public_mail
 from email_localization import gettext as _
 from email_localization import render_template
 from email_utils import send_email
+from store import email_queue
 from translation_markers import gettext_noop as _N
 
 logger = logging.getLogger(__name__)
@@ -218,10 +220,41 @@ def process_email_queue(app=None):
             db.mark_email_failed(email_id, "SMTP delivery failed")
             failed += 1
 
+    with app.app_context():
+        public_sent, public_failed, public_total = process_public_mail()
+    sent += public_sent
+    failed += public_failed
+    total = len(pending) + public_total
     logger.info(
-        f"[EMAIL_AUTO] Processed queue: {sent} sent, {failed} failed, {len(pending)} total"
+        f"[EMAIL_AUTO] Processed queue: {sent} sent, {failed} failed, {total} total"
     )
-    return {"sent": sent, "failed": failed, "total": len(pending)}
+    return {"sent": sent, "failed": failed, "total": total}
+
+
+def process_public_mail():
+    """Dispatch the public intake jobs from the scheduled email queue."""
+    sent = failed = 0
+    with email_queue.pending_public_emails() as pending:
+        for item in pending:
+            try:
+                outcome = (
+                    "uncertain"
+                    if item["public_dispatch_claimed"]
+                    else public_mail.dispatch(item)
+                )
+            except Exception as error:
+                # DB and SMTP errors can include the submitted address or form data.
+                logger.warning(
+                    "Public mail job %s (%s) failed: %s",
+                    item["id"],
+                    item["template_key"],
+                    type(error).__name__,
+                )
+                outcome = "failed"
+            email_queue.finish_public_email(item["id"], outcome)
+            sent += outcome == "sent"
+            failed += outcome in ("failed", "uncertain")
+    return sent, failed, len(pending)
 
 
 def _send_email(to_email: str, subject: str, html_body: str) -> bool:

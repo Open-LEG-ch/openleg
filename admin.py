@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import csv
+import hashlib
 import hmac
 import io
 import json
@@ -22,13 +23,18 @@ from flask import (
     render_template,
     request,
     session,
+    url_for,
 )
+from redis.exceptions import RedisError
 
 import agentmail_event
 import billing_workspace
 import database as db
 import e66_evidence
 import leg_registry
+import municipality
+import public_data
+import sdat_eic
 import sdat_ingestion
 import vnb_calculated_values
 from i18n import gettext as _
@@ -82,9 +88,16 @@ _E66_ERROR_CODES = {
 _ADMIN_BROWSER_ENDPOINTS = frozenset(
     {
         "admin.admin_ops",
+        "admin.admin_set_sdat_sender_eics",
         "admin.admin_billing_workspace",
+        "admin.admin_public_data",
+        "admin.admin_public_data_payload",
+        "admin.admin_review_public_data",
         "admin.admin_registry_approve",
         "admin.admin_registry_reject",
+        "admin.admin_municipality_claims",
+        "admin.admin_review_municipality_claim",
+        "admin.admin_resend_municipality_access",
         "admin.admin_logout",
     }
 )
@@ -102,16 +115,19 @@ def _grant_admin_browser(token):
     session["admin_auth"] = _admin_fingerprint(token)
     session["admin_expires"] = time.time() + _ADMIN_SESSION_SECONDS
     session["admin_csrf"] = secrets.token_urlsafe(32)
+    session["admin_actor"] = "admin-session:" + secrets.token_urlsafe(18)
 
 
-def require_admin():
+def require_admin(*, session_only=False):
     admin_token = os.getenv("ADMIN_TOKEN", "").strip()
     if not admin_token:
         abort(404)
     if "token" in request.args or "token" in request.form:
         abort(400)
     token = request.headers.get("X-Admin-Token") or ""
-    if hmac.compare_digest(token.encode("utf-8"), admin_token.encode("utf-8")):
+    if not session_only and hmac.compare_digest(
+        token.encode("utf-8"), admin_token.encode("utf-8")
+    ):
         if request.endpoint in _ADMIN_BROWSER_ENDPOINTS:
             _grant_admin_browser(admin_token)
         return
@@ -155,7 +171,7 @@ def admin_session():
 @admin_bp.route("/admin/logout", methods=["POST"])
 def admin_logout():
     require_admin()
-    for key in ("admin_auth", "admin_expires", "admin_csrf"):
+    for key in ("admin_auth", "admin_expires", "admin_csrf", "admin_actor"):
         session.pop(key, None)
     return redirect("/admin/login")
 
@@ -183,6 +199,32 @@ _TERRITORY_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 def admin_sdat_schedules():
     require_admin()
     return jsonify({"schedules": db.list_sdat_ingestion_schedules()})
+
+
+@admin_bp.route("/admin/sdat-schedules/<territory>/sender-eics", methods=["POST"])
+def admin_set_sdat_sender_eics(territory):
+    require_admin(session_only=True)
+    actor = session.get("admin_actor")
+    if not actor:
+        abort(403)
+    if not _TERRITORY_RE.fullmatch(territory):
+        abort(404)
+    raw = request.form.get("sender_eics")
+    if raw is None:
+        abort(400)
+    sender_eics = raw.replace(",", " ").split()
+    try:
+        saved = db.set_sdat_sender_eics(territory, sender_eics, actor=actor)
+    except ValueError:
+        abort(
+            400,
+            description=_(
+                "Geben Sie EICs mit 16 Zeichen und gültigem Prüfzeichen ein."
+            ),
+        )
+    if not saved:
+        abort(404)
+    return redirect("/admin/ops#sdat-import-heading", code=303)
 
 
 @admin_bp.route("/admin/vnb-calculated-values/<territory>", methods=["GET", "POST"])
@@ -237,6 +279,8 @@ def admin_e66_calculated_values(territory):
         return jsonify(error=_E66_ERROR_CODES.get(str(error), "invalid_e66")), 422
     except psycopg2.Error:
         return jsonify(error="calculated_values_unavailable"), 503
+    if result["status"] in sdat_eic.NON_RETRYABLE:
+        return jsonify(**result, message=sdat_eic.message(result["error"])), 422
     if result["status"] != "accepted":
         return jsonify(result), 422
     return jsonify(result), 200 if result.get("replayed") else 201
@@ -545,12 +589,60 @@ def admin_ops():
                     entry, profiles
                 )
         return render_template(
-            "admin/ops.html", csrf_token=session["admin_csrf"], **response
+            "admin/ops.html",
+            csrf_token=session["admin_csrf"],
+            sdat_sender_settings=db.list_sdat_sender_eics(),
+            sdat_eic_message=sdat_eic.message,
+            **response,
         )
     return Response(
         json.dumps(response, default=str),
         mimetype="application/json",
     )
+
+
+@admin_bp.get("/admin/public-data")
+def admin_public_data():
+    require_admin(session_only=True)
+    return render_template(
+        "admin/public_data.html",
+        batches=db.list_public_data_holds(),
+        csrf_token=session["admin_csrf"],
+    )
+
+
+@admin_bp.get("/admin/public-data/<int:batch_id>/payload")
+def admin_public_data_payload(batch_id):
+    require_admin(session_only=True)
+    payload = db.read_public_data_payload(batch_id)
+    if payload is None:
+        abort(404)
+    response = jsonify(payload)
+    response.headers["Content-Disposition"] = (
+        f'attachment; filename="public-data-{batch_id}.json"'
+    )
+    return response
+
+
+@admin_bp.post("/admin/public-data/<int:batch_id>/<any(release,discard):action>")
+def admin_review_public_data(batch_id, action):
+    require_admin(session_only=True)
+    reviewer = "admin:" + session["admin_auth"][:16]
+    try:
+        outcome = public_data.review_held_batch(batch_id, action, reviewer)
+    except (psycopg2.Error, RedisError, RuntimeError):
+        abort(503, _("Die Aktion ist fehlgeschlagen. Versuchen Sie es erneut."))
+    if outcome == "missing":
+        abort(404)
+    if outcome == "busy":
+        abort(503, _("Die Aktion ist fehlgeschlagen. Versuchen Sie es erneut."))
+    if outcome == "conflict":
+        abort(409, _("Die Lieferung ist nicht mehr aktuell oder bereits geprüft."))
+    log_security_event(
+        "PUBLIC_DATA_REFRESH_REVIEWED",
+        f"batch_id={batch_id} action={action} reviewer={reviewer}",
+    )
+    return redirect("/admin/public-data")
 
 
 @admin_bp.route("/admin/abrechnungen", methods=["GET", "POST"])
@@ -586,6 +678,83 @@ def _registry_moderation_error(status):
             "Wählen Sie eine gültige Gemeinde oder bestätigen Sie «Keine Gemeinde»."
         )
     return render_template("admin/registry_error.html", message=message), status
+
+
+def _municipality_claims_page(*, error=None, status=200, failed_approval_id=None):
+    try:
+        claims = db.list_municipality_claims_for_review()
+    except psycopg2.Error:
+        abort(503)
+    if failed_approval_id is not None and any(
+        claim["id"] == failed_approval_id
+        and claim["status"] == "pending"
+        and not claim["has_valid_email"]
+        for claim in claims
+    ):
+        error = _("Diese Anfrage hat eine ungültige E-Mail-Adresse.")
+    return render_template(
+        "admin/municipality_claims.html",
+        claims=claims,
+        csrf_token=session["admin_csrf"],
+        error=error,
+    ), status
+
+
+@admin_bp.route("/admin/municipality-claims")
+def admin_municipality_claims():
+    require_admin(session_only=True)
+    return _municipality_claims_page()
+
+
+@admin_bp.route(
+    "/admin/municipality-claims/<int:claim_id>/<decision>", methods=["POST"]
+)
+def admin_review_municipality_claim(claim_id, decision):
+    require_admin(session_only=True)
+    if decision not in ("approve", "reject"):
+        abort(404)
+    approve = decision == "approve"
+    # The shared admin credential identifies a grant, not an individual operator.
+    reviewer = (
+        "admin:" + hashlib.sha256(session["admin_auth"].encode("ascii")).hexdigest()
+    )
+    try:
+        reviewed = db.review_municipality_claim(
+            claim_id, approve=approve, reviewed_by=reviewer
+        )
+    except psycopg2.Error:
+        abort(503)
+    if not reviewed:
+        return _municipality_claims_page(
+            error=_(
+                "Sie können diese Entscheidung für die Anfrage nicht mehr treffen."
+            ),
+            status=409,
+            failed_approval_id=claim_id if approve else None,
+        )
+    if approve:
+        return _send_claim_access_link(reviewed)
+    return redirect(url_for("admin.admin_municipality_claims"))
+
+
+@admin_bp.route("/admin/municipality-claims/<int:claim_id>/resend", methods=["POST"])
+def admin_resend_municipality_access(claim_id):
+    require_admin(session_only=True)
+    try:
+        claim = db.get_approved_municipality_claim(claim_id)
+    except psycopg2.Error:
+        abort(503)
+    if not claim:
+        abort(404)
+    return _send_claim_access_link(claim)
+
+
+def _send_claim_access_link(claim):
+    if not municipality.send_municipality_access_email(claim, claim["email"]):
+        return _municipality_claims_page(
+            error=_("Der Zugangslink konnte nicht gesendet werden."), status=503
+        )
+    return redirect(url_for("admin.admin_municipality_claims"))
 
 
 @admin_bp.route("/admin/registry/<int:entry_id>/approve", methods=["POST"])

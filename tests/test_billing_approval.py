@@ -414,10 +414,11 @@ def test_billing_approval_fails_closed_on_storage_error(app_module, monkeypatch)
 
 @pytest.mark.integration
 @pytest.mark.parametrize(
-    "failure_point", ["second_invoice", "after_invoices", "after_status"]
+    "failure_point", ["second_invoice", "after_invoices", "after_status", "readback"]
 )
 def test_postgres_approval_is_atomic_idempotent_and_rolls_back_partial_writes(
     failure_point,
+    monkeypatch,
 ):
     """Native approval preserves atomicity, idempotency and rollback on partial writes."""
     if not os.environ.get("DATABASE_URL"):
@@ -526,10 +527,27 @@ def test_postgres_approval_is_atomic_idempotent_and_rolls_back_partial_writes(
             cur.execute(
                 "UPDATE buildings SET referral_code='registration-' || building_id"
             )
+            cur.execute(
+                """INSERT INTO community_members
+                   (community_id, building_id, role, status, access_roles)
+                   VALUES (%s, 'building-c', 'member', 'confirmed', '["billing_approver"]')""",
+                (COMMUNITY,),
+            )
             period_id = seed_period(cur, participants=("building-a", "building-b"))
 
+        with pytest.raises(billing_approval.BillingApprovalAccessDenied):
+            billing_approval.approve_billing_period(
+                period_id,
+                COMMUNITY,
+                approver_id="building-a",
+                require_approver_capability=True,
+            )
         first = billing_approval.approve_billing_period(
-            period_id, COMMUNITY, issue_date=date(2026, 2, 5)
+            period_id,
+            COMMUNITY,
+            issue_date=date(2026, 2, 5),
+            approver_id="building-c",
+            require_approver_capability=True,
         )
         retry = billing_approval.approve_billing_period(
             period_id, COMMUNITY, issue_date=date(2026, 2, 5)
@@ -548,9 +566,13 @@ def test_postgres_approval_is_atomic_idempotent_and_rolls_back_partial_writes(
         ]
         with database.get_connection() as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT status FROM billing_periods WHERE id = %s", (period_id,)
+                "SELECT status, approved_by FROM billing_periods WHERE id = %s",
+                (period_id,),
             )
-            assert cur.fetchone()["status"] == "issued"
+            assert dict(cur.fetchone()) == {
+                "status": "issued",
+                "approved_by": "building-c",
+            }
             cur.execute(
                 "SELECT count(*) AS count FROM invoices WHERE billing_period_id = %s",
                 (period_id,),
@@ -637,7 +659,7 @@ def test_postgres_approval_is_atomic_idempotent_and_rolls_back_partial_writes(
                            AFTER INSERT ON invoices
                            FOR EACH ROW EXECUTE FUNCTION reject_building_d_invoice()"""
                     )
-                else:
+                elif failure_point == "after_status":
                     cur.execute(
                         """CREATE FUNCTION reject_issued_period() RETURNS trigger AS $$
                            BEGIN
@@ -652,17 +674,43 @@ def test_postgres_approval_is_atomic_idempotent_and_rolls_back_partial_writes(
                            FOR EACH ROW EXECUTE FUNCTION reject_issued_period()"""
                     )
 
-        with pytest.raises(database.BillingStoreError):
-            billing_approval.approve_billing_period(
-                rollback_period_id, COMMUNITY, issue_date=date(2026, 2, 5)
+        if failure_point == "readback":
+
+            def fail_readback(cur, period_id):
+                cur.execute(
+                    "SELECT approved_by, approved_at FROM billing_periods WHERE id = %s",
+                    (period_id,),
+                )
+                approval = cur.fetchone()
+                assert approval["approved_by"] == "building-c"
+                assert approval["approved_at"] is not None
+                cur.execute("SELECT 1 / 0")
+
+            monkeypatch.setattr(
+                billing_approval.billing_store, "list_period_invoices", fail_readback
             )
+
+        with pytest.raises(database.BillingStoreError) as error:
+            billing_approval.approve_billing_period(
+                rollback_period_id,
+                COMMUNITY,
+                issue_date=date(2026, 2, 5),
+                approver_id="building-c",
+                require_approver_capability=True,
+            )
+        if failure_point == "readback":
+            assert isinstance(error.value.__cause__, psycopg2.errors.DivisionByZero)
 
         with database.get_connection() as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT status FROM billing_periods WHERE id = %s",
+                "SELECT status, approved_by, approved_at FROM billing_periods WHERE id = %s",
                 (rollback_period_id,),
             )
-            assert cur.fetchone()["status"] == "draft"
+            assert dict(cur.fetchone()) == {
+                "status": "draft",
+                "approved_by": None,
+                "approved_at": None,
+            }
             cur.execute(
                 "SELECT count(*) AS count FROM invoices WHERE billing_period_id = %s",
                 (rollback_period_id,),

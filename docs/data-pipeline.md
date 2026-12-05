@@ -46,10 +46,101 @@ and failures use safe log messages without response bodies or exception text.
 
 - `public_data.py` fetches ElCom, Energie Reporter, and Sonnendach data.
 - `scripts/load_pv_data.py` loads PV snapshots and the 10 year PV panel.
-- `database.py` owns idempotent table creation and upsert helpers.
+- `database.py` exposes the public data stores and idempotent schema setup.
 - `pv_ranking.py` computes utilization, peer comparisons, progress, and target
   guidance.
 - `api_public.py` exposes selected public read models.
+
+The municipality API list sorts known `leg_value_gap_chf` values in ascending
+order when requested. Rankings and the directory put the largest gaps first.
+Missing values sort last so known gaps appear first in limited results.
+
+Municipality profile responses, including rankings and search, expose
+`leg_value_gap_chf` and `leg_value_gap_stale`. Refresh and calculators select
+the first row whose category starts with `H4` and whose grid fee and total
+are positive and finite. The base refresh consumed the ElCom response in
+`ORDER BY ?operator ?category` order. Refresh keeps that order and reads back
+the final values for rows written in the refresh transaction. A PostgreSQL
+transaction-scoped advisory lock serializes refreshes for the same BFS number.
+Tariff writes and the profile estimate commit together. If multiple writes
+target the same row, the last write supplies its values at the first
+occurrence's position. Without usable inputs from that write, refresh marks
+the last estimate stale.
+
+The base reads took the first H4 in `get_elcom_tariffs` order. For a specified
+year the query uses `ORDER BY category`. Across years it uses
+`ORDER BY year DESC, category`. Neither query specifies an operator tie-break.
+Reads keep this order and skip unusable H4 rows.
+
+At 40% grid fee reduction and 4,500 kWh per year, a small positive fee can
+produce an annual estimate that rounds to CHF 0. Refresh records usable H4
+provenance for such zeros when it writes them. The old `elcom` flag indicated
+receipt of any tariff category, so zeros without write-time H4 provenance
+read as `null` and stale writes clear them. Freshness is `null` on profiles
+that predate the stale flag. The profile page uses the selected tariff for
+its configured year. The pilot page selects the latest usable tariff across
+years. Both show the live projection and breakdown when a usable tariff
+exists. A retained stale estimate takes precedence, with a stale label and
+the breakdown hidden. The profile cache keys its context by the committed
+profile's timestamp, saved amount, and stale state so a late cache write
+cannot replace the context for a newer refresh.
+
+Canton refresh processes the union of Energie Reporter discoveries, saved
+profiles in the requested canton, and the seed list for Zurich. A failed
+profile write appears in `errors` as `profile_write_failed` and is excluded
+from the refreshed count. Refresh rolls back its tariff writes and marks the
+retained estimate stale while still holding the municipality lock.
+
+## Public data review
+
+Parsed deliveries pass a plausibility check before the app publishes them.
+ElCom compares records by operator and category with the most recent stored year
+at or before the requested year. Normal refresh and ElCom backfill use the same
+gate. Energie Reporter checks the requested canton's published municipalities.
+Sonnendach checks the national delivery. Before a standalone refresh publishes a
+municipality row, it checks the same canton delivery for Energie Reporter and
+the same national delivery for Sonnendach. A first ElCom delivery must have a
+numeric total on every tariff. Range and forecast coverage checks also apply
+on the first load. Change and count checks use the published baseline. A blank
+Energie Reporter measurement in a required field holds the delivery if the
+published measurement had a value.
+
+Set the following environment variables to tune the defaults. The app also
+accepts the same keys in its Flask config. A value must be finite and nonnegative.
+The gate holds a batch when a change or loss **exceeds** its threshold.
+
+| Source | Settings and defaults | Basis |
+| --- | --- | --- |
+| ElCom / LINDAS | `PUBLIC_DATA_ELCOM_CHANGE_PCT=40`, `PUBLIC_DATA_ELCOM_COMPONENT_MIN_RP_KWH=10`, `PUBLIC_DATA_ELCOM_DROP_PCT=30` | Annual prices can move by tens of percent. Compare component and total prices in Rp./kWh. Ignore changes of up to 2 Rp./kWh in the total, municipal fee and levy, and up to 10 Rp./kWh in energy and grid components. The absolute floors avoid flagging small bases and allow swings in one component. Count distinct operator/category rows so duplicates cannot hide a short delivery. The 30% allowance leaves room for operator and product changes. |
+| Energie Reporter | `PUBLIC_DATA_REPORTER_SHARE_POINTS=15`, `PUBLIC_DATA_REPORTER_CHANGE_PCT=50`, `PUBLIC_DATA_REPORTER_DROP_PCT=10` | Solar use, EV and renewable heating shares move gradually. Compare them in percentage points and require values between 0 and 100. Annual electricity consumption and renewable production are in MWh. Installed PV is in kWp. A 50% change warrants review once the absolute change exceeds 100 MWh or 100 kWp, which allows for small municipalities and new installations. Missing more than 10% of published municipality IDs in a canton suggests a partial load. |
+| Sonnendach | `PUBLIC_DATA_SONNENDACH_CHANGE_PCT=25`, `PUBLIC_DATA_SONNENDACH_DROP_PCT=10` | Roof area and annual energy potential are modelled stocks. They generally change with a new model, a boundary change, or building stock. Use absolute floors of 1,000 m², 10,000 kWh/year, 10 kWp and 10 percentage points for the fields a delivery provides. Losing more than 10% of published municipality IDs nationally warrants review. |
+| MeteoSwiss solar forecast | `PUBLIC_DATA_FORECAST_MAX_W_M2=1500`, `PUBLIC_DATA_FORECAST_MIN_HOURS=18`, `PUBLIC_DATA_FORECAST_INCOMPLETE_PCT=10` | Clouds and daylight can legitimately change forecasts from one run to the next. The parser requires nonnegative hourly radiation, and the gate checks the upper range and coverage. 1,500 W/m² gives headroom for high irradiance while catching unit errors. At least 90% of selected postal points need 18 distinct readings in the upcoming 24 hours. Hold if more than 10% of the previously published point IDs disappear. A few missing hours and points are expected. |
+
+A held delivery stays in PostgreSQL with its parsed rows, timestamp, source,
+scope and rule. Public reads keep the last published values. A held ElCom
+refresh marks the retained LEG value-gap estimate stale. A forecast keeps its
+previous Redis generation and its original expiration. Cron responses report
+holds with their IDs. A new hold emits `PUBLIC_DATA_REFRESH_HELD` with source,
+scope, rule and batch ID, and emails `ADMIN_EMAIL` through the configured SMTP
+sender. Identical pending or discarded deliveries stay held even if the baseline
+or thresholds change. A different delivery can still pass the checks and advance
+the baseline. On an identical retry of a pending delivery, the app retries a
+failed email until it succeeds or reaches three total attempts. It records each
+outcome in PostgreSQL and logs failures as `PUBLIC_DATA_ALERT_FAILED`.
+
+In **Ops Dashboard → Öffentliche Datenlieferungen**, download the held rows and
+compare them with the source before deciding. The forms require an admin browser
+session and CSRF token. **Freigeben** publishes the held values if the comparison
+baseline still matches. For forecasts, PostgreSQL records the operator's intent
+before Redis publication. The release needs a current forecast and the Redis
+refresh lease. The next scheduled refresh resumes an interrupted release before
+checking the refresh cooldown. If the forecast expired or the baseline moved
+before publication, the refresh clears the intent. **Verwerfen** clears the held
+rows and preserves the published values. It is unavailable while a forecast
+release intent is unresolved. Both decisions clear the staging payload and record the decision time and
+credential fingerprint. The shared admin credential identifies the credential
+used for review. A partial approval publishes the delivered rows and retains
+older rows for the omitted identifiers.
 
 ## PV Import
 
@@ -81,6 +172,14 @@ SWISSELDEX_FTPS_PASSWORD=
 SWISSELDEX_FTPS_REMOTE_DIR=/
 SWISSELDEX_SDAT_DIR=data/sdat
 ```
+
+FTPS always verifies the server certificate and hostname on the control and
+data channels. It uses the system trust store by default. To configure a
+private CA for the Datahub, set `SWISSELDEX_FTPS_CA_BUNDLE` to the path of its
+PEM bundle.
+Remove `SWISSELDEX_FTPS_VERIFY_TLS` from existing deployments. Legacy values
+that disabled verification now cause a configuration error. Legacy true
+values are accepted for compatibility.
 
 Run manually:
 
@@ -135,6 +234,31 @@ write permissions to that data root and its existing tenant directories.
 The application source stays owned by root. The normal service runs as UID
 `10001`.
 
+### E66 party configuration
+
+Before enabling or resuming scheduled imports after upgrading, confirm the VNB
+sender EICs and the operator's receiver EIC from an authorised delivery
+([issue #751](https://github.com/Open-LEG-ch/openleg/issues/751)). Set the receiver
+in `SDAT_E66_RECEIVER_EIC` for both the application and the manual CLI. In
+**Admin → Ops → SDAT-Import**, save one or more expected sender EICs for each
+territory, including territories that only use manual imports. Saving an empty
+list blocks E66 imports for that territory.
+
+The sender form posts to `POST /admin/sdat-schedules/<territory>/sender-eics`.
+It requires an admin browser session and its CSRF token. Each validated
+replacement appends the set, timestamp and authenticated session identifier to
+`sdat_e66_sender_changes`. The audit identifies which session made the change.
+The admin login uses a shared credential.
+EICs use the 16-character [ENTSO-E checksum](https://eepublicdownloads.entsoe.eu/clean-documents/EDI/Library/cim_based/EIC_Data_Exchange_IG_v1.2.pdf#page=21).
+
+All E66 writers compare the declared parties with these settings. Missing or
+invalid configuration produces `config_invalid`. A mismatch produces
+`eic_rejected` and identifies the sender or receiver in the reason code. Both
+outcomes leave readings and any previous successful ledger row untouched. The
+`sdat_e66_rejections` ledger stores the territory when scoped, document ID,
+content digest, status, reason and timestamp. This check compares identifiers
+against trusted configuration. Keep using authenticated delivery channels.
+
 ### Scheduled fetch and import
 
 The application can run the same fetch and import path once a day per tenant.
@@ -157,9 +281,9 @@ The job downloads into `SWISSELDEX_SDAT_DIR/<territory>` unless `local_dir` is
 set to another relative directory below `SWISSELDEX_SDAT_DIR`. Absolute paths
 and parent traversal are rejected. It
 then runs `sdat_import.import_paths`, the import behind `scripts/import_sdat.py`,
-including the document ledger and idempotent reading writes. It reads only
-structured counts, never the command's printed text. A PostgreSQL advisory lock prevents two application
-processes from running the same tenant concurrently. Configure the external
+with the schedule's territory. It reads structured counts and error codes.
+A PostgreSQL advisory lock prevents two application processes from running the
+same tenant concurrently. Configure the external
 cron at least as often as the precision needed for `local_time`, for example
 every five minutes.
 
@@ -174,8 +298,14 @@ Recovery by error code:
 | Code | Action |
 | --- | --- |
 | `fetch_failed` | Check Datahub reachability, TLS settings, and credentials, then trigger the cron endpoint again. |
+| `config_invalid` | The Datahub configuration cannot be used, so the run stops without retrying. Check that the Datahub credentials are set, remove `SWISSELDEX_FTPS_VERIFY_TLS`, and make sure the PEM file in `SWISSELDEX_FTPS_CA_BUNDLE`, if set, exists, is readable and contains certificates. Then trigger a manual run. Files downloaded before the failure stay in place and are imported by that run. |
 | `fetch_partial_failure` | Keep the remote files in place, check connectivity and disk space, then retry. Existing downloads are skipped. |
 | `import_failed` | Run `scripts/import_sdat.py <local_dir> --dry-run`, correct the reported document or database problem, then retry. An unreadable import ledger also fails the run before any write; restore database access and retry without `--force`. |
+| `config_invalid` | Set the sender EICs for the territory and a valid `SDAT_E66_RECEIVER_EIC`, then rerun. The scheduler stops after one attempt. |
+| `eic_rejected` | Check the recorded reason and verify the delivery with the VNB. The scheduler stops after one attempt. |
+| `territory_binding_failed` | Check the LEG and masked point in the worker log. Verify the administrator's territory and retry the delivery. |
+| `ledger_territory_conflict` | Verify the delivery with the VNB. The document ID is already recorded for another territory. The file stays unpacked. |
+| `ledger_party_conflict` | The sender and receiver EICs of a verified document ID must stay the same. A different sender must deliver under a new document ID. |
 | `import_report_unavailable` | Recorded only by releases that read the import command's printed summary. Current releases no longer produce it; retry after deploying a current release. |
 
 Disabling a schedule stops future due runs without deleting files or history.
@@ -206,7 +336,7 @@ and `billing_readings.py` turns a period into frames for `billing_engine.py`.
 | Table | Holds |
 | --- | --- |
 | `metering_points` | One row per metering point, with the mapping to an OpenLEG `building_id` and `community_id` |
-| `metering_point_readings` | One row per (point, direction, interval) |
+| `metering_point_readings` | One row per (point, direction, interval, source territory) |
 | `sdat_imports` | File ledger, one row per imported document |
 
 `metering_point_readings` is the canonical readings table. The older
@@ -349,8 +479,51 @@ because the local day loses or gains an hour. Never assume a fixed count.
 
 ### Delivery and corrections
 
-Daily deliveries cover five days and overlap by four, so later files correct
-earlier values. The import therefore upserts with last write wins.
+Daily deliveries cover five days and overlap by four. A later file corrects an
+earlier row from the same source territory. LEG and building reads take the
+latest eligible row per interval. New and corrected readings use the write
+statement's timestamp to establish precedence, including inside transactions
+that started before another import.
+
+Scheduled E66 readings retain the schedule's territory. The calculated E66
+endpoint records the authenticated territory on the readings and in the import
+ledger in the same transaction. Readings staged before
+a point has a LEG assignment become eligible when the LEG administrator's
+territory matches. A different assignment leaves the rows in storage for
+operators and logs the LEG, masked point and number of withheld readings.
+Operators can inspect the original rows by source territory and document ID.
+A CLI replay with `--force` keeps any prior scoped admission. For a scoped
+delivery, it refreshes the reading timestamps, so the replay takes precedence
+over an overlapping unscoped series. The report still classifies each reading by
+its values: a changed value is a correction, a new source document alone is a
+source update, and an identical reading is unchanged.
+
+Register writes that specify a LEG require its administrator to have a
+territory. The schema upgrade fills missing administrator territories when the
+building's BFS number maps through the municipality register to a configured
+territory, including LEGs without meters. The CSV command exits with an error
+if the registry refuses the batch. Other unresolved assignments still block
+scheduled deliveries.
+
+Startup recovers ledger territories from accepted calculated E66 evidence and
+copies older ledger admissions without a content hash to readings in batches.
+A scheduled admission with a content hash scopes the readings written from
+that file. Older rows sharing its document ID keep their original provenance
+and stay out of LEG reads.
+
+Live operator imports without an explicit territory record the point's LEG
+territory at the time of the import. A later assignment cannot establish a
+territory for staged or legacy readings. Rows without provenance remain
+available for operator review. Archive restore can recover territory from
+validated evidence or a legacy ledger admission. When the archive supplies
+only a LEG, new rows are bound to that LEG. An identical existing row keeps
+its binding. A new live document can replace a restored row and release its
+archive binding, while a replay of the same document preserves the binding.
+
+Startup checks the catalog before changing metering tables. It takes an
+exclusive advisory lock before schema changes, and E66 imports take a shared
+lock before touching the ledger or the reading tables. Startup retries lock
+timeouts and releases the lock during the concurrent interval index build.
 
 `Condition` flags individual values but does not reliably predict corrections.
 Do not rely on it.
@@ -526,33 +699,40 @@ or customer data when filing an issue.
 
 ```bash
 python scripts/import_sdat.py data/<gemeinde> --dry-run
-python scripts/import_sdat.py data/<gemeinde>
+python scripts/import_sdat.py data/<gemeinde> --territory <territory>
 python scripts/import_metering_points.py data/<gemeinde>/teilnehmer.csv
 ```
 
-The import skips documents it already read, tracked in `sdat_imports`.
-`--force` reads them again. `--dry-run` needs no database.
+The import tracks settled documents in `sdat_imports`. The operator can use
+`--force` to replay them and `--dry-run` to parse files without database access.
+
+For each assigned point, the scheduled import follows
+`metering_points.community_id` to the LEG and uses `buildings.city_id` on the
+LEG's `admin_building_id` as its territory. An assignment outside the scheduled
+territory, including an assignment whose LEG territory cannot be resolved,
+rejects the entire file. The job records the failure in `sdat_ingestion_runs`
+and leaves the file in place. Unknown points get stubs, and points without a
+LEG assignment can stage readings for later onboarding.
+
+For a manual import, pass `--territory` to check the configured sender for that
+territory and stage readings for unknown or unassigned points. Without a flag,
+a replay uses its existing ledger territory. A new import without a flag
+requires a stored LEG territory for every declared point and checks the sender
+against every affected territory. This supports an operator delivery spanning
+multiple territories when each one expects the sender.
+
+Readings, any new point stubs, and the successful import ledger row commit in
+one transaction per file. A database failure rolls them back together.
 
 ### Skipping what is already imported
 
-A municipality directory grows with every delivery and never shrinks, so a run
-must avoid fully parsing settled files. The importer decides identity from the
-document header before parsing:
-
-| Key | Cost per settled file |
-| --- | --- |
-| document id, from the first 16 KB | one small read, no full parse |
-
-`get_sdat_import_index` replaces one ledger query per file with a single query
-per run. Only a genuinely new E66 is read in full and parsed. On
-the test fixture a full parse is 0.736 ms against 0.0003 ms for a head scan, and
-the gap widens with file size.
-
-Every readable but uncertain case does the full work instead of skipping: a
-head that yields no document id, and `--force`. Skipping a delivery the ledger
-does not know about would lose it silently, so uncertainty costs time rather
-than data. If the head itself is unreadable, the import reports the file as
-failed and leaves it in place.
+`get_sdat_import_index` loads scoped admissions once per run. An exact copy of
+XML previously admitted with the party check can skip parsing and point locks
+after matching the admitted parties against current configuration. Files with
+different bytes, a different scope or only a legacy ledger row are parsed and
+checked under the document and point locks before any write or successful skip.
+A recorded admission for a different territory blocks the file. If the head
+itself is unreadable, the import reports the file as failed and leaves it in place.
 
 A failed ledger read is not an empty ledger. The reading upsert does not check
 which document is newer, so an older delivery imported again without its
@@ -562,8 +742,8 @@ before the first file: it writes no readings and no ledger rows and packs
 nothing. The command prints `Fehler: Import-Ledger nicht lesbar, keine Datei
 importiert.` and exits with 1. Scheduled ingestion records `import_failed` and
 retries within its attempt budget. An empty ledger that was read successfully
-still imports every delivery. `--force` ignores the ledger and does not read
-it, and `--dry-run` never touches the database, so neither is affected.
+still processes every delivery. `--force` skips the bulk ledger read, and
+`--dry-run` never touches the database.
 
 Two consequences worth knowing:
 
@@ -579,10 +759,10 @@ Once a document's rows are in the database, the import packs its XML back into
 this costs around a tenth of the space. The unpacked files are the bulk of
 `data/` and nothing reads them again after the import.
 
-A file is packed once it is settled, meaning nothing will read it again:
+A file is packed once it is settled:
 
 - an E66 whose rows the run just wrote
-- an E66 already recorded in `sdat_imports`
+- an admitted E66 that passes the current party check
 - an E31 sibling, which the import skips by design and which arrives with every
   delivery
 
@@ -601,11 +781,10 @@ off.
 The import reads `*.xml.gz` directly, so packing never hides a file from
 the importer and `--force` still works afterwards. That is also why
 `sdat_pipeline.sh` no longer unpacks the municipality directory: a settled file
-stays packed and is never opened again. Unpacking it for the importer to repack
-it was work that grew with the archive and produced nothing.
+stays packed. The importer can read it directly when needed.
 
 A directory that predates packing holds plain, already imported XML. Those files
-are packed once, on the skip path, without being parsed.
+are packed once. An exact copy of a verified scoped admission can use the skip path.
 
 Metering point IDs are personal data as soon as they link to the register.
 Output and logs show only the last six digits. Real exports live under `data/`

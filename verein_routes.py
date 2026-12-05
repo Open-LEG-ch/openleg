@@ -22,6 +22,7 @@ from flask_babel import get_locale
 
 import database as db
 import email_utils
+import public_mail
 from email_localization import gettext as recipient_gettext
 from i18n import gettext as _
 from i18n import localized_url
@@ -75,35 +76,12 @@ def member_access():
     valid, email, _error = validate_email_address(request.form.get("email", "").strip())
     if not valid:
         abort(400)
-    if not email_utils.EMAIL_ENABLED:
-        abort(503)
-    try:
-        access = db.request_verein_applicant_access(email)
-        if access:
-            link = localized_url(
-                urljoin(
-                    current_app.config["APP_BASE_URL"],
-                    "/verein/mitglied/zugang/" + access["token"],
-                ),
-                access["locale"],
-            )
-            email_utils.send_email(
-                email,
-                recipient_gettext(
-                    "Verein: persönlicher Zugang", locale=access["locale"]
-                ),
-                recipient_gettext(
-                    "Öffnen Sie Ihren persönlichen Vereinszugang:\n\n%(link)s\n\nDer Link ist eine Stunde gültig und einmal verwendbar.",
-                    link=link,
-                    locale=access["locale"],
-                ),
-                private=True,
-            )
-    except db.VereinUnavailable:
-        abort(503)
+    public_mail.enqueue("verein_access", email)
     return jsonify(
         message=_(
-            "Falls die Adresse zu einem bestätigten Antrag gehört, wird ein Zugangslink versendet. Bei einem Versandproblem können Sie es erneut versuchen."
+            "Falls die Adresse berechtigt ist und wir eine E-Mail senden können, "
+            "erhalten Sie einen Link. Falls keine E-Mail ankommt, versuchen Sie es "
+            "in einer Stunde erneut."
         )
     ), 202
 
@@ -241,42 +219,24 @@ def join():
         return jsonify(
             error=_("Bitte prüfen Sie Name, E-Mail und die Aufnahmebedingungen.")
         ), 400
-    # The legacy SMTP helper simulates delivery if disabled. Intake must not.
-    if not email_utils.EMAIL_ENABLED:
-        return jsonify(error=_("Der E-Mail-Versand ist derzeit nicht verfügbar.")), 503
-    try:
-        token = db.submit_verein_application(
-            email=email.casefold(),
-            name=name,
-            affiliation=affiliation,
-            locale=str(get_locale()),
-            privacy_version=facts(current_app.config).privacy_version,
-        )
-        if token:
-            link = localized_url(
-                urljoin(
-                    current_app.config["APP_BASE_URL"], "/verein/bestaetigen/" + token
-                )
-            )
-            sent = email_utils.send_email(
-                email,
-                _("Verein: E-Mail bestätigen"),
-                _(
-                    "Bestätigen Sie Ihre E-Mail für den Mitgliedsantrag:\n\n%(link)s\n\nDie Bestätigung ist noch keine Aufnahme. Der Vorstand prüft den Antrag.",
-                    link=link,
-                ),
-                private=True,
-            )
-            if not sent:
-                return jsonify(
-                    error=_(
-                        "Der Antrag ist gespeichert. Bitte versuchen Sie den E-Mail-Versand erneut."
-                    )
-                ), 503
-    except db.VereinUnavailable:
-        abort(503)
+    if any("\x00" in field for field in (name, affiliation)):
+        return jsonify(
+            error=_("Bitte prüfen Sie Name, E-Mail und die Aufnahmebedingungen.")
+        ), 400
+    public_mail.enqueue(
+        "verein_application",
+        email,
+        locale=str(get_locale()),
+        name=name,
+        affiliation=affiliation,
+        privacy_version=facts(current_app.config).privacy_version,
+    )
     return jsonify(
-        status="pending_confirmation", message=_("Prüfen Sie Ihr E-Mail-Postfach.")
+        status="pending_confirmation",
+        message=_(
+            "Falls wir eine E-Mail an diese Adresse senden können, erhalten Sie einen "
+            "Bestätigungslink. Versuchen Sie es später erneut, falls keine E-Mail ankommt."
+        ),
     ), 202
 
 

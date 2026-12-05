@@ -159,9 +159,10 @@ def test_readings_upsert_keys_on_point_direction_and_time(monkeypatch):
     metering.save_metering_point_readings([_row()], source_document_id="DOC-1")
 
     readings_sql = calls[-1]["sql"]
-    assert "ON CONFLICT (metering_point_id, direction, measured_at)" in readings_sql, (
-        "one point can be both consumer and producer; direction belongs in the key"
-    )
+    assert (
+        "ON CONFLICT (metering_point_id, direction, measured_at, source_territory)"
+        in readings_sql
+    ), "one point can be both consumer and producer; direction belongs in the key"
 
 
 def test_readings_upsert_skips_rows_whose_values_did_not_move(monkeypatch):
@@ -196,9 +197,14 @@ def test_readings_upsert_registers_points_before_readings(monkeypatch):
 
     metering.save_metering_point_readings([_row()])
 
-    assert cur.executed == [(metering._READING_LOCK_SQL, ([POINT],))], (
+    (lock, lookup) = cur.executed
+    assert lock == (metering._READING_LOCK_SQL, ([POINT],)), (
         "a reading write must lock its metering points until commit"
     )
+    lookup_sql, lookup_params = lookup
+    assert "admin.city_id AS territory" in lookup_sql
+    assert "mp.metering_point_id = ANY(%s)" in lookup_sql
+    assert lookup_params == ([POINT],)
     assert len(calls) == 2, "expected a point stub insert then the readings insert"
     assert "INSERT INTO metering_points" in calls[0]["sql"]
     assert "ON CONFLICT (metering_point_id) DO NOTHING" in calls[0]["sql"]
@@ -216,7 +222,7 @@ def test_readings_upsert_reports_counts_and_correction_samples(monkeypatch):
             "direction": "consumption",
             "measured_at": MEASURED_AT + timedelta(minutes=15 * offset),
             "inserted": offset == 0,
-            "source_only": False,
+            "same_source": None,
         }
         for offset in range(25)
     ]
@@ -255,9 +261,10 @@ def test_readings_upsert_counts_source_only_rewrites_apart_from_corrections(
             "direction": "consumption",
             "measured_at": MEASURED_AT + timedelta(minutes=15 * offset),
             "inserted": False,
-            "source_only": offset > 0,
+            # A precedence refresh returns the untouched row with TRUE.
+            "same_source": None if offset == 0 else offset == 4,
         }
-        for offset in range(4)
+        for offset in range(5)
     ]
     calls = _capture_execute_values(monkeypatch, returned)
 
@@ -273,7 +280,7 @@ def test_readings_upsert_counts_source_only_rewrites_apart_from_corrections(
         "unchanged": 1,
         "samples": [(POINT, "consumption", MEASURED_AT)],
     }, "a new document ID alone must not read as a corrected value"
-    assert "AS source_only" in calls[-1]["sql"]
+    assert "AS same_source" in calls[-1]["sql"]
 
 
 def test_readings_upsert_uses_fallback_source_document_id_and_page_size(monkeypatch):
@@ -303,6 +310,8 @@ def test_readings_upsert_uses_fallback_source_document_id_and_page_size(monkeypa
             Decimal("0.040"),
             None,
             "DOC-DEFAULT",
+            None,
+            None,
         ),
         (
             POINT,
@@ -314,6 +323,8 @@ def test_readings_upsert_uses_fallback_source_document_id_and_page_size(monkeypa
             Decimal("0.040"),
             None,
             "DOC-ROW",
+            None,
+            None,
         ),
     ]
 
@@ -534,7 +545,13 @@ def test_upsert_points_passes_no_direction_overwrite_for_none_or_empty_list(
 
 
 def test_upsert_points_passes_every_registry_value(monkeypatch):
-    cur = _FakeCursor()
+    class RegistrationCursor(_FakeCursor):
+        def fetchall(self):
+            if "FROM legs leg" in self.executed[-1][0]:
+                return [{"community_id": "LEG-1"}]
+            return []
+
+    cur = RegistrationCursor()
     monkeypatch.setattr(database, "get_connection", _conn_ctx(cur))
     calls = _capture_execute_values(monkeypatch, [])
     point = {
@@ -660,6 +677,8 @@ def test_record_sdat_import_passes_the_complete_ledger_record(monkeypatch):
             "row_count": 6,
             "new_count": 4,
             "corrected_count": 2,
+            "sender_id": "claimed-sender",
+            "receiver_id": "claimed-receiver",
         }
     )
 
@@ -679,6 +698,11 @@ def test_record_sdat_import_passes_the_complete_ledger_record(monkeypatch):
         6,
         4,
         2,
+        "claimed-sender",
+        "claimed-receiver",
+        None,
+        None,
+        False,
     )
 
 
@@ -699,6 +723,11 @@ def test_record_sdat_import_defaults_missing_counts_to_zero(monkeypatch):
         0,
         0,
         0,
+        None,
+        None,
+        None,
+        None,
+        False,
     )
 
 
@@ -765,7 +794,7 @@ def test_unassigned_period_point_lookup_propagates_storage_failure(monkeypatch):
 def test_unassigned_period_point_lookup_executes_and_returns_ordered_ids(monkeypatch):
     start = MEASURED_AT
     end = start + timedelta(hours=1)
-    expected_params = (start, end, start, end, "COMM-1")
+    expected_params = (start, end, "COMM-1", start, end)
     cur = _FakeCursor(
         rows=[
             {"metering_point_id": "point-a"},
@@ -995,10 +1024,20 @@ def test_billing_read_failures_log_the_operation(monkeypatch, caplog, call, mess
 def test_import_index_returns_both_keys_in_one_query(monkeypatch):
     cur = _FakeCursor(
         rows=[
-            {"document_id": "DOC-1", "file_name": "a.xml"},
-            {"document_id": "DOC-2", "file_name": "b.xml"},
+            {
+                "document_id": "DOC-1",
+                "file_name": "a.xml",
+                "admitted_territory": "dietikon",
+                "admitted_content_sha256": "hash-1",
+            },
+            {
+                "document_id": "DOC-2",
+                "file_name": "b.xml",
+                "admitted_territory": None,
+                "admitted_content_sha256": None,
+            },
         ],
-        required_sql=("select document_id, file_name from sdat_imports",),
+        required_sql=("select document_id, file_name", "from sdat_imports"),
     )
     monkeypatch.setattr(database, "get_connection", _conn_ctx(cur))
 
@@ -1006,6 +1045,7 @@ def test_import_index_returns_both_keys_in_one_query(monkeypatch):
 
     assert index["document_ids"] == frozenset({"DOC-1", "DOC-2"})
     assert index["file_names"] == frozenset({"a.xml", "b.xml"})
+    assert index["admitted_files"] == frozenset({("dietikon", "hash-1")})
     assert len(cur.executed) == 1, (
         "the point of the index is one query per run, not one per file"
     )
@@ -1014,7 +1054,16 @@ def test_import_index_returns_both_keys_in_one_query(monkeypatch):
 def test_import_index_tolerates_rows_without_a_file_name(monkeypatch):
     # file_name is nullable, so a legacy row must not put None into the set and
     # make an unnamed file look settled.
-    cur = _FakeCursor(rows=[{"document_id": "DOC-1", "file_name": None}])
+    cur = _FakeCursor(
+        rows=[
+            {
+                "document_id": "DOC-1",
+                "file_name": None,
+                "admitted_territory": None,
+                "admitted_content_sha256": None,
+            }
+        ]
+    )
     monkeypatch.setattr(database, "get_connection", _conn_ctx(cur))
 
     index = metering.get_sdat_import_index()
@@ -1068,7 +1117,7 @@ class _SnapshotCursor:
             return self._registrations
         if "left join community_members" in normalized:
             return self._points
-        if "select distinct mp.metering_point_id" in normalized:
+        if "mp.community_id is null" in normalized:
             return self._unassigned
         return self._readings
 
@@ -1159,9 +1208,9 @@ def test_snapshot_reads_use_the_half_open_period(monkeypatch):
     assert unassigned_params == (
         SNAPSHOT_START,
         SNAPSHOT_END,
+        "COMM-1",
         SNAPSHOT_START,
         SNAPSHOT_END,
-        "COMM-1",
     )
 
 

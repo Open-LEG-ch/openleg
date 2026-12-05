@@ -21,6 +21,11 @@ from pathlib import Path
 import dotenv
 import pytest
 
+import database
+from sdat_e66 import parse_e66_xml
+from tests.sdat_import_helpers import RECEIVER_EIC, SENDER_EIC
+from tests.test_store_metering_postgres import _pool_against, _temporary_database
+
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "import_sdat.py"
 FIXTURE = ROOT / "tests" / "fixtures" / "sdat_e66_sample.xml"
@@ -240,24 +245,53 @@ def test_help_text_uses_swiss_high_german():
 # ==== Database-backed behaviour ====
 
 
-@pytest.mark.integration
-def test_second_run_reports_no_changes(tmp_path):
+@pytest.fixture
+def configured_cli_database():
     if not os.environ.get("DATABASE_URL"):
         pytest.skip("needs a live database")
+    with _temporary_database() as url:
+        with _pool_against(url):
+            database.create_tables()
+            document, errors = parse_e66_xml(FIXTURE.read_text())
+            assert not errors
+            for point, territory in zip(
+                document["declared_point_ids"], ("dietikon", "baden"), strict=True
+            ):
+                assert database.upsert_tenant(territory, {})
+                assert database.set_sdat_sender_eics(
+                    territory, [SENDER_EIC], actor="test"
+                )
+                assert database.save_building(
+                    point,
+                    f"{point}@example.invalid",
+                    {"address": "Testweg 1", "lat": 47.2, "lon": 8.2},
+                    {},
+                    city_id=territory,
+                )
+                community = database.create_community_record(point, point, "simple", "")
+                assert community
+                assert (
+                    database.upsert_metering_points(
+                        [{"metering_point_id": point, "community_id": community}]
+                    )
+                    == 1
+                )
+        yield {"DATABASE_URL": url, "SDAT_E66_RECEIVER_EIC": RECEIVER_EIC}
 
+
+@pytest.mark.integration
+def test_second_run_reports_no_changes(tmp_path, configured_cli_database):
     # A copy, never the tracked fixture: a successful import packs its input and
     # removes the plain file, which would delete the fixture out from under every
     # later test in the suite.
     delivery = tmp_path / "sdat_e66_sample.xml"
     shutil.copy(FIXTURE, delivery)
 
-    first = _run(str(delivery), env={"DATABASE_URL": os.environ["DATABASE_URL"]})
+    first = _run(str(delivery), env=configured_cli_database)
     assert first.returncode == 0, first.stderr
     assert not delivery.exists(), "the import packs what it stored"
 
-    second = _run(
-        str(tmp_path), "--force", env={"DATABASE_URL": os.environ["DATABASE_URL"]}
-    )
+    second = _run(str(tmp_path), "--force", env=configured_cli_database)
     assert second.returncode == 0, second.stderr
     assert "neu 0" in second.stdout
     assert "korrigiert 0" in second.stdout
@@ -267,7 +301,9 @@ def test_second_run_reports_no_changes(tmp_path):
 
 
 @pytest.mark.integration
-def test_a_changed_reading_is_reported_as_a_correction(tmp_path):
+def test_a_changed_reading_is_reported_as_a_correction(
+    tmp_path, configured_cli_database
+):
     """The guard that decides new from corrected, executed rather than grepped.
 
     `store/metering.py` classifies a row with an `IS DISTINCT FROM` list. The
@@ -283,9 +319,6 @@ def test_a_changed_reading_is_reported_as_a_correction(tmp_path):
     imports. Drop `community_kwh` from the guard and this correction becomes
     invisible.
     """
-    if not os.environ.get("DATABASE_URL"):
-        pytest.skip("needs a live database")
-
     original = FIXTURE.read_text(encoding="utf-8")
     community_first_interval = """    <rsm:Observation>
       <rsm:Position><rsm:Sequence>1</rsm:Sequence></rsm:Position>
@@ -308,7 +341,7 @@ def test_a_changed_reading_is_reported_as_a_correction(tmp_path):
         base = _run(
             str(baseline),
             "--force",
-            env={"DATABASE_URL": os.environ["DATABASE_URL"]},
+            env=configured_cli_database,
         )
         assert base.returncode == 0, base.stderr
 
@@ -319,7 +352,7 @@ def test_a_changed_reading_is_reported_as_a_correction(tmp_path):
         second = _run(
             str(correction.parent),
             "--force",
-            env={"DATABASE_URL": os.environ["DATABASE_URL"]},
+            env=configured_cli_database,
         )
 
         assert second.returncode == 0, second.stderr
@@ -333,7 +366,7 @@ def test_a_changed_reading_is_reported_as_a_correction(tmp_path):
         restored = _run(
             str(cleanup),
             "--force",
-            env={"DATABASE_URL": os.environ["DATABASE_URL"]},
+            env=configured_cli_database,
         )
         if restored.returncode != 0:
             # Reported here as well as asserted below, because if the body is

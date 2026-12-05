@@ -159,6 +159,23 @@ for name in (b"io_uring_setup", b"io_uring_enter", b"io_uring_register"):
     assert result.returncode == 0, result.stderr
 
 
+def test_gateway_entry_uses_same_origin_styles(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    import sandbox_runtime
+
+    monkeypatch.setattr(
+        sandbox_runtime, "Villages", lambda *_args, **config: SimpleNamespace(**config)
+    )
+    gateway = sandbox_runtime.create_gateway(tmp_path, site_release_enabled=False)
+    response = gateway.test_client().get("/sandbox")
+    assert response.status_code == 200
+    csp = response.headers["Content-Security-Policy"]
+    assert ["style-src", "'self'"] in [
+        directive.split() for directive in csp.split(";")
+    ]
+
+
 def test_normal_product_does_not_offer_demo_authentication():
     with patch.dict(
         os.environ,

@@ -171,6 +171,8 @@ also_copy = [
     "payment_reconciliation.py",
     "pyproject.toml",
     "public_data.py",
+    "public_data_quality.py",
+    "public_mail.py",
     "private_http.py",
     "operator_api.py",
     "operator_request.py",
@@ -191,6 +193,7 @@ also_copy = [
     "sdat_import.py",
     "sdat_ingestion.py",
     "sdat_e66.py",
+    "sdat_eic.py",
     "sandbox_mail.py",
     "security_extensions.py",
     "security_utils.py",
@@ -201,6 +204,7 @@ also_copy = [
     "store",
     "templates",
     "telemetry.py",
+    "telemetry_audit.py",
     "telemetry_routes.py",
     "telemetry_collector.py",
     "tenant.py",
@@ -218,7 +222,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openleg-ctl"
-version = "0.2.5"
+version = "0.2.6"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"

@@ -6,14 +6,15 @@
     const config = JSON.parse(root.querySelector('[data-address-config]').textContent);
     const messages = config.messages;
     const get = id => root.querySelector('#' + id);
-  // Map (Leaflet kommt von einem CDN; der Funnel muss auch ohne Karte funktionieren)
+  // Die Adressprüfung funktioniert auch ohne Karte.
   let map = null;
   try {
       if (typeof L === 'undefined') throw new Error('Map unavailable');
       map = L.map(get('map'), {zoomControl: false}).setView(config.map.center, config.map.zoom);
       L.control.zoom({zoomInTitle: messages.zoomIn, zoomOutTitle: messages.zoomOut}).addTo(map);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 18, attribution: '&copy; OpenStreetMap'
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 18,
+          attribution: '<a href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap</a>'
       }).addTo(map);
   } catch (_) {
       map = null;
@@ -187,6 +188,18 @@
       }
   });
 
+  function showRegistrationSuccess(message) {
+      if (message) {
+          const acknowledgement = get('registration-message');
+          acknowledgement.textContent = message;
+          acknowledgement.classList.remove('hidden');
+      }
+      get('form-error').classList.add('hidden');
+      const success = get('step-success');
+      success.classList.remove('hidden');
+      success.focus();
+  }
+
   // Register
   get('btn-register').addEventListener('click', async function() {
       const email = get('email-input').value;
@@ -219,14 +232,8 @@
               data = {};
           }
           if (res.ok) {
-              get('form-error').classList.add('hidden');
               get('step-register').classList.add('hidden');
-              get('step-success').classList.remove('hidden');
-              get('step-success').focus();
-              if (data.referral_link) {
-                  get('referral-link').value = data.referral_link;
-                  get('referral-link-box').classList.remove('hidden');
-              }
+              showRegistrationSuccess(data.message);
           } else {
               get('form-error').textContent = res.status === 429
                   ? messages.rateLimit
@@ -261,9 +268,7 @@
               return;
           }
           get('interest-fallback').classList.add('hidden');
-          get('step-success').classList.remove('hidden');
-              get('step-success').focus();
-          get('form-error').classList.add('hidden');
+          showRegistrationSuccess(data.message);
       } catch (error) {
           get('form-error').textContent = messages.networkRetry;
           get('form-error').classList.remove('hidden');

@@ -18,6 +18,7 @@ from decimal import Decimal
 import pytest
 
 import sdat_e66
+from sdat_eic import valid_eic
 
 FIXTURES_DIR = os.path.join(os.path.dirname(__file__), "fixtures")
 
@@ -54,6 +55,19 @@ def _row(rows, point, direction, sequence):
 
 
 # ==== Document metadata ====
+
+
+# ENTSO-E EIC Data Exchange Implementation Guide v1.2, pp. 20–21.
+@pytest.mark.parametrize(
+    "eic,expected",
+    [
+        ("11Y123456789012T", True),
+        ("11XRWENET12345-2", True),
+        ("10Z317973010277Q", False),
+    ],
+)
+def test_validates_published_eic_checksum_examples(eic, expected):
+    assert valid_eic(eic) is expected
 
 
 def test_parses_document_metadata():
@@ -787,7 +801,8 @@ def test_mask_point_id_hides_all_but_the_last_six_digits():
 def test_mask_point_id_tolerates_short_and_empty_values():
     assert sdat_e66.mask_point_id("") == ""
     assert sdat_e66.mask_point_id(None) == ""
-    assert sdat_e66.mask_point_id("abc")
+    assert sdat_e66.mask_point_id("abc") == "..."
+    assert sdat_e66.mask_point_id("malformed\n00001") == "..."
 
 
 # ==== Module boundary ====

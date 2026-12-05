@@ -31,10 +31,11 @@ LOCATIONS = {
 
 
 class TelemetryError(ValueError):
-    def __init__(self, code="invalid_telemetry", status=400):
+    def __init__(self, code="invalid_telemetry", status=400, *, community_id=None):
         super().__init__(code)
         self.code = code
         self.status = status
+        self.community_id = community_id
 
 
 def identifier(value):

@@ -339,9 +339,12 @@ from store.metering import (  # noqa: F401
     get_metering_points,
     get_period_readings,
     get_sdat_import,
+    get_sdat_import_binding_failures,
     get_sdat_import_index,
+    get_sdat_point_territories,
     get_sdat_veracity_flags,
     get_unassigned_period_metering_point_ids,
+    lock_sdat_import,
     record_sdat_import,
     record_sdat_veracity_flags,
     save_metering_point_readings,
@@ -349,9 +352,14 @@ from store.metering import (  # noqa: F401
 )
 from store.municipality import (  # noqa: F401
     get_all_municipalities,
+    get_approved_municipality_claim,
+    get_approved_municipality_claims_by_email,
     get_municipality,
     get_municipality_by_admin_email,
+    list_municipality_claims_for_review,
+    review_municipality_claim,
     save_municipality,
+    submit_municipality_claim,
     update_municipality_status,
 )
 from store.ops import (  # noqa: F401
@@ -361,6 +369,7 @@ from store.ops import (  # noqa: F401
     save_ops_snapshot,
 )
 from store.profile import (  # noqa: F401
+    MunicipalityProfileUnavailable,
     get_all_elcom_tariffs,
     get_all_municipality_profile_bfs_numbers,
     get_all_municipality_profiles,
@@ -368,10 +377,36 @@ from store.profile import (  # noqa: F401
     get_municipality_profile,
     get_profile_bfs_missing_elcom_tariffs,
     get_sonnendach_municipal,
+    lock_municipality_refresh,
+    mark_leg_value_gap_stale,
+    municipality_refresh_transaction,
     save_elcom_tariffs,
+    save_elcom_tariffs_with_readback,
     save_municipality_profile,
     save_sonnendach_municipal,
     search_municipality_profiles,
+)
+from store.public_data import (  # noqa: F401
+    decide_public_data_hold,
+    find_public_data_holds,
+    find_reporter_municipality_hold_scopes,
+    find_reporter_relabel_holds,
+    get_forecast_release_intent,
+    get_public_data_hold,
+    list_public_data_holds,
+    lock_public_data_alert,
+    lock_public_data_bulk,
+    public_data_baseline,
+    public_data_release_matches,
+    public_data_transaction,
+    published_reporter_cantons,
+    read_public_data_payload,
+    record_public_data_alert,
+    reporter_write_baseline_rows,
+    save_public_data_hold,
+    set_forecast_release_attempt,
+    set_forecast_release_intent,
+    set_public_data_delivery_id,
 )
 from store.ranking import (  # noqa: F401
     get_municipality_pv_panel,
@@ -408,9 +443,12 @@ from store.registry import (  # noqa: F401
 from store.schema import create_tables
 from store.sdat_ingestion import (  # noqa: F401
     acquire_sdat_ingestion_lock,
+    check_sdat_party_eics,
     list_sdat_ingestion_schedules,
+    list_sdat_sender_eics,
     record_sdat_ingestion_run,
     release_sdat_ingestion_lock,
+    set_sdat_sender_eics,
     upsert_sdat_ingestion_schedule,
 )
 from store.tenant import (  # noqa: F401

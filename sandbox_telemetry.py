@@ -245,7 +245,7 @@ def install(web):
                 db.charge_telemetry_ingestion(
                     COMMUNITY, installation, state["previous_credential"]
                 )
-                result = db.ingest_telemetry_samples(
+                result, _sampled = db.ingest_telemetry_samples(
                     COMMUNITY,
                     installation,
                     state["previous_credential"],
@@ -281,7 +281,7 @@ def install(web):
                 db.charge_telemetry_ingestion(
                     COMMUNITY, installation, state["credential"]
                 )
-                result = db.ingest_telemetry_samples(
+                result, _sampled = db.ingest_telemetry_samples(
                     COMMUNITY, installation, state["credential"], payload
                 )
                 state["last_payload"] = payload

@@ -84,17 +84,6 @@ def main(argv=None) -> int:
         format="%(levelname)s %(message)s",
     )
 
-    try:
-        config = sdat_datahub.load_config()
-    except sdat_datahub.ConfigError as exc:
-        print(exc, file=sys.stderr)
-        return 2
-
-    if args.out:
-        config.local_dir = args.out
-    if args.remote_dir:
-        config.remote_dir = args.remote_dir
-
     since = (
         datetime.now(UTC) - timedelta(days=args.since_days)
         if args.since_days is not None
@@ -102,6 +91,12 @@ def main(argv=None) -> int:
     )
 
     try:
+        config = sdat_datahub.load_config()
+        if args.out:
+            config.local_dir = args.out
+        if args.remote_dir:
+            config.remote_dir = args.remote_dir
+
         result = sdat_datahub.fetch_latest(
             config,
             since=since,
@@ -112,6 +107,9 @@ def main(argv=None) -> int:
             dry_run=args.dry_run,
             delete_remote=args.delete_remote,
         )
+    except sdat_datahub.ConfigError as exc:
+        print(exc, file=sys.stderr)
+        return 2
     except Exception as exc:
         print(f"Datahub-Abruf fehlgeschlagen: {exc}", file=sys.stderr)
         return 1

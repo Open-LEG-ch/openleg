@@ -15,7 +15,7 @@ Den Import selbst macht ``sdat_import.import_paths``, wie beim geplanten Import.
 Dieses Skript liest dessen Ergebnis und formatiert Ausgabe und Exit-Code.
 
 Aufruf:
-    python scripts/import_sdat.py data/sdat
+    python scripts/import_sdat.py data/sdat --territory dietikon
     python scripts/import_sdat.py data/sdat --dry-run
     python scripts/import_sdat.py data/sdat --force
     python scripts/import_sdat.py data/sdat --no-compress
@@ -29,6 +29,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import sdat_e66
+import sdat_eic
 import sdat_import
 
 logging.basicConfig(level=logging.INFO)
@@ -43,6 +44,16 @@ _MESSAGES = {
     ),
     sdat_import.UNREADABLE: "  Fehler: Datei nicht lesbar ({detail})",
     sdat_import.INVALID_DOCUMENT: "  Fehler: {detail}",
+    sdat_import.LEDGER_TERRITORY_CONFLICT: (
+        "  Fehler: Dokument wurde bereits für ein anderes Gebiet importiert."
+    ),
+    sdat_import.LEDGER_VNB_LEG_CONFLICT: (
+        "  Fehler: Dokument wurde bereits mit einer anderen VNB-LEG-ID importiert."
+    ),
+    sdat_import.LEDGER_PARTY_CONFLICT: (
+        "  Fehler: Für diese Dokument-ID sind bereits andere EICs verifiziert."
+    ),
+    sdat_import.TERRITORY_BINDING_FAILED: "  Fehler: Gebietszuordnung fehlgeschlagen. {detail}",
     sdat_import.INCOMPLETE_PERSISTENCE: (
         "  Fehler: Import unvollständig, Datei bleibt liegen"
     ),
@@ -55,6 +66,8 @@ _MESSAGES = {
 
 
 def _message(diagnostic, name=""):
+    if diagnostic.code in sdat_eic.NON_RETRYABLE:
+        return sdat_eic.message(diagnostic.detail)
     return _MESSAGES[diagnostic.code].format(name=name, detail=diagnostic.detail)
 
 
@@ -116,6 +129,7 @@ def main(argv=None) -> int:
         description="SDAT E66 Messdaten importieren",
     )
     parser.add_argument("paths", nargs="+", help="Dateien oder Verzeichnisse")
+    parser.add_argument("--territory", help="Gebiet der E66-Lieferung")
     parser.add_argument(
         "--force",
         action="store_true",
@@ -141,6 +155,7 @@ def main(argv=None) -> int:
 
     report = sdat_import.import_paths(
         args.paths,
+        territory=args.territory,
         dry_run=args.dry_run,
         force=args.force,
         compress=args.compress,

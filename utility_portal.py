@@ -9,6 +9,7 @@ import hashlib
 import hmac
 import logging
 import os
+import re
 import secrets
 import uuid
 from functools import wraps
@@ -28,12 +29,13 @@ from flask import (
 
 import access_token
 import database as db
+import public_mail
 import security_utils
-from email_localization import gettext, recipient_locale
-from email_utils import send_email
+from cantons import SWISS_CANTONS
 from i18n import gettext as _
-from i18n import localized_url, select_locale
+from i18n import select_locale
 from locale_policy import normalize_locale
+from security_extensions import limiter
 
 logger = logging.getLogger(__name__)
 
@@ -79,87 +81,86 @@ def register_page():
 
 
 @utility_bp.route("/register", methods=["POST"])
+@limiter.limit("5 per minute", override_defaults=False)
 def register():
-    data = request.get_json(silent=True) or request.form.to_dict()
+    data = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(data, dict):
+        return jsonify(error=_("Bitte senden Sie ein JSON-Objekt.")), 400
 
-    company_name = (data.get("company_name") or "").strip()
-    contact_name = (data.get("contact_name") or "").strip()
-    contact_email = (data.get("contact_email") or "").strip()
-    contact_phone = (data.get("contact_phone") or "").strip()
-    vnb_name = (data.get("vnb_name") or "").strip()
-    kanton = (data.get("kanton") or "").strip().upper()[:2]
+    fields = {}
+    for field, max_length in (
+        ("company_name", 255),
+        ("contact_name", 255),
+        ("contact_email", None),
+        ("contact_phone", None),
+        ("vnb_name", 255),
+        ("kanton", None),
+    ):
+        value = data.get(field)
+        if value is None:
+            value = ""
+        if (
+            not isinstance(value, str)
+            or re.search(r"[\x00\ud800-\udfff]", value)
+            or (max_length is not None and len(value.strip()) > max_length)
+        ):
+            return jsonify(
+                error=_("Der Text ist zu lang oder enthält ungültige Zeichen.")
+            ), 400
+        fields[field] = value.strip()
 
-    if not company_name or not contact_email:
+    company_name = fields["company_name"]
+    if not company_name or not fields["contact_email"]:
         return jsonify({"error": _("Firmenname und E-Mail sind erforderlich.")}), 400
 
-    is_valid, normalized, error = security_utils.validate_email_address(contact_email)
+    is_valid, contact_email, error = security_utils.validate_email_address(
+        fields["contact_email"]
+    )
     if not is_valid:
         return jsonify({"error": _(error)}), 400
-    contact_email = normalized
+    if len(contact_email) > 255:
+        return jsonify(error=_("E-Mail-Adresse ist zu lang")), 400
 
-    # Check if already registered
-    existing = db.get_utility_client_by_email(contact_email)
-    if existing:
-        return jsonify(
-            {"error": _("Diese E-Mail ist bereits registriert. Bitte einloggen.")}
-        ), 409
-
+    contact_phone = fields["contact_phone"]
     if contact_phone:
-        is_valid_phone, normalized_phone, _phone_error = security_utils.validate_phone(
-            contact_phone
-        )
-        if is_valid_phone:
-            contact_phone = normalized_phone
+        is_valid, contact_phone, error = security_utils.validate_phone(contact_phone)
+        if not is_valid:
+            return jsonify({"error": _(error)}), 400
+
+    kanton = fields["kanton"].upper()
+    if kanton and kanton not in SWISS_CANTONS:
+        return jsonify(error=_("Wählen Sie einen Kanton aus der Liste.")), 400
 
     population = None
     pop_raw = data.get("population")
-    if pop_raw:
+    if pop_raw not in (None, ""):
         try:
+            if type(pop_raw) not in (str, int):
+                raise ValueError
             population = int(pop_raw)
-        except (ValueError, TypeError):
-            pass
+            if not -(2**31) <= population < 2**31:
+                raise ValueError
+        except ValueError:
+            return jsonify(error=_("Bitte geben Sie eine gültige Zahl ein.")), 400
 
-    client_id = str(uuid.uuid4())
-
-    saved = db.save_utility_client(
-        client_id=client_id,
+    public_mail.enqueue(
+        "utility_registration",
+        contact_email,
+        locale=select_locale(),
+        client_id=str(uuid.uuid4()),
         company_name=company_name,
-        contact_email=contact_email,
-        contact_name=contact_name,
+        contact_name=fields["contact_name"],
         contact_phone=contact_phone,
-        vnb_name=vnb_name,
+        vnb_name=fields["vnb_name"],
         population=population,
         kanton=kanton,
-        preferred_locale=select_locale(),
     )
-    if not saved:
-        return jsonify(
-            {
-                "error": _(
-                    "Wir konnten die Registrierung nicht speichern. "
-                    "Bitte versuchen Sie es später erneut."
-                )
-            }
-        ), 503
+    return _registration_success()
 
-    db.track_event(
-        "utility_registered",
-        None,
-        {"client_id": client_id, "company": company_name, "kanton": kanton},
-    )
 
-    # Send magic link for first login
-    _send_magic_link(client_id, contact_email)
-
+def _registration_success():
     if request.is_json:
-        return jsonify(
-            {
-                "success": True,
-                "message": _(
-                    "Registrierung erfolgreich. Login-Link per E-Mail gesendet."
-                ),
-            }
-        )
+        return _login_request_success()
     return redirect(url_for("utility.login_page", registered=1))
 
 
@@ -171,7 +172,7 @@ def login_page():
     registered = request.args.get("registered")
     return render_template(
         "utility/login.html",
-        registered=registered,
+        registration_message=_login_request_message() if registered else None,
         site_url=_site_url(),
         tenant=getattr(g, "tenant", {}),
     )
@@ -200,28 +201,29 @@ def login_access(token):
 
 
 @utility_bp.route("/login", methods=["POST"])
+@limiter.limit("5 per minute", override_defaults=False)
 def login_submit():
-    data = request.json or request.form.to_dict()
+    data = request.get_json(silent=True) or request.form
     email = (data.get("email") or "").strip()
 
     is_valid, normalized, error = security_utils.validate_email_address(email)
     if not is_valid:
         return jsonify({"error": _(error)}), 400
 
-    client = db.get_utility_client_by_email(normalized)
-    if not client:
-        # Don't reveal whether email exists
-        return jsonify(
-            {
-                "success": True,
-                "message": _(
-                    "Falls registriert, erhalten Sie einen Login-Link per E-Mail."
-                ),
-            }
-        )
+    public_mail.enqueue("utility_access", normalized)
+    return _login_request_success()
 
-    _send_magic_link(client["client_id"], normalized)
-    return jsonify({"success": True, "message": _("Login-Link per E-Mail gesendet.")})
+
+def _login_request_success():
+    return jsonify(success=True, message=_login_request_message())
+
+
+def _login_request_message():
+    return _(
+        "Falls ein Konto zu dieser Adresse gehört und wir einen Login-Link senden "
+        "können, erhalten Sie eine E-Mail. Fordern Sie den Login-Link später erneut an, "
+        "falls keine E-Mail ankommt."
+    )
 
 
 @utility_bp.route("/logout", methods=["POST"])
@@ -383,32 +385,3 @@ def admin_clients():
     clients = db.get_all_utility_clients(status=status_filter)
     stats = db.get_utility_client_stats()
     return jsonify({"clients": clients, "stats": stats})
-
-
-# --- Helpers ---
-
-
-def _send_magic_link(client_id: str, email: str):
-    """Generate and send a magic login link."""
-    token = access_token.issue(
-        access_token.UTILITY, db, client_id, ttl_seconds=MAGIC_LINK_TTL
-    )
-    if not token:
-        return False
-
-    locale = recipient_locale(
-        db.get_utility_client(client_id), email, email_field="contact_email"
-    )
-    login_url = localized_url(
-        access_token.access_url(access_token.UTILITY, _site_url(), token), locale=locale
-    )
-    subject = gettext("OpenLEG: Ihr Login-Link", locale=locale)
-    body = gettext(
-        "Guten Tag,\n\nKlicken Sie auf den folgenden Link, um sich bei OpenLEG anzumelden:\n\n"
-        "%(url)s\n\nDieser Link ist %(minutes)s Minuten gültig.\n\nIhr OpenLEG-Team",
-        locale=locale,
-        url=login_url,
-        minutes=MAGIC_LINK_TTL // 60,
-    )
-    send_email(email, subject, body)
-    logger.info(f"[UTILITY] Magic link sent to {email}")

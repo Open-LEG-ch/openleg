@@ -161,8 +161,11 @@ def test_save_billing_period_persists_the_calculated_values_fingerprint(monkeypa
     assert "FROM communities" in cursor.executed[1][0]
     assert "FOR UPDATE" in cursor.executed[1][0]
     assert "evidence_current" in cursor.executed[2][0]
-    query, params = cursor.executed[3]
-    assert "INSERT INTO billing_periods" in query
+    [(query, params)] = [
+        (query, params)
+        for query, params in cursor.executed
+        if "INSERT INTO billing_periods" in query
+    ]
     assert "calculated_values_fingerprint" in query
     assert params[0] == "leg-1"
     assert params[12] == "c" * 64

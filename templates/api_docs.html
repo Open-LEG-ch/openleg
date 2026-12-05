@@ -12,28 +12,16 @@
 ) }}
 {% endblock %}
 
-{% block body_class %}bg-white text-gray-800{% endblock %}
-
-{% block head_extra %}
-
-<style>
-    body { margin: 0; padding: 0; }
-    .topbar { display: none; }
-    .api-copy-example { padding: 12px; background: #0f172a; color: #ffffff; white-space: pre; overflow-x: auto; }
-    @media (max-width: 639px) {
-        .api-copy-example { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: visible; }
-    }
-</style>
-{% endblock %}
+{% block body_class %}api-docs bg-white text-gray-800{% endblock %}
 
 {% block content %}
 <div>
-    <section style="padding: 20px; border-bottom: 1px solid #e5e7eb; background: #f8fafc;">
-        <h2 style="margin: 0 0 8px; font-size: 20px;">{{ _("Copy-paste Beispiele") }}</h2>
-        <p style="margin: 0 0 12px; color: #475569;">{{ _("Direkt im Terminal ausführen:") }}</p>
-        <pre class="api-copy-example" style="margin: 0 0 10px;"><code>curl -s "https://openleg.ch/api/v1/municipalities?kanton=all&amp;order_by=name" | jq .</code></pre>
-        <pre class="api-copy-example" style="margin: 0 0 10px;"><code>curl -s "https://openleg.ch/api/v1/municipalities/261/tariffs?year=2026" | jq .</code></pre>
-        <pre class="api-copy-example" style="margin: 0;"><code>curl -s "https://openleg.ch/api/v1/municipalities/261/leg-potential?year=2026&amp;participants=10" | jq .</code></pre>
+    <section class="border-b border-[#e5e7eb] bg-[#f8fafc] p-5">
+        <h2 class="mb-2 text-[20px]">{{ _("Copy-paste Beispiele") }}</h2>
+        <p class="mb-3 text-[#475569]">{{ _("Direkt im Terminal ausführen:") }}</p>
+        <pre class="api-copy-example"><code>curl -s "https://openleg.ch/api/v1/municipalities?kanton=all&amp;order_by=name" | jq .</code></pre>
+        <pre class="api-copy-example"><code>curl -s "https://openleg.ch/api/v1/municipalities/261/tariffs?year=2026" | jq .</code></pre>
+        <pre class="api-copy-example"><code>curl -s "https://openleg.ch/api/v1/municipalities/261/leg-potential?year=2026&amp;participants=10" | jq .</code></pre>
     </section>
     <div id="swagger-ui"></div>
 </div>
@@ -79,6 +67,7 @@ loadApiReference(document.getElementById('swagger-ui'), "/api/v1/openapi.json", 
         "Score with component breakdown": {{ _("Score with component breakdown")|tojson }},
         "LEG value-gap analysis": {{ _("LEG value-gap analysis")|tojson }},
         "Value-gap calculation": {{ _("Value-gap calculation")|tojson }},
+        "Für das gewählte Jahr fehlen gültige H4-Tarifdaten für die LEG-Berechnung.": {{ _("Für das gewählte Jahr fehlen gültige H4-Tarifdaten für die LEG-Berechnung.")|tojson }},
         "No H4 tariff": {{ _("No H4 tariff")|tojson }},
         "Tariffs across municipalities": {{ _("Tariffs across municipalities")|tojson }},
         "All tariffs": {{ _("All tariffs")|tojson }},
@@ -127,6 +116,7 @@ loadApiReference(document.getElementById('swagger-ui'), "/api/v1/openapi.json", 
         "No H4 tariff found. Refresh data first.": {{ _('Kein H4-Tarif gefunden. Aktualisieren Sie zuerst die Daten.')|tojson }},
         "Query must be at least 2 characters": {{ _('Die Suchanfrage muss mindestens 2 Zeichen enthalten.')|tojson }},
         "bfs_number required": {{ _('Bitte geben Sie die BFS-Gemeindenummer an.')|tojson }},
+        "No usable H4 tariff found": {{ _("Für das gewählte Jahr fehlen gültige H4-Tarifdaten für die LEG-Berechnung.")|tojson }},
         "No H4 tariff found": {{ _('Kein H4-Tarif gefunden.')|tojson }},
         "At least 2 buildings required": {{ _('Mindestens 2 Gebäude sind erforderlich.')|tojson }},
         "Each building needs lat, lon": {{ _('Für jedes Gebäude sind Breiten- und Längengrad erforderlich.')|tojson }},

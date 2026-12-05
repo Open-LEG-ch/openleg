@@ -870,6 +870,7 @@ def leg_billing_period_detail(community_id, building_id, period_id, *, after=Non
         **flags,
         veracity_flag_count=flag_count,
         prepared_by=period.get("prepared_by"),
+        approved_by=period.get("approved_by"),
         approvable=period["status"] == "draft"
         and flags["reconciled"]
         and flags["source_count"] > 0,
@@ -923,7 +924,11 @@ def leg_billing_period_detail(community_id, building_id, period_id, *, after=Non
                 ("measurements", summary["source_count"] > 0, None),
                 ("draft", stage != "measurements", drafted_at),
                 ("prepared", _has_human_preparer(period), period.get("prepared_at")),
-                ("approved", period["status"] == "issued", progress.get("approved_at")),
+                (
+                    "approved",
+                    period["status"] == "issued",
+                    period.get("approved_at") or progress.get("approved_at"),
+                ),
                 (
                     "delivered",
                     stage in ("delivered", "paid")

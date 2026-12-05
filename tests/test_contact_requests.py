@@ -446,7 +446,7 @@ def test_private_notification_sender_omits_recipient_from_logs(monkeypatch, capl
 
     monkeypatch.setattr(email_utils, "EMAIL_ENABLED", True)
     smtp = MagicMock(side_effect=RuntimeError("failure for hidden@example.ch"))
-    monkeypatch.setattr(email_utils.smtplib, "SMTP", smtp)
+    monkeypatch.setattr(email_utils, "_DeliverySMTP", smtp)
     assert (
         email_utils.send_email(
             "hidden@example.ch", "Kontaktanfrage", "Private notice", private=True

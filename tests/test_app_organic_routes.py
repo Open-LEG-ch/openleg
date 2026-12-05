@@ -71,23 +71,21 @@ def test_security_policy_allows_google_analytics_region_collect(full_app_module)
     }
 
 
-def test_security_policy_allows_brand_font_assets(full_app_module):
+@pytest.mark.parametrize(
+    "directive,sources",
+    [
+        ("style-src", {"'self'"}),
+        ("font-src", {"'self'", "data:"}),
+    ],
+)
+def test_security_policy_keeps_styles_and_fonts_local(
+    full_app_module, directive, sources
+):
     client = full_app_module.web.test_client()
     resp = client.get("/dashboard/demo")
 
     csp = resp.headers.get("Content-Security-Policy", "")
-    assert _csp_sources(csp, "style-src") == {
-        "'self'",
-        "'unsafe-inline'",
-        "https://unpkg.com",
-        "https://cdn.jsdelivr.net",
-        "https://fonts.googleapis.com",
-    }
-    assert _csp_sources(csp, "font-src") == {
-        "'self'",
-        "data:",
-        "https://fonts.gstatic.com",
-    }
+    assert _csp_sources(csp, directive) == sources
 
 
 def test_root_favicon_serves_static_icon(full_app_module):
@@ -159,7 +157,7 @@ def test_backfill_elcom_invalid_secret_returns_403_and_no_mutation(
     monkeypatch.setattr(
         full_app_module.db,
         "save_elcom_tariffs",
-        lambda rows: called.__setitem__("save", called["save"] + 1),
+        lambda rows, *, cur: called.__setitem__("save", called["save"] + 1),
     )
     client = full_app_module.web.test_client()
 
@@ -187,11 +185,12 @@ def test_backfill_elcom_processes_batch_and_returns_summary(
                 "year": year,
                 "operator_name": "EKZ",
                 "category": "H4",
+                "total_rp_kwh": 25,
             }
         ],
     )
     monkeypatch.setattr(
-        full_app_module.db, "save_elcom_tariffs", lambda rows: len(rows)
+        full_app_module.db, "save_elcom_tariffs", lambda rows, *, cur: len(rows)
     )
     client = full_app_module.web.test_client()
 

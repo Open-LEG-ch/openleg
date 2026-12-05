@@ -71,11 +71,20 @@ def test_public_profile_distinguishes_query_failure_from_zero(interest_client):
     assert "verified_interest" not in html
 
 
+def _sign_in_municipality(client):
+    claim_id = db.submit_municipality_claim(
+        2554, "Alphawil", "office@example.ch", kanton="SO"
+    )
+    municipality = db.review_municipality_claim(
+        claim_id, approve=True, reviewed_by="test"
+    )
+    with client.session_transaction() as state:
+        state["municipality_id"] = municipality["id"]
+        state["municipality_claim_id"] = claim_id
+
+
 def test_municipality_dashboard_does_not_turn_query_failure_into_zero(interest_client):
-    municipality_id = db.save_municipality(2554, "Alphawil", kanton="SO")
-    assert municipality_id
-    with interest_client.session_transaction() as state:
-        state["municipality_id"] = municipality_id
+    _sign_in_municipality(interest_client)
     _drop_interest_view()
 
     response = interest_client.get("/gemeinde/dashboard")
@@ -154,10 +163,7 @@ def test_directory_does_not_reveal_hidden_counts_through_order(interest_client):
 
 
 def test_municipality_dashboard_preserves_real_zero_counts(interest_client):
-    municipality_id = db.save_municipality(2554, "Alphawil", kanton="SO")
-    assert municipality_id
-    with interest_client.session_transaction() as state:
-        state["municipality_id"] = municipality_id
+    _sign_in_municipality(interest_client)
     response = interest_client.get("/gemeinde/dashboard")
     html = response.get_data(as_text=True)
     visible = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))

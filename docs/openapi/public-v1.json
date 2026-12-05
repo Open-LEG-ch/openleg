@@ -449,7 +449,7 @@
             }
           },
           "404": {
-            "description": "Ungültige Anfrage oder keine Daten verfügbar.",
+            "description": "Für das gewählte Jahr fehlen gültige H4-Tarifdaten für die LEG-Berechnung.",
             "content": {
               "application/json": {
                 "schema": {
@@ -667,6 +667,13 @@
                               "number",
                               "null"
                             ]
+                          },
+                          "leg_value_gap_stale": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ],
+                            "description": "Optional freshness field added in v1. True marks a retained value after an unsuccessful refresh. Null means freshness is unknown."
                           },
                           "energy_transition_score": {
                             "type": [
@@ -948,7 +955,7 @@
             }
           },
           "404": {
-            "description": "Ungültige Anfrage oder keine Daten verfügbar.",
+            "description": "Für das gewählte Jahr fehlen gültige H4-Tarifdaten für die LEG-Berechnung.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2175,6 +2182,13 @@
               "number",
               "null"
             ]
+          },
+          "leg_value_gap_stale": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Optional freshness field added in v1. True marks a retained value after an unsuccessful refresh. Null means freshness is unknown."
           },
           "energy_transition_score": {
             "type": [

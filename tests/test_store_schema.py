@@ -52,6 +52,20 @@ class _FakeCursor:
         # PostgreSQL always answers current_schema(); create_tables reads it.
         if self.executed and "current_schema()" in self.executed[-1]:
             return {"is_public": True}
+        query = self.executed[-1].strip().lower()
+        if "as ready from pg_attribute" in query:
+            return {"ready": False}
+        if (
+            "select obj_description(to_regclass('eligible_metering_point_readings')"
+            in query
+        ):
+            return {"version": None}
+        if "as default_expression" in query:
+            return {"default_expression": "now()"}
+        if "min(r.id) as first_id" in query:
+            return {"first_id": None, "last_id": None}
+        if query == "show lock_timeout":
+            return {"lock_timeout": "0"}
         return None
 
     def __enter__(self):
@@ -65,8 +79,14 @@ class _FakeConnection:
     def __init__(self, cursor):
         self._cursor = cursor
 
-    def cursor(self):
+    def cursor(self, *, cursor_factory):
         return self._cursor
+
+    def commit(self):
+        pass
+
+    def rollback(self):
+        pass
 
 
 def _conn_ctx(cursor):

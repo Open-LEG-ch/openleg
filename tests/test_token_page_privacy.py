@@ -55,7 +55,11 @@ def test_sensitive_success_and_error_responses_are_private(
     assert response.status_code in (200, 404)
     assert response.headers["Cache-Control"] == "no-store"
     assert response.headers["Referrer-Policy"] == "no-referrer"
-    assert "https:" not in response.headers["Content-Security-Policy"]
+    csp = response.headers["Content-Security-Policy"]
+    assert "https:" not in csp
+    assert ["style-src", "'self'"] in [
+        directive.split() for directive in csp.split(";")
+    ]
     assert "stats.openleg.ch" not in response.text
     assert "fonts.googleapis.com" not in response.text
     assert "fonts.gstatic.com" not in response.text
@@ -114,34 +118,19 @@ def test_authenticated_utility_response_is_private(web, monkeypatch):
 @pytest.mark.parametrize("lang", ["de-CH", "fr-CH"])
 @pytest.mark.parametrize("private", [False, True])
 def test_profile_chart_resources_follow_response_privacy(
-    web, monkeypatch, lang, private
+    web, municipality_profile_with_solar, lang, private
 ):
-    import database
-    import municipality_profile
-
-    monkeypatch.setattr(database, "get_interest_count", lambda *args, **kwargs: 0)
-    monkeypatch.setattr(
-        municipality_profile,
-        "profile_context",
-        lambda *args, **kwargs: {
-            "profile": {"bfs_number": 261, "name": "Synthetic", "kanton": "ZH"},
-            "solar": {
-                "suitable_roof_area_m2": 250000,
-                "total_roof_area_m2": 500000,
-                "potential_kwp": 180000,
-                "utilization_pct": 8.3,
-            },
-            "solar_score": None,
-            "jsonld": {},
-        },
-    )
     query = {"lang": lang}
     if private:
         query["token"] = "synthetic-token"
     response = web.test_client().get("/gemeinde/profil/261", query_string=query)
     assert response.status_code == 200
     assert 'data-source-marker="sonnendach-area"' in response.text
-    for resource in ("cdn.jsdelivr.net/npm/chart.js", "new Chart(", 'id="solarChart"'):
+    for resource in (
+        "/static/vendor/chart.js-4.6.2/chart.umd.min.js",
+        "new Chart(",
+        'id="solarChart"',
+    ):
         assert (resource in response.text) is not private
     if private:
         assert response.headers["Cache-Control"] == "no-store"

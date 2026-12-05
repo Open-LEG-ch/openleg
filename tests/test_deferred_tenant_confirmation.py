@@ -1,129 +1,61 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Registration callbacks keep presentation after the request has ended."""
+"""Queued confirmation mail keeps the tenant presentation from intake."""
 
-from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 from flask import g, has_app_context
 
-from tests import test_i18n
+import email_utils
+from tests import test_interest_postgres
+from tests.mail_queue_helpers import process_mail
+from tests.security_review_fixtures import make_web
 from tests.test_registration_contract import valid_data
 
-app_module = test_i18n.app_module
-isolated_environment = test_i18n.isolated_environment
+interest_database = test_interest_postgres.interest_database
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize(
-    "locale,subject_word", [("fr_CH", "confirmer"), ("de_CH", "bestätigen")]
+    ("locale", "subject_word", "has_tenant"),
+    [
+        ("fr_CH", "confirmer", True),
+        ("de_CH", "bestätigen", True),
+        ("de_CH", "bestätigen", False),
+    ],
 )
-def test_registration_thread_keeps_captured_tenant(
-    app_module, monkeypatch, locale, subject_word
+def test_queued_confirmation_keeps_intake_tenant(
+    interest_database, monkeypatch, locale, subject_word, has_tenant
 ):
-    callbacks = []
-
-    class DeferredThread:
-        def __init__(self, *, target, args, daemon):
-            callbacks.append((target, args))
-
-        def start(self):
-            pass
-
-    db = app_module.db
-    for name, value in [
-        ("save_building", True),
-        ("track_event", None),
-        ("get_referral_code", None),
-        ("get_building_by_referral_code", None),
-    ]:
-        monkeypatch.setattr(db, name, Mock(return_value=value))
-    monkeypatch.setattr(
-        db,
-        "get_building",
-        lambda _: {"email": "user@example.ch", "preferred_locale": locale},
-    )
-    for name, value in [
-        ("check_request_size", (True, None)),
-        ("validate_email_address", (True, "user@example.ch", None)),
-        ("validate_phone", (True, "+41791234567", None)),
-        ("validate_building_id", (True, None)),
-        ("validate_coordinates", (True, None)),
-    ]:
-        monkeypatch.setattr(app_module.security_utils, name, Mock(return_value=value))
-    monkeypatch.setattr(app_module, "find_provisional_matches", lambda _: None)
-    monkeypatch.setattr(app_module, "collect_building_locations", lambda **kwargs: [])
-    send = Mock()
-    monkeypatch.setattr(app_module, "send_email", send)
-    web = app_module.create_app(
-        {
-            "TESTING": True,
-            "APP_BASE_URL": "https://lab.example.invalid",
-            "RATELIMIT_STORAGE_URI": "memory://",
-        },
-        load_environment=False,
-        check_database=False,
-    )
-
-    monkeypatch.setattr(app_module, "threading", SimpleNamespace(Thread=DeferredThread))
+    send = Mock(return_value=True)
+    monkeypatch.setattr(email_utils, "send_email", send)
+    web = make_web(APP_BASE_URL="https://lab.example.invalid")
 
     @web.before_request
     def synthetic_tenant():
-        g.tenant = {
-            "territory": "synthetic-lake",
-            "platform_name": "Synthetic Lake",
-            "city_name": "Synthetic Commune",
-        }
+        if has_tenant:
+            g.tenant = {
+                "territory": "synthetic-lake",
+                "platform_name": "Synthetic Lake",
+                "city_name": "Synthetic Commune",
+            }
+        else:
+            g.pop("tenant", None)
 
-    response = web.test_client().post(
-        "/api/register_full", json=valid_data(), base_url="https://localhost"
+    client = web.test_client()
+    response = client.post(
+        "/api/register_full",
+        json=valid_data(preferred_locale=locale),
+        base_url="https://localhost",
     )
     assert response.status_code == 200
-    assert len(callbacks) == 1
     assert not has_app_context()
-    target, args = callbacks[0]
-    target(*args)
+    send.assert_not_called()
+    assert process_mail(client)["sent"] == 1
     email, subject, body = send.call_args.args
     assert email == "user@example.ch"
-    assert "Synthetic Lake" in subject
+    assert ("Synthetic Lake" if has_tenant else "OpenLEG") in subject
     assert subject_word in subject
-    assert "Synthetic Commune" in body
+    assert ("Synthetic Commune" if has_tenant else "Zürich") in body
     assert "https://lab.example.invalid/confirm/" in body
     assert "lang=" + locale.replace("_", "-") in body
-    assert "Zürich" not in body
-
-
-def test_registration_without_tenant_keeps_default_confirmation(
-    app_module, monkeypatch
-):
-    callbacks = []
-
-    def register(data, *, city_id, user_type, deps):
-        assert city_id == "zurich"
-        callbacks.append(deps.send_confirmation_email)
-        return {"success": True}
-
-    monkeypatch.setattr(app_module.registration, "register", register)
-    monkeypatch.setattr(
-        app_module.security_utils, "check_request_size", lambda _: (True, None)
-    )
-    send = Mock()
-    monkeypatch.setattr(app_module, "send_email", send)
-    web = app_module.create_app(
-        {"TESTING": True, "RATELIMIT_STORAGE_URI": "memory://"},
-        load_environment=False,
-        check_database=False,
-    )
-
-    @web.before_request
-    def missing_tenant():
-        g.pop("tenant", None)
-
-    response = web.test_client().post("/api/register_full", json=valid_data())
-    assert response.status_code == 200
-    assert response.json == {"success": True}
-    assert not has_app_context()
-    callbacks[0]("user@example.invalid", "https://example.invalid/confirm/synthetic")
-    recipient, subject, body = send.call_args.args
-    assert recipient == "user@example.invalid"
-    assert "OpenLEG" in subject
-    assert "Zürich" in body

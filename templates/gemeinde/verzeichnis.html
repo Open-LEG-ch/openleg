@@ -98,8 +98,9 @@ document.getElementById('verzeichnis-sort').addEventListener('change', function(
                         </span>
                         <span class="flex items-center gap-3 shrink-0 font-mono tabular-nums text-sm">
                             <span class="text-ink-muted" title="{{ _('Bestätigte Interessenmeldungen') }}">{{ p.interest_label }}</span>
-                            {% if p.leg_value_gap_chf %}
+                            {% if p.get('leg_value_gap_chf') is not none %}
                             <span class="text-green-700" title="{{ _('LEG-Ersparnis') }}">{{ _("CHF %(value_0f_format_p_leg_value_gap_chf_float)s", value_0f_format_p_leg_value_gap_chf_float="%.0f"|format(p.leg_value_gap_chf|float)) }}</span>
+                            {% if p.data_sources is mapping and p.data_sources.leg_value_gap_stale is sameas true %}<span class="text-ink-muted">{{ _("Veraltet") }}</span>{% endif %}
                             {% endif %}
                             {% if p.display_score is not none %}
                             <span class="bg-brand/10 text-brand font-bold px-2 py-1 rounded-sm" title="{{ _('Solarnutzung') }}">

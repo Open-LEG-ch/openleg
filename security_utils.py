@@ -21,16 +21,20 @@ ALLOWED_TAGS: list[str] = []
 ALLOWED_ATTRIBUTES: dict[str, list[str]] = {}
 
 
-def log_security_event(event_type, details, level="INFO"):
-    ip = request.remote_addr
+def log_security_event(
+    event_type, details, level="INFO", *, ip=None, event_logger=None
+):
+    target = event_logger if event_logger is not None else logger
+    if ip is None:
+        ip = request.remote_addr
     ip = str(ip or "").replace("\r", "").replace("\n", "")
     log_message = f"[SECURITY] {event_type} | IP: {ip} | {details}"
     if level == "WARNING":
-        logger.warning(log_message)
+        target.warning(log_message)
     elif level == "ERROR":
-        logger.error(log_message)
+        target.error(log_message)
     else:
-        logger.info(log_message)
+        target.info(log_message)
 
 
 def sanitize_string(text, max_length=500):
@@ -262,42 +266,3 @@ def check_request_size(request, max_content_length=1024 * 1024):
         return False, gettext_noop("Anfrage ist zu gross")
 
     return True, None
-
-
-# Security headers configuration
-SECURITY_HEADERS = {
-    "X-Content-Type-Options": "nosniff",
-    "X-Frame-Options": "DENY",
-    "X-XSS-Protection": "1; mode=block",
-    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
-    "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "geolocation=(), microphone=(), camera=()",
-}
-
-# Content Security Policy
-CSP_POLICY = {
-    "default-src": ["'self'"],
-    "script-src": [
-        "'self'",
-        "https://cdn.tailwindcss.com",
-        "https://unpkg.com",
-        "'unsafe-inline'",  # Required for Tailwind and Leaflet
-    ],
-    "style-src": [
-        "'self'",
-        "https://unpkg.com",
-        "https://fonts.googleapis.com",
-        "'unsafe-inline'",  # Required for Tailwind
-    ],
-    "img-src": [
-        "'self'",
-        "data:",
-        "https:",
-        "http:",  # For map tiles
-    ],
-    "font-src": ["'self'", "data:", "https://fonts.gstatic.com"],
-    "connect-src": ["'self'"],
-    "frame-ancestors": ["'none'"],
-    "base-uri": ["'self'"],
-    "form-action": ["'self'"],
-}

@@ -2841,11 +2841,6 @@ msgid "Bitte E-Mail bestätigen"
 msgstr "Please confirm e-mail"
 
 #. Draft translation; native language and domain review pending.
-#: interest_intake.py:109
-msgid "Bitte bestätigen Sie Ihre E-Mail-Adresse."
-msgstr "Please confirm your e-mail address."
-
-#. Draft translation; native language and domain review pending.
 #: leg_registry.py:59
 #, python-format
 msgid ""
@@ -3682,11 +3677,6 @@ msgid "Der Anhang ist keine gültige PDF-Datei."
 msgstr "The attachment is not a valid PDF file."
 
 #. Draft translation; native language and domain review pending.
-#: verein_routes.py:271
-msgid "Der Antrag ist gespeichert. Bitte versuchen Sie den E-Mail-Versand erneut."
-msgstr "The request is saved. Please try sending the e-mail again."
-
-#. Draft translation; native language and domain review pending.
 #: store/formation_activation.py:154
 msgid "Der Beleg stimmt nicht mehr mit der Startbestätigung überein."
 msgstr "The receipt no longer corresponds to the start confirmation."
@@ -3716,11 +3706,6 @@ msgstr ""
 #: verein_finance.py:115 verein_finance.py:119
 msgid "Der Buchungsbetrag muss grösser als null sein."
 msgstr "The transaction amount must be greater than zero."
-
-#. Draft translation; native language and domain review pending.
-#: verein_routes.py:244
-msgid "Der E-Mail-Versand ist derzeit nicht verfügbar."
-msgstr "The e-mail delivery is currently not available."
 
 #. Draft translation; native language and domain review pending.
 #: registry_intake.py:101
@@ -4443,11 +4428,6 @@ msgstr ""
 "consent of the rightholders, unless permitted by law."
 
 #. Draft translation; native language and domain review pending.
-#: interest_intake.py:91 registration.py:165
-msgid "Die Interessenmeldung konnte nicht gespeichert werden."
-msgstr "The interest message could not be saved."
-
-#. Draft translation; native language and domain review pending.
 #: payment_reconciliation.py:97
 msgid "Die Kontoauszugsdatei ist kein gültiges XML."
 msgstr "The account statement file is not a valid XML."
@@ -5113,11 +5093,6 @@ msgid ""
 msgstr ""
 "This privacy statement says which personal data uses %(platform)s, why we need it and"
 " how you request information, correction or deletion."
-
-#. Draft translation; native language and domain review pending.
-#: utility_portal.py:103
-msgid "Diese E-Mail ist bereits registriert. Bitte einloggen."
-msgstr "This e-mail is already registered. Please log in."
 
 #. Draft translation; native language and domain review pending.
 #: templates/equipment_form.html:88
@@ -5999,12 +5974,6 @@ msgstr ""
 "levels. For a project over several municipalities or VNB areas, separate local LEGs "
 "is required."
 
-#. Draft checked against source; native language and domain review pending.
-#: templates/assets/release/og-image.svg:1 templates/assets/release/og-image.svg:7
-#: templates/release/home.html:4
-msgid "Eine LEG gründen und betreiben."
-msgstr "Set up and run a LEG."
-
 #. Draft translation; native language and domain review pending.
 #: templates/index.html:10
 msgid ""
@@ -6843,44 +6812,11 @@ msgid ""
 msgstr "If you no longer have a valid link, we will send you a new access via e-mail."
 
 #. Draft translation; native language and domain review pending.
-#: verein_routes.py:81
-msgid ""
-"Falls die Adresse zu einem bestätigten Antrag gehört, wird ein Zugangslink versendet."
-" Bei einem Versandproblem können Sie es erneut versuchen."
-msgstr ""
-"If the address belongs to a confirmed application, an access link will be sent. If "
-"you have a shipping problem, you can try again."
-
-#. Draft translation; native language and domain review pending.
-#: app.py:760
-msgid "Falls ein Eintrag vorhanden ist, erhalten Sie einen Bestätigungslink per E-Mail."
-msgstr "If an entry is present, you will receive a confirmation link by e-mail."
-
-#. Draft translation; native language and domain review pending.
 #: templates/dashboard.html:255
 msgid ""
 "Falls ein Profil zu Ihrer E-Mail-Adresse existiert, erhalten Sie einen neuen "
 "Zugangslink."
 msgstr "If a profile exists to your email address, you will receive a new access link."
-
-#. Draft translation; native language and domain review pending.
-#: dashboard_routes.py:359
-msgid ""
-"Falls ein Profil zu dieser E-Mail-Adresse existiert, haben wir einen neuen "
-"Zugangslink gesendet."
-msgstr "If a profile exists for this email address, we have sent a new access link."
-
-#. Draft translation; native language and domain review pending.
-#: municipality.py:191
-msgid ""
-"Falls eine Gemeinde zu dieser E-Mail-Adresse existiert, haben wir einen neuen "
-"Zugangslink gesendet."
-msgstr "If a community exists to this e-mail address, we have sent a new access link."
-
-#. Draft translation; native language and domain review pending.
-#: utility_portal.py:213
-msgid "Falls registriert, erhalten Sie einen Login-Link per E-Mail."
-msgstr "If registered, you will receive a login link by e-mail."
 
 #. Draft translation; native language and domain review pending.
 #: templates/fuer_bewohner.html:119
@@ -7423,15 +7359,6 @@ msgstr "This route requires a verified recipient address in CH or LI."
 #: templates/telemetry_dashboard.html:32
 msgid "Für diesen Messkanal fehlen neue Daten. Prüfen Sie die Messquelle."
 msgstr "New data is missing for this measurement channel. Check the measuring source."
-
-#. Draft translation; native language and domain review pending.
-#: registration.py:158
-msgid ""
-"Für dieses Gebäude besteht bereits eine bestätigte Anmeldung mit einer anderen E"
-"-Mail-Adresse."
-msgstr ""
-"For this building there is already a confirmed registration with another e-mail "
-"address."
 
 #. Draft translation; native language and domain review pending.
 #: dashboard.py:847
@@ -8141,15 +8068,6 @@ msgid ""
 "Gespeichert. Mindestens eine E-Mail konnte nicht gesendet werden. Der Stand ist hier "
 "sichtbar."
 msgstr "Saved. At least one e-mail could not be sent. The status is visible here."
-
-#. Draft translation; native language and domain review pending.
-#: templates/sandbox/onboarding.html:7
-msgid ""
-"Gespeichert. Öffnen Sie den Bestätigungslink im Postfach. Kehren Sie danach zum "
-"Postfach zurück und fordern Sie dort den Zugangslink an."
-msgstr ""
-"Saved. Open the confirmation link in the mailbox. Return to the mailbox and request "
-"the access link there."
 
 #. Draft translation; native language and domain review pending.
 #: templates/sandbox/metering.html:37 templates/sandbox/metering.html:39
@@ -10995,11 +10913,6 @@ msgid "Login | OpenLEG Utility Portal"
 msgstr "Login OpenLEG Utility Portal"
 
 #. Draft translation; native language and domain review pending.
-#: utility_portal.py:219
-msgid "Login-Link per E-Mail gesendet."
-msgstr "Login link sent by e-mail."
-
-#. Draft translation; native language and domain review pending.
 #: templates/utility/login.html:42
 msgid "Login-Link senden"
 msgstr "Send login link"
@@ -13821,11 +13734,6 @@ msgid "Prüfen Sie Entwürfe gegen Tarif, VNB-Abgleich und Quelldokumente."
 msgstr "Check drafts against tariff, VNB-match and source documents."
 
 #. Draft translation; native language and domain review pending.
-#: verein_routes.py:277
-msgid "Prüfen Sie Ihr E-Mail-Postfach."
-msgstr "Check your email mailbox."
-
-#. Draft translation; native language and domain review pending.
 #: templates/index.html:155
 msgid "Prüfen Sie Ihre Adresse und sehen Sie, ob Nachbarn schon Interesse angemeldet haben."
 msgstr "Check your address and see if neighbors have already registered interest."
@@ -14488,22 +14396,6 @@ msgstr "Registered households"
 #: templates/utility/dashboard.html:100
 msgid "Registrierung abgeschlossen"
 msgstr "Registration completed"
-
-#. Draft translation; native language and domain review pending.
-#: templates/gemeinde/onboarding.html:160
-#, python-format
-msgid "Registrierung erfolgreich! Ihre Instanz: %(subdomain)s.openleg.ch"
-msgstr "Registration successful! Your instance: %(subdomain)s.openleg.ch"
-
-#. Draft translation; native language and domain review pending.
-#: utility_portal.py:158
-msgid "Registrierung erfolgreich. Login-Link per E-Mail gesendet."
-msgstr "Registration successful. Login link sent by e-mail."
-
-#. Draft translation; native language and domain review pending.
-#: templates/utility/login.html:27
-msgid "Registrierung erfolgreich. Prüfen Sie Ihre E-Mail für den Login-Link."
-msgstr "Register successfully. Check your email for the login link."
 
 #. Draft translation; native language and domain review pending.
 #: municipality.py:97 templates/utility/register.html:150
@@ -15915,11 +15807,6 @@ msgid "Technische Betriebsdokumentation"
 msgstr "Technical operational documentation"
 
 #. Draft translation; native language and domain review pending.
-#: templates/partials/address_intake.html:92
-msgid "Teilen Sie Ihren Einladungslink"
-msgstr "Share your invitation link"
-
-#. Draft translation; native language and domain review pending.
 #: templates/gemeinde/dashboard.html:126
 msgid ""
 "Teilen Sie diesen Link auf Ihrer Website, im Mitteilungsblatt oder per E-Mail. "
@@ -16442,7 +16329,7 @@ msgstr "Read the adopted statutes"
 #: templates/telemetry_dashboard.html:18 templates/telemetry_dashboard.html:22
 #: templates/telemetry_shared.html:14
 msgid "Veraltet"
-msgstr "Pasted"
+msgstr "Out of date"
 
 #. Draft translation; native language and domain review pending.
 #: templates/release/event.html:5 templates/verein/events.html:6
@@ -17583,11 +17470,6 @@ msgstr "We've found enough interested people around you, and now it's time to st
 #: templates/index.html:566
 msgid "Wir konnten die Adresse nicht prüfen."
 msgstr "We couldn't check the address."
-
-#. Draft translation; native language and domain review pending.
-#: utility_portal.py:138
-msgid "Wir konnten die Registrierung nicht speichern. Bitte versuchen Sie es später erneut."
-msgstr "We could not save the registration. Please try again later."
 
 #. Draft translation; native language and domain review pending.
 #: templates/partials/address_intake.html:42
@@ -23496,3 +23378,246 @@ msgid ""
 msgstr ""
 "This request contains no details you can check and cannot be confirmed. The membership mutation "
 "is already recorded."
+
+#. Draft checked against source; native language and domain review pending.
+#: templates/assets/release/og-image.svg:1
+msgid ""
+"Eine LEG\n"
+"gründen und\n"
+"betreiben."
+msgstr ""
+"Set up and run a\n"
+"LEG."
+
+#. Draft translation; native language and domain review pending.
+#: templates/leg_billing_period.html:45
+#, python-format
+msgid "%(approver)s hat die Rechnungen freigegeben."
+msgstr "%(approver)s approved the invoices."
+
+#. Draft translation; native language and domain review pending.
+#: templates/api_docs.html:82
+msgid "Für das gewählte Jahr fehlen gültige H4-Tarifdaten für die LEG-Berechnung."
+msgstr "The LEG calculation needs valid H4 tariff data for the selected year."
+
+#. Draft translation; native language and domain review pending.
+#: app.py:612
+msgid ""
+"Falls wir eine E-Mail an diese Adresse senden können, erhalten Sie einen Bestätigungslink. "
+"Versuchen Sie es später erneut, falls keine E-Mail ankommt."
+msgstr ""
+"If we can send an email to this address, you’ll receive a confirmation link. If no email "
+"arrives, try again later."
+
+#. Draft translation; native language and domain review pending.
+#: utility_portal.py:218
+msgid ""
+"Falls ein Konto zu dieser Adresse gehört und wir einen Login-Link senden können, erhalten Sie "
+"eine E-Mail. Fordern Sie den Login-Link später erneut an, falls keine E-Mail ankommt."
+msgstr ""
+"If this address belongs to an account and we can send a sign-in link, you’ll receive an email. "
+"If no email arrives, request the link again later."
+
+#. Draft translation; native language and domain review pending.
+#: app.py:821 dashboard_routes.py:387 municipality.py:196 verein_routes.py:111
+msgid ""
+"Falls die Adresse berechtigt ist und wir eine E-Mail senden können, erhalten Sie einen Link. "
+"Falls keine E-Mail ankommt, versuchen Sie es in einer Stunde erneut."
+msgstr ""
+"If this address is eligible and we can send an email, you’ll receive a link. "
+"If no email arrives, try again in an hour."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:210
+msgid "Geben Sie EICs mit 16 Zeichen und gültigem Prüfzeichen ein."
+msgstr "Enter EICs with 16 characters and a valid check character."
+
+#. Draft translation; native language and domain review pending.
+#: sdat_eic.py:46
+msgid "Hinterlegen Sie einen gültigen Empfänger-EIC für den E66-Import."
+msgstr "Configure a valid receiver EIC for the E66 import."
+
+#. Draft translation; native language and domain review pending.
+#: sdat_eic.py:48
+msgid "Geben Sie das Gebiet für den E66-Import an."
+msgstr "Specify the territory for the E66 import."
+
+#. Draft translation; native language and domain review pending.
+#: sdat_eic.py:50
+msgid "Hinterlegen Sie die erwarteten Absender-EICs für das Gebiet."
+msgstr "Configure the expected sender EICs for the territory."
+
+#. Draft translation; native language and domain review pending.
+#: sdat_eic.py:53
+msgid "Der Absender-EIC der E66-Datei stimmt nicht mit der Gebietskonfiguration überein."
+msgstr "The sender EIC in the E66 file does not match the territory configuration."
+
+#. Draft translation; native language and domain review pending.
+#: sdat_eic.py:57
+msgid "Der Empfänger-EIC der E66-Datei stimmt nicht mit der Konfiguration überein."
+msgstr "The receiver EIC in the E66 file does not match the configuration."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/ops.html:77
+msgid "Erwartete E66-Absender-EICs"
+msgstr "Expected E66 sender EICs"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/ops.html:78
+msgid ""
+"Trennen Sie mehrere EICs durch Kommas. Leeren Sie das Feld, um E66-Importe für das Gebiet zu "
+"sperren."
+msgstr "Separate multiple EICs with commas. Clear the field to block E66 imports for this territory."
+
+#. Draft translation; native language and domain review pending.
+#: municipality.py:100
+msgid "Falls wir Ihre Anfrage freigeben, senden wir Ihnen einen Zugangslink per E-Mail."
+msgstr "If we approve your request, we'll email you an access link."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/municipality_claims.html:6 templates/admin/municipality_claims.html:12 templates/admin/municipality_claims.html:14 templates/admin/ops.html:13
+msgid "Anfragen für Gemeindezugang"
+msgstr "Municipality access requests"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/municipality_claims.html:21
+msgid "Eingereicht am"
+msgstr "Submitted on"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/municipality_claims.html:22
+msgid "Aktionen"
+msgstr "Actions"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/municipality_claims.html:50
+msgid "Keine offenen Anfragen."
+msgstr "There are no pending requests."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:638
+msgid "Sie können diese Entscheidung für die Anfrage nicht mehr treffen."
+msgstr "This action is no longer available for this request."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/municipality_claims.html:40
+msgid "Zugang bereits vergeben"
+msgstr "Access already granted"
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:663
+msgid "Der Zugangslink konnte nicht gesendet werden."
+msgstr "The access link could not be sent."
+
+#. Draft translation; native language and domain review pending.
+#: municipality.py:108
+msgid "Registriert"
+msgstr "Registered"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/municipality_claims.html:34
+msgid "Zugangslink erneut senden"
+msgstr "Resend access link"
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:610 templates/admin/municipality_claims.html:43
+msgid "Diese Anfrage hat eine ungültige E-Mail-Adresse."
+msgstr "This request has an invalid email address."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:593
+msgid "Die Aktion ist fehlgeschlagen. Versuchen Sie es erneut."
+msgstr "The action failed. Please try again."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:597
+msgid "Die Lieferung ist nicht mehr aktuell oder bereits geprüft."
+msgstr "This delivery is out of date or has already been reviewed."
+
+#. Draft translation; native language and domain review pending.
+#: public_data_quality.py:215
+#, python-format
+msgid ""
+"Prüfen Sie die zurückgehaltene Lieferung %(batch)s (%(source)s, %(scope)s, %(rule)s) unter /admin"
+"/public-data."
+msgstr "Review held delivery %(batch)s (%(source)s, %(scope)s, %(rule)s) at /admin/public-data."
+
+#. Draft translation; native language and domain review pending.
+#: public_data_quality.py:222
+msgid "Öffentliche Datenlieferung prüfen"
+msgstr "Review public data delivery"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/ops.html:15 templates/admin/public_data.html:6 templates/admin/public_data.html:12
+msgid "Öffentliche Datenlieferungen"
+msgstr "Public data deliveries"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:17
+msgid "Lieferung"
+msgstr "Delivery"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:19
+msgid "Geltungsbereich"
+msgstr "Scope"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:20
+msgid "Regel"
+msgstr "Rule"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:21
+msgid "Zurückgehalten am"
+msgstr "Held on"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:22
+msgid "Entscheid"
+msgstr "Decision"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:27
+msgid "Die Anzahl Datensätze ist stark gesunken."
+msgstr "The record count dropped sharply."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:28
+msgid "Ein Wert hat sich stark verändert."
+msgstr "A value changed sharply."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:29
+msgid "Ein Wert liegt ausserhalb des gültigen Bereichs."
+msgstr "A value is out of range."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:30
+msgid "Ein Strahlungswert überschreitet den Grenzwert."
+msgstr "A radiation reading exceeds the limit."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:31
+msgid "Zu viele Prognosepunkte haben zu wenige Stundenwerte."
+msgstr "Too many forecast points have insufficient hourly readings."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:38
+msgid "Daten herunterladen"
+msgstr "Download data"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:47
+msgid "Verworfen"
+msgstr "Discarded"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:53
+msgid "Verwerfen"
+msgstr "Discard"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:59
+msgid "Keine zurückgehaltenen Lieferungen."
+msgstr "No held deliveries."

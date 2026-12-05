@@ -86,6 +86,50 @@ def test_event_migration_preserves_repeated_transitions(
         assert [r["event_id"] for r in cur.fetchall()] == ["first", "second"]
 
 
+@pytest.mark.integration
+def test_audit_migrations_preserve_rows_and_support_idempotent_writes(
+    interest_database,
+):
+    db = interest_database
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute("""
+            ALTER TABLE telemetry_audit_events
+            DROP COLUMN event_uuid,
+            DROP CONSTRAINT IF EXISTS telemetry_audit_events_decision_kind_check,
+            DROP CONSTRAINT IF EXISTS telemetry_audit_events_decision_check,
+            ADD CONSTRAINT telemetry_audit_events_decision_check
+                CHECK (decision IN ('allow', 'deny'))
+        """)
+        cur.execute("""
+            INSERT INTO telemetry_audit_events
+                (created_at, event_type, decision, client_address)
+            VALUES (now(), 'TELEMETRY_ACCESS', 'deny', '192.0.2.1')
+        """)
+
+    db.create_tables()
+    db.create_tables()
+
+    with db.get_connection() as conn, conn.cursor() as cur:
+        event_uuid = "fabedb88-0ce5-446e-b10c-98da8e7ad667"
+        for _ in range(2):
+            cur.execute(
+                """
+                INSERT INTO telemetry_audit_events
+                    (created_at, event_type, decision, client_address, event_uuid)
+                VALUES (now(), 'TELEMETRY_AUDIT_DROPPED', 'dropped', '', %s)
+                ON CONFLICT DO NOTHING
+                """,
+                (event_uuid,),
+            )
+        cur.execute(
+            "SELECT decision, event_uuid::text FROM telemetry_audit_events ORDER BY id"
+        )
+        assert cur.fetchall() == [
+            {"decision": "deny", "event_uuid": None},
+            {"decision": "dropped", "event_uuid": event_uuid},
+        ]
+
+
 PRE_MIGRATION_BILLING_PERIODS = """
     CREATE TABLE billing_periods (
         id SERIAL PRIMARY KEY,
@@ -264,6 +308,7 @@ def test_create_tables_migrates_a_billing_periods_table_in_its_old_shape():
             assert _column(cur, "metering_points", "expected_directions") is None
 
         create_tables()
+        create_tables()
 
         with database.get_connection() as conn, conn.cursor() as cur:
             assert (
@@ -282,6 +327,11 @@ def test_create_tables_migrates_a_billing_periods_table_in_its_old_shape():
             assert _column(cur, "billing_periods", "input_fingerprint") is not None
             assert (
                 _column(cur, "billing_periods", "billing_policy_snapshot") is not None
+            )
+            assert _column(cur, "billing_periods", "approved_by") == "character varying"
+            assert (
+                _column(cur, "billing_periods", "approved_at")
+                == "timestamp with time zone"
             )
             for column in (
                 "participant_id",
@@ -328,12 +378,14 @@ def test_create_tables_migrates_a_billing_periods_table_in_its_old_shape():
 
             cur.execute(
                 """
-                SELECT community_id, period_start, period_end
+                SELECT community_id, period_start, period_end, approved_by, approved_at
                 FROM billing_periods WHERE id = %s
                 """,
                 (period_id,),
             )
             row = cur.fetchone()
+            assert row["approved_by"] is None
+            assert row["approved_at"] is None
 
         assert (
             database.upsert_metering_points(
@@ -696,27 +748,19 @@ def test_unassigned_period_points_are_scoped_by_public_vnb_leg_identifier():
     start = datetime(2026, 1, 1, tzinfo=UTC)
     end = datetime(2026, 2, 1, tzinfo=UTC)
     with _temporary_database() as url, _pool_against(url):
+        database.create_tables()
+        assert database.save_building(
+            "ADMIN",
+            "admin@example.invalid",
+            {"address": "Testweg 1", "lat": 47.2, "lon": 8.2},
+            {},
+            city_id="dietikon",
+        )
         with database.get_connection() as conn, conn.cursor() as cur:
             cur.execute(
                 """
-                CREATE TABLE metering_points (
-                    metering_point_id VARCHAR(64) PRIMARY KEY,
-                    community_id VARCHAR(64),
-                    active BOOLEAN NOT NULL DEFAULT TRUE
-                );
-                CREATE TABLE sdat_imports (
-                    document_id VARCHAR(64) PRIMARY KEY,
-                    vnb_community_id VARCHAR(64)
-                );
-                CREATE TABLE metering_point_readings (
-                    metering_point_id VARCHAR(64) NOT NULL,
-                    measured_at TIMESTAMPTZ NOT NULL,
-                    source_document_id VARCHAR(64)
-                )
-                """
-            )
-            cur.execute(
-                """
+                INSERT INTO communities (community_id, name, admin_building_id)
+                VALUES ('LEG-A', 'LEG A', 'ADMIN'), ('LEG-B', 'LEG B', 'ADMIN');
                 INSERT INTO metering_points (
                     metering_point_id, community_id, active
                 ) VALUES
@@ -742,22 +786,22 @@ def test_unassigned_period_points_are_scoped_by_public_vnb_leg_identifier():
                     ('DOC-END-ANCHOR', 'VNB-END-ANCHOR'),
                     ('DOC-INACTIVE-ANCHOR', 'VNB-INACTIVE-ANCHOR');
                 INSERT INTO metering_point_readings (
-                    metering_point_id, measured_at, source_document_id
+                    metering_point_id, direction, measured_at, source_territory, source_document_id
                 ) VALUES
-                    ('POINT-A', %s, 'DOC-A-OWNED'),
-                    ('POINT-B', %s, 'DOC-B-OWNED'),
-                    ('INACTIVE-ANCHOR', %s, 'DOC-INACTIVE-ANCHOR'),
-                    ('END-ANCHOR', %s, 'DOC-END-ANCHOR'),
-                    ('A-FIRST', %s, 'DOC-A-STRAY'),
-                    ('A-LAST', %s, 'DOC-A-STRAY'),
-                    ('A-LAST', %s, 'DOC-A-STRAY'),
-                    ('OTHER-LEG', %s, 'DOC-B-STRAY'),
-                    ('ASSIGNED-ELSEWHERE', %s, 'DOC-A-STRAY'),
-                    ('INACTIVE-CANDIDATE', %s, 'DOC-A-STRAY'),
-                    ('BEFORE-START', %s, 'DOC-A-STRAY'),
-                    ('AT-END', %s, 'DOC-A-STRAY'),
-                    ('END-ANCHOR-CANDIDATE', %s, 'DOC-END-ANCHOR'),
-                    ('INACTIVE-ANCHOR-CANDIDATE', %s, 'DOC-INACTIVE-ANCHOR')
+                    ('POINT-A', 'consumption', %s, 'dietikon', 'DOC-A-OWNED'),
+                    ('POINT-B', 'consumption', %s, 'dietikon', 'DOC-B-OWNED'),
+                    ('INACTIVE-ANCHOR', 'consumption', %s, 'dietikon', 'DOC-INACTIVE-ANCHOR'),
+                    ('END-ANCHOR', 'consumption', %s, 'dietikon', 'DOC-END-ANCHOR'),
+                    ('A-FIRST', 'consumption', %s, 'dietikon', 'DOC-A-STRAY'),
+                    ('A-LAST', 'consumption', %s, 'dietikon', 'DOC-A-STRAY'),
+                    ('A-LAST', 'production', %s, 'dietikon', 'DOC-A-STRAY'),
+                    ('OTHER-LEG', 'consumption', %s, 'dietikon', 'DOC-B-STRAY'),
+                    ('ASSIGNED-ELSEWHERE', 'consumption', %s, 'dietikon', 'DOC-A-STRAY'),
+                    ('INACTIVE-CANDIDATE', 'consumption', %s, 'dietikon', 'DOC-A-STRAY'),
+                    ('BEFORE-START', 'consumption', %s, 'dietikon', 'DOC-A-STRAY'),
+                    ('AT-END', 'consumption', %s, 'dietikon', 'DOC-A-STRAY'),
+                    ('END-ANCHOR-CANDIDATE', 'consumption', %s, 'dietikon', 'DOC-END-ANCHOR'),
+                    ('INACTIVE-ANCHOR-CANDIDATE', 'consumption', %s, 'dietikon', 'DOC-INACTIVE-ANCHOR')
                 """,
                 (
                     start,

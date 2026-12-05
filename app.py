@@ -3,14 +3,12 @@ import hmac
 import logging
 import os
 import secrets
-import threading
 from functools import partial
 from urllib.parse import urljoin, urlparse
 
 from dotenv import load_dotenv
 from flask import (
     Blueprint,
-    Flask,
     Response,
     abort,
     current_app,
@@ -40,6 +38,7 @@ import i18n
 import interest_confirmation
 import interest_intake
 import private_http
+import public_mail
 import registration
 import release_identity
 import release_mode
@@ -52,21 +51,21 @@ from admin import admin_bp, require_admin
 from advisory_routes import advisory_bp
 from api_public import public_api_bp
 from cron import cron_bp
-from email_localization import gettext, recipient_locale
 from email_utils import send_email
 from equipment_routes import equipment_bp
 from health import health_bp
 from i18n import gettext as _
-from i18n import localized_url
 from leg_registry import registry_api_bp
-from locale_policy import resolve_locale
 from municipality import municipality_bp, pilot_bp
 from neighbor_view import collect_building_locations, find_provisional_matches
 from oauth_server import init_oauth
 from operator_api import operator_api_bp
 from rangliste import rangliste_bp
 from registration import CONSENT_VERSION, parse_consents  # noqa: F401
-from security_extensions import RATE_LIMIT_RETRY_AFTER_SECONDS, limiter
+from security_extensions import (
+    RATE_LIMIT_RETRY_AFTER_SECONDS,
+    limiter,
+)
 from security_utils import log_security_event
 from self_host import self_host_bp
 from site_search_routes import site_search_bp
@@ -227,40 +226,6 @@ def send_activity_notification(activity_type, details):
         f"Neue Aktivität auf {name}:\n\nTyp: {activity_type}\n\nDetails:\n{details}"
     )
     send_email(current_app.config["ADMIN_EMAIL"], subject, message_body)
-
-
-def send_confirmation_email(
-    email, verification_url, building_id=None, address=None, *, presentation=None
-):
-    profile = db.get_building(building_id) if building_id else None
-    locale = recipient_locale(profile, email)
-    verification_url = localized_url(verification_url, locale)
-    if presentation is None:
-        try:
-            presentation = getattr(g, "tenant", {})
-        except RuntimeError:
-            presentation = {}
-    name = presentation.get("platform_name", "OpenLEG")
-    city = presentation.get("city_name", "Zürich")
-    subject = gettext(
-        "%(platform_name)s: Interessenmeldung bestätigen",
-        platform_name=name,
-        locale=locale,
-    )
-    message_body = gettext(
-        "Bestätigen Sie Ihre Interessenmeldung für eine Lokale "
-        "Elektrizitätsgemeinschaft (LEG) in %(city_name)s:\n\n"
-        "%(verification_url)s\n\n"
-        "Erst danach wird Ihre Anmeldung anonym gezählt. Wir informieren Sie, "
-        "wenn weitere bestätigte Interessierte aus derselben Gemeinde dazukommen.\n\n"
-        "Falls Sie sich nicht angemeldet haben, ignorieren Sie diese E-Mail.\n\n"
-        "Ihr %(platform_name)s-Team",
-        city_name=city,
-        verification_url=verification_url,
-        platform_name=name,
-        locale=locale,
-    )
-    send_email(email, subject, message_body)
 
 
 def run_full_ml_task(new_building_id=None, city_id=None):
@@ -580,12 +545,10 @@ def _registration_response(user_type):
     tenant = getattr(g, "tenant", None) or {}
     city_id = tenant.get("territory", "zurich")
     deps = registration.RegistrationDeps(
-        db=db,
         security=security_utils,
-        app_base_url=current_app.config["APP_BASE_URL"],
-        thread=threading.Thread,
-        send_confirmation_email=partial(
-            send_confirmation_email,
+        enqueue_confirmation=partial(
+            public_mail.enqueue,
+            "building_registration",
             presentation={
                 key: tenant.get(key, fallback)
                 for key, fallback in (
@@ -603,6 +566,10 @@ def _registration_response(user_type):
         )
     except registration.RegistrationError as error:
         return jsonify({"error": _(error.message)}), error.status
+    payload["message"] = _(
+        "Falls wir eine E-Mail an diese Adresse senden können, erhalten Sie einen "
+        "Bestätigungslink. Versuchen Sie es später erneut, falls keine E-Mail ankommt."
+    )
     return jsonify(payload)
 
 
@@ -631,8 +598,7 @@ def api_register_interest():
             request.json,
             db=db,
             security=security_utils,
-            base_url=current_app.config["APP_BASE_URL"],
-            send_email=send_email,
+            enqueue_confirmation=partial(public_mail.enqueue, "coverage_confirmation"),
         )
     except interest_intake.InterestIntakeError as error:
         return jsonify({"error": _(error.message)}), 400
@@ -750,48 +716,13 @@ def unsubscribe_page():
             status = "error"
             message = _(email_error)
         else:
-            email_value = normalized_email
-            matches = db.get_building_by_email(email_value)
-            tokens = []
-            for match in matches or []:
-                token = security_utils.generate_uuid()
-                if db.save_token(
-                    token, match["building_id"], "unsubscribe", ttl_seconds=3600
-                ):
-                    tokens.append(token)
-            tokens.extend(db.create_coverage_deletion_tokens(email_value))
-            for token in tokens:
-                locale = resolve_locale(
-                    db.get_deletion_recipient_locale(token, email_value)
-                )
-                unsubscribe_url = localized_url(
-                    f"{current_app.config['APP_BASE_URL'].rstrip('/')}/unsubscribe/{token}",
-                    locale,
-                )
-                try:
-                    send_email(
-                        email_value,
-                        gettext("OpenLEG: Löschung bestätigen", locale=locale),
-                        gettext(
-                            "Bestätigen Sie die Löschung Ihres Adressprofils oder Ihrer offenen "
-                            "Gebietsanfrage bei OpenLEG über "
-                            "diesen Link:\n\n%(unsubscribe_url)s\n\n"
-                            "Jeder Link bezieht sich auf einen einzelnen Eintrag. "
-                            "Der Link ist eine Stunde gültig. Falls Sie die Löschung "
-                            "nicht angefordert haben, ignorieren Sie diese E-Mail.",
-                            unsubscribe_url=unsubscribe_url,
-                            locale=locale,
-                        ),
-                    )
-                except Exception:
-                    current_app.logger.exception(
-                        "Failed to send profile deletion confirmation"
-                    )
+            public_mail.enqueue("deletion_confirmation", normalized_email)
             email_value = ""
             status = "success"
             message = _(
-                "Falls ein Eintrag vorhanden ist, erhalten Sie einen Bestätigungslink "
-                "per E-Mail."
+                "Falls die Adresse berechtigt ist und wir eine E-Mail senden können, "
+                "erhalten Sie einen Link. Falls keine E-Mail ankommt, versuchen Sie es "
+                "in einer Stunde erneut."
             )
 
     return render_city_template(
@@ -1059,7 +990,14 @@ def api_billing_period(community_id, period_id):
         abort(503)
     if not period:
         return jsonify({"error": _("Period not found")}), 404
-    return jsonify(period)
+    # Approver attribution stays in the LEG billing audit view and archive.
+    return jsonify(
+        {
+            key: value
+            for key, value in period.items()
+            if key not in ("approved_by", "approved_at")
+        }
+    )
 
 
 # --- Metrics ---
@@ -1086,7 +1024,7 @@ def create_app(config=None, *, load_environment=True, check_database=True):
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
         handlers=[logging.StreamHandler()],
     )
-    application = Flask(__name__)
+    application = private_http.PrivateURLFlask(__name__)
     application.config.from_mapping(app_config.build_config(os.environ, config))
     if check_database:
         with application.app_context():
@@ -1164,26 +1102,27 @@ def create_app(config=None, *, load_environment=True, check_database=True):
     limiter.init_app(application)
     Talisman(
         application,
+        frame_options="DENY",
         force_https=application.config["APP_BASE_URL"].startswith("https://"),
         session_cookie_secure=application.config["SESSION_COOKIE_SECURE"],
         content_security_policy={
             "default-src": "'self'",
             "script-src": [
                 "'self'",
-                "https://unpkg.com",
-                "https://cdn.jsdelivr.net",
                 "https://www.googletagmanager.com",
                 "https://stats.openleg.ch",
             ],
-            "style-src": [
+            "style-src": ["'self'"],
+            "img-src": [
                 "'self'",
-                "'unsafe-inline'",
-                "https://unpkg.com",
-                "https://cdn.jsdelivr.net",
-                "https://fonts.googleapis.com",
+                "data:",
+                "https://tile.openstreetmap.org",
+                "https://www.googletagmanager.com",
+                "https://www.google-analytics.com",
+                "https://region1.google-analytics.com",
+                "https://stats.openleg.ch",
             ],
-            "img-src": ["'self'", "data:", "https:"],
-            "font-src": ["'self'", "data:", "https://fonts.gstatic.com"],
+            "font-src": ["'self'", "data:"],
             "connect-src": [
                 "'self'",
                 "https://www.google-analytics.com",
@@ -1191,6 +1130,10 @@ def create_app(config=None, *, load_environment=True, check_database=True):
                 "https://www.googletagmanager.com",
                 "https://stats.openleg.ch",
             ],
+            "object-src": "'none'",
+            "base-uri": "'self'",
+            "form-action": "'self'",
+            "frame-ancestors": "'none'",
         },
         content_security_policy_nonce_in=["script-src"],
     )
@@ -1205,6 +1148,7 @@ def _dev_port(app_base_url, default=5003):
 
 if __name__ == "__main__":
     application = create_app()
+    private_http.protect_request_logs("werkzeug")
     application.run(
         port=_dev_port(application.config["APP_BASE_URL"]), host="127.0.0.1"
     )

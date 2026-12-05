@@ -6,20 +6,29 @@ replaces those functions for one test, so the import module, the command and
 scheduled ingestion all run their real code against the same ledger.
 """
 
+from contextlib import nullcontext
 from pathlib import Path
 
 import database
 
 FIXTURE = Path(__file__).with_name("fixtures") / "sdat_e66_sample.xml"
 DOCUMENT_ID = "TESTDOC-1"
+SENDER_EIC = "00X-TEST-SEN---H"
+RECEIVER_EIC = "00X-TEST-RECV--P"
+OTHER_EIC = "00X-TEST-OTHER-Q"
 
 STORAGE_FUNCTIONS = (
+    "get_connection",
     "init_db",
     "get_sdat_import",
     "get_sdat_import_index",
+    "get_sdat_point_territories",
+    "check_sdat_party_eics",
+    "lock_sdat_import",
     "save_metering_point_readings",
     "record_sdat_import",
     "record_sdat_veracity_flags",
+    "get_sdat_import_binding_failures",
 )
 
 # Point 1's first community interval. 0.041 still balances within the parser's
@@ -39,7 +48,32 @@ _VALUES = (
 )
 
 
-class MemoryLedger:
+class ImportStorageStub:
+    """Transaction and territory assertions use the PostgreSQL tests."""
+
+    get_connection = staticmethod(nullcontext)
+
+    def get_sdat_point_territories(self, point_ids, *, connection):
+        return ["dietikon"]
+
+    def check_sdat_party_eics(self, territories, *, territory, document, connection):
+        from sdat_eic import check_parties
+
+        return check_parties(
+            territories,
+            {name: [SENDER_EIC] for name in territories},
+            document["sender_id"],
+            document["receiver_id"],
+        )
+
+    def get_sdat_import_binding_failures(self, point_ids, territory, *, connection):
+        return []
+
+    def lock_sdat_import(self, document_id, point_ids, *, connection):
+        return None
+
+
+class MemoryLedger(ImportStorageStub):
     """Readings and the import ledger, classified the way store/metering does."""
 
     def __init__(self):
@@ -60,12 +94,28 @@ class MemoryLedger:
     def get_sdat_import_index(self):
         return {
             "document_ids": frozenset(self.documents),
+            "admitted_files": frozenset(
+                (entry["admitted_territory"], entry["admitted_content_sha256"])
+                for entry in self.documents.values()
+                if entry["admitted_territory"] and entry["admitted_content_sha256"]
+            ),
             "file_names": frozenset(
                 entry["file_name"] for entry in self.documents.values()
             ),
         }
 
-    def save_metering_point_readings(self, rows, source_document_id=None):
+    def lock_sdat_import(self, document_id, point_ids, *, connection):
+        return self.documents.get(document_id)
+
+    def save_metering_point_readings(
+        self,
+        rows,
+        source_document_id=None,
+        *,
+        source_territory=None,
+        refresh_precedence=False,
+        connection=None,
+    ):
         self.saved.append(source_document_id)
         result = {
             "new": 0,
@@ -77,11 +127,12 @@ class MemoryLedger:
         for row in rows:
             key = (row["metering_point_id"], row["direction"], row["measured_at"])
             values = tuple(row[name] for name in _VALUES)
-            previous = self.readings.get(key)
-            self.readings[key] = (values, source_document_id)
+            scope_key = (*key, source_territory)
+            previous = self.readings.get(scope_key)
+            self.readings[scope_key] = (values, source_document_id)
             if previous is None:
                 result["new"] += 1
-            elif previous[0] != values:
+            elif refresh_precedence or previous[0] != values:
                 result["corrected"] += 1
                 result["samples"].append(key)
             elif previous[1] != source_document_id:
@@ -90,10 +141,13 @@ class MemoryLedger:
                 result["unchanged"] += 1
         return result
 
-    def record_sdat_import(self, document):
+    def record_sdat_import(self, document, *, connection):
         self.documents[document["document_id"]] = {
             "document_id": document["document_id"],
             "file_name": document.get("file_name"),
+            "vnb_community_id": document.get("vnb_community_id"),
+            "admitted_territory": document.get("admitted_territory"),
+            "admitted_content_sha256": document.get("admitted_content_sha256"),
         }
         return True
 
@@ -103,6 +157,7 @@ class MemoryLedger:
 
 def use_storage(monkeypatch, storage):
     """Route the database functions the import calls to ``storage``."""
+    monkeypatch.setenv("SDAT_E66_RECEIVER_EIC", RECEIVER_EIC)
     for name in STORAGE_FUNCTIONS:
         monkeypatch.setattr(database, name, getattr(storage, name))
     return storage

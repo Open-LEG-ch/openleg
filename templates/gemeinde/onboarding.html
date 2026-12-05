@@ -157,7 +157,7 @@ document.getElementById('onboarding-form').addEventListener('submit', async func
         });
         const data = await res.json();
         if (data.success) {
-            document.getElementById('form-success').textContent = {{ _("Registrierung erfolgreich! Ihre Instanz: %(subdomain)s.openleg.ch")|tojson }}.replace("%(subdomain)s", data.subdomain);
+            document.getElementById('form-success').textContent = data.message;
             document.getElementById('form-success').classList.remove('hidden');
             document.getElementById('form-error').classList.add('hidden');
         } else {

@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 import sdat_import
-from tests.sdat_import_helpers import use_storage
+from tests.sdat_import_helpers import ImportStorageStub, use_storage
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "tests" / "fixtures" / "sdat_e66_sample.xml"
@@ -39,13 +39,16 @@ E31_DOCUMENT = """<?xml version="1.0" encoding="utf-8"?>
 </rsm:AggregatedMeteredData_13>"""
 
 
-class _FakeDb:
+class _FakeDb(ImportStorageStub):
     """Stands in for database.py. Records what the importer asked it to do."""
 
     def __init__(self, already_imported=False):
         self.already_imported = already_imported
         self.saved = []
         self.recorded = []
+
+    def lock_sdat_import(self, document_id, point_ids, *, connection):
+        return {"admitted_territory": None} if self.already_imported else None
 
     def get_sdat_import(self, document_id):
         return {"document_id": document_id} if self.already_imported else None
@@ -57,11 +60,19 @@ class _FakeDb:
         ids = frozenset({"TESTDOC-1"}) if self.already_imported else frozenset()
         return {"document_ids": ids, "file_names": frozenset()}
 
-    def save_metering_point_readings(self, rows, source_document_id=None):
+    def save_metering_point_readings(
+        self,
+        rows,
+        source_document_id=None,
+        *,
+        source_territory=None,
+        refresh_precedence=False,
+        connection,
+    ):
         self.saved.append(source_document_id)
         return {"new": len(rows), "corrected": 0, "unchanged": 0, "samples": []}
 
-    def record_sdat_import(self, document):
+    def record_sdat_import(self, document, *, connection):
         self.recorded.append((document["document_id"], document.get("file_name")))
         return True
 
@@ -543,7 +554,15 @@ def test_a_gz_file_keeps_its_plain_name_in_the_ledger(tmp_path, monkeypatch):
 class _PartialSaveDb(_FakeDb):
     """save_metering_point_readings reports fewer persisted rows than parsed."""
 
-    def save_metering_point_readings(self, rows, source_document_id=None):
+    def save_metering_point_readings(
+        self,
+        rows,
+        source_document_id=None,
+        *,
+        source_territory=None,
+        refresh_precedence=False,
+        connection,
+    ):
         self.saved.append(source_document_id)
         # Report only one row persisted, even though the document has nine.
         return {"new": 1, "corrected": 0, "unchanged": 0, "samples": []}
@@ -565,7 +584,7 @@ def test_a_mismatch_between_persisted_and_parsed_rows_fails(tmp_path, monkeypatc
 class _LedgerRejectDb(_FakeDb):
     """record_sdat_import signals that the ledger did not accept the import."""
 
-    def record_sdat_import(self, document):
+    def record_sdat_import(self, document, *, connection):
         self.recorded.append((document["document_id"], document.get("file_name")))
         return False
 

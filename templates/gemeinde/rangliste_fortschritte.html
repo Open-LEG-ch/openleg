@@ -96,11 +96,7 @@
         </span>
         <span class="ol-deltabar-track max-sm:col-start-2 max-sm:row-start-2" aria-hidden="true">
           <span class="ol-baseline"></span>
-          <span
-            class="ol-deltabar"
-            data-direction="{{ 'up' if is_up else 'down' }}"
-            style="{% if is_up %}left: 50%; width: {{ bar_pct }}%;{% else %}right: 50%; width: {{ bar_pct }}%;{% endif %}"
-          ></span>
+          <svg class="ol-deltabar" width="{{ bar_pct }}%" data-direction="{{ 'up' if is_up else 'down' }}"></svg>
         </span>
       </li>
       {% endfor %}

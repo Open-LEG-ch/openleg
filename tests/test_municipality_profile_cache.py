@@ -9,6 +9,7 @@ misses are observable so the claimed win is measurable; cache unavailability
 degrades to direct reads.
 """
 
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from decimal import Decimal
 from unittest import mock
@@ -78,11 +79,16 @@ def fake_cache(monkeypatch):
 def assembled():
     calls = []
 
-    def _build(bfs, *, site_url):
-        calls.append(bfs)
-        return _context(_profile())
+    def _build(profile, *, site_url):
+        calls.append(profile["bfs_number"])
+        return _context(profile)
 
     with (
+        mock.patch.object(
+            municipality_profile.db,
+            "get_municipality_profile",
+            side_effect=lambda _, **kwargs: _profile(),
+        ),
         mock.patch.object(
             municipality_profile, "_build_profile_context", side_effect=_build
         ),
@@ -117,8 +123,8 @@ class TestVeracityBoundedFreshness:
         """A stale profile must never be served after a refresh (#527)."""
         municipality_profile.profile_context(BFS, site_url="https://x.ch")
 
-        def _build_after_refresh(bfs, *, site_url):
-            assembled.append(bfs)
+        def _build_after_refresh(profile, *, site_url):
+            assembled.append(profile["bfs_number"])
             return _context(_profile(name="Dietikon NEU"))
 
         with mock.patch.object(
@@ -153,6 +159,13 @@ class TestVeracityBoundedFreshness:
                 return_value=[
                     {"category": "H4", "total_rp_kwh": 26.5, "grid_rp_kwh": 9.5}
                 ],
+            ),
+            mock.patch(
+                "database.municipality_refresh_transaction",
+                return_value=nullcontext(mock.MagicMock()),
+            ),
+            mock.patch(
+                "database.save_elcom_tariffs_with_readback", return_value=(0, [])
             ),
             mock.patch("database.get_municipality_profile", return_value=_profile()),
             mock.patch("database.save_municipality_profile", return_value=True) as save,

@@ -8,7 +8,10 @@ from urllib.parse import urlsplit
 import pytest
 
 import database as db
+import email_utils
+from email_utils import send_email as smtp_send_email
 from tests import test_interest_postgres
+from tests.mail_queue_helpers import process_mail
 
 interest_database = test_interest_postgres.interest_database
 
@@ -43,11 +46,11 @@ def interest_client(interest_database, monkeypatch):
         def start(self):
             tasks.append(self)
 
-    monkeypatch.setattr(app.threading, "Thread", CapturedThread)
+    monkeypatch.setattr(app.interest_confirmation.threading, "Thread", CapturedThread)
     cluster = MagicMock()
     monkeypatch.setattr(app, "run_full_ml_task", cluster)
     # Mail delivery and clustering are the external effects under observation.
-    monkeypatch.setattr(app, "send_confirmation_email", MagicMock())
+    monkeypatch.setattr(email_utils, "send_email", MagicMock(return_value=True))
     monkeypatch.setattr(
         app.email_automation, "_send_email", MagicMock(return_value=True)
     )
@@ -83,14 +86,16 @@ def test_emailed_link_confirms_only_its_email_and_defers_clustering(interest_cli
         ).status_code
         == 200
     )
-    old_path = urlsplit(tasks[-1].args[1]).path
+    process_mail(client)
+    old_path = urlsplit(email_utils.send_email.call_args.args[2].split("\n\n")[1]).path
     assert (
         client.post(
             "/api/register_anonymous", json=_registration("new@example.ch")
         ).status_code
         == 200
     )
-    new_path = urlsplit(tasks[-1].args[1]).path
+    process_mail(client)
+    new_path = urlsplit(email_utils.send_email.call_args.args[2].split("\n\n")[1]).path
 
     assert client.get(old_path).status_code == 404
     assert db.get_building("interest-building")["verified"] is False
@@ -315,7 +320,8 @@ def test_verified_profile_rejects_another_email_without_changes(interest_client)
     response = client.post(
         "/api/register_anonymous", json=_registration("other@example.ch")
     )
-    assert response.status_code == 409
+    assert response.status_code == 200
+    process_mail(client)
     assert db.get_building("interest-building") == before
     assert tasks == []
 
@@ -333,8 +339,9 @@ def test_coverage_intake_keeps_saved_request_when_bounded_mail_delivery_fails(
         timeouts.append(timeout)
         raise TimeoutError("simulated SMTP timeout")
 
+    monkeypatch.setattr(email_utils, "send_email", smtp_send_email)
     monkeypatch.setattr(email_utils, "EMAIL_ENABLED", True)
-    monkeypatch.setattr(email_utils.smtplib, "SMTP", unavailable_smtp)
+    monkeypatch.setattr(email_utils, "_DeliverySMTP", unavailable_smtp)
     response = client.post(
         "/api/register_interest",
         json={
@@ -344,5 +351,7 @@ def test_coverage_intake_keeps_saved_request_when_bounded_mail_delivery_fails(
         },
     )
     assert response.status_code == 202
+    assert timeouts == []
+    assert process_mail(client)["failed"] == 1
     assert len(db.get_operator_interest_records()) == 1
     assert timeouts == [10]

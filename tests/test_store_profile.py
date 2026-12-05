@@ -16,9 +16,11 @@ from store import profile
 
 _REEXPORTED = (
     "save_elcom_tariffs",
+    "save_elcom_tariffs_with_readback",
     "get_elcom_tariffs",
     "get_all_elcom_tariffs",
     "save_municipality_profile",
+    "mark_leg_value_gap_stale",
     "get_municipality_profile",
     "get_all_municipality_profiles",
     "get_all_municipality_profile_bfs_numbers",

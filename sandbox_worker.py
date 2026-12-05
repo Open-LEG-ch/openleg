@@ -30,6 +30,7 @@ def create_worker():
 
     if not db.init_db():
         raise RuntimeError("sandbox PostgreSQL required")
+    from sandbox_metering_fixtures import TERRITORY, configure_sender
     from sandbox_seed import ACCOUNTS, seed_village
     from translation_markers import gettext_noop as _N
 
@@ -41,6 +42,11 @@ def create_worker():
             "restore destination identity unavailable; reset source required"
         )
     seed_identities = seed_village(db, directory)
+    if not any(
+        row["territory"] == TERRITORY and row["sender_eics"] is not None
+        for row in db.list_sdat_sender_eics()
+    ):
+        configure_sender(db)
     web = create_app(
         {
             "SESSION_COOKIE_NAME": "openleg_product",
@@ -114,7 +120,13 @@ def create_worker():
             return "utility", ACCOUNTS["utility"]
         if session.get("municipality_id"):
             municipality = db.get_municipality(bfs_number=999999)
-            if municipality and session["municipality_id"] == municipality["id"]:
+            if (
+                municipality
+                and municipality["approved_claim_id"]
+                and session.get("municipality_claim_id")
+                == municipality["approved_claim_id"]
+                and session["municipality_id"] == municipality["id"]
+            ):
                 return "municipality", ACCOUNTS["municipality"]
         return None, None
 
@@ -136,9 +148,13 @@ def create_worker():
             logins.sign_in("utility_client_id", "sonnwil-utility")
         else:
             municipality = db.get_municipality(bfs_number=999999)
-            if not municipality:
+            if not municipality or not municipality["approved_claim_id"]:
                 abort(410)
-            logins.sign_in("municipality_id", municipality["id"])
+            logins.sign_in(
+                "municipality_id",
+                municipality["id"],
+                municipality_claim_id=municipality["approved_claim_id"],
+            )
         return account["destination"]
 
     @web.context_processor
@@ -197,7 +213,10 @@ def create_worker():
 
     @web.get("/sandbox/inbox")
     def inbox():
+        from email_automation import process_public_mail
         from sandbox_mail import messages
+
+        process_public_mail()
 
         return render_template(
             "sandbox/inbox.html",

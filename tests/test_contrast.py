@@ -42,7 +42,7 @@ def contrast(fg, bg):
 
 
 def _css_value(source, selector, prop):
-    # Whitespace-tolerant so behavior-preserving reformatting of the inline
+    # Whitespace-tolerant so behavior-preserving reformatting of the shared
     # CSS (spaces/newlines around "{", "color :", "color: #...") does not
     # break the contract.
     match = re.search(re.escape(selector) + r"\s*\{([^}]*)\}", source)
@@ -59,7 +59,7 @@ class TestInverseWordmarkOnDark:
 
     @pytest.fixture(autouse=True)
     def load(self):
-        self.css = _read(os.path.join("templates", "partials", "brand_head.html"))
+        self.css = _read(os.path.join("static", "css", "tailwind.css"))
 
     def test_inverse_leg_readable_on_ink(self):
         color = _css_value(self.css, ".ol-logo--inverse .ol-leg", "color")

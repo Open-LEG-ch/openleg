@@ -73,6 +73,7 @@ def test_real_archive_preserves_binary_json_and_next_generated_id(
         {"address": "Synthetic archive 1", "lat": 47.2, "lon": 8.2},
         {"share_with_neighbors": True},
         verified=True,
+        city_id="dietikon",
     )
     cid = db.create_community_record(
         "Synthetic archive LEG", "archive-founder", "simple", ""
@@ -134,10 +135,10 @@ def test_real_archive_preserves_binary_json_and_next_generated_id(
             cur.execute("""
                 INSERT INTO metering_point_readings
                     (metering_point_id, direction, measured_at, total_kwh,
-                     grid_kwh, community_kwh, condition_code)
+                     grid_kwh, community_kwh, condition_code, operator_territory)
                 SELECT 'SYNTHETIC-ARCHIVE-METER', 'consumption',
                        '2026-01-01T00:00:00+01:00'::timestamptz
-                       + value * interval '15 minutes', 0.1234, 0.1234, 0, 'E01'
+                       + value * interval '15 minutes', 0.1234, 0.1234, 0, 'E01', 'dietikon'
                 FROM generate_series(0, 4999) value
             """)
     payload = community_archive.export_community_archive(cid)

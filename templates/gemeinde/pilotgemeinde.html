@@ -25,15 +25,28 @@
       </div>
     </section>
 
-    {% if value_gap %}
-    <section data-case-study-part="projection" data-evidence-tier="modelled" aria-labelledby="pilot-modelled" class="mb-10 text-ink-muted border-b border-slate-200 pb-8">
+    {% set show_gap_breakdown = value_gap and display_value_gap and not display_value_gap.stale and display_value_gap.amount|float == value_gap.annual_savings_chf %}
+    <section data-case-study-part="projection" {% if show_gap_breakdown %}data-evidence-tier="modelled" {% endif %}aria-labelledby="pilot-modelled" class="mb-10 text-ink-muted border-b border-slate-200 pb-8">
       <p class="text-xs uppercase tracking-wide">{{ _("Die Modellrechnung") }}</p>
       <div class="grid md:grid-cols-3 gap-6 mt-1">
-        <div><h2 id="pilot-modelled" class="text-xl font-bold text-ink">{{ _("Modellierter Richtwert") }}</h2><p class="font-mono tabular-nums text-4xl font-bold text-ink mt-2">{{ _("CHF %(value_gap_annual_savings_chf_round_0_int)s", value_gap_annual_savings_chf_round_0_int=value_gap.annual_savings_chf|round(0)|int) }}</p><p class="text-sm">{{ _("pro Haushalt und Jahr") }}</p><a href="#data-provenance" data-source-marker="leg-model" class="font-mono text-xs hover:text-brand">{{ _("OpenLEG Modellrechnung") }}</a></div>
+        <div>
+          <h2 id="pilot-modelled" class="text-xl font-bold text-ink">{{ _("Modellierter Richtwert") }}</h2>
+          {% if display_value_gap %}
+          <p class="font-mono tabular-nums text-4xl font-bold text-ink mt-2">{{ _("CHF %(value_gap_annual_savings_chf_round_0_int)s", value_gap_annual_savings_chf_round_0_int=display_value_gap.amount|round(0)|int) }}</p>
+          <p class="text-sm">{{ _("pro Haushalt und Jahr") }}</p>
+          {% if display_value_gap.stale %}<p class="text-sm">{{ _("Veraltet") }}</p>{% endif %}
+          <a href="#data-provenance" data-source-marker="leg-model" class="font-mono text-xs hover:text-brand">{{ _("OpenLEG Modellrechnung") }}</a>
+          {% else %}
+          <p class="text-sm">{{ _("Nicht verfügbar") }}</p>
+          {% endif %}
+        </div>
+        {% if show_gap_breakdown %}
         <div class="md:col-span-2"><h3 class="text-2xl font-bold text-ink">{{ _("Wie wir diesen Wert herleiten") }}</h3><p class="mt-3">{{ _("OpenLEG rechnet mit %(value_gap_grid_reduction_pct_round_0_int)s Prozent tieferer Netznutzung innerhalb der LEG und %(value_0f_format_value_gap_assumed_consumption_kwh_float_replace)s kWh Jahresverbrauch. Die Basis bildet der H4 Netznutzungstarif der ElCom.", value_gap_grid_reduction_pct_round_0_int=value_gap.grid_reduction_pct|round(0)|int, value_0f_format_value_gap_assumed_consumption_kwh_float_replace=value_gap.assumed_consumption_kwh|float|round(0)|numberlabel) }}</p></div>
+        {% else %}
+        <p class="text-sm md:col-span-2">{{ _("Modellierte Projektion") }} - {{ _("Nicht verfügbar") }}</p>
+        {% endif %}
       </div>
     </section>
-    {% endif %}
 
     <section data-case-study-part="path" class="mb-10 max-w-4xl"><h2 class="text-2xl font-bold mb-5">{{ _("Was Baden als Nächstes tun kann") }}</h2><ol class="grid md:grid-cols-4 gap-px bg-slate-200 border border-slate-200">{% for title, text in [(_("Adresse prüfen"), _("Gebäude, Nachbarschaft und Netzgebiet abgleichen.")), (_("Potenzial klären"), _("Tarife, Verbrauch und lokale Produktion prüfen.")), (_("Gruppe bilden"), _("Teilnahme, Rollen und Abrechnung festlegen.")), (_("LEG anmelden"), _("Die Gemeinschaft beim Verteilnetzbetreiber anmelden."))] %}<li class="bg-white p-5"><p class="font-mono text-sm text-brand">{{ loop.index }}</p><h3 class="font-semibold mt-2">{{ title }}</h3><p class="text-sm text-ink-muted mt-2">{{ text }}</p></li>{% endfor %}</ol></section>
 

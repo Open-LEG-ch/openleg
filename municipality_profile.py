@@ -5,13 +5,9 @@ Deep module owning tariff/solar/value-gap assembly for the public profile
 and pilot case-study pages, plus the value-gap API calculation, so routes
 stay thin request/response shells.
 
-Gemeindeprofil cache (#527): the assembled context is one cache unit per
-municipality. Die Frische ist durch Veracity begrenzt, nicht durch Vorliebe:
-der erfolgreiche Refresh invalidiert die Einheit ueber den gemeinsamen Cache
-(in demselben Transaktionsfenster), und die TTL ist nur ein Rueckhalt, der
-die Staerke begrenzt, falls die Invalidierung selbst scheitert. Ein Cache
-ohne Treffer ist nie ein Fehler: Unavailability degradiert zu direkten
-Lesungen.
+The assembled profile context is cached by the committed profile version.
+Refresh invalidates the cached versions after commit. The TTL bounds how
+long superseded keys can remain in Redis.
 """
 
 from copy import deepcopy
@@ -26,10 +22,9 @@ from ranking import Ranking
 PROFILE_TARIFF_YEAR = 2026
 PILOT_MUNICIPALITIES = {"baden": 4021}
 
-# Rueckhalt-TTL (#527): die Invalidierung im Refresh ist die eigentliche
-# Frische-Garantie (gemeinsamer Cache, prozessuebergreifend). 300 Sekunden
-# begrenzen den Schaden, falls eine Invalidierung scheitert, und bleiben
-# weit unter jeder Plausibilitaetsschwelle fuer Tarifdaten.
+# Keep superseded profile versions for at most five minutes.
+# Invalidation also clears cached tariff and solar context after a data write.
+# Requests assemble the context directly if Redis is unavailable.
 MUNICIPALITY_PROFILE_TTL_SECONDS = 300
 _PROFILE_CACHE_PREFIX = "municipality-profile"
 
@@ -45,8 +40,12 @@ def _reset_profile_cache_metrics_for_tests():
     _PROFILE_CACHE_METRICS.update(hits=0, misses=0, invalidations=0)
 
 
-def _profile_cache_key(bfs, site_url):
-    return f"{_PROFILE_CACHE_PREFIX}:{bfs}:{site_url}"
+def _profile_cache_key(profile, site_url):
+    bfs = profile["bfs_number"]
+    updated = profile.get("updated_at")
+    amount = profile.get("leg_value_gap_chf")
+    stale = _gap_is_stale(profile)
+    return f"{_PROFILE_CACHE_PREFIX}:{bfs}:v3:{updated}:{amount}:{stale}:{site_url}"
 
 
 def invalidate_profile_cache(bfs):
@@ -99,21 +98,29 @@ class _ContextEncoder:
         return json.loads(raw, object_hook=cls.hook)
 
 
-def _first_h4_tariff(bfs, year=None):
-    tariffs = db.get_elcom_tariffs(bfs, year=year)
-    h4 = next((t for t in tariffs if str(t.get("category", "")).startswith("H4")), None)
-    return tariffs, h4
-
-
-def _value_gap_for_tariff(h4, grid_reduction_pct):
-    if not h4:
-        return None
-    return public_data.compute_leg_value_gap(h4, grid_reduction_pct=grid_reduction_pct)
-
-
 def value_gap(bfs, *, year=PROFILE_TARIFF_YEAR, grid_reduction_pct=40.0):
-    _tariffs, h4 = _first_h4_tariff(bfs, year=year)
-    return _value_gap_for_tariff(h4, grid_reduction_pct)
+    """Return a projection, or None when there is no usable H4 tariff."""
+    _, gap = public_data.select_h4_tariff(
+        db.get_elcom_tariffs(bfs, year=year), grid_reduction_pct=grid_reduction_pct
+    )
+    return gap
+
+
+def _gap_is_stale(profile):
+    sources = profile.get("data_sources")
+    return isinstance(sources, dict) and sources.get("leg_value_gap_stale") is True
+
+
+def _display_value_gap(profile, gap):
+    amount = profile.get("leg_value_gap_chf")
+    stale = _gap_is_stale(profile)
+    if amount is not None and stale:
+        return {"amount": amount, "stale": True}
+    if gap is not None:
+        return {"amount": gap["annual_savings_chf"], "stale": False}
+    if amount is not None:
+        return {"amount": amount, "stale": False}
+    return None
 
 
 def _format_rp_kwh(value):
@@ -206,25 +213,27 @@ def _profile_jsonld(profile, bfs, h4_tariff, site_url, canonical_url):
 
 
 def profile_context(bfs, *, site_url):
-    """Assembled profile read model, cached per municipality (#527)."""
+    """Assemble a versioned profile context after a successful database lookup."""
+    profile = db.get_municipality_profile(bfs, strict=True)
+    if profile is None:
+        return None
+
     site_url = site_url.rstrip("/")
-    key = _profile_cache_key(bfs, site_url)
+    key = _profile_cache_key(profile, site_url)
     try:
         raw = cache.cache_get(key)
     except Exception:
         raw = None
     if raw is not None:
         _PROFILE_CACHE_METRICS["hits"] += 1
-        return _with_published_entries(
-            _localize_profile_context(_ContextEncoder.loads(raw))
-        )
-
-    _PROFILE_CACHE_METRICS["misses"] += 1
-    context = _build_profile_context(bfs, site_url=site_url)
-    if context is not None:
+        context = _ContextEncoder.loads(raw)
+    else:
+        _PROFILE_CACHE_METRICS["misses"] += 1
+        context = _build_profile_context(profile, site_url=site_url)
         cache.cache_set(
             key, _ContextEncoder.dumps(context), ttl=MUNICIPALITY_PROFILE_TTL_SECONDS
         )
+
     return _with_published_entries(_localize_profile_context(context))
 
 
@@ -281,16 +290,12 @@ def _localize_profile_context(context):
     return localized
 
 
-def _build_profile_context(bfs, *, site_url):
-    profile = db.get_municipality_profile(bfs)
-    if not profile:
-        return None
+def _build_profile_context(profile, *, site_url):
+    bfs = profile["bfs_number"]
 
-    site_url = site_url.rstrip("/")
-
-    tariffs, h4 = _first_h4_tariff(bfs, year=PROFILE_TARIFF_YEAR)
+    tariffs = db.get_elcom_tariffs(bfs, year=PROFILE_TARIFF_YEAR)
+    h4, gap = public_data.select_h4_tariff(tariffs)
     solar = db.get_sonnendach_municipal(bfs)
-    gap = _value_gap_for_tariff(h4, grid_reduction_pct=40.0)
 
     solar_score, solar_over_100 = Ranking.capped_score(profile.get("pv_score_pct"))
     if solar_score is None and profile.get("solar_potential_pct") is not None:
@@ -323,6 +328,7 @@ def _build_profile_context(bfs, *, site_url):
         "tariffs": tariffs,
         "solar": solar,
         "value_gap": gap,
+        "display_value_gap": _display_value_gap(profile, gap),
         "h4_tariff": h4,
         "solar_score": solar_score,
         "solar_over_100": solar_over_100,
@@ -351,11 +357,8 @@ def pilot_context(slug, *, site_url):
 
     site_url = site_url.rstrip("/")
 
-    # No year filter: get_elcom_tariffs orders year DESC, so the first H4
-    # entry is always the latest available tariff.
-    _tariffs, h4 = _first_h4_tariff(bfs)
+    h4, gap = public_data.select_h4_tariff(db.get_elcom_tariffs(bfs))
     solar = db.get_sonnendach_municipal(bfs)
-    gap = _value_gap_for_tariff(h4, grid_reduction_pct=40.0)
 
     place_id = f"#place-{bfs}"
     json_ld = {
@@ -390,6 +393,7 @@ def pilot_context(slug, *, site_url):
         "h4": h4,
         "solar": solar,
         "value_gap": gap,
+        "display_value_gap": _display_value_gap(profile, gap),
         "json_ld": json_ld,
         "site_url": site_url,
         "canonical_path": f"/pilotgemeinde/{slug}",

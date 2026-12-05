@@ -29,6 +29,7 @@
     <h2 class="text-xl font-semibold">{{ outcome(result) }}</h2>
     <p class="mt-4">{{ result.name }}</p>
     {% if result.status == 'accepted' %}<p class="mt-4">{{ _('Die gewöhnliche Belegablage und die physischen Messreihen sind gespeichert. Eine identische Wiederholung erzeugt keine zweite Lieferung.') }}</p><p class="mt-4">{{ _('Gespeicherte Messwerte: %(count)s.', count=result.record_count|numberlabel) }}</p>{% endif %}
+    {% if result.eic_error %}<p class="mt-4">{{ sdat_eic_message(result.eic_error) }}</p>{% endif %}
     {% for error in result.diagnostics %}<p class="mt-4">{{ _(diagnostics.get(error.code, diagnostics.invalid_e66)) }}</p>{% endfor %}
     <p class="mt-4 break-words text-sm">{{ _('Quellprüfsumme') }}: {{ result.evidence_sha256 }}</p>
   </section>
@@ -75,7 +76,7 @@
   </section>
   <section class="mt-8 rounded-lg border border-line p-6">
     <h2 class="text-xl font-semibold">{{ _('Letzte Importversuche') }}</h2>
-    {% for attempt in attempts %}<article class="mt-4"><p>{{ attempt.name }} · {{ outcome(attempt) }}</p>{% for error in attempt.diagnostics %}<p class="mt-2">{{ _(diagnostics.get(error.code, diagnostics.invalid_e66)) }}</p>{% endfor %}</article>{% endfor %}
+    {% for attempt in attempts %}<article class="mt-4"><p>{{ attempt.name }} · {{ outcome(attempt) }}</p>{% if attempt.eic_error %}<p class="mt-2">{{ sdat_eic_message(attempt.eic_error) }}</p>{% endif %}{% for error in attempt.diagnostics %}<p class="mt-2">{{ _(diagnostics.get(error.code, diagnostics.invalid_e66)) }}</p>{% endfor %}</article>{% endfor %}
   </section>
 </div>
 {% endblock %}

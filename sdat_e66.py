@@ -24,9 +24,11 @@ import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
+from io import StringIO
 
 from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import fromstring as _safe_xml_fromstring
+from defusedxml.ElementTree import iterparse as _safe_xml_iterparse
 
 logger = logging.getLogger(__name__)
 
@@ -129,7 +131,11 @@ def mask_point_id(metering_point_id) -> str:
     """
     if not metering_point_id:
         return ""
-    return "..." + str(metering_point_id)[-6:]
+    point_id = str(metering_point_id)
+    suffix = point_id[-6:]
+    return "..." + (
+        suffix if len(point_id) > 6 and suffix.isascii() and suffix.isalnum() else ""
+    )
 
 
 def is_e66_document(xml_content) -> bool:
@@ -150,6 +156,30 @@ def is_e31_document(xml_content) -> bool:
         return False
     head = xml_content[:4096]
     return "AggregatedMeteredData_" in head and "E31" in head
+
+
+def has_e31_header(prefix: str) -> bool:
+    """Confirm E31 from the root and its first child in a bounded XML prefix."""
+    try:
+        events = _safe_xml_iterparse(StringIO(prefix), events=("start", "end"))
+        _, root = next(events)
+        if not _local_name(root.tag).startswith("AggregatedMeteredData_"):
+            return False
+
+        event, header = next(events)
+        if event != "start" or not _local_name(header.tag).endswith(
+            "HeaderInformation"
+        ):
+            return False
+        for event, element in events:
+            if event == "end" and element is header:
+                return (
+                    _text(header, "InstanceDocument", "DocumentType", "ebIXCode")
+                    == "E31"
+                )
+    except (ET.ParseError, DefusedXmlException, StopIteration):
+        pass
+    return False
 
 
 # Die Lieferung wird durch die DocumentID im InstanceDocument identifiziert.
@@ -375,11 +405,21 @@ def parse_e66_xml(xml_content, *, include_evidence_metadata=False):
 
 
 def _parse_document(root, *, include_evidence_metadata=False):
-    header = None
-    for child in root:
-        if _local_name(child.tag).endswith("HeaderInformation"):
-            header = child
-            break
+    headers = [
+        child for child in root if _local_name(child.tag).endswith("HeaderInformation")
+    ]
+    header = headers[0] if headers else None
+
+    def party_eic(role):
+        path = (role, "ID", "EICID")
+        if len(headers) != 1 or not _unique_paths(header, (path,)):
+            return None
+        identifier = _path(header, *path)
+        # VSE SDAT-CH 2025 examples and ValidatedMeteredData_CoreComponents_1p6.xsd
+        # put the fixed schemeAgencyID on Sender/Receiver > ID > EICID.
+        if len(identifier) or identifier.attrib != {"schemeAgencyID": "305"}:
+            return None
+        return _text(identifier)
 
     doc_type = _text(header, "InstanceDocument", "DocumentType", "ebIXCode")
     if doc_type != "E66":
@@ -389,24 +429,22 @@ def _parse_document(root, *, include_evidence_metadata=False):
     document = {
         "document_id": _text(header, "InstanceDocument", "DocumentID"),
         "doc_type": doc_type,
-        "sender_id": _text(header, "Sender", "ID", "EICID"),
-        "receiver_id": _text(header, "Receiver", "ID", "EICID"),
+        "sender_id": party_eic("Sender"),
+        "receiver_id": party_eic("Receiver"),
         "document_created_at": _utc(_text(header, "InstanceDocument", "Creation")),
         "period_start": _utc(_text(period, "StartDateTime")),
         "period_end": _utc(_text(period, "EndDateTime")),
         "vnb_community_id": None,
         "block_count": 0,
         "point_ids": [],
+        "declared_point_ids": set(),
         "rows": [],
         "warnings": [],
         "veracity_flags": [],
     }
     if include_evidence_metadata:
         document["evidence_metadata"] = {
-            "unambiguous_header": sum(
-                _local_name(child.tag).endswith("HeaderInformation") for child in root
-            )
-            == 1
+            "unambiguous_header": len(headers) == 1
             and _unique_paths(
                 header,
                 (
@@ -414,8 +452,6 @@ def _parse_document(root, *, include_evidence_metadata=False):
                     ("InstanceDocument", "DocumentType", "ebIXCode"),
                     ("InstanceDocument", "Status"),
                     ("InstanceDocument", "Creation"),
-                    ("Sender", "ID", "EICID"),
-                    ("Receiver", "ID", "EICID"),
                     ("BusinessScopeProcess", "ReportPeriod", "StartDateTime"),
                     ("BusinessScopeProcess", "ReportPeriod", "EndDateTime"),
                 ),
@@ -440,6 +476,7 @@ def _parse_document(root, *, include_evidence_metadata=False):
 
     document["warnings"] = warnings
     document["point_ids"] = sorted({point for point, _ in groups})
+    document["declared_point_ids"] = sorted(document["declared_point_ids"])
     document["rows"] = _build_rows(groups, warnings)
     _warn_on_balance(document["rows"], warnings)
     _warn_on_interval_count(document, groups, warnings)
@@ -462,6 +499,16 @@ def _collect_groups(root, document, required_resolution=None):
         # Checked before any skip, so a skipped block cannot hide a resolution
         # the document must refuse (#1057).
         resolution = _resolution_minutes(block, required_resolution)
+        for element in block:
+            if _local_name(element.tag) in (
+                "ConsumptionMeteringPoint",
+                "ProductionMeteringPoint",
+            ):
+                for identity in element:
+                    if _local_name(identity.tag) == "VSENationalID" and (
+                        declared := (identity.text or "").strip()
+                    ):
+                        document["declared_point_ids"].add(declared)
         if "evidence_metadata" in document:
             product = _path(block, "Product", "ID")
             document["evidence_metadata"]["blocks"].append(

@@ -6,6 +6,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
+import email_utils
+from tests.mail_queue_helpers import fake_queue, process_mail
 from tests.test_app_organic_routes import _disable_rate_limit_hooks
 from tests.test_i18n import _synthetic_environment
 
@@ -41,14 +43,19 @@ def test_post_sends_confirmation_without_deleting(app_module, monkeypatch):
     )
     save_token = MagicMock(return_value=True)
     delete_building = MagicMock()
-    send_email = MagicMock()
+    send_email = MagicMock(return_value=True)
+    fake_queue(monkeypatch)
+    monkeypatch.setattr(
+        imported_app.db, "create_coverage_deletion_tokens", lambda *args, **kwargs: []
+    )
     monkeypatch.setattr(imported_app.db, "save_token", save_token)
     monkeypatch.setattr(imported_app.db, "delete_building", delete_building)
-    monkeypatch.setattr(imported_app, "send_email", send_email)
+    monkeypatch.setattr(email_utils, "send_email", send_email)
 
-    response = web.test_client().post(
-        "/unsubscribe", data={"email": "person@example.ch"}
-    )
+    client = web.test_client()
+    response = client.post("/unsubscribe", data={"email": "person@example.ch"})
+    send_email.assert_not_called()
+    process_mail(client)
 
     assert response.status_code == 200
     assert "Bestätigungslink" in response.get_data(as_text=True)
@@ -61,16 +68,18 @@ def test_post_sends_confirmation_without_deleting(app_module, monkeypatch):
 
 def test_post_response_does_not_reveal_if_email_exists(app_module, monkeypatch):
     imported_app, web = app_module
-    monkeypatch.setattr(imported_app, "send_email", MagicMock())
+    fake_queue(monkeypatch)
     client = web.test_client()
 
-    monkeypatch.setattr(imported_app.db, "get_building_by_email", lambda _email: [])
+    monkeypatch.setattr(
+        imported_app.db, "get_building_by_email", lambda _email, **_kwargs: []
+    )
     unknown = client.post("/unsubscribe", data={"email": "unknown@example.ch"})
 
     monkeypatch.setattr(
         imported_app.db,
         "get_building_by_email",
-        lambda _email: [{"building_id": "building-1"}],
+        lambda _email, **_kwargs: [{"building_id": "building-1"}],
     )
     monkeypatch.setattr(imported_app.db, "save_token", lambda *_args, **_kwargs: True)
     known = client.post("/unsubscribe", data={"email": "known@example.ch"})

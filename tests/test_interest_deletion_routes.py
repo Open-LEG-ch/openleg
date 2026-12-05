@@ -8,7 +8,9 @@ from unittest.mock import MagicMock
 import pytest
 
 import database as db
+import email_utils
 from tests import test_interest_confirmation_routes, test_interest_postgres
+from tests.mail_queue_helpers import process_mail
 
 interest_database = test_interest_postgres.interest_database
 interest_client = test_interest_confirmation_routes.interest_client
@@ -42,17 +44,17 @@ def test_coverage_unsubscribe_requires_confirmation_and_removes_recipient(
             verification_token=token,
         )
         assert db.verify_coverage_request(token)
-    import app
 
     sent = MagicMock()
-    monkeypatch.setattr(app, "send_email", sent)
+    monkeypatch.setattr(email_utils, "send_email", sent)
     response = client.post("/unsubscribe", data={"email": "ONE@example.ch"})
     assert response.status_code == 200
-    assert sent.call_count == (2 if with_building else 1)
-    paths = [
-        re.search(r"http://localhost:5003(/unsubscribe/[\w-]+)", call.args[2]).group(1)
-        for call in sent.call_args_list
-    ]
+    process_mail(client)
+    sent.assert_called_once()
+    paths = re.findall(
+        r"http://localhost:5003(/unsubscribe/[\w-]+)", sent.call_args.args[2]
+    )
+    assert len(set(paths)) == (2 if with_building else 1)
     for path in paths:
         assert client.get(path).status_code == 200
     assert db.get_verified_interest_recipients(2554, exclude_email="") == [

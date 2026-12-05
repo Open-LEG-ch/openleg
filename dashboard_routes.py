@@ -12,6 +12,7 @@ import io
 import json
 import re
 import secrets
+from functools import partial
 
 import psycopg2
 from flask import (
@@ -34,9 +35,11 @@ import community_access
 import dashboard as dashboard_module
 import database as db
 import payment_reconciliation
+import public_mail
 import quartierakku
 import security_utils
 import solar_forecast_cache
+import telemetry_audit
 from admin import require_admin
 from email_localization import gettext, recipient_locale
 from i18n import gettext as _
@@ -248,12 +251,20 @@ def register_dashboard_routes(bp, *, send_email, limiter, render_city_template):
 
     @bp.get("/dashboard/telemetry")
     def dashboard_telemetry():
+        after_this_request(
+            partial(
+                telemetry_audit.log_decision,
+                action="read_owner_dashboard",
+                actor=_dashboard_session_building_id(),
+            )
+        )
         actor = _require_dashboard_session()
         try:
             installations = dashboard_module.telemetry_view(
                 db.get_owner_telemetry_overview(actor)
             )
-        except TelemetryError:
+        except TelemetryError as exc:
+            g.telemetry_denial_reason = exc.code
             return render_city_template(
                 "telemetry_dashboard.html", unavailable=True
             ), 503
@@ -272,6 +283,15 @@ def register_dashboard_routes(bp, *, send_email, limiter, render_city_template):
 
     @bp.get("/leg/community/<community_id>/telemetry")
     def community_telemetry(community_id):
+        after_this_request(
+            partial(
+                telemetry_audit.log_decision,
+                action="read_community_dashboard",
+                actor=_dashboard_session_building_id(),
+                community_scoped=True,
+            )
+        )
+
         @after_this_request
         def private_response(response):
             response.headers["Cache-Control"] = "no-store"
@@ -284,31 +304,50 @@ def register_dashboard_routes(bp, *, send_email, limiter, render_city_template):
                 db.get_shared_telemetry_overview(community_id, actor)
             )
         except TelemetryError as exc:
+            g.telemetry_denial_reason = exc.code
+            g.telemetry_verified_community = exc.community_id
             if exc.status != 503:
                 abort(exc.status)
             return render_city_template("telemetry_shared.html", unavailable=True), 503
+        g.telemetry_verified_community = community_id
         return render_city_template("telemetry_shared.html", summary=summary)
 
     @bp.post(
         "/dashboard/telemetry/<uuid:installation>/notices/<uuid:notice_id>/acknowledge"
     )
     def dashboard_telemetry_notice_acknowledge(installation, notice_id):
+        after_this_request(
+            partial(
+                telemetry_audit.log_decision,
+                action="acknowledge_notice",
+                actor=_dashboard_session_building_id(),
+                installation=installation,
+                community_scoped=True,
+            )
+        )
+
         actor = _require_dashboard_session()
-        _require_dashboard_csrf()
+        if not _dashboard_csrf_valid():
+            g.telemetry_denial_reason = "csrf_failed"
+            abort(400)
+        community = request.form.get("community_id", "")
         try:
             episode = int(request.form.get("episode", ""))
         except ValueError:
             abort(400)
         try:
             db.acknowledge_telemetry_notice(
-                request.form.get("community_id", ""),
+                community,
                 str(installation),
                 actor,
                 str(notice_id),
                 {"episode": episode},
             )
         except TelemetryError as exc:
+            g.telemetry_denial_reason = exc.code
+            g.telemetry_verified_community = exc.community_id
             abort(exc.status)
+        g.telemetry_verified_community = community
         return redirect(localized_url("/dashboard/telemetry"), code=303)
 
     @bp.post("/dashboard/language")
@@ -383,55 +422,15 @@ def register_dashboard_routes(bp, *, send_email, limiter, render_city_template):
     @_rate_limit(limiter, "5 per minute")
     def dashboard_access_request():
         generic_message = _(
-            "Falls ein Profil zu dieser E-Mail-Adresse existiert, haben wir einen "
-            "neuen Zugangslink gesendet."
+            "Falls die Adresse berechtigt ist und wir eine E-Mail senden können, "
+            "erhalten Sie einen Link. Falls keine E-Mail ankommt, versuchen Sie es "
+            "in einer Stunde erneut."
         )
         normalized_email = security_utils.normalize_dashboard_sign_in_email(
             request.form.get("email")
         )
-        if not normalized_email:
-            return render_city_template(
-                "dashboard.html",
-                **_dashboard_public_context(
-                    access_request_sent=True,
-                    access_request_message=generic_message,
-                ),
-            )
-
-        for profile in db.get_building_by_email(normalized_email) or []:
-            building_id = (profile.get("building_id") or "").strip()
-            if not building_id:
-                continue
-            token = access_token.issue(
-                access_token.DASHBOARD,
-                db,
-                building_id,
-                ttl_seconds=current_app.config["DASHBOARD_ACCESS_TOKEN_TTL_SECONDS"],
-            )
-            if not token:
-                continue
-            locale = recipient_locale(db.get_building(building_id), normalized_email)
-            url = localized_url(
-                access_token.access_url(
-                    access_token.DASHBOARD, current_app.config["APP_BASE_URL"], token
-                ),
-                locale,
-            )
-            try:
-                send_email(
-                    normalized_email,
-                    gettext("Ihr Dashboard-Zugangslink", locale=locale),
-                    gettext(
-                        "Öffnen Sie Ihr Dashboard über diesen Link:\n\n"
-                        "%(url)s\n\n"
-                        "Falls Sie diesen Link nicht angefordert haben, können Sie diese "
-                        "E-Mail ignorieren.",
-                        url=url,
-                        locale=locale,
-                    ),
-                )
-            except Exception:
-                current_app.logger.exception("Failed to send dashboard access email")
+        if normalized_email:
+            public_mail.enqueue("dashboard_access", normalized_email)
         return render_city_template(
             "dashboard.html",
             **_dashboard_public_context(

@@ -7,6 +7,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from tests.mail_queue_helpers import fake_queue
+
 
 @pytest.fixture(scope="module")
 def app_module():
@@ -38,18 +40,7 @@ def app_module():
 
 @pytest.fixture
 def registration(app_module, monkeypatch):
-    threads = []
-
-    class FakeThread:
-        def __init__(self, *, target, args, daemon):
-            self.target = target
-            self.args = args
-            self.daemon = daemon
-            self.started = False
-            threads.append(self)
-
-        def start(self):
-            self.started = True
+    jobs = fake_queue(monkeypatch)
 
     db = app_module.db
     for name in (
@@ -60,7 +51,6 @@ def registration(app_module, monkeypatch):
         "get_referral_code",
     ):
         monkeypatch.setattr(db, name, MagicMock())
-    db.get_referral_code.return_value = "REFER"
 
     monkeypatch.setattr(
         app_module.security_utils,
@@ -87,8 +77,6 @@ def registration(app_module, monkeypatch):
         "validate_coordinates",
         MagicMock(return_value=(True, None)),
     )
-    monkeypatch.setattr(app_module.threading, "Thread", FakeThread)
-    monkeypatch.setattr(app_module, "send_confirmation_email", MagicMock())
     monkeypatch.setattr(app_module, "run_full_ml_task", MagicMock())
     monkeypatch.setattr(app_module, "find_provisional_matches", MagicMock())
     app_module.find_provisional_matches.return_value = None
@@ -102,7 +90,7 @@ def registration(app_module, monkeypatch):
     )
 
     application = app_module.create_app(load_environment=False)
-    return application.test_client(), db, threads
+    return application.test_client(), db, jobs
 
 
 def valid_data(**updates):
@@ -186,10 +174,9 @@ def test_registration_400_contracts(registration, app_module, url, case, message
 def test_registration_happy_path_contract(
     registration, app_module, url, user_type, matched
 ):
-    client, db, threads = registration
+    client, db, jobs = registration
     cluster = {"community_id": 7} if matched else None
     app_module.find_provisional_matches.return_value = cluster
-    db.get_building_by_referral_code.return_value = {"building_id": "referrer-1"}
 
     response = client.post(url, json=valid_data(referral_code=" KNOWN "))
 
@@ -199,66 +186,51 @@ def test_registration_happy_path_contract(
         "buildings",
         "match_found",
         "verification_email_sent",
+        "message",
         "referral_link",
     } | ({"cluster_info"} if matched else set())
     assert payload["match_found"] is matched
-    assert payload["referral_link"] == "http://localhost:5003/?ref=REFER"
+    assert payload["referral_link"] is None
     assert payload.get("cluster_info") == cluster
-    db.get_building_by_referral_code.assert_called_once_with("KNOWN")
-    db.save_building.assert_called_once_with(
-        building_id="building-1",
-        email="user@example.ch",
-        profile=valid_data()["profile"],
-        consents=db.save_building.call_args.kwargs["consents"],
-        user_type=user_type,
-        phone="+41791234567",
-        referrer_id="referrer-1",
-        city_id="zurich",
-        roles=[],
-        has_solar=None,
-        verified=False,
-        verification_token=db.save_building.call_args.kwargs["verification_token"],
-    )
-    db.track_event.assert_called_once_with(
-        "registration", "building-1", {"type": user_type, "city_id": "zurich"}
-    )
-    assert threads[0].target.func is app_module.send_confirmation_email
-    assert threads[0].target.keywords == {
-        "presentation": {"platform_name": "OpenLEG", "city_name": "Zürich"}
+    db.get_building_by_referral_code.assert_not_called()
+    db.save_building.assert_not_called()
+    db.track_event.assert_not_called()
+    assert len(jobs) == 1
+    queued = jobs[0]
+    assert queued["template_key"] == "building_registration"
+    assert queued["email"] == "user@example.ch"
+    payload = queued["public_payload"]
+    assert payload["building_id"] == "building-1"
+    assert payload["profile"] == {
+        "lat": 47.1,
+        "lon": 8.1,
+        "address": "Badenerstrasse 1",
     }
-    assert [
-        (thread.target, thread.args, thread.daemon, thread.started)
-        for thread in threads
-    ] == [
-        (
-            threads[0].target,
-            (
-                "user@example.ch",
-                db.save_building.call_args.kwargs["verification_token"].join(
-                    ["http://localhost:5003/confirm/", ""]
-                ),
-                "building-1",
-                "Badenerstrasse 1",
-            ),
-            True,
-            True,
-        ),
-    ]
+    assert payload["user_type"] == user_type
+    assert payload["phone"] == "+41791234567"
+    assert payload["referral_code"] == "KNOWN"
+    assert payload["city_id"] == "zurich"
+    assert payload["roles"] == []
+    assert payload["has_solar"] is None
+    assert payload["presentation"] == {
+        "platform_name": "OpenLEG",
+        "city_name": "Zürich",
+    }
 
 
 @pytest.mark.parametrize("url", ["/api/register_anonymous", "/api/register_full"])
-def test_registration_unknown_referral_is_ignored(registration, url):
-    client, db, _ = registration
-    db.get_building_by_referral_code.return_value = None
-    response = client.post(url, json=valid_data(referral_code="UNKNOWN"))
+def test_registration_defers_referral_lookup(registration, url):
+    client, db, jobs = registration
+    response = client.post(url, json=valid_data(referral_code=" UNKNOWN "))
     assert response.status_code == 200
-    assert db.save_building.call_args.kwargs["referrer_id"] is None
+    db.get_building_by_referral_code.assert_not_called()
+    assert jobs[0]["public_payload"]["referral_code"] == "UNKNOWN"
 
 
 def test_registration_accepts_multiple_roles_without_utility_or_map_sharing(
     registration,
 ):
-    client, db, _ = registration
+    client, _db, jobs = registration
     data = valid_data()
     data["roles"] = ["owner", "solar_producer"]
     data["has_solar"] = True
@@ -270,7 +242,7 @@ def test_registration_accepts_multiple_roles_without_utility_or_map_sharing(
     response = client.post("/api/register_anonymous", json=data)
 
     assert response.status_code == 200
-    saved = db.save_building.call_args.kwargs
+    saved = jobs[0]["public_payload"]
     assert saved["roles"] == ["owner", "solar_producer"]
     assert saved["has_solar"] is True
     assert saved["consents"]["share_with_neighbors"] is False
@@ -278,37 +250,29 @@ def test_registration_accepts_multiple_roles_without_utility_or_map_sharing(
 
 
 def test_registration_stays_hidden_until_the_emailed_link_is_opened(registration):
-    client, db, threads = registration
+    client, db, jobs = registration
 
     response = client.post("/api/register_anonymous", json=valid_data())
 
     assert response.status_code == 200
-    assert db.save_building.call_args.kwargs["verified"] is False
-    token = db.save_building.call_args.kwargs["verification_token"]
-    assert db.save_building.call_args.kwargs["building_id"] == "building-1"
-    assert token
+    db.save_building.assert_not_called()
     db.save_token.assert_not_called()
-    email_thread = threads[0]
-    assert email_thread.args[0] == "user@example.ch"
-    assert email_thread.args[1] == f"http://localhost:5003/confirm/{token}"
+    assert jobs[0]["email"] == "user@example.ch"
+    assert jobs[0]["public_payload"]["building_id"] == "building-1"
 
 
-def test_registration_fails_when_profile_cannot_be_persisted(registration):
-    client, db, _ = registration
-    db.save_building.return_value = False
+def test_registration_fails_when_queue_cannot_persist_intake(registration, monkeypatch):
+    from store import email_queue
 
+    client, db, jobs = registration
+    monkeypatch.setattr(
+        email_queue,
+        "schedule_public_email",
+        MagicMock(side_effect=RuntimeError("queue unavailable")),
+    )
     response = client.post("/api/register_full", json=valid_data())
 
     assert response.status_code == 503
+    db.save_building.assert_not_called()
     db.save_token.assert_not_called()
-
-
-def test_registration_fails_when_verification_token_cannot_be_persisted(registration):
-    client, db, threads = registration
-    # Token persistence is part of the atomic registration write.
-    db.save_building.return_value = False
-
-    response = client.post("/api/register_full", json=valid_data())
-
-    assert response.status_code == 503
-    assert threads == []
+    assert jobs == []

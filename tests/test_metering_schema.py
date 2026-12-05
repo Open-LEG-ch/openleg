@@ -65,7 +65,8 @@ def test_readings_measured_at_is_timestamptz():
 def test_readings_unique_key_includes_direction():
     block = _create_block(_schema_source(), "metering_point_readings")
     assert re.search(
-        r"UNIQUE\s*\(metering_point_id,\s*direction,\s*measured_at\)", block
+        r"UNIQUE NULLS NOT DISTINCT\s*\(metering_point_id,\s*direction,\s*measured_at,\s*source_territory\)",
+        block,
     ), (
         "the unique key must include direction; one point can be both a "
         "consumption and a production point at the same instant"

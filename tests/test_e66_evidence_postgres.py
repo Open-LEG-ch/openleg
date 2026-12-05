@@ -12,8 +12,10 @@ import pytest
 
 import billing_approval
 import billing_runner
+import sdat_ingestion
 import vnb_calculated_values
 from tests import test_calculated_values_lifecycle_postgres as lifecycle
+from tests.sdat_import_helpers import OTHER_EIC, RECEIVER_EIC, SENDER_EIC
 
 interest_database = lifecycle.interest_database
 calculated_client = lifecycle.calculated_client
@@ -365,16 +367,19 @@ def synthetic_e66(*, status="9", local="0.250", residual="0.750"):
     <ValidatedMeteredData_16>
       <ValidatedMeteredData_HeaderInformation>
         <InstanceDocument><DocumentID>SYNTHETIC-E66-1</DocumentID><DocumentType><ebIXCode>E66</ebIXCode></DocumentType><Status>{status}</Status><Creation>2026-10-01T04:00:00Z</Creation></InstanceDocument>
-        <Sender><ID><EICID>SYNTHETIC-VNB</EICID></ID></Sender>
-        <Receiver><ID><EICID>SYNTHETIC-CEM</EICID></ID></Receiver>
+        <Sender><ID><EICID schemeAgencyID="305">{SENDER_EIC}</EICID></ID></Sender>
+        <Receiver><ID><EICID schemeAgencyID="305">{RECEIVER_EIC}</EICID></ID></Receiver>
         <BusinessScopeProcess><ReportPeriod><StartDateTime>2026-09-30T22:00:00Z</StartDateTime><EndDateTime>2026-09-30T22:15:00Z</EndDateTime></ReportPeriod></BusinessScopeProcess>
       </ValidatedMeteredData_HeaderInformation>{blocks}
     </ValidatedMeteredData_16>""".encode()
 
 
 @pytest.fixture
-def configured_e66(assignment_request):
+def configured_e66(assignment_request, monkeypatch):
     client, db, payload, point, statement = assignment_request
+    monkeypatch.setenv("SDAT_E66_RECEIVER_EIC", RECEIVER_EIC)
+    assert db.upsert_tenant("dietikon", {})
+    assert db.set_sdat_sender_eics("dietikon", [SENDER_EIC], actor="test")
     assert (
         client.post(
             f"/admin/vnb-calculated-values/dietikon/mappings/{point}",
@@ -435,6 +440,137 @@ def post_e66(client, source, *, territory="dietikon", token="synthetic-admin"):
         data=source,
         content_type="application/xml",
     )
+
+
+@pytest.mark.parametrize(
+    "prolog_marker",
+    [None, b"", b"AggregatedMeteredData_ E31"],
+    ids=["short", "long", "e31-marker"],
+)
+def test_scheduler_recognizes_admin_admission_after_sender_rotation(
+    configured_e66, monkeypatch, tmp_path, prolog_marker
+):
+    client, db, _, source = configured_e66
+    if prolog_marker is not None:
+        source = source.replace(
+            b"?>", b"?>\n<!--" + prolog_marker + b"x" * 4096 + b"-->", 1
+        )
+    source = source.replace(b"\n", b"\r\n")
+    assert post_e66(client, source).status_code == 201
+    assert db.set_sdat_sender_eics("dietikon", [OTHER_EIC], actor="test")
+    monkeypatch.setenv("SWISSELDEX_SDAT_DIR", str(tmp_path))
+    directory = tmp_path / "dietikon"
+    directory.mkdir()
+    path = directory / "same-delivery.xml"
+    path.write_bytes(source)
+
+    report = sdat_ingestion.run("dietikon", {"max_attempts": 1}, fetcher=lambda _: {})
+
+    assert report["status"] == "success", report
+    assert report["existing_files"] == 1
+    assert report["imported_files"] == 0
+    assert path.with_suffix(".xml.gz").exists()
+    entry = db.get_sdat_import("SYNTHETIC-E66-1")
+    assert entry["admitted_content_sha256"] == hashlib.sha256(source).hexdigest()
+    assert db.get_metering_point_reading_stats()["total_readings"] == 1
+
+
+@pytest.mark.parametrize("role", ["Sender", "Receiver"])
+@pytest.mark.parametrize("fault", ["missing", "duplicate"])
+def test_bad_party_shape_in_admin_upload_records_rejection(configured_e66, role, fault):
+    client, db, _, source = configured_e66
+    root = ET.fromstring(source)
+    header = root.find("ValidatedMeteredData_HeaderInformation")
+    party = header.find(role)
+    if fault == "missing":
+        header.remove(party)
+    else:
+        header.append(party)
+    evidence = ET.tostring(root)
+
+    response = post_e66(client, evidence)
+
+    reason = f"{role.lower()}_mismatch"
+    assert response.status_code == 422
+    assert response.get_json()["status"] == "eic_rejected"
+    assert response.get_json()["error"] == reason
+    assert db.get_sdat_import("SYNTHETIC-E66-1") is None
+    assert db.get_metering_point_reading_stats()["total_readings"] == 0
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT document_id, content_sha256, status, reason FROM sdat_e66_rejections"
+        )
+        assert cur.fetchall() == [
+            {
+                "document_id": "SYNTHETIC-E66-1",
+                "content_sha256": hashlib.sha256(evidence).hexdigest(),
+                "status": "eic_rejected",
+                "reason": reason,
+            }
+        ]
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_calculated_e66_cli_replays_keep_territory(configured_e66, tmp_path, legacy):
+    import sdat_import
+
+    client, db, payload, source = configured_e66
+    assert post_e66(client, source).status_code == 201
+    if legacy:
+        with db.get_connection() as conn, conn.cursor() as cur:
+            cur.execute("""
+                DROP VIEW eligible_metering_point_readings;
+                ALTER TABLE metering_point_readings
+                    DROP CONSTRAINT mpr_interval_source_key, DROP COLUMN source_territory,
+                    ADD UNIQUE (metering_point_id, direction, measured_at);
+                UPDATE sdat_imports SET admitted_territory = NULL,
+                    admitted_content_sha256 = NULL, party_eics_verified = FALSE;
+            """)
+        db.create_tables()
+
+    document_id = "SYNTHETIC-E66-1"
+    assert db.get_sdat_import(document_id)["admitted_territory"] == "dietikon"
+    path = tmp_path / "replay.xml"
+    path.write_bytes(source)
+
+    replay = sdat_import.import_paths([str(path)], compress=False)
+    assert replay.count(sdat_import.ALREADY) == 1
+    replay = sdat_import.import_paths([str(path)], force=True, compress=False)
+    assert replay.count(sdat_import.IMPORTED) == 1
+    assert replay.readings.new == 0
+    point = "SYNTHETIC-METER-1"
+    readings = db.get_metering_point_readings(point)
+    assert [row["source_territory"] for row in readings] == ["dietikon"]
+
+    assert db.save_building(
+        "baden-admin",
+        "baden-admin@example.invalid",
+        {"address": "Testweg 1", "lat": 47.2, "lon": 8.2},
+        {},
+        city_id="baden",
+    )
+    other_leg = db.create_community_record("Baden LEG", "baden-admin", "simple", "")
+    assert (
+        db.upsert_metering_points(
+            [
+                {
+                    "metering_point_id": point,
+                    "community_id": other_leg,
+                    "building_id": "baden-admin",
+                }
+            ]
+        )
+        == 1
+    )
+    replay = sdat_import.import_paths([str(path)], force=True)
+    assert not replay.succeeded
+    assert replay.files[0].diagnostics[0].code == sdat_import.TERRITORY_BINDING_FAILED
+    assert path.exists()
+    start, end = (
+        datetime.fromisoformat(payload[key]) for key in ("period_start", "period_end")
+    )
+    assert db.get_period_readings(other_leg, start, end) == []
+    assert db.get_metering_point_readings(point) == readings
 
 
 @pytest.mark.parametrize(
@@ -1236,3 +1372,90 @@ def test_malformed_e66_scalars_do_not_leak_source_values_to_logs(
     assert response.status_code == 422
     assert response.get_json() == {"error": "invalid_e66"}
     assert marker not in caplog.text + response.text
+
+
+@pytest.mark.parametrize(
+    "case,status,reason",
+    [
+        ("sender", "eic_rejected", "sender_mismatch"),
+        ("receiver", "eic_rejected", "receiver_mismatch"),
+        ("missing_receiver", "config_invalid", "receiver_not_configured"),
+        ("missing_sender", "config_invalid", "sender_not_configured"),
+    ],
+)
+def test_admin_upload_checks_expected_parties(
+    configured_e66, monkeypatch, case, status, reason
+):
+    client, db, _, source = configured_e66
+    if case in ("sender", "receiver"):
+        claimed = SENDER_EIC if case == "sender" else RECEIVER_EIC
+        source = source.replace(claimed.encode(), OTHER_EIC.encode())
+    elif case == "missing_receiver":
+        monkeypatch.setenv("SDAT_E66_RECEIVER_EIC", "")
+    else:
+        assert db.set_sdat_sender_eics("dietikon", [], actor="test")
+
+    response = post_e66(client, source)
+
+    assert response.status_code == 422
+    assert response.json["status"] == status
+    assert response.json["error"] == reason
+    assert db.get_metering_point_reading_stats()["total_readings"] == 0
+    assert db.list_calculated_values_deliveries("dietikon") == []
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT territory, content_sha256, status, reason FROM sdat_e66_rejections"
+        )
+        assert cur.fetchall() == [
+            {
+                "territory": "dietikon",
+                "content_sha256": hashlib.sha256(source).hexdigest(),
+                "status": status,
+                "reason": reason,
+            }
+        ]
+
+
+def test_sender_edit_requires_an_admin_session_and_csrf_and_records_actor(
+    configured_e66,
+):
+    client, db, _, source = configured_e66
+    path = "/admin/sdat-schedules/dietikon/sender-eics"
+    headers = {"X-Admin-Token": "synthetic-admin"}
+    assert (
+        client.post(
+            path, headers=headers, data={"sender_eics": "00X-TEST-OTHER-Q"}
+        ).status_code
+        == 403
+    )
+    assert client.post("/admin/session", headers=headers).status_code == 302
+    assert (
+        client.post(path, data={"sender_eics": "00X-TEST-OTHER-Q"}).status_code == 403
+    )
+    with client.session_transaction() as auth:
+        csrf = auth["admin_csrf"]
+        actor = auth.get("admin_actor")
+
+    for invalid in ("00X-TEST-OTHER", "00X-TEST-OTHER-R", "00X-TEST-ÖTHER-Q"):
+        assert (
+            client.post(
+                path, data={"sender_eics": invalid, "csrf_token": csrf}
+            ).status_code
+            == 400
+        )
+    post = {"sender_eics": f"{SENDER_EIC}, {OTHER_EIC}", "csrf_token": csrf}
+    assert client.post(path, data=post).status_code == 303
+
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute("""
+            SELECT sender_eics, actor FROM sdat_e66_sender_changes
+            WHERE territory = 'dietikon' ORDER BY id DESC LIMIT 1
+        """)
+        assert cur.fetchone() == {
+            "sender_eics": [OTHER_EIC, SENDER_EIC],
+            "actor": actor,
+        }
+    assert actor.startswith("admin-session:")
+    assert "synthetic-admin" not in actor
+    alternate = source.replace(SENDER_EIC.encode(), OTHER_EIC.encode())
+    assert post_e66(client, alternate).status_code == 201

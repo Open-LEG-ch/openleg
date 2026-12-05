@@ -188,7 +188,7 @@ def main(argv=None) -> int:
 
     written = db.upsert_metering_points(points)
     print(f"Register aktualisiert: {written} Messpunkte")
-    return 1 if errors else 0
+    return 1 if errors or written != len(points) else 0
 
 
 def _field(csv_column):

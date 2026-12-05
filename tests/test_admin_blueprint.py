@@ -380,7 +380,13 @@ class TestGuardsStayFailClosed:
 
     def test_billing_json_scopes_period_to_community(self, app_with_tokens):
         get_period = MagicMock(
-            return_value={"id": 42, "community_id": "community-a", "line_items": []}
+            return_value={
+                "id": 42,
+                "community_id": "community-a",
+                "line_items": [],
+                "approved_by": "building-approver",
+                "approved_at": "2026-11-30T10:00:00+00:00",
+            }
         )
         with patch.object(app_with_tokens.db, "get_billing_period", get_period):
             response = app_with_tokens.app.test_client().get(
@@ -390,6 +396,10 @@ class TestGuardsStayFailClosed:
 
         assert response.status_code == 200
         get_period.assert_called_once_with(42, "community-a")
+        body = response.get_json()
+        assert body["id"] == 42
+        assert "approved_by" not in body
+        assert "approved_at" not in body
 
     def test_billing_workspace_explains_why_it_is_empty(self, app_with_tokens):
         import admin

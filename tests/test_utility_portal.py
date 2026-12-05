@@ -7,7 +7,10 @@ from unittest.mock import Mock, patch
 import pytest
 from flask import Flask
 
+import email_utils
+import public_mail
 import utility_portal
+from tests.mail_queue_helpers import fake_queue
 
 REGISTRATION = {
     "company_name": "Netz Zürich",
@@ -24,19 +27,23 @@ def _registration_client(monkeypatch, *, saved):
 
     save = Mock(return_value=saved)
     track = Mock()
-    send_magic_link = Mock()
+    send_magic_link = Mock(return_value=True)
+    jobs = fake_queue(monkeypatch)
     monkeypatch.setattr(
         utility_portal.db, "get_utility_client_by_email", Mock(return_value=None)
     )
     monkeypatch.setattr(utility_portal.db, "save_utility_client", save)
     monkeypatch.setattr(utility_portal.db, "track_event", track)
-    monkeypatch.setattr(utility_portal, "_send_magic_link", send_magic_link)
+    monkeypatch.setattr(email_utils, "send_email", send_magic_link)
+    monkeypatch.setattr(
+        utility_portal.db, "save_utility_access_token", Mock(return_value=True)
+    )
     monkeypatch.setattr(
         utility_portal.security_utils,
         "validate_email_address",
         Mock(return_value=(True, REGISTRATION["contact_email"], None)),
     )
-    return app.test_client(), save, track, send_magic_link
+    return app.test_client(), save, track, send_magic_link, jobs
 
 
 def _post_registration(client, request_format):
@@ -47,16 +54,19 @@ def _post_registration(client, request_format):
 
 @pytest.mark.parametrize("request_format", ["json", "form"])
 def test_registration_stops_after_failed_persistence(monkeypatch, request_format):
-    client, save, track, send_magic_link = _registration_client(
+    client, save, track, send_magic_link, jobs = _registration_client(
         monkeypatch, saved=False
     )
 
     response = _post_registration(client, request_format)
 
-    assert response.status_code == 503
-    assert response.get_json() == {
-        "error": "Wir konnten die Registrierung nicht speichern. Bitte versuchen Sie es später erneut."
-    }
+    assert response.status_code == (200 if request_format == "json" else 302)
+    save.assert_not_called()
+    with (
+        client.application.app_context(),
+        pytest.raises(RuntimeError, match="save utility"),
+    ):
+        public_mail.dispatch(jobs[0])
     save.assert_called_once()
     track.assert_not_called()
     send_magic_link.assert_not_called()
@@ -64,7 +74,9 @@ def test_registration_stops_after_failed_persistence(monkeypatch, request_format
 
 @pytest.mark.parametrize("request_format", ["json", "form"])
 def test_registration_success_tracks_and_sends_one_link(monkeypatch, request_format):
-    client, save, track, send_magic_link = _registration_client(monkeypatch, saved=True)
+    client, save, track, send_magic_link, jobs = _registration_client(
+        monkeypatch, saved=True
+    )
 
     response = _post_registration(client, request_format)
 
@@ -74,6 +86,10 @@ def test_registration_success_tracks_and_sends_one_link(monkeypatch, request_for
     else:
         assert response.status_code == 302
         assert response.headers["Location"].endswith("/utility/login?registered=1")
+    save.assert_not_called()
+    send_magic_link.assert_not_called()
+    with client.application.app_context():
+        assert public_mail.dispatch(jobs[0]) == "sent"
     save.assert_called_once()
     track.assert_called_once()
     send_magic_link.assert_called_once()
@@ -85,10 +101,27 @@ def test_magic_link_follows_the_apps_configured_base_url():
 
     with (
         app.app_context(),
+        patch.object(
+            utility_portal.db,
+            "get_utility_client_by_email",
+            return_value={"client_id": "client-1"},
+        ),
         patch.object(utility_portal.db, "save_utility_access_token", return_value=True),
-        patch.object(utility_portal, "send_email") as send_email,
+        patch.object(public_mail.email_queue, "claim_public_dispatch"),
+        patch.object(
+            email_utils, "send_email", return_value=email_utils.SendOutcome.ACCEPTED
+        ) as send_email,
     ):
-        utility_portal._send_magic_link("client-1", "person@example.ch")
+        assert (
+            public_mail.dispatch(
+                {
+                    "id": 1,
+                    "template_key": "utility_access",
+                    "email": "person@example.ch",
+                }
+            )
+            == "sent"
+        )
 
     send_email.assert_called_once()
     _to, _subject, body = send_email.call_args[0]

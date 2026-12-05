@@ -46,6 +46,14 @@ def _kinds():
 
 
 RAW_TOKEN = "access-token-with-more-than-enough-entropy"
+MUNICIPALITY_HASH_INPUT = "municipality-approved-claim:" + RAW_TOKEN
+
+
+def _expected_hash(kind):
+    hash_input = (
+        MUNICIPALITY_HASH_INPUT if kind is access_token.MUNICIPALITY else RAW_TOKEN
+    )
+    return hashlib.sha256(hash_input.encode()).hexdigest()
 
 
 @pytest.mark.parametrize("kind, subject", _kinds())
@@ -61,9 +69,7 @@ def test_issue_returns_the_raw_token_but_persists_only_its_sha256_hash(kind, sub
     )
 
     assert issued == RAW_TOKEN
-    assert repository.save_calls == [
-        (hashlib.sha256(RAW_TOKEN.encode()).hexdigest(), subject, 900)
-    ]
+    assert repository.save_calls == [(_expected_hash(kind), subject, 900)]
     assert RAW_TOKEN not in repr(repository.save_calls)
 
 
@@ -130,7 +136,7 @@ def test_consume_hashes_the_token_before_the_atomic_exchange(kind, subject):
     repository = _Repository(consumed={kind.subject_key: subject})
 
     assert access_token.consume(kind, repository, RAW_TOKEN) == subject
-    assert repository.consume_calls == [hashlib.sha256(RAW_TOKEN.encode()).hexdigest()]
+    assert repository.consume_calls == [_expected_hash(kind)]
 
 
 @pytest.mark.parametrize("kind, subject", _kinds())
@@ -236,7 +242,7 @@ def test_both_kinds_hash_through_the_same_implementation(monkeypatch):
         token_factory=lambda _size: RAW_TOKEN,
     )
 
-    assert calls == [RAW_TOKEN, RAW_TOKEN]
+    assert calls == [RAW_TOKEN, MUNICIPALITY_HASH_INPUT]
     assert [call[0] for call in repository.save_calls] == ["f" * 64, "f" * 64]
 
 

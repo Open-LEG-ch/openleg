@@ -154,8 +154,11 @@ def test_empty_restore_destination_with_lost_fixture_never_seeds_on_reload(villa
     assert client.get(destination + "/dashboard/export").status_code == 410
 
 
-def test_real_archive_round_trip_rollback_replay_conflict_and_private_discard(village):
+def test_real_archive_round_trip_rollback_replay_conflict_and_private_discard(
+    village, monkeypatch
+):
     """Real archive commands preserve rollback, replay, conflict and private discard behavior."""
+    monkeypatch.delenv("SDAT_E66_RECEIVER_EIC", raising=False)
     village.extensions["villages"].max_workspaces = 4
     client = village.test_client()
     prefix, invoices = _issued(village, client)

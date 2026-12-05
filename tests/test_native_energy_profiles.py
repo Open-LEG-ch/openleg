@@ -3,7 +3,6 @@
 
 import math
 from decimal import Decimal
-from threading import Event
 
 import pytest
 
@@ -54,6 +53,8 @@ def test_registration_matches_real_numeric_profiles_and_remains_unconfirmed(
 ):
     """Register against stored Decimal/NULL profiles without confirming identity."""
     import app
+    import email_utils
+    from tests.mail_queue_helpers import process_mail
 
     calculated_totals = []
     calculated_productions = []
@@ -81,14 +82,13 @@ def test_registration_matches_real_numeric_profiles_and_remains_unconfirmed(
         city_id="baden",
         verified=True,
     )
-    delivered = Event()
     messages = []
 
-    def capture(email, url, building_id, address, **kwargs):
-        messages.append((email, url, building_id))
-        delivered.set()
+    def capture(email, subject, body, **kwargs):
+        messages.append((email, body))
+        return True
 
-    monkeypatch.setattr(app, "send_confirmation_email", capture)
+    monkeypatch.setattr(email_utils, "send_email", capture)
     web = app.create_app(
         {
             "TESTING": True,
@@ -99,7 +99,8 @@ def test_registration_matches_real_numeric_profiles_and_remains_unconfirmed(
         load_environment=False,
         check_database=False,
     )
-    response = web.test_client().post(
+    client = web.test_client()
+    response = client.post(
         "/api/register_full",
         json={
             "email": "new@example.org",
@@ -129,10 +130,10 @@ def test_registration_matches_real_numeric_profiles_and_remains_unconfirmed(
     else:
         assert calculated_productions == [0]
         assert score == 0
+    assert messages == []
+    assert process_mail(client)["sent"] == 1
     profile = db.get_building("new-household")
     assert profile["verified"] is False
     assert profile["annual_consumption_kwh"] == 4200
-    assert delivered.wait(timeout=5)
     assert messages[0][0] == "new@example.org"
     assert "/confirm/" in messages[0][1]
-    assert messages[0][2] == "new-household"

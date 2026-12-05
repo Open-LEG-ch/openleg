@@ -78,7 +78,7 @@ def test_an_empty_run_touches_no_storage_in_either_adapter(
         "Zeilen: neu 0, korrigiert 0, Quelle aktualisiert 0, unverändert 0",
     ]
 
-    assert sdat_ingestion._default_import(str(tmp_path)) == {
+    assert sdat_ingestion._default_import(str(tmp_path), territory="dietikon") == {
         "files_imported": 0,
         "files_existing": 0,
         "readings_imported": 0,
@@ -92,7 +92,7 @@ def test_a_replayed_delivery_is_existing_in_every_adapter(
     ledger, tmp_path, command, capsys
 ):
     delivery(tmp_path)
-    first = sdat_import.import_paths([str(tmp_path)])
+    first = sdat_import.import_paths([str(tmp_path)], territory="dietikon")
     assert first.count(sdat_import.IMPORTED) == 1
     assert first.readings.new == FIXTURE_READINGS
 
@@ -108,7 +108,7 @@ def test_a_replayed_delivery_is_existing_in_every_adapter(
         "Zeilen: neu 0, korrigiert 0, Quelle aktualisiert 0, unverändert 0",
     ]
 
-    assert sdat_ingestion._default_import(str(tmp_path)) == {
+    assert sdat_ingestion._default_import(str(tmp_path), territory="dietikon") == {
         "files_imported": 0,
         "files_existing": 1,
         "readings_imported": 0,
@@ -126,7 +126,10 @@ def test_a_corrected_reading_reaches_every_adapter(
     baseline = tmp_path / "baseline"
     baseline.mkdir()
     delivery(baseline)
-    sdat_import.import_paths([str(baseline)])
+    if adapter == "scheduler":
+        sdat_ingestion._default_import(str(baseline), territory="dietikon")
+    else:
+        sdat_import.import_paths([str(baseline)])
     correction = tmp_path / "correction"
     correction.mkdir()
     delivery(correction, document_id="TESTDOC-2", corrected=True)
@@ -150,7 +153,9 @@ def test_a_corrected_reading_reaches_every_adapter(
         assert "Korrektur:" in output
         assert POINT_ONE not in output, "the command masks metering point ids"
     else:
-        assert sdat_ingestion._default_import(str(correction)) == {
+        assert sdat_ingestion._default_import(
+            str(correction), territory="dietikon"
+        ) == {
             "files_imported": 1,
             "files_existing": 0,
             "readings_imported": 1,
@@ -249,7 +254,7 @@ def test_a_partial_failure_reports_safe_counts_to_the_scheduler(ledger, tmp_path
     broken_delivery(tmp_path, "20260807_130000_broken.xml")
 
     with pytest.raises(sdat_ingestion.IngestionError) as failure:
-        sdat_ingestion._default_import(str(tmp_path))
+        sdat_ingestion._default_import(str(tmp_path), territory="dietikon")
 
     assert failure.value.code == "import_failed"
     assert failure.value.counts == {
@@ -342,7 +347,7 @@ def test_an_unreadable_ledger_stops_a_live_import_in_every_adapter(
     assert output == "Fehler: Import-Ledger nicht lesbar, keine Datei importiert.\n"
 
     with pytest.raises(sdat_ingestion.IngestionError) as failure:
-        sdat_ingestion._default_import(str(tmp_path))
+        sdat_ingestion._default_import(str(tmp_path), territory="dietikon")
     assert failure.value.code == "import_failed"
     assert failure.value.counts == {
         "files_imported": 0,

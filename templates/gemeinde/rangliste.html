@@ -101,7 +101,7 @@
                   {{ "%.1f"|format(r.display_score|float) }}%{% if r.score_over_100 %}<span class="text-[10px] text-ink-muted ml-0.5">+</span>{% endif %}
                 </span>
                 <span class="ol-fillbar-track w-16 shrink-0" aria-hidden="true">
-                  <span class="ol-fillbar" style="width: {{ "%.1f"|format(fill_pct) }}%" data-score-over-100="{{ 'true' if r.score_over_100 else 'false' }}"></span>
+                  <svg class="ol-fillbar" width="{{ "%.1f"|format(fill_pct) }}%" data-score-over-100="{{ 'true' if r.score_over_100 else 'false' }}"></svg>
                 </span>
               </div>
             </td>

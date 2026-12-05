@@ -29,11 +29,13 @@ from billing_types import BillingCursor, InvoiceSnapshot, LineItem, Period
 from operator_errors import IdempotencyConflict
 from store import invoice_query as invoice_query_store
 from store import operator_operations
+from store.calculated_values import CALCULATED_VALUES_TERRITORY_JOIN
 from store.invoice_identity import (
     REGISTRATION_MATCH_SQL,
     InvoiceRegistrationMismatch,
     lock_original_registrations,
 )
+from store.metering import LATEST_PERIOD_READINGS_SQL, VERACITY_FLAG_READING_MATCH_SQL
 from store.operator_api import enqueue_event
 from translation_markers import gettext_noop as _N
 
@@ -71,6 +73,23 @@ def _json_default(value):
     return str(value)
 
 
+_DRAFT_SOURCE_INELIGIBLE_SQL = f"""
+    p.status = 'draft'
+    AND p.calculated_values_fingerprint IS NOT NULL
+    AND NOT EXISTS (
+        SELECT 1 FROM vnb_calculated_values_deliveries d
+        {CALCULATED_VALUES_TERRITORY_JOIN}
+        WHERE d.community_id = p.community_id
+          AND d.content_fingerprint = p.calculated_values_fingerprint
+          AND d.period_start = p.period_start AND d.period_end = p.period_end
+          AND d.status = 'accepted'
+          AND NOT EXISTS (
+              SELECT 1 FROM vnb_calculated_values_events e WHERE e.delivery_id = d.id
+          )
+    )
+"""
+
+
 # === Billing Operations ===
 
 
@@ -102,15 +121,16 @@ def save_billing_period(
                 )
                 status = "draft"
                 if summary.get("calculated_values_fingerprint"):
-                    # A preparation may finish after its source was withdrawn.
-                    # Keep its snapshot, while leaving the live window available.
+                    # Retain the snapshot if its source became ineligible during
+                    # preparation, while leaving the live window available.
                     cur.execute(
                         "SELECT community_id FROM communities WHERE community_id = %s FOR UPDATE",
                         (community_id,),
                     )
                     cur.execute(
-                        """SELECT EXISTS (
+                        f"""SELECT EXISTS (
                             SELECT 1 FROM vnb_calculated_values_deliveries d
+                            {CALCULATED_VALUES_TERRITORY_JOIN}
                             WHERE d.community_id = %s AND d.content_fingerprint = %s
                               AND d.period_start = %s AND d.period_end = %s
                               AND d.status = 'accepted'
@@ -118,6 +138,7 @@ def save_billing_period(
                                   SELECT 1 FROM vnb_calculated_values_events e
                                   WHERE e.delivery_id = d.id
                               )
+                            FOR SHARE OF b
                         ) AS evidence_current""",
                         (
                             community_id,
@@ -128,6 +149,25 @@ def save_billing_period(
                     )
                     if not cur.fetchone()["evidence_current"]:
                         status = "invalidated"
+                    else:
+                        # The community and administrator are locked. UPDATE locks
+                        # the old draft in the same transaction as the replacement.
+                        cur.execute(
+                            f"""UPDATE billing_periods p SET status = 'invalidated',
+                                   reconciliation = COALESCE(p.reconciliation, '{{}}'::jsonb)
+                                       || jsonb_build_object('invalidation_reason', CASE WHEN EXISTS (
+                                           SELECT 1 FROM vnb_calculated_values_deliveries d
+                                           JOIN communities c ON c.community_id = d.community_id
+                                           JOIN buildings b ON b.building_id = c.admin_building_id
+                                           WHERE d.community_id = p.community_id
+                                             AND d.content_fingerprint = p.calculated_values_fingerprint
+                                             AND d.period_start = p.period_start AND d.period_end = p.period_end
+                                             AND d.status = 'accepted' AND d.territory <> b.city_id
+                                       ) THEN 'source_territory_changed' ELSE 'source_ineligible' END)
+                               WHERE p.community_id = %s AND p.period_start = %s AND p.period_end = %s
+                                 AND {_DRAFT_SOURCE_INELIGIBLE_SQL}""",
+                            (community_id, period_start, period_end),
+                        )
                 cur.execute(
                     """
                     INSERT INTO billing_periods
@@ -569,21 +609,27 @@ def get_community_billing_progress(
 def count_billing_period_veracity_flags(
     community_id: str, period_ids: list[int]
 ) -> dict[int, int]:
-    """Count flagged windows from each period's recorded sources and LEG meters."""
+    """Count flagged windows that match selected period readings and recorded sources."""
     if not period_ids:
         return {}
+    selected_readings = LATEST_PERIOD_READINGS_SQL.format(
+        scope="mp.community_id = p.community_id",
+        start="p.period_start",
+        end="p.period_end",
+    )
     try:
         with _get_connection() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                 SELECT p.id, (
-                    SELECT count(*) FROM sdat_veracity_flags f
-                    JOIN metering_points mp
-                      ON mp.metering_point_id = f.metering_point_id
-                     AND mp.community_id = p.community_id
-                    WHERE p.source_document_ids ? f.document_id
-                      AND f.window_start < p.period_end
-                      AND COALESCE(f.window_end, f.window_start) >= p.period_start
+                    SELECT count(*) FROM sdat_veracity_flags
+                    WHERE p.source_document_ids ? sdat_veracity_flags.document_id
+                      AND window_start < p.period_end
+                      AND COALESCE(window_end, window_start) >= p.period_start
+                      AND EXISTS (
+                          SELECT 1 FROM ({selected_readings}) r
+                          WHERE {VERACITY_FLAG_READING_MATCH_SQL}
+                      )
                 ) AS flag_count
                 FROM billing_periods p
                 WHERE p.community_id = %s AND p.id = ANY(%s)
@@ -661,14 +707,16 @@ def get_current_billing_source(
 ) -> dict[str, object] | None:
     """Read the accepted source for the exact draft window and fingerprint."""
     cur.execute(
-        """SELECT d.* FROM vnb_calculated_values_deliveries d
+        f"""SELECT d.* FROM vnb_calculated_values_deliveries d
+           {CALCULATED_VALUES_TERRITORY_JOIN}
            WHERE d.community_id = %s AND d.content_fingerprint = %s
              AND d.period_start = %s AND d.period_end = %s
              AND d.status = 'accepted'
              AND NOT EXISTS (
                  SELECT 1 FROM vnb_calculated_values_events e
                  WHERE e.delivery_id = d.id
-             )""",
+             )
+           FOR SHARE OF b""",
         (
             community_id,
             period["calculated_values_fingerprint"],
@@ -749,11 +797,17 @@ def insert_approved_invoice(
     )
 
 
-def mark_billing_period_issued(cur: BillingCursor, period_id: int) -> None:
-    """Persist the issued status on the caller's transaction."""
+def mark_billing_period_issued(
+    cur: BillingCursor, period_id: int, approver_id: str | None
+) -> None:
+    """Record issuance and the approval on the caller's transaction."""
     cur.execute(
-        "UPDATE billing_periods SET status = 'issued' WHERE id = %s",
-        (period_id,),
+        """
+        UPDATE billing_periods
+        SET status = 'issued', approved_by = %s, approved_at = statement_timestamp()
+        WHERE id = %s
+        """,
+        (approver_id, period_id),
     )
 
 
@@ -763,8 +817,10 @@ def get_billing_period_for_window(
     """Return the immutable period occupying a community window, if any."""
     with _get_connection() as conn, conn.cursor() as cur:
         cur.execute(
-            """
-            SELECT id, input_fingerprint, status FROM billing_periods
+            f"""
+            SELECT id, input_fingerprint, status,
+                   ({_DRAFT_SOURCE_INELIGIBLE_SQL}) AS source_ineligible
+            FROM billing_periods p
             WHERE community_id = %s AND period_start = %s AND period_end = %s
               AND status IS DISTINCT FROM 'invalidated'
             """,

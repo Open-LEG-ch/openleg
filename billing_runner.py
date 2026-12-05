@@ -329,6 +329,8 @@ def run_billing_period(
         existing = db.get_billing_period_for_window(
             community_id, period_start, period_end
         )
+        if calculated is not None and existing and existing.get("source_ineligible"):
+            existing = None
         existing_einfach = (
             db.get_billing_period(existing["id"], community_id)
             if existing is not None and policy["distribution_model"] == "einfach"

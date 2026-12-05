@@ -151,8 +151,9 @@ def test_confirmation_link_makes_interest_visible_and_notifies_existing_user(
 
 def test_unresolved_address_can_be_submitted_for_email_verification(monkeypatch):
     app_module, application = _app_module()
-    saved = MagicMock(return_value=True)
-    monkeypatch.setattr(app_module.db, "save_coverage_request", saved)
+    from tests.mail_queue_helpers import fake_queue
+
+    jobs = fake_queue(monkeypatch)
     monkeypatch.setattr(
         app_module.db,
         "search_municipality_profiles",
@@ -178,16 +179,21 @@ def test_unresolved_address_can_be_submitted_for_email_verification(monkeypatch)
     assert response.status_code == 202
     assert response.get_json() == {
         "accepted": True,
-        "message": "Bitte bestätigen Sie Ihre E-Mail-Adresse.",
+        "message": (
+            "Falls wir eine E-Mail an diese Adresse senden können, erhalten Sie einen "
+            "Bestätigungslink. Versuchen Sie es später erneut, falls keine E-Mail ankommt."
+        ),
     }
-    stored = saved.call_args.kwargs
+    stored = jobs[0]["public_payload"]
     assert stored["bfs_number"] == 2554
     assert stored["municipality_name"] == "Riedholz"
     assert stored["roles"] == ["owner", "solar_producer"]
     assert stored["has_solar"] is True
     assert "annual_consumption_kwh" not in stored
     assert "potential_pv_kwp" not in stored
-    assert f"/interest/confirm/{stored['verification_token']}" in sent.call_args.args[2]
+    assert jobs[0]["template_key"] == "coverage_confirmation"
+    assert jobs[0]["email"] == "person@example.ch"
+    sent.assert_not_called()
 
 
 def test_coverage_confirmation_counts_and_notifies_without_exposing_address(

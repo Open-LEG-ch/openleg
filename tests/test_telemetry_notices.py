@@ -15,6 +15,8 @@ from tests import test_telemetry as api
 app_module = api.app_module
 interest_database = api.interest_database
 telemetry_client = api.telemetry_client
+audit_queue = api.audit_queue
+audit_clock = api.audit_clock
 pytestmark = pytest.mark.integration
 
 
@@ -253,6 +255,51 @@ def test_dashboard_acknowledgement_is_private_and_uses_the_saved_language(
     assert page.headers["Cache-Control"] == "no-store"
     assert "Message pris en compte" in page.text
     assert "J’ai pris connaissance de ce message" not in page.text
+
+
+@pytest.mark.parametrize("dashboard", [False, True])
+def test_notice_acknowledgement_decisions_are_audited(telemetry_client, dashboard):
+    client = telemetry_client
+    installation, _ = api.enroll(client)
+    notice = notices(client, installation)[0]
+    api._clear_audit()
+    suffix = f"/{installation}/notices/{notice['id']}/acknowledge"
+    if dashboard:
+        path = "/dashboard/telemetry" + suffix
+        data = {"community_id": "community-a", "episode": notice["episode"]}
+        assert client.post(path, data=data).status_code == 400
+        data["csrf_token"] = "csrf-secret"
+        assert client.post(path, data=data).status_code == 303
+        data["episode"] = notice["episode"] + 1
+        assert client.post(path, data=data).status_code == 409
+    else:
+        path = api.BASE + suffix
+        assert client.post(path, json={"episode": notice["episode"]}).status_code == 403
+        assert acknowledge(client, installation, notice).status_code == 200
+        stale = acknowledge(client, installation, notice, episode=notice["episode"] + 1)
+        assert stale.status_code == 409
+        assert stale.json == {"error": "notice_changed"}
+
+    denied, allowed, changed = api._audit_events()
+    assert (denied["decision"], denied["reason"], denied["community_id"]) == (
+        "deny",
+        "csrf_failed",
+        "[unverified]",
+    )
+    assert (allowed["decision"], allowed["reason"], allowed["community_id"]) == (
+        "allow",
+        "ok",
+        "community-a",
+    )
+    assert (changed["decision"], changed["reason"], changed["community_id"]) == (
+        "deny",
+        "notice_changed",
+        "community-a",
+    )
+    for event in (denied, allowed, changed):
+        assert event["action"] == "acknowledge_notice"
+        assert event["actor_id"] == "owner"
+        assert event["installation_id"] == installation
 
 
 def test_expired_channel_is_changed_not_claimed_to_have_recovered(telemetry_client):
