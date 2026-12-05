@@ -7,17 +7,20 @@ import pytest
 
 from tests.test_mcp_sidecar import session
 
-PUBLIC_NAMES = {
-    "get_municipalities",
-    "get_municipalities_bfs",
-    "get_municipalities_bfs_tariffs",
-    "get_municipalities_bfs_solar",
-    "get_tariffs",
-    "get_search",
-    "get_rankings",
-    "get_site_rankings",
-    "get_site_rankings_movers",
+# Agreed in #1072: tools are named after the task, not the URL path. The
+# contract's operation IDs stay as they are.
+PUBLIC_TOOLS = {
+    "get_municipalities": "list_municipalities",
+    "get_search": "search_municipalities",
+    "get_municipalities_bfs": "get_municipality",
+    "get_municipalities_bfs_tariffs": "get_municipality_tariffs",
+    "get_municipalities_bfs_solar": "get_municipality_solar",
+    "get_tariffs": "list_tariffs",
+    "get_rankings": "rank_municipalities",
+    "get_site_rankings": "get_solar_ranking",
+    "get_site_rankings_movers": "get_solar_ranking_changes",
 }
+PUBLIC_NAMES = set(PUBLIC_TOOLS.values())
 
 
 @pytest.fixture
@@ -59,12 +62,14 @@ def test_anonymous_catalog_matches_contract(monkeypatch):
             tools = {t.name: t for t in (await sdk.list_tools()).tools}
             # Public tools carry no capability metadata; operator tools do.
             assert {name for name, t in tools.items() if not t.meta} == PUBLIC_NAMES
+            # No aliases: a tool under two names confuses models.
+            assert not set(PUBLIC_TOOLS) & set(tools)
             assert "list_billing_periods" in tools
             for operations in spec["paths"].values():
                 op = operations.get("get", {})
-                if op.get("operationId") not in PUBLIC_NAMES:
+                if op.get("operationId") not in PUBLIC_TOOLS:
                     continue
-                tool = tools[op["operationId"]]
+                tool = tools[PUBLIC_TOOLS[op["operationId"]]]
                 params = op.get("parameters", [])
                 assert tool.input_schema == {
                     "type": "object",
@@ -147,14 +152,16 @@ def test_public_calls_real_routes_without_credentials(public_app, monkeypatch):
                     async with session(sidecar, headers) as sdk:
                         for path, methods in spec["paths"].items():
                             op = methods.get("get", {})
-                            if op.get("operationId") not in PUBLIC_NAMES:
+                            if op.get("operationId") not in PUBLIC_TOOLS:
                                 continue
                             args = {"bfs": 261} if "{bfs}" in path else {}
                             if path == "/search":
                                 args = {"q": "Diet", "limit": 1}
                             if path.endswith("/tariffs"):
                                 args["year"] = 2026
-                            result = await sdk.call_tool(op["operationId"], args)
+                            result = await sdk.call_tool(
+                                PUBLIC_TOOLS[op["operationId"]], args
+                            )
                             assert not result.is_error, result
                             actual = result.structured_content
                             expected = (
@@ -181,8 +188,11 @@ def test_public_calls_real_routes_without_credentials(public_app, monkeypatch):
                 async with session(sidecar) as sdk:
                     count = len(seen)
                     for name, args in (
-                        ("get_municipalities_bfs", {"bfs": "../admin"}),
-                        ("get_search", {"q": "Diet", "url": "http://evil.test"}),
+                        ("get_municipality", {"bfs": "../admin"}),
+                        (
+                            "search_municipalities",
+                            {"q": "Diet", "url": "http://evil.test"},
+                        ),
                         ("post_leg_value_gap", {}),
                         ("get_address_profile", {}),
                     ):
@@ -225,7 +235,7 @@ def test_public_rate_limit_is_enforced_by_flask(public_app, monkeypatch):
                 sidecar.router.lifespan_context(sidecar),
                 session(sidecar) as sdk,
             ):
-                result = await sdk.call_tool("get_municipalities", {})
+                result = await sdk.call_tool("list_municipalities", {})
                 assert result.is_error
                 assert result.content[0].text == "rate_limited"
                 assert result.structured_content == {
@@ -264,7 +274,7 @@ def test_public_redirect_is_not_followed(public_app, monkeypatch):
                 sidecar.router.lifespan_context(sidecar),
                 session(sidecar) as sdk,
             ):
-                result = await sdk.call_tool("get_municipalities", {})
+                result = await sdk.call_tool("list_municipalities", {})
                 assert result.is_error
                 assert result.content[0].text == "public_error"
                 assert seen == ["/api/v1/municipalities"]
@@ -297,11 +307,11 @@ def test_integral_floats_keep_their_integer_meaning(public_app, monkeypatch):
                 sidecar.router.lifespan_context(sidecar),
                 session(sidecar) as sdk,
             ):
-                as_float = await sdk.call_tool("get_municipalities_bfs", {"bfs": 261.0})
-                as_int = await sdk.call_tool("get_municipalities_bfs", {"bfs": 261})
+                as_float = await sdk.call_tool("get_municipality", {"bfs": 261.0})
+                as_int = await sdk.call_tool("get_municipality", {"bfs": 261})
                 assert not as_float.is_error
                 assert as_float.structured_content == as_int.structured_content
-                await sdk.call_tool("get_tariffs", {"year": 2025.0})
+                await sdk.call_tool("list_tariffs", {"year": 2025.0})
 
         asyncio.run(check())
 
@@ -338,8 +348,8 @@ def test_public_budget_is_per_peer_before_upstream(public_app, monkeypatch):
         async def check():
             async with app.router.lifespan_context(app):
                 async with session(peer_app(app, "192.0.2.1")) as sdk:
-                    assert not (await sdk.call_tool("get_municipalities", {})).is_error
-                    limited = await sdk.call_tool("get_tariffs", {})
+                    assert not (await sdk.call_tool("list_municipalities", {})).is_error
+                    limited = await sdk.call_tool("list_tariffs", {})
                     assert limited.is_error
                     assert limited.content[0].text == "rate_limited"
                     assert limited.structured_content["code"] == "rate_limited"
@@ -357,9 +367,9 @@ def test_public_budget_is_per_peer_before_upstream(public_app, monkeypatch):
                     )
                 # A new stateless SDK session cannot reset the same peer's budget.
                 async with session(peer_app(app, "192.0.2.1")) as sdk:
-                    assert (await sdk.call_tool("get_municipalities", {})).is_error
+                    assert (await sdk.call_tool("list_municipalities", {})).is_error
                 async with session(peer_app(app, "192.0.2.2")) as sdk:
-                    assert not (await sdk.call_tool("get_municipalities", {})).is_error
+                    assert not (await sdk.call_tool("list_municipalities", {})).is_error
             assert seen == ["/api/v1/municipalities"] * 2
 
         asyncio.run(check())
@@ -388,7 +398,7 @@ def test_only_named_proxy_can_supply_client_ip(public_app, monkeypatch, trusted)
                             "X-Forwarded-For": f"203.0.113.{index}",
                         },
                     ) as sdk:
-                        result = await sdk.call_tool("get_municipalities", {})
+                        result = await sdk.call_tool("list_municipalities", {})
                         assert result.is_error == (
                             index == 2 and trusted != "192.0.2.1"
                         )
@@ -423,7 +433,7 @@ def test_expiry_capacity_and_operator_independence(public_app, monkeypatch):
         monkeypatch.setenv("OPENLEG_OPERATOR_ORIGIN", origin)
         app = create_app()
 
-        async def call(peer, tool="get_municipalities", args=None):
+        async def call(peer, tool="list_municipalities", args=None):
             async with session(
                 peer_app(app, peer), {"Authorization": "Bearer olk_test"}
             ) as sdk:
@@ -488,9 +498,9 @@ def test_invalid_proxy_headers_keep_peer_budget(public_app, monkeypatch, header)
         async def check():
             async with app.router.lifespan_context(app):
                 async with session(peer_app(app, "192.0.2.1")) as sdk:
-                    assert not (await sdk.call_tool("get_municipalities", {})).is_error
+                    assert not (await sdk.call_tool("list_municipalities", {})).is_error
                 async with session(peer_app(app, "192.0.2.1"), header) as sdk:
-                    assert (await sdk.call_tool("get_municipalities", {})).is_error
+                    assert (await sdk.call_tool("list_municipalities", {})).is_error
 
         asyncio.run(check())
 

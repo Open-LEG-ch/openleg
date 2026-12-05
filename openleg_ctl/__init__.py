@@ -34,9 +34,15 @@ class Parser(argparse.ArgumentParser):
         raise ValueError("invalid_arguments")
 
 
+# Old command names that still work but are not listed. Remove each one
+# release after its rename shipped (#1072).
+HIDDEN_ALIASES = {"listCalculatedDeliverys": "listCalculatedDeliveries"}
+
+
 def parser(spec):
     root = Parser(prog="openleg-ctl", allow_abbrev=False)
     commands = root.add_subparsers(dest="command", required=True)
+    listed = []
     for path, methods in spec["paths"].items():
         for method, op in methods.items():
             parameters = [resolve(spec, p) for p in op.get("parameters", [])]
@@ -46,8 +52,10 @@ def parser(spec):
             if method != "get" and not preview:
                 continue
             name = op["operationId"] + ("-preview" if preview else "")
+            listed.append(name)
             command = commands.add_parser(
                 name,
+                aliases=[old for old, new in HIDDEN_ALIASES.items() if new == name],
                 allow_abbrev=False,
                 description=op["x-openleg-capability"]
                 + ("; preview only" if preview else ""),
@@ -96,6 +104,7 @@ def parser(spec):
             command.set_defaults(
                 path=path, method=method, preview=preview, fields=fields
             )
+    commands.metavar = "{" + ",".join(listed) + "}"
     return root
 
 

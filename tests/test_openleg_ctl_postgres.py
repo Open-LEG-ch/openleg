@@ -69,12 +69,14 @@ def test_reads_and_pagination(operator_http, cli):
         "listFormations",
         "listMemberships",
         "listJobs",
-        "listCalculatedDeliverys",
+        "listCalculatedDeliveries",
         "listInvoices",
         "listCases",
         "listPayments",
     ):
         assert "schema_version" in cli(name)
+    # The misspelled name stays a hidden alias for one release (#1072).
+    assert cli("listCalculatedDeliverys") == cli("listCalculatedDeliveries")
 
 
 @pytest.mark.parametrize(
