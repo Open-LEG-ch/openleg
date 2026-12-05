@@ -1035,9 +1035,21 @@ class PostgresArchiveStore:
             tables = [
                 table for table, _, _ in _DATASETS if archived_datasets.get(table)
             ]
+            quarantined_ids = (
+                self._quarantined_ids(datasets, archived_datasets)
+                if quarantined
+                else {}
+            )
             # Lock before inserting explicit IDs. Otherwise a writer can reserve
             # the same ID and wait on our row while we wait on its sequence lock.
-            self._restore_sequences(cur, tables, advance=False)
+            # Reserve quarantined IDs now, before rows without an archived ID
+            # draw from the sequence.
+            self._restore_sequences(
+                cur,
+                tables,
+                advance=bool(quarantined_ids),
+                quarantined_ids=quarantined_ids,
+            )
             for table, _, _ in _DATASETS:
                 rows = datasets.get(table, [])
                 insert_rows = (
@@ -1095,24 +1107,24 @@ class PostgresArchiveStore:
                         existing = cur.fetchone()
                         if not self._same_record(existing, archived, archived):
                             raise ArchiveError(f"Conflicting record: {table}")
-            quarantined_ids = {}
-            if quarantined:
-                for table in _QUARANTINED_SEQUENCE_TABLES:
-                    # Rows without an archived ID take theirs from the sequence.
-                    retained_ids = {
-                        row["id"] for row in datasets.get(table, []) if "id" in row
-                    }
-                    skipped_ids = {
-                        row["id"]
-                        for row in archived_datasets.get(table, [])
-                        if "id" in row
-                    } - retained_ids
-                    if skipped_ids:
-                        quarantined_ids[table] = max(skipped_ids)
             self._restore_sequences(
                 cur, tables, advance=True, quarantined_ids=quarantined_ids
             )
         return quarantined
+
+    @staticmethod
+    def _quarantined_ids(datasets, archived_datasets):
+        """Return the highest archived ID that quarantine withheld, per table."""
+        ceilings = {}
+        for table in _QUARANTINED_SEQUENCE_TABLES:
+            # Rows without an archived ID take theirs from the sequence.
+            retained_ids = {row["id"] for row in datasets.get(table, []) if "id" in row}
+            skipped_ids = {
+                row["id"] for row in archived_datasets.get(table, []) if "id" in row
+            } - retained_ids
+            if skipped_ids:
+                ceilings[table] = max(skipped_ids)
+        return ceilings
 
     @staticmethod
     def _same_record(existing, row, columns):

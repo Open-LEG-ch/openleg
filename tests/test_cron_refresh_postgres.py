@@ -1785,6 +1785,36 @@ def test_single_refresh_cannot_publish_a_held_bulk_delivery(
         assert result["holds"] == [hold]
 
 
+def test_released_delivery_matches_in_any_row_order(refresh_web, monkeypatch):
+    import email_utils
+    import public_data
+
+    alerts = []
+    monkeypatch.setattr(
+        email_utils, "send_email", lambda *args, **kwargs: alerts.append(args) or True
+    )
+    rows = [
+        {"bfs_number": bfs, "kanton": "OW", "potential_kwh_year": 100_000}
+        for bfs in (99971, 99972, 99973)
+    ]
+    incoming = rows
+    monkeypatch.setattr(public_data, "fetch_sonnendach_municipal", lambda: incoming)
+    client = refresh_web.test_client()
+    path = "/api/cron/refresh-public-data?canton=OW"
+    headers = {"X-Cron-Secret": "synthetic-cron-secret"}
+    assert client.post(path, headers=headers).status_code == 200
+
+    incoming = rows[:2]
+    (hold,) = client.post(path, headers=headers).json["holds"]
+    assert hold["rule"] == "record_count_drop"
+    assert public_data.review_held_batch(hold["id"], "release", "test") == "ok"
+    alerts.clear()
+
+    incoming = rows[1::-1]
+    assert client.post(path, headers=headers).json.get("holds", []) == []
+    assert alerts == []
+
+
 def test_first_tariff_with_missing_total_is_held(interest_database, monkeypatch):
     import email_utils
     import public_data

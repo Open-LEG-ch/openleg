@@ -961,7 +961,7 @@ def review_held_batch(batch_id, action, reviewer):
         batch = db.get_public_data_hold(cur, batch_id, lock=True)
         if batch["decision"] is not None:
             return "conflict"
-        quality.remember_delivery_id(cur, batch)
+        delivery_id = quality.remember_delivery_id(cur, batch)
         forecast_release = source == "solar_forecast" and action == "release"
         if forecast_release:
             if batch["forecast_release_by"] is None:
@@ -991,8 +991,8 @@ def review_held_batch(batch_id, action, reviewer):
                     cur, source, scope, batch["payload"]
                 )
                 _, published_baseline = quality.baseline(cur, source, scope)
-                released_fingerprint = quality.fingerprint(
-                    source, scope, batch["rule"], published_baseline, batch["payload"]
+                released_fingerprint = quality.release_fingerprint(
+                    source, scope, batch["rule"], published_baseline, delivery_id
                 )
             db.decide_public_data_hold(
                 cur,

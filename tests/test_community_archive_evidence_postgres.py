@@ -829,6 +829,41 @@ def test_quarantine_accepts_readings_without_an_archived_id(
         assert db.get_metering_point_reading_stats()["total_readings"] == 0
 
 
+def test_rows_without_an_archived_id_leave_quarantined_ids_free(
+    interest_database, monkeypatch, operator_archive
+):
+    db = interest_database
+    leg, exported = operator_archive
+    archive = json.loads(exported)
+    readings = archive["datasets"]["metering_point_readings"]
+    quarantined_ids = {row["id"] for row in readings}
+    legacy = {
+        key: value
+        for key, value in readings[0].items()
+        if key not in {"id", "source_document_id", "operator_territory"}
+    }
+    legacy["measured_at"] = "2025-06-01T00:00:00+00:00"
+    readings.append(legacy)
+    _rehash(archive, "metering_point_readings")
+    period = (datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC))
+
+    with clean_destination(db, monkeypatch):
+        restored = community_archive.restore_community_archive(json.dumps(archive))
+        assert [item["status"] for item in restored["quarantined_e66"]] == [
+            "config_invalid"
+        ]
+        with db.get_connection() as conn, conn.cursor() as cur:
+            cur.execute("SELECT id FROM metering_point_readings")
+            (retained,) = cur.fetchall()
+        assert retained["id"] not in quarantined_ids
+
+        _configure_destination_eics(db)
+        readmitted = community_archive.restore_community_archive(exported)
+        assert readmitted["restored"]
+        assert "quarantined_e66" not in readmitted
+        assert len(db.get_period_readings(leg, *period)) == FIXTURE_READINGS
+
+
 @pytest.mark.parametrize("archived_territory", ["dietikon", None])
 def test_legacy_archive_readings_require_the_archived_territory(
     interest_database, monkeypatch, operator_archive, archived_territory

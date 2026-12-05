@@ -152,6 +152,11 @@ def fingerprint(source, scope, rule, baseline_id, payload):
     return _digest([source, scope, rule, baseline_id, payload])
 
 
+def release_fingerprint(source, scope, rule, baseline_id, delivery_id):
+    """Identify an approved delivery regardless of its row order."""
+    return fingerprint(source, scope, rule, baseline_id, delivery_id)
+
+
 def _normalize(rows):
     return [{field: _json_value(value) for field, value in row.items()} for row in rows]
 
@@ -281,8 +286,9 @@ def check(cur, source, scope, rows, *, identity_conflict=False):
         rule = "record_change"
     else:
         return None
-    batch_fingerprint = fingerprint(source, scope, rule, baseline_id, normalized)
-    if db.public_data_release_matches(cur, batch_fingerprint):
+    if db.public_data_release_matches(
+        cur, release_fingerprint(source, scope, rule, baseline_id, delivery_id)
+    ):
         return None
     return hold(
         cur,
