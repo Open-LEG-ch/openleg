@@ -10,8 +10,11 @@ RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY requirements-bootstrap.txt requirements-mcp.txt ./
+# pip vendors an old setuptools copy that the image scan flags, and nothing
+# runs pip at runtime, so remove it once the dependencies are installed.
 RUN python -m pip install --no-cache-dir --require-hashes -r requirements-bootstrap.txt \
-    && python -m pip install --no-cache-dir --require-hashes -r requirements-mcp.txt
+    && python -m pip install --no-cache-dir --require-hashes -r requirements-mcp.txt \
+    && python -m pip uninstall --yes pip
 
 COPY mcp_sidecar/ mcp_sidecar/
 COPY docs/openapi/operator-v1.yaml docs/openapi/operator-v1.yaml

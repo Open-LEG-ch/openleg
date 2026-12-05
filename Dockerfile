@@ -18,8 +18,11 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
 WORKDIR /app
 
 COPY requirements-bootstrap.txt requirements.txt ./
+# pip vendors an old setuptools copy that the image scan flags, and nothing
+# runs pip at runtime, so remove it once the dependencies are installed.
 RUN python -m pip install --no-cache-dir --require-hashes -r requirements-bootstrap.txt \
-    && python -m pip install --no-cache-dir --require-hashes -r requirements.txt
+    && python -m pip install --no-cache-dir --require-hashes -r requirements.txt \
+    && python -m pip uninstall --yes pip
 
 COPY *.py ./
 COPY store/ store/
