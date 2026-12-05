@@ -829,14 +829,15 @@ def test_quarantine_accepts_readings_without_an_archived_id(
         assert db.get_metering_point_reading_stats()["total_readings"] == 0
 
 
-def test_rows_without_an_archived_id_leave_quarantined_ids_free(
-    interest_database, monkeypatch, operator_archive
+@pytest.mark.parametrize("retained_with_id", [False, True])
+def test_rows_without_an_archived_id_leave_archived_ids_free(
+    interest_database, monkeypatch, operator_archive, retained_with_id
 ):
     db = interest_database
     leg, exported = operator_archive
     archive = json.loads(exported)
     readings = archive["datasets"]["metering_point_readings"]
-    quarantined_ids = {row["id"] for row in readings}
+    archived_ids = {row["id"] for row in readings}
     legacy = {
         key: value
         for key, value in readings[0].items()
@@ -844,6 +845,13 @@ def test_rows_without_an_archived_id_leave_quarantined_ids_free(
     }
     legacy["measured_at"] = "2025-06-01T00:00:00+00:00"
     readings.append(legacy)
+    if retained_with_id:
+        # A retained reading may hold the next ID after the quarantined ones.
+        retained_id = max(archived_ids) + 1
+        readings.append(
+            dict(legacy, id=retained_id, measured_at="2025-06-01T00:15:00+00:00")
+        )
+        archived_ids.add(retained_id)
     _rehash(archive, "metering_point_readings")
     period = (datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC))
 
@@ -853,9 +861,12 @@ def test_rows_without_an_archived_id_leave_quarantined_ids_free(
             "config_invalid"
         ]
         with db.get_connection() as conn, conn.cursor() as cur:
-            cur.execute("SELECT id FROM metering_point_readings")
+            cur.execute(
+                "SELECT id FROM metering_point_readings WHERE measured_at = %s",
+                (legacy["measured_at"],),
+            )
             (retained,) = cur.fetchall()
-        assert retained["id"] not in quarantined_ids
+        assert retained["id"] not in archived_ids
 
         _configure_destination_eics(db)
         readmitted = community_archive.restore_community_archive(exported)
