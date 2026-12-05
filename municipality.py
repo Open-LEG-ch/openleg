@@ -8,6 +8,8 @@ import hmac
 import logging
 import secrets
 
+import psycopg2
+from email_validator import validate_email
 from flask import (
     Blueprint,
     abort,
@@ -77,27 +79,33 @@ def register():
         .replace("ö", "oe")
     )
 
-    muni_id = db.save_municipality(
-        bfs_number=int(bfs),
-        name=name,
-        kanton=kanton or "ZH",
-        dso_name=None,
-        population=population,
-        subdomain=subdomain,
-        admin_email=normalized,
-    )
-
-    if muni_id:
-        db.track_event("municipality_registered", data={"bfs": bfs, "name": name})
-        return jsonify(
-            {"success": True, "municipality_id": muni_id, "subdomain": subdomain}
+    try:
+        claim_id = db.submit_municipality_claim(
+            int(bfs),
+            name,
+            normalized,
+            kanton=kanton or "ZH",
+            population=population,
+            subdomain=subdomain,
         )
-
-    return jsonify({"error": _("Registrierung fehlgeschlagen.")}), 409
+    except psycopg2.Error:
+        logger.exception("Failed to submit municipality claim for BFS %s", bfs)
+        return jsonify({"error": _("Registrierung fehlgeschlagen.")}), 503
+    if claim_id:
+        db.track_event("municipality_registered", data={"bfs": bfs, "name": name})
+    return jsonify(
+        {
+            "success": True,
+            "message": _(
+                "Falls wir Ihre Anfrage freigeben, senden wir Ihnen einen Zugangslink per E-Mail."
+            ),
+        }
+    )
 
 
 ONBOARDING_STATUS_LABELS = {
     "pending": gettext_noop("In Prüfung"),
+    "registered": gettext_noop("Registriert"),
     "active": gettext_noop("Aktiv"),
     "verified": gettext_noop("Verifiziert"),
 }
@@ -160,10 +168,27 @@ def _dashboard_context(muni):
     }
 
 
+def _session_municipality():
+    municipality_id = session.get("municipality_id")
+    claim_id = session.get("municipality_claim_id")
+    if municipality_id and claim_id:
+        try:
+            muni = db.get_municipality(municipality_id=municipality_id, strict=True)
+        except psycopg2.Error:
+            logger.exception("Failed to look up municipality dashboard session")
+            abort(503)
+        if muni and muni.get("approved_claim_id") == claim_id:
+            return muni
+    return None
+
+
 @municipality_bp.route("/dashboard")
 def dashboard():
-    municipality_id = session.get("municipality_id")
-    if not municipality_id:
+    muni = _session_municipality()
+    if not muni:
+        session.pop("municipality_id", None)
+        session.pop("municipality_claim_id", None)
+        session.pop("municipality_csrf_token", None)
         return render_template(
             "gemeinde/dashboard.html",
             municipality=None,
@@ -175,22 +200,13 @@ def dashboard():
             access_required=True,
         )
 
-    muni = db.get_municipality(municipality_id=municipality_id)
-
-    if not muni:
-        return render_template(
-            "gemeinde/dashboard.html",
-            municipality=None,
-            error=_("Gemeinde nicht gefunden."),
-        )
-
     return render_template("gemeinde/dashboard.html", **_dashboard_context(muni))
 
 
 @municipality_bp.route("/access/request", methods=["POST"])
 @rate_limit("5 per minute")
 def access_request():
-    email = (request.form.get("email") or "").strip().lower()
+    email = request.form.get("email", "").strip()
     generic_message = _(
         "Falls die Adresse berechtigt ist und wir eine E-Mail senden können, "
         "erhalten Sie einen Link. Falls keine E-Mail ankommt, versuchen Sie es "
@@ -208,10 +224,53 @@ def access_request():
     )
 
 
+def send_municipality_access_email(municipality, email) -> bool:
+    token = access_token.issue(
+        access_token.MUNICIPALITY, db, municipality["id"], ttl_seconds=900
+    )
+    if not token:
+        return False
+    admin_id = municipality.get("admin_building_id")
+    profile = db.get_building(admin_id) if admin_id else None
+    locale = recipient_locale(profile, email)
+    url = access_token.access_url(
+        access_token.MUNICIPALITY, current_app.config["APP_BASE_URL"], token
+    )
+    url = localized_url(url, locale=locale)
+    try:
+        local, separator, domain = email.rpartition("@")
+        if not domain.isascii():
+            ascii_domain = validate_email(
+                email, check_deliverability=False
+            ).ascii_domain
+            email = f"{local}{separator}{ascii_domain}"
+        return email_utils.send_email(
+            email,
+            gettext("Ihr Gemeinde-Dashboard-Zugangslink", locale=locale),
+            gettext(
+                "Öffnen Sie Ihr Gemeinde-Dashboard über diesen Link:\n\n"
+                "%(url)s\n\nFalls Sie diesen Link nicht angefordert haben, "
+                "können Sie diese E-Mail ignorieren.",
+                locale=locale,
+                url=url,
+            ),
+            private=True,
+        )
+    except Exception:
+        current_app.logger.exception(
+            "Failed to send municipality dashboard access email"
+        )
+        return False
+
+
 @municipality_bp.route("/access/<token>")
 def access_exchange(token):
-    municipality_id = access_token.consume(access_token.MUNICIPALITY, db, token)
-    if not municipality_id:
+    try:
+        claim = access_token.consume_record(access_token.MUNICIPALITY, db, token)
+    except psycopg2.Error:
+        logger.exception("Failed to exchange municipality dashboard access token")
+        abort(503)
+    if not claim:
         response = redirect("/gemeinde/dashboard?access=invalid")
     else:
         locale = normalize_locale(session.get("locale"))
@@ -219,7 +278,8 @@ def access_exchange(token):
         if locale:
             session["locale"] = locale
         session.permanent = True
-        session["municipality_id"] = municipality_id
+        session["municipality_id"] = claim["municipality_id"]
+        session["municipality_claim_id"] = claim["approved_claim_id"]
         session["municipality_csrf_token"] = secrets.token_urlsafe(32)
         response = redirect("/gemeinde/dashboard")
     response.headers["Cache-Control"] = "no-store"
@@ -229,10 +289,10 @@ def access_exchange(token):
 
 @municipality_bp.route("/logout", methods=["POST"])
 def logout():
-    municipality_id = session.get("municipality_id")
+    muni = _session_municipality()
     submitted = request.form.get("csrf_token", "")
     expected = session.get("municipality_csrf_token", "")
-    if not municipality_id:
+    if not muni:
         abort(401)
     if (
         not isinstance(submitted, str)
@@ -241,7 +301,7 @@ def logout():
         or not hmac.compare_digest(submitted, expected)
     ):
         abort(400)
-    db.revoke_municipality_access_tokens(municipality_id)
+    db.revoke_municipality_access_tokens(muni["id"])
     locale = normalize_locale(session.get("locale"))
     session.clear()
     if locale:

@@ -303,16 +303,21 @@ def seed_accounts(db):
                     json.dumps(roles),
                 ),
             )
-    municipality = db.save_municipality(
+    claim_id = db.submit_municipality_claim(
         999999,
         "Sonnwil",
+        "sonnwil-municipality@example.org",
         kanton="ZH",
         dso_name="Sonnwil Energie (Simulation)",
         population=600,
         subdomain="zurich",
     )
-    if not municipality or not db.update_municipality_status(
-        999999, "active", admin_email="sonnwil-municipality@example.org"
+    if (
+        not claim_id
+        or not db.review_municipality_claim(
+            claim_id, approve=True, reviewed_by="sandbox_seed"
+        )
+        or not db.update_municipality_status(999999, "active")
     ):
         raise RuntimeError("fictional municipality seed failed")
     if not db.save_utility_client(

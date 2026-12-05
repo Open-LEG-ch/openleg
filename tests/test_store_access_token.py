@@ -117,10 +117,13 @@ def test_save_fails_closed_on_an_impossible_hash_collision(
 def test_consume_is_atomic_and_rejects_expired_used_or_revoked_tokens(
     monkeypatch, table, column, subject, save_name, consume_name, revoke_name
 ):
-    cursor = _FakeCursor(one={column: subject})
+    row = {column: subject}
+    if table == "municipality_access_tokens":
+        row["approved_claim_id"] = 21
+    cursor = _FakeCursor(one=row)
     monkeypatch.setattr(database, "get_connection", _conn_ctx(cursor))
 
-    assert getattr(access_token, consume_name)("a" * 64) == {column: subject}
+    assert getattr(access_token, consume_name)("a" * 64) == row
 
     query, params = cursor.executed[0]
     normalized = " ".join(query.split())
@@ -129,7 +132,15 @@ def test_consume_is_atomic_and_rejects_expired_used_or_revoked_tokens(
     assert "expires_at > CURRENT_TIMESTAMP" in normalized
     assert "used_at IS NULL" in normalized
     assert "revoked_at IS NULL" in normalized
-    assert f"RETURNING {column}" in normalized
+    if table == "municipality_access_tokens":
+        assert "FROM municipality_claims AS claim" in normalized
+        assert f"claim.municipality_id = {table}.{column}" in normalized
+        assert "claim.status = 'approved'" in normalized
+        assert (
+            f"RETURNING {table}.{column}, claim.id AS approved_claim_id" in normalized
+        )
+    else:
+        assert f"RETURNING {column}" in normalized
     assert params == ("a" * 64,)
 
 
@@ -161,7 +172,7 @@ def test_revoke_invalidates_every_unused_token_for_the_subject(
 
 
 @pytest.mark.parametrize(SIGNATURE, KINDS)
-def test_a_broken_connection_never_leaks_the_exception(
+def test_a_broken_connection_propagates_only_for_municipality_consume(
     monkeypatch, table, column, subject, save_name, consume_name, revoke_name
 ):
     @contextmanager
@@ -172,7 +183,11 @@ def test_a_broken_connection_never_leaks_the_exception(
     monkeypatch.setattr(database, "get_connection", _broken)
 
     assert getattr(access_token, save_name)("a" * 64, subject, ttl_seconds=900) is False
-    assert getattr(access_token, consume_name)("a" * 64) is None
+    if table == "municipality_access_tokens":
+        with pytest.raises(RuntimeError, match="db down"):
+            getattr(access_token, consume_name)("a" * 64)
+    else:
+        assert getattr(access_token, consume_name)("a" * 64) is None
     assert getattr(access_token, revoke_name)(subject) == 0
 
 

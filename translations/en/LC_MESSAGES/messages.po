@@ -14398,12 +14398,6 @@ msgid "Registrierung abgeschlossen"
 msgstr "Registration completed"
 
 #. Draft translation; native language and domain review pending.
-#: templates/gemeinde/onboarding.html:160
-#, python-format
-msgid "Registrierung erfolgreich! Ihre Instanz: %(subdomain)s.openleg.ch"
-msgstr "Registration successful! Your instance: %(subdomain)s.openleg.ch"
-
-#. Draft translation; native language and domain review pending.
 #: municipality.py:97 templates/utility/register.html:150
 msgid "Registrierung fehlgeschlagen."
 msgstr "Registration failed."
@@ -23474,3 +23468,58 @@ msgid ""
 "Trennen Sie mehrere EICs durch Kommas. Leeren Sie das Feld, um E66-Importe für das Gebiet zu "
 "sperren."
 msgstr "Separate multiple EICs with commas. Clear the field to block E66 imports for this territory."
+
+#. Draft translation; native language and domain review pending.
+#: municipality.py:100
+msgid "Falls wir Ihre Anfrage freigeben, senden wir Ihnen einen Zugangslink per E-Mail."
+msgstr "If we approve your request, we'll email you an access link."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/municipality_claims.html:6 templates/admin/municipality_claims.html:12 templates/admin/municipality_claims.html:14 templates/admin/ops.html:13
+msgid "Anfragen für Gemeindezugang"
+msgstr "Municipality access requests"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/municipality_claims.html:21
+msgid "Eingereicht am"
+msgstr "Submitted on"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/municipality_claims.html:22
+msgid "Aktionen"
+msgstr "Actions"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/municipality_claims.html:50
+msgid "Keine offenen Anfragen."
+msgstr "There are no pending requests."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:638
+msgid "Sie können diese Entscheidung für die Anfrage nicht mehr treffen."
+msgstr "This action is no longer available for this request."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/municipality_claims.html:40
+msgid "Zugang bereits vergeben"
+msgstr "Access already granted"
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:663
+msgid "Der Zugangslink konnte nicht gesendet werden."
+msgstr "The access link could not be sent."
+
+#. Draft translation; native language and domain review pending.
+#: municipality.py:108
+msgid "Registriert"
+msgstr "Registered"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/municipality_claims.html:34
+msgid "Zugangslink erneut senden"
+msgstr "Resend access link"
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:610 templates/admin/municipality_claims.html:43
+msgid "Diese Anfrage hat eine ungültige E-Mail-Adresse."
+msgstr "This request has an invalid email address."

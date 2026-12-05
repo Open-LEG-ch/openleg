@@ -118,10 +118,15 @@ class TestGemeindeDashboardInviteLink:
         )
         with client.session_transaction() as sess:
             sess["municipality_id"] = 1
+            sess["municipality_claim_id"] = 21
         with (
             patch(
                 "database.get_municipality",
-                return_value={"municipality_id": 1, "subdomain": ""},
+                return_value={
+                    "municipality_id": 1,
+                    "subdomain": "",
+                    "approved_claim_id": 21,
+                },
             ),
             patch("database.get_stats", return_value={}),
         ):
@@ -139,8 +144,10 @@ class TestGemeindeDashboardInterest:
         client = _client()
         with client.session_transaction() as sess:
             sess["municipality_id"] = 1
+            sess["municipality_claim_id"] = 21
         municipality_row = {
             "id": 1,
+            "approved_claim_id": 21,
             "name": "Riedholz",
             "bfs_number": 2554,
             "subdomain": "riedholz",

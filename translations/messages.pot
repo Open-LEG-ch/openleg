@@ -166,7 +166,7 @@ msgid_plural "%(num)s Gemeinden in dieser Liga"
 msgstr[0] ""
 msgstr[1] ""
 
-#: municipality.py:355
+#: municipality.py:415
 #, python-format
 msgid "%(num)s Interessierte"
 msgid_plural "%(num)s Interessierte"
@@ -215,7 +215,7 @@ msgid_plural "%(num)s Treffer. Wählen Sie mit den Pfeiltasten."
 msgstr[0] ""
 msgstr[1] ""
 
-#: municipality.py:351
+#: municipality.py:411
 #, python-format
 msgid "%(num)s bestätigte Interessierte"
 msgid_plural "%(num)s bestätigte Interessierte"
@@ -253,7 +253,7 @@ msgstr[1] ""
 msgid "%(platform_name)s · LEG für %(city_name)s"
 msgstr ""
 
-#: public_mail.py:237
+#: public_mail.py:255
 #, python-format
 msgid "%(platform_name)s: Interessenmeldung bestätigen"
 msgstr ""
@@ -296,7 +296,7 @@ msgstr ""
 msgid "(Sie)"
 msgstr ""
 
-#: templates/admin/ops.html:68
+#: templates/admin/ops.html:69
 msgid "(aus)"
 msgstr ""
 
@@ -660,11 +660,11 @@ msgstr ""
 msgid "9. Kontakt"
 msgstr ""
 
-#: municipality.py:347
+#: municipality.py:407
 msgid "< 3 Interessierte"
 msgstr ""
 
-#: municipality.py:347
+#: municipality.py:407
 msgid "< 3 bestätigte Interessierte"
 msgstr ""
 
@@ -757,7 +757,7 @@ msgstr ""
 msgid "Abbrechen"
 msgstr ""
 
-#: templates/admin/ops.html:112
+#: templates/admin/ops.html:113
 msgid "Abdeckungsanfrage"
 msgstr ""
 
@@ -829,7 +829,8 @@ msgstr ""
 msgid "Ablauf der Abrechnung"
 msgstr ""
 
-#: templates/admin/ops.html:190 templates/contact_requests.html:52 templates/oauth_consent.html:26
+#: templates/admin/municipality_claims.html:49 templates/admin/ops.html:191
+#: templates/contact_requests.html:52 templates/oauth_consent.html:26
 #: templates/verein/application.html:17
 msgid "Ablehnen"
 msgstr ""
@@ -838,7 +839,7 @@ msgstr ""
 msgid "Ablehnung prüfen"
 msgstr ""
 
-#: templates/admin/ops.html:14 templates/dashboard.html:37 templates/gemeinde/dashboard.html:29
+#: templates/admin/ops.html:15 templates/dashboard.html:37 templates/gemeinde/dashboard.html:29
 #: templates/utility/dashboard.html:32 templates/verein/member.html:11 templates/verein/queue.html:18
 msgid "Abmelden"
 msgstr ""
@@ -966,7 +967,7 @@ msgstr ""
 msgid "Abweichung prüfen"
 msgstr ""
 
-#: templates/admin/ops.html:157
+#: templates/admin/ops.html:158
 msgid "Abweichung von ElCom"
 msgstr ""
 
@@ -1085,7 +1086,7 @@ msgstr ""
 msgid "Adresse:"
 msgstr ""
 
-#: templates/admin/ops.html:112
+#: templates/admin/ops.html:113
 msgid "Adressprüfung"
 msgstr ""
 
@@ -1094,7 +1095,7 @@ msgstr ""
 msgid "Agent"
 msgstr ""
 
-#: templates/admin/ops.html:207
+#: templates/admin/ops.html:208
 msgid "Agent Health"
 msgstr ""
 
@@ -1126,7 +1127,7 @@ msgstr ""
 msgid "Aggregierte Auswertung für Energieversorger freigeben"
 msgstr ""
 
-#: templates/admin/ops.html:137 templates/agent_confirmation.html:15
+#: templates/admin/ops.html:138 templates/agent_confirmation.html:15
 msgid "Aktion"
 msgstr ""
 
@@ -1134,7 +1135,11 @@ msgstr ""
 msgid "Aktion derzeit nicht möglich"
 msgstr ""
 
-#: formation_wizard.py:57 municipality.py:101 municipality.py:264 verein_routes.py:47
+#: templates/admin/municipality_claims.html:19
+msgid "Aktionen"
+msgstr ""
+
+#: formation_wizard.py:57 municipality.py:109 municipality.py:324 verein_routes.py:47
 msgid "Aktiv"
 msgstr ""
 
@@ -1234,7 +1239,7 @@ msgstr ""
 msgid "Alle Grössen"
 msgstr ""
 
-#: municipality.py:421 rangliste.py:52 templates/leg_verzeichnis/liste.html:13
+#: municipality.py:481 rangliste.py:52 templates/leg_verzeichnis/liste.html:13
 msgid "Alle Kantone"
 msgstr ""
 
@@ -1427,6 +1432,11 @@ msgstr ""
 
 #: templates/api_docs.html:35
 msgid "Anfragelimit erreicht."
+msgstr ""
+
+#: templates/admin/municipality_claims.html:3 templates/admin/municipality_claims.html:8
+#: templates/admin/municipality_claims.html:11 templates/admin/ops.html:13
+msgid "Anfragen für Gemeindezugang"
 msgstr ""
 
 #: templates/leg_verzeichnis/detail.html:57
@@ -1973,11 +1983,11 @@ msgstr ""
 msgid "BFS municipality number"
 msgstr ""
 
-#: templates/admin/ops.html:164
+#: templates/admin/municipality_claims.html:16 templates/admin/ops.html:165
 msgid "BFS-Nummer"
 msgstr ""
 
-#: municipality.py:59
+#: municipality.py:61
 msgid "BFS-Nummer und E-Mail erforderlich."
 msgstr ""
 
@@ -2413,7 +2423,7 @@ msgstr ""
 msgid "Bestätigen"
 msgstr ""
 
-#: public_mail.py:402
+#: public_mail.py:420
 #, python-format
 msgid ""
 "Bestätigen Sie Ihre E-Mail für den Mitgliedsantrag:\n"
@@ -2423,7 +2433,7 @@ msgid ""
 "Die Bestätigung ist noch keine Aufnahme. Der Vorstand prüft den Antrag."
 msgstr ""
 
-#: public_mail.py:242
+#: public_mail.py:260
 #, python-format
 msgid ""
 "Bestätigen Sie Ihre Interessenmeldung für eine Lokale Elektrizitätsgemeinschaft (LEG) in "
@@ -2439,7 +2449,7 @@ msgid ""
 "Ihr %(platform_name)s-Team"
 msgstr ""
 
-#: public_mail.py:283
+#: public_mail.py:301
 #, python-format
 msgid ""
 "Bestätigen Sie Ihre Interessenmeldung:\n"
@@ -2454,7 +2464,7 @@ msgstr ""
 msgid "Bestätigen Sie den vollständigen Konten- und Anbieterumfang ohne fehlende Fremdwährungsbestände."
 msgstr ""
 
-#: public_mail.py:331
+#: public_mail.py:349
 #, python-format
 msgid ""
 "Bestätigen Sie die Löschung Ihres Adressprofils oder Ihrer offenen Gebietsanfrage bei OpenLEG "
@@ -2520,7 +2530,7 @@ msgstr ""
 msgid "Bestätigtes Anbieterguthaben zu Beginn"
 msgstr ""
 
-#: templates/admin/ops.html:44
+#: templates/admin/ops.html:45
 msgid "Bestätigtes LEG-Interesse"
 msgstr ""
 
@@ -2828,7 +2838,7 @@ msgstr ""
 msgid "Bitte verwenden Sie das verlangte Format."
 msgstr ""
 
-#: templates/admin/ops.html:172 templates/dashboard.html:166 templates/gemeinde/vergleich.html:38
+#: templates/admin/ops.html:173 templates/dashboard.html:166 templates/gemeinde/vergleich.html:38
 #: templates/gemeinde/vergleich.html:47 templates/sandbox/operator.html:15
 msgid "Bitte wählen"
 msgstr ""
@@ -2944,7 +2954,7 @@ msgstr ""
 msgid "Canton code (e.g. ZH) or all"
 msgstr ""
 
-#: templates/admin/ops.html:244
+#: templates/admin/ops.html:245
 msgid "Category"
 msgstr ""
 
@@ -3006,7 +3016,7 @@ msgstr ""
 msgid "Copy-paste Beispiele"
 msgstr ""
 
-#: templates/admin/ops.html:246 templates/admin/ops.html:277
+#: templates/admin/ops.html:247 templates/admin/ops.html:278
 msgid "Created"
 msgstr ""
 
@@ -3220,7 +3230,7 @@ msgstr ""
 msgid "Datei hierher ziehen oder"
 msgstr ""
 
-#: templates/admin/ops.html:63
+#: templates/admin/ops.html:64
 msgid "Dateien"
 msgstr ""
 
@@ -3779,8 +3789,12 @@ msgstr ""
 msgid "Der Zahlungseintrag enthält keinen gültigen Betrag."
 msgstr ""
 
-#: municipality.py:171
+#: municipality.py:196
 msgid "Der Zugangslink ist ungültig oder bereits verwendet."
+msgstr ""
+
+#: admin.py:706
+msgid "Der Zugangslink konnte nicht gesendet werden."
 msgstr ""
 
 #: templates/sandbox/archive.html:25
@@ -4698,6 +4712,10 @@ msgid ""
 "Mitgliedermutation ist bereits erfasst."
 msgstr ""
 
+#: admin.py:645 templates/admin/municipality_claims.html:43
+msgid "Diese Anfrage hat eine ungültige E-Mail-Adresse."
+msgstr ""
+
 #: templates/agent_confirmation.html:48
 msgid "Diese Anfrage ist abgelaufen. Erstellen Sie eine neue Vorschau."
 msgstr ""
@@ -4870,7 +4888,7 @@ msgid ""
 "unten."
 msgstr ""
 
-#: admin.py:619
+#: admin.py:625
 msgid "Dieser Eintrag wurde bereits moderiert. Laden Sie die Übersicht neu."
 msgstr ""
 
@@ -5089,11 +5107,11 @@ msgstr ""
 msgid "Durchsuchen Sie Seiten, Wissen, Gemeinden und LEGs auf OpenLEG."
 msgstr ""
 
-#: billing_policy.py:100 templates/admin/ops.html:99 templates/leg_workspace/correspondence.html:19
-#: templates/leg_workspace/correspondence.html:41 templates/partials/address_intake.html:45
-#: templates/partials/address_intake.html:71 templates/utility/dashboard.html:136
-#: templates/verein/application.html:7 templates/verein/join.html:10 templates/verein/login.html:8
-#: templates/verein/member_access.html:4
+#: billing_policy.py:100 templates/admin/municipality_claims.html:17 templates/admin/ops.html:100
+#: templates/leg_workspace/correspondence.html:19 templates/leg_workspace/correspondence.html:41
+#: templates/partials/address_intake.html:45 templates/partials/address_intake.html:71
+#: templates/utility/dashboard.html:136 templates/verein/application.html:7
+#: templates/verein/join.html:10 templates/verein/login.html:8 templates/verein/member_access.html:4
 msgid "E-Mail"
 msgstr ""
 
@@ -5266,7 +5284,7 @@ msgstr ""
 msgid "Eigentümer-Dashboard"
 msgstr ""
 
-#: municipality.py:131 municipality.py:276 templates/partials/address_intake.html:52
+#: municipality.py:139 municipality.py:336 templates/partials/address_intake.html:52
 #: templates/partials/address_intake.html:80
 msgid "Eigentümer/in"
 msgstr ""
@@ -5658,6 +5676,10 @@ msgstr ""
 
 #: formation_wizard.py:50 formation_wizard.py:73 templates/leg_workspace/formation.html:12
 msgid "Eingeladen"
+msgstr ""
+
+#: templates/admin/municipality_claims.html:18
+msgid "Eingereicht am"
 msgstr ""
 
 #: templates/documents/participant_contract.html:25
@@ -6222,7 +6244,7 @@ msgstr ""
 msgid "Erwartete Dauer:"
 msgstr ""
 
-#: templates/admin/ops.html:77
+#: templates/admin/ops.html:78
 msgid "Erwartete E66-Absender-EICs"
 msgstr ""
 
@@ -6301,7 +6323,7 @@ msgstr ""
 msgid "Falls Sie keinen gültigen Link mehr haben, senden wir Ihnen einen neuen Zugang per E-Mail."
 msgstr ""
 
-#: app.py:723 dashboard_routes.py:425 municipality.py:195 verein_routes.py:82
+#: app.py:723 dashboard_routes.py:425 municipality.py:211 verein_routes.py:82
 msgid ""
 "Falls die Adresse berechtigt ist und wir eine E-Mail senden können, erhalten Sie einen Link. "
 "Falls keine E-Mail ankommt, versuchen Sie es in einer Stunde erneut."
@@ -6315,6 +6337,10 @@ msgstr ""
 
 #: templates/dashboard.html:255
 msgid "Falls ein Profil zu Ihrer E-Mail-Adresse existiert, erhalten Sie einen neuen Zugangslink."
+msgstr ""
+
+#: municipality.py:100
+msgid "Falls wir Ihre Anfrage freigeben, senden wir Ihnen einen Zugangslink per E-Mail."
 msgstr ""
 
 #: app.py:570 interest_intake.py:85 verein_routes.py:237
@@ -6620,11 +6646,12 @@ msgstr ""
 msgid "Freigabe widerrufen"
 msgstr ""
 
-#: templates/sandbox/telemetry.html:25
+#: templates/admin/municipality_claims.html:40 templates/sandbox/telemetry.html:25
 msgid "Freigeben"
 msgstr ""
 
-#: billing_lifecycle.py:18 dashboard.py:479 templates/verein/recipient_edit.html:9
+#: billing_lifecycle.py:18 dashboard.py:479 templates/admin/municipality_claims.html:31
+#: templates/verein/recipient_edit.html:9
 msgid "Freigegeben"
 msgstr ""
 
@@ -6650,7 +6677,7 @@ msgid ""
 "Quelldokumente vor der Freigabe."
 msgstr ""
 
-#: templates/admin/ops.html:184
+#: templates/admin/ops.html:185
 msgid "Freischalten"
 msgstr ""
 
@@ -6973,7 +7000,7 @@ msgstr ""
 msgid "Ganze Rangliste ansehen"
 msgstr ""
 
-#: admin.py:211
+#: admin.py:217
 msgid "Geben Sie EICs mit 16 Zeichen und gültigem Prüfzeichen ein."
 msgstr ""
 
@@ -7110,9 +7137,9 @@ msgstr ""
 msgid "Gelöscht nach %(idle)s ohne Aktivität"
 msgstr ""
 
-#: site_search_routes.py:86 templates/admin/ops.html:100 templates/admin/ops.html:170
-#: templates/fuer_gemeinden.html:54 templates/gemeinde/rangliste.html:83 templates/index.html:62
-#: templates/index.html:172 templates/leg_verzeichnis/leg_check.html:23
+#: site_search_routes.py:86 templates/admin/municipality_claims.html:15 templates/admin/ops.html:101
+#: templates/admin/ops.html:171 templates/fuer_gemeinden.html:54 templates/gemeinde/rangliste.html:83
+#: templates/index.html:62 templates/index.html:172 templates/leg_verzeichnis/leg_check.html:23
 #: templates/partials/address_intake.html:77
 msgid "Gemeinde"
 msgstr ""
@@ -7145,7 +7172,7 @@ msgstr ""
 msgid "Gemeinde im Kanton %(kanton)s"
 msgstr ""
 
-#: municipality.py:184 templates/api_docs.html:114
+#: templates/api_docs.html:114
 msgid "Gemeinde nicht gefunden."
 msgstr ""
 
@@ -7208,7 +7235,7 @@ msgstr ""
 msgid "Gemeinde-Dashboard öffnen"
 msgstr ""
 
-#: municipality.py:135 templates/partials/address_intake.html:56
+#: municipality.py:143 templates/partials/address_intake.html:56
 #: templates/partials/address_intake.html:80
 msgid "Gemeinde/Organisation"
 msgstr ""
@@ -7263,7 +7290,7 @@ msgstr ""
 msgid "Gemeindeverzeichnis | Energieprofile Schweizer Gemeinden | OpenLEG"
 msgstr ""
 
-#: templates/admin/ops.html:184
+#: templates/admin/ops.html:185
 msgid "Gemeindezuordnung speichern"
 msgstr ""
 
@@ -7590,7 +7617,7 @@ msgstr ""
 msgid "Git und Docker"
 msgstr ""
 
-#: templates/admin/ops.html:24 templates/admin/ops.html:209
+#: templates/admin/ops.html:25 templates/admin/ops.html:210
 msgid "GitHub Monitor"
 msgstr ""
 
@@ -7790,7 +7817,7 @@ msgstr ""
 msgid "Gründungsstand lesen"
 msgstr ""
 
-#: public_mail.py:121
+#: public_mail.py:139
 #, python-format
 msgid ""
 "Guten Tag,\n"
@@ -8197,11 +8224,11 @@ msgid ""
 "der Vorstand muss den Austritt nicht bewilligen."
 msgstr ""
 
-#: public_mail.py:76
+#: public_mail.py:77
 msgid "Ihr Dashboard-Zugangslink"
 msgstr ""
 
-#: public_mail.py:101
+#: municipality.py:249 public_mail.py:117
 msgid "Ihr Gemeinde-Dashboard-Zugangslink"
 msgstr ""
 
@@ -8551,7 +8578,7 @@ msgid ""
 "die mögliche Ersparnis."
 msgstr ""
 
-#: municipality.py:100 municipality.py:148
+#: municipality.py:107 municipality.py:156
 msgid "In Prüfung"
 msgstr ""
 
@@ -8887,7 +8914,7 @@ msgstr ""
 msgid "Jetzt hinterlegen"
 msgstr ""
 
-#: templates/admin/ops.html:274
+#: templates/admin/ops.html:275
 msgid "Job"
 msgstr ""
 
@@ -9001,7 +9028,7 @@ msgstr ""
 msgid "Kein Profil zum Einladen angegeben."
 msgstr ""
 
-#: templates/admin/ops.html:72
+#: templates/admin/ops.html:73
 msgid "Kein SDAT-Zeitplan konfiguriert."
 msgstr ""
 
@@ -9057,8 +9084,8 @@ msgstr ""
 msgid "Keine Abrechnungsentwürfe vorhanden"
 msgstr ""
 
-#: templates/admin/ops.html:69 templates/admin/ops.html:70 templates/admin/ops.html:110
-#: templates/admin/ops.html:111 templates/partials/address_intake.html:60
+#: templates/admin/ops.html:70 templates/admin/ops.html:71 templates/admin/ops.html:111
+#: templates/admin/ops.html:112 templates/partials/address_intake.html:60
 #: templates/partials/address_intake.html:82
 msgid "Keine Angabe"
 msgstr ""
@@ -9079,7 +9106,7 @@ msgstr ""
 msgid "Keine Berechtigung."
 msgstr ""
 
-#: templates/admin/ops.html:290
+#: templates/admin/ops.html:291
 msgid "Keine Berichte"
 msgstr ""
 
@@ -9128,7 +9155,7 @@ msgid ""
 " tatsächlichen Bank- und Adressbestätigung sowie der QR-Prüfung bestätigen."
 msgstr ""
 
-#: templates/admin/ops.html:176
+#: templates/admin/ops.html:177
 msgid "Keine Gemeinde"
 msgstr ""
 
@@ -9213,7 +9240,7 @@ msgstr ""
 msgid "Keine Richtlinienversion gespeichert"
 msgstr ""
 
-#: templates/admin/ops.html:259
+#: templates/admin/ops.html:260
 msgid "Keine Snapshots"
 msgstr ""
 
@@ -9266,7 +9293,7 @@ msgstr ""
 msgid "Keine auffälligen Messfenster"
 msgstr ""
 
-#: templates/admin/ops.html:197
+#: templates/admin/ops.html:198
 msgid "Keine ausstehenden Einträge"
 msgstr ""
 
@@ -9298,6 +9325,10 @@ msgstr ""
 msgid "Keine offene Einladung gefunden."
 msgstr ""
 
+#: templates/admin/municipality_claims.html:59
+msgid "Keine offenen Anfragen."
+msgstr ""
+
 #: templates/verein/queue.html:16
 msgid "Keine offenen Anträge."
 msgstr ""
@@ -9320,7 +9351,7 @@ msgid ""
 "Gemeinde anmelden."
 msgstr ""
 
-#: templates/admin/ops.html:167
+#: templates/admin/ops.html:168
 msgid "Keine passende Gemeinde gefunden."
 msgstr ""
 
@@ -9402,7 +9433,7 @@ msgstr ""
 msgid "Konsument"
 msgstr ""
 
-#: templates/admin/ops.html:135 templates/dashboard.html:232
+#: templates/admin/ops.html:136 templates/dashboard.html:232
 #: templates/documents/dso_registration.html:32 templates/impressum.html:34
 #: templates/partials/site_footer.html:12 templates/release/community.html:3
 #: templates/release/footer.html:8 templates/release/navigation.html:12
@@ -9613,7 +9644,7 @@ msgstr ""
 msgid "Kündigung"
 msgstr ""
 
-#: templates/admin/ops.html:20 templates/admin/ops.html:208
+#: templates/admin/ops.html:21 templates/admin/ops.html:209
 msgid "LEA Inbox"
 msgstr ""
 
@@ -9816,7 +9847,7 @@ msgstr ""
 msgid "LEG-Eintrag bestätigen | OpenLEG"
 msgstr ""
 
-#: templates/admin/ops.html:127 templates/admin/registry_error.html:7
+#: templates/admin/ops.html:128 templates/admin/registry_error.html:7
 msgid "LEG-Einträge moderieren"
 msgstr ""
 
@@ -9832,7 +9863,7 @@ msgstr ""
 msgid "LEG-ID"
 msgstr ""
 
-#: templates/admin/ops.html:92
+#: templates/admin/ops.html:93
 msgid "LEG-Interessenmeldungen"
 msgstr ""
 
@@ -9881,7 +9912,7 @@ msgstr ""
 msgid "LEG-Verwaltung"
 msgstr ""
 
-#: templates/admin/ops.html:36 templates/api_docs.html:38 templates/fuer_gemeinden.html:107
+#: templates/admin/ops.html:37 templates/api_docs.html:38 templates/fuer_gemeinden.html:107
 #: templates/gemeinde/profil.html:146 templates/leg_verzeichnis/detail.html:57
 #: templates/leg_verzeichnis/leg_check.html:66 templates/release/navigation.html:8
 msgid "LEG-Verzeichnis"
@@ -10081,11 +10112,11 @@ msgstr ""
 msgid "Letzte erfolgreiche manuelle Quellenprüfung:"
 msgstr ""
 
-#: templates/admin/ops.html:62
+#: templates/admin/ops.html:63
 msgid "Letzter Erfolg"
 msgstr ""
 
-#: templates/admin/ops.html:62
+#: templates/admin/ops.html:63
 msgid "Letzter Fehler"
 msgstr ""
 
@@ -10237,7 +10268,7 @@ msgstr ""
 msgid "Lokale Stromgemeinschaften seit dem 1. Januar erlaubt."
 msgstr ""
 
-#: municipality.py:134 templates/partials/address_intake.html:55
+#: municipality.py:142 templates/partials/address_intake.html:55
 #: templates/partials/address_intake.html:80
 msgid "Lokales Unternehmen"
 msgstr ""
@@ -10569,7 +10600,7 @@ msgstr ""
 msgid "Messwertablage nicht verfügbar"
 msgstr ""
 
-#: templates/admin/ops.html:63 templates/gemeinde/profil.html:42 templates/sandbox/metering.html:41
+#: templates/admin/ops.html:64 templates/gemeinde/profil.html:42 templates/sandbox/metering.html:41
 msgid "Messwerte"
 msgstr ""
 
@@ -10622,7 +10653,7 @@ msgstr ""
 msgid "Methodik und Datenquellen"
 msgstr ""
 
-#: municipality.py:132 municipality.py:277 templates/partials/address_intake.html:53
+#: municipality.py:140 municipality.py:337 templates/partials/address_intake.html:53
 #: templates/partials/address_intake.html:80
 msgid "Mieter/in"
 msgstr ""
@@ -11023,7 +11054,7 @@ msgstr ""
 msgid "Nachweis PV-Anlage(n)"
 msgstr ""
 
-#: templates/admin/ops.html:133 templates/documents/community_agreement.html:18
+#: templates/admin/ops.html:134 templates/documents/community_agreement.html:18
 #: templates/documents/community_agreement.html:37 templates/documents/dso_registration.html:23
 #: templates/gemeinde/verzeichnis.html:51 templates/sandbox/operator.html:13
 #: templates/verein/join.html:9
@@ -11365,7 +11396,7 @@ msgstr ""
 msgid "Nicht unterstützte Genauigkeit"
 msgstr ""
 
-#: municipality.py:342 templates/admin/ops.html:45 templates/admin/ops.html:49
+#: municipality.py:402 templates/admin/ops.html:46 templates/admin/ops.html:50
 #: templates/gemeinde/pilotgemeinde.html:40 templates/gemeinde/pilotgemeinde.html:46
 #: templates/gemeinde/profil.html:105 templates/gemeinde/profil.html:119
 msgid "Nicht verfügbar"
@@ -11397,15 +11428,15 @@ msgstr ""
 msgid "No H4 tariff"
 msgstr ""
 
-#: templates/admin/ops.html:220 templates/api_docs.html:65
+#: templates/admin/ops.html:221 templates/api_docs.html:65
 msgid "No data"
 msgstr ""
 
-#: templates/admin/ops.html:228
+#: templates/admin/ops.html:229
 msgid "No snapshot recorded yet."
 msgstr ""
 
-#: templates/admin/ops.html:224
+#: templates/admin/ops.html:225
 msgid "No summary"
 msgstr ""
 
@@ -11458,7 +11489,7 @@ msgstr ""
 msgid "Noch keine Gemeinden in dieser Liga. Filter zurücksetzen oder später erneut prüfen."
 msgstr ""
 
-#: templates/admin/ops.html:117
+#: templates/admin/ops.html:118
 msgid "Noch keine Interessenmeldungen"
 msgstr ""
 
@@ -11739,7 +11770,7 @@ msgstr ""
 msgid "Obwalden"
 msgstr ""
 
-#: templates/admin/ops.html:180
+#: templates/admin/ops.html:181
 msgid "Oder BFS-Nummer eingeben"
 msgstr ""
 
@@ -11790,7 +11821,7 @@ msgstr ""
 msgid "Offene Daten von BFE und BFS"
 msgstr ""
 
-#: templates/admin/ops.html:48
+#: templates/admin/ops.html:49
 msgid "Offene E-Mail-Bestätigungen"
 msgstr ""
 
@@ -12199,15 +12230,15 @@ msgstr ""
 msgid "OpenLEG. Kein eigener technischer Betrieb."
 msgstr ""
 
-#: public_mail.py:119
+#: public_mail.py:137
 msgid "OpenLEG: Ihr Login-Link"
 msgstr ""
 
-#: public_mail.py:281
+#: public_mail.py:299
 msgid "OpenLEG: Interessenmeldung bestätigen"
 msgstr ""
 
-#: public_mail.py:327
+#: public_mail.py:345
 msgid "OpenLEG: Löschung bestätigen"
 msgstr ""
 
@@ -12220,7 +12251,7 @@ msgstr ""
 msgid "Operator-API ausprobieren"
 msgstr ""
 
-#: templates/admin/ops.html:12
+#: templates/admin/municipality_claims.html:7 templates/admin/ops.html:12
 msgid "Ops Dashboard"
 msgstr ""
 
@@ -12236,7 +12267,7 @@ msgstr ""
 msgid "Originalveröffentlichung öffnen"
 msgstr ""
 
-#: templates/admin/ops.html:134 templates/leg_verzeichnis/eintragen.html:52
+#: templates/admin/ops.html:135 templates/leg_verzeichnis/eintragen.html:52
 #: templates/release/event.html:5 templates/verein/recipient_edit.html:7
 msgid "Ort"
 msgstr ""
@@ -12257,7 +12288,7 @@ msgstr ""
 msgid "PDF-Download"
 msgstr ""
 
-#: templates/admin/ops.html:101 templates/leg_verzeichnis/eintragen.html:47
+#: templates/admin/ops.html:102 templates/leg_verzeichnis/eintragen.html:47
 #: templates/leg_verzeichnis/liste.html:12 templates/partials/address_intake.html:76
 msgid "PLZ"
 msgstr ""
@@ -12452,7 +12483,7 @@ msgstr ""
 msgid "Private Belegreferenz"
 msgstr ""
 
-#: templates/admin/ops.html:93
+#: templates/admin/ops.html:94
 msgid "Private Betreiberansicht. Diese Daten erscheinen nicht im Gemeinde-Dashboard."
 msgstr ""
 
@@ -12514,7 +12545,7 @@ msgstr ""
 msgid "Private Referenz zur tatsächlichen zweiten Prüfung und Freigabe"
 msgstr ""
 
-#: templates/admin/ops.html:15
+#: templates/admin/ops.html:16
 msgid "Private operator view"
 msgstr ""
 
@@ -12915,7 +12946,7 @@ msgstr ""
 msgid "Quelldorf verwalten"
 msgstr ""
 
-#: templates/admin/ops.html:102 templates/gemeinde/methodik.html:38
+#: templates/admin/ops.html:103 templates/gemeinde/methodik.html:38
 #: templates/leg_workspace/payment_entry.html:28 templates/sandbox/payments.html:43
 #: templates/telemetry_dashboard.html:52 templates/telemetry_dashboard.html:126
 #: templates/telemetry_shared.html:50
@@ -13107,11 +13138,11 @@ msgstr ""
 msgid "Realisierte Ersparnis"
 msgstr ""
 
-#: templates/admin/ops.html:268
+#: templates/admin/ops.html:269
 msgid "Recent LEA Reports"
 msgstr ""
 
-#: templates/admin/ops.html:237
+#: templates/admin/ops.html:238
 msgid "Recent Ops Snapshots"
 msgstr ""
 
@@ -13309,6 +13340,10 @@ msgid ""
 "weiterleiten kann. Kostenlos."
 msgstr ""
 
+#: municipality.py:108
+msgid "Registriert"
+msgstr ""
+
 #: templates/utility/dashboard.html:144
 msgid "Registriert am"
 msgstr ""
@@ -13321,12 +13356,7 @@ msgstr ""
 msgid "Registrierung abgeschlossen"
 msgstr ""
 
-#: templates/gemeinde/onboarding.html:160
-#, python-format
-msgid "Registrierung erfolgreich! Ihre Instanz: %(subdomain)s.openleg.ch"
-msgstr ""
-
-#: municipality.py:96 templates/utility/register.html:150
+#: municipality.py:93 templates/utility/register.html:150
 msgid "Registrierung fehlgeschlagen."
 msgstr ""
 
@@ -13449,7 +13479,7 @@ msgstr ""
 msgid "SDAT-Dokumente"
 msgstr ""
 
-#: templates/admin/ops.html:55
+#: templates/admin/ops.html:56
 msgid "SDAT-Import"
 msgstr ""
 
@@ -13855,6 +13885,10 @@ msgstr ""
 msgid "Sie können beide Einwilligungen hier jederzeit ändern."
 msgstr ""
 
+#: admin.py:681
+msgid "Sie können diese Entscheidung für die Anfrage nicht mehr treffen."
+msgstr ""
+
 #: templates/equipment_error.html:7
 msgid ""
 "Sie können höchstens 100 Geräte speichern. Löschen Sie einen nicht mehr benötigten Eintrag, bevor"
@@ -14203,7 +14237,7 @@ msgstr ""
 msgid "Solarstrom im Quartier teilen. Eine LEG gründen."
 msgstr ""
 
-#: municipality.py:133 templates/partials/address_intake.html:54
+#: municipality.py:141 templates/partials/address_intake.html:54
 #: templates/partials/address_intake.html:80
 msgid "Solarstromproduzent/in"
 msgstr ""
@@ -14241,7 +14275,7 @@ msgstr ""
 msgid "Sortieren nach"
 msgstr ""
 
-#: templates/admin/ops.html:243
+#: templates/admin/ops.html:244
 msgid "Source"
 msgstr ""
 
@@ -14261,7 +14295,7 @@ msgstr ""
 msgid "Speicherkapazität:"
 msgstr ""
 
-#: templates/admin/ops.html:84 templates/leg_invoice_detail.html:136
+#: templates/admin/ops.html:85 templates/leg_invoice_detail.html:136
 msgid "Speichern"
 msgstr ""
 
@@ -14357,7 +14391,7 @@ msgstr ""
 msgid "Starten Sie mit Ihrer Adresse. Die Karte zeigt Haushalte anonymisiert."
 msgstr ""
 
-#: templates/admin/ops.html:103 templates/admin/ops.html:275 templates/leg_invoice_detail.html:26
+#: templates/admin/ops.html:104 templates/admin/ops.html:276 templates/leg_invoice_detail.html:26
 #: templates/leg_invoice_detail.html:129 templates/leg_invoices.html:35
 #: templates/leg_verzeichnis/detail.html:32 templates/leg_verzeichnis/eintragen.html:66
 #: templates/leg_workspace/attention.html:38 templates/leg_workspace/formation.html:45
@@ -14515,7 +14549,7 @@ msgstr ""
 msgid "Stromtarife, Solarpotenzial und mögliche LEG-Ersparnis für Schweizer Gemeinden."
 msgstr ""
 
-#: templates/admin/ops.html:32 templates/admin/ops.html:211
+#: templates/admin/ops.html:33 templates/admin/ops.html:212
 msgid "Stuck Formations"
 msgstr ""
 
@@ -14578,7 +14612,7 @@ msgstr ""
 msgid "Suchvorschläge"
 msgstr ""
 
-#: templates/admin/ops.html:245 templates/admin/ops.html:276
+#: templates/admin/ops.html:246 templates/admin/ops.html:277
 msgid "Summary"
 msgstr ""
 
@@ -14742,7 +14776,7 @@ msgstr ""
 msgid "Templates, statische Assets und Tests"
 msgstr ""
 
-#: templates/admin/ops.html:61
+#: templates/admin/ops.html:62
 msgid "Tenant"
 msgstr ""
 
@@ -14818,7 +14852,7 @@ msgstr ""
 msgid "Treffen verwalten"
 msgstr ""
 
-#: templates/admin/ops.html:78
+#: templates/admin/ops.html:79
 msgid ""
 "Trennen Sie mehrere EICs durch Kommas. Leeren Sie das Feld, um E66-Importe für das Gebiet zu "
 "sperren."
@@ -14889,7 +14923,7 @@ msgstr ""
 msgid "Unbekannt"
 msgstr ""
 
-#: municipality.py:67
+#: municipality.py:69
 msgid "Unbekannte BFS-Nummer."
 msgstr ""
 
@@ -14928,7 +14962,7 @@ msgstr ""
 msgid "Unbekanntes Verteilmodell."
 msgstr ""
 
-#: templates/admin/ops.html:40
+#: templates/admin/ops.html:41
 msgid "Unbestätigt (LEG-Verzeichnis)"
 msgstr ""
 
@@ -15088,7 +15122,7 @@ msgstr ""
 msgid "VNB"
 msgstr ""
 
-#: templates/admin/ops.html:28 templates/admin/ops.html:210
+#: templates/admin/ops.html:29 templates/admin/ops.html:211
 msgid "VNB Monitor"
 msgstr ""
 
@@ -15100,7 +15134,7 @@ msgstr ""
 msgid "VNB-Mutation vorübergehend nicht verfügbar."
 msgstr ""
 
-#: templates/admin/ops.html:136
+#: templates/admin/ops.html:137
 msgid "VNB-Plausibilität"
 msgstr ""
 
@@ -15211,7 +15245,7 @@ msgstr ""
 msgid "Verein und Unabhängigkeitsregeln"
 msgstr ""
 
-#: public_mail.py:400
+#: public_mail.py:418
 msgid "Verein: E-Mail bestätigen"
 msgstr ""
 
@@ -15219,7 +15253,7 @@ msgstr ""
 msgid "Verein: Mitgliedschaft und Jahresbeitrag"
 msgstr ""
 
-#: public_mail.py:356
+#: public_mail.py:374
 msgid "Verein: persönlicher Zugang"
 msgstr ""
 
@@ -15305,7 +15339,7 @@ msgstr ""
 msgid "Vergrössern"
 msgstr ""
 
-#: municipality.py:102
+#: municipality.py:110
 msgid "Verifiziert"
 msgstr ""
 
@@ -15491,7 +15525,7 @@ msgstr ""
 msgid "Veröffentlicht am"
 msgstr ""
 
-#: templates/admin/ops.html:146
+#: templates/admin/ops.html:147
 msgid "Veröffentlicht, Gemeinde fehlt"
 msgstr ""
 
@@ -16441,7 +16475,7 @@ msgstr ""
 msgid "Wählen Sie eine andere Oberflächensprache und laden Sie das Dashboard neu."
 msgstr ""
 
-#: admin.py:623
+#: admin.py:629
 msgid "Wählen Sie eine gültige Gemeinde oder bestätigen Sie «Keine Gemeinde»."
 msgstr ""
 
@@ -16596,7 +16630,7 @@ msgstr ""
 msgid "Zeitangabe prüfen"
 msgstr ""
 
-#: templates/admin/ops.html:61
+#: templates/admin/ops.html:62
 msgid "Zeitplan"
 msgstr ""
 
@@ -16604,7 +16638,7 @@ msgstr ""
 msgid "Zeitplan auslösen"
 msgstr ""
 
-#: templates/admin/ops.html:56
+#: templates/admin/ops.html:57
 msgid "Zeitplan und letzter Lauf pro Tenant. Hinweise zu Fehlercodes stehen in der Betriebsdokumentation."
 msgstr ""
 
@@ -16685,6 +16719,10 @@ msgstr ""
 msgid "Zug"
 msgstr ""
 
+#: templates/admin/municipality_claims.html:45
+msgid "Zugang bereits vergeben"
+msgstr ""
+
 #: equipment.py:69
 msgid "Zugang entfernt"
 msgstr ""
@@ -16701,6 +16739,10 @@ msgstr ""
 #: templates/gemeinde/dashboard.html:160 templates/sandbox/inbox.html:18
 #: templates/verein/member_access.html:4
 msgid "Zugangslink anfordern"
+msgstr ""
+
+#: templates/admin/municipality_claims.html:34
+msgid "Zugangslink erneut senden"
 msgstr ""
 
 #: billing_lifecycle.py:19 dashboard.py:480 sandbox_formation.py:185
@@ -16985,7 +17027,7 @@ msgstr ""
 msgid "besitzt Verbindungsaufbau und Migrationen. Fachlich zusammengehörige Abfragen liegen in"
 msgstr ""
 
-#: templates/admin/ops.html:113
+#: templates/admin/ops.html:114
 msgid "bestätigt"
 msgstr ""
 
@@ -17187,7 +17229,7 @@ msgstr ""
 msgid "oder"
 msgstr ""
 
-#: templates/admin/ops.html:113
+#: templates/admin/ops.html:114
 msgid "offen"
 msgstr ""
 
@@ -17238,7 +17280,7 @@ msgstr ""
 msgid "planung"
 msgstr ""
 
-#: templates/admin/ops.html:155
+#: templates/admin/ops.html:156
 msgid "plausibel"
 msgstr ""
 
@@ -17276,7 +17318,7 @@ msgstr ""
 msgid "und bleiben über"
 msgstr ""
 
-#: templates/admin/ops.html:153
+#: templates/admin/ops.html:154
 msgid "ungeprüft"
 msgstr ""
 
@@ -17590,7 +17632,7 @@ msgstr ""
 msgid "Öffnen Sie Ihr Dashboard über den Link aus Ihrer E-Mail."
 msgstr ""
 
-#: public_mail.py:80
+#: public_mail.py:81
 #, python-format
 msgid ""
 "Öffnen Sie Ihr Dashboard über diesen Link:\n"
@@ -17600,7 +17642,7 @@ msgid ""
 "Falls Sie diesen Link nicht angefordert haben, können Sie diese E-Mail ignorieren."
 msgstr ""
 
-#: public_mail.py:103
+#: municipality.py:251 public_mail.py:119
 #, python-format
 msgid ""
 "Öffnen Sie Ihr Gemeinde-Dashboard über diesen Link:\n"
@@ -17610,7 +17652,7 @@ msgid ""
 "Falls Sie diesen Link nicht angefordert haben, können Sie diese E-Mail ignorieren."
 msgstr ""
 
-#: public_mail.py:358
+#: public_mail.py:376
 #, python-format
 msgid ""
 "Öffnen Sie Ihren persönlichen Vereinszugang:\n"

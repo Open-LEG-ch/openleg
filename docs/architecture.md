@@ -139,6 +139,15 @@ Application and API routes:
 - `store/`: per-domain repositories (see the data layer below).
 - `api_public.py`: unauthenticated public JSON API.
 - `municipality.py`: municipality onboarding, access, and dashboard routes.
+  `POST /gemeinde/register` submits a pending claim and returns a generic
+  acknowledgement. `POST /gemeinde/access/request` sends a dashboard link only
+  to an approved address. The exchange binds the dashboard session to that
+  municipality's approved claim.
+- `store/municipality.py`: municipality records and claim review. A municipality
+  can have several pending claims and at most one approved claim. Operators
+  review claims at `GET /admin/municipality-claims` and submit decisions at
+  `POST /admin/municipality-claims/<claim_id>/approve` or `/reject` with an admin
+  browser grant and CSRF token.
 - `leg_registry.py`: registry federation API and verification operations.
 - `utility_portal.py`: EVU and VNB portal.
 - `access_token.py`: magic-link access policy. One module, two kinds: the

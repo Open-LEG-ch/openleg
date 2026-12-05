@@ -10,6 +10,7 @@
 <div class="max-w-7xl mx-auto px-4 py-8">
   <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
     <h1 class="text-2xl font-bold">{{ _('Ops Dashboard') }}</h1>
+    <a class="underline" href="{{ url_for('admin.admin_municipality_claims') }}">{{ _('Anfragen für Gemeindezugang') }}</a>
     {% include 'partials/language_switcher.html' %}
     <form method="post" action="/admin/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">{{ _('Abmelden') }}</button></form>
     <span class="text-xs text-gray-500">{{ _('Private operator view') }}</span>

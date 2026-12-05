@@ -47,6 +47,7 @@ class AccessTokenKind:
     consume_name: str
     url_path: str
     normalize_subject: Callable[[Any], Any | None]
+    hash_prefix: str = ""
 
 
 DASHBOARD = AccessTokenKind(
@@ -65,6 +66,8 @@ MUNICIPALITY = AccessTokenKind(
     consume_name="consume_municipality_access_token",
     url_path="gemeinde/access",
     normalize_subject=_normalize_municipality_id,
+    # Retire pre-approval links, including writes from outgoing workers.
+    hash_prefix="municipality-approved-claim:",
 )
 
 UTILITY = AccessTokenKind(
@@ -104,7 +107,7 @@ def issue(
         return None
 
     saved = getattr(repository, kind.save_name)(
-        _hash_token(raw_token), subject, ttl_seconds
+        _hash_token(kind.hash_prefix + raw_token), subject, ttl_seconds
     )
     if not saved:
         return None
@@ -112,15 +115,17 @@ def issue(
     return raw_token
 
 
-def consume(kind: AccessTokenKind, repository, raw_token: str):
+def consume_record(kind: AccessTokenKind, repository, raw_token: str) -> dict | None:
     if not _is_valid_token(raw_token):
         return None
+    return getattr(repository, kind.consume_name)(
+        _hash_token(kind.hash_prefix + raw_token)
+    )
 
-    row = getattr(repository, kind.consume_name)(_hash_token(raw_token))
-    if not row:
-        return None
 
-    return row.get(kind.subject_key)
+def consume(kind: AccessTokenKind, repository, raw_token: str):
+    row = consume_record(kind, repository, raw_token)
+    return row.get(kind.subject_key) if row else None
 
 
 def access_url(kind: AccessTokenKind, base_url: str, raw_token: str) -> str:

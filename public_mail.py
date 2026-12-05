@@ -16,6 +16,7 @@ from i18n import localized_url, select_locale
 from locale_policy import resolve_locale
 from security_extensions import RecipientMailAttempt
 from store import email_queue, interest, token, verein
+from store.municipality import municipality_claim_delivery_address
 
 logger = logging.getLogger(__name__)
 
@@ -90,14 +91,29 @@ def _dashboard(item, attempt):
 
 
 def _municipality(item, attempt):
-    email = item["email"]
-    municipality = db.get_municipality_by_admin_email(email, raise_on_failure=True)
-    if not municipality or not municipality.get("id") or not attempt.reserve(email):
-        return None
+    payload = item["public_payload"]
+    municipality_id = payload.get("municipality_id")
+    matches = db.get_approved_municipality_claims_by_email(
+        item["email"], municipality_id=municipality_id, strict=True
+    )
+    if not matches:
+        return "cancelled"
+    if len(matches) > 1:
+        # Each approved municipality gets an independent SMTP claim and retry.
+        email_queue.split_municipality_mail(item["id"], [row["id"] for row in matches])
+        return "cancelled"
+    municipality = matches[0]
+    email = municipality_claim_delivery_address(municipality["admin_email"])
+    if not email:
+        return "cancelled"
+    if not attempt.reserve(email):
+        if attempt.capped and (municipality_id is not None or item["retry_count"]):
+            return "deferred"
+        return "cancelled"
     admin_id = municipality.get("admin_building_id")
     locale = recipient_locale(db.get_building(admin_id) if admin_id else None, email)
     url = _access_url(access_token.MUNICIPALITY, municipality["id"], 900, locale)
-    return (
+    message = (
         gettext("Ihr Gemeinde-Dashboard-Zugangslink", locale=locale),
         gettext(
             "Öffnen Sie Ihr Gemeinde-Dashboard über diesen Link:\n\n"
@@ -107,6 +123,8 @@ def _municipality(item, attempt):
             url=url,
         ),
     )
+
+    return _send_claimed(item, attempt, email, message)
 
 
 def _utility_link(client, email, attempt):
@@ -408,7 +426,6 @@ def _verein_confirmation_message(secret, locale):
 
 _HANDLERS = {
     "dashboard_access": _dashboard,
-    "municipality_access": _municipality,
     "utility_access": _utility_access,
     "utility_registration": _utility_registration,
     "utility_registration_link": _utility_registration_link,
@@ -430,20 +447,22 @@ def dispatch(item):
         # The SMTP helper simulates delivery in dev mode. Verein requires real mail.
         if verein and not email_utils.EMAIL_ENABLED:
             raise RuntimeError("Verein mail is disabled")
+        if purpose == "municipality_access":
+            return _municipality(item, attempt)
         message = _HANDLERS[purpose](item, attempt)
         if message is None:
             return "deferred" if attempt.capped and item["retry_count"] else "cancelled"
-        email_queue.claim_public_dispatch(item["id"])
-        try:
-            delivery = attempt.send(
-                email_utils.send_email,
-                item["email"],
-                *message,
-                private=True,
-                detailed=True,
-            )
-        except Exception:
-            return "uncertain"
+        return _send_claimed(item, attempt, item["email"], message)
+
+
+def _send_claimed(item, attempt, email, message):
+    email_queue.claim_public_dispatch(item["id"])
+    try:
+        delivery = attempt.send(
+            email_utils.send_email, email, *message, private=True, detailed=True
+        )
+    except Exception:
+        return "uncertain"
     if delivery is email_utils.SendOutcome.AMBIGUOUS:
         return "uncertain"
     return "sent" if delivery in (email_utils.SendOutcome.ACCEPTED, True) else "failed"

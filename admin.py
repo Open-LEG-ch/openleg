@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import csv
+import hashlib
 import hmac
 import io
 import json
@@ -22,6 +23,7 @@ from flask import (
     render_template,
     request,
     session,
+    url_for,
 )
 
 import agentmail_event
@@ -29,6 +31,7 @@ import billing_workspace
 import database as db
 import e66_evidence
 import leg_registry
+import municipality
 import sdat_eic
 import sdat_ingestion
 import vnb_calculated_values
@@ -87,6 +90,9 @@ _ADMIN_BROWSER_ENDPOINTS = frozenset(
         "admin.admin_billing_workspace",
         "admin.admin_registry_approve",
         "admin.admin_registry_reject",
+        "admin.admin_municipality_claims",
+        "admin.admin_review_municipality_claim",
+        "admin.admin_resend_municipality_access",
         "admin.admin_logout",
     }
 )
@@ -623,6 +629,83 @@ def _registry_moderation_error(status):
             "Wählen Sie eine gültige Gemeinde oder bestätigen Sie «Keine Gemeinde»."
         )
     return render_template("admin/registry_error.html", message=message), status
+
+
+def _municipality_claims_page(*, error=None, status=200, failed_approval_id=None):
+    try:
+        claims = db.list_municipality_claims_for_review()
+    except psycopg2.Error:
+        abort(503)
+    if failed_approval_id is not None and any(
+        claim["id"] == failed_approval_id
+        and claim["status"] == "pending"
+        and not claim["has_valid_email"]
+        for claim in claims
+    ):
+        error = _("Diese Anfrage hat eine ungültige E-Mail-Adresse.")
+    return render_template(
+        "admin/municipality_claims.html",
+        claims=claims,
+        csrf_token=session["admin_csrf"],
+        error=error,
+    ), status
+
+
+@admin_bp.route("/admin/municipality-claims")
+def admin_municipality_claims():
+    require_admin(session_only=True)
+    return _municipality_claims_page()
+
+
+@admin_bp.route(
+    "/admin/municipality-claims/<int:claim_id>/<decision>", methods=["POST"]
+)
+def admin_review_municipality_claim(claim_id, decision):
+    require_admin(session_only=True)
+    if decision not in ("approve", "reject"):
+        abort(404)
+    approve = decision == "approve"
+    # The shared admin credential identifies a grant, not an individual operator.
+    reviewer = (
+        "admin:" + hashlib.sha256(session["admin_auth"].encode("ascii")).hexdigest()
+    )
+    try:
+        reviewed = db.review_municipality_claim(
+            claim_id, approve=approve, reviewed_by=reviewer
+        )
+    except psycopg2.Error:
+        abort(503)
+    if not reviewed:
+        return _municipality_claims_page(
+            error=_(
+                "Sie können diese Entscheidung für die Anfrage nicht mehr treffen."
+            ),
+            status=409,
+            failed_approval_id=claim_id if approve else None,
+        )
+    if approve:
+        return _send_claim_access_link(reviewed)
+    return redirect(url_for("admin.admin_municipality_claims"))
+
+
+@admin_bp.route("/admin/municipality-claims/<int:claim_id>/resend", methods=["POST"])
+def admin_resend_municipality_access(claim_id):
+    require_admin(session_only=True)
+    try:
+        claim = db.get_approved_municipality_claim(claim_id)
+    except psycopg2.Error:
+        abort(503)
+    if not claim:
+        abort(404)
+    return _send_claim_access_link(claim)
+
+
+def _send_claim_access_link(claim):
+    if not municipality.send_municipality_access_email(claim, claim["email"]):
+        return _municipality_claims_page(
+            error=_("Der Zugangslink konnte nicht gesendet werden."), status=503
+        )
+    return redirect(url_for("admin.admin_municipality_claims"))
 
 
 @admin_bp.route("/admin/registry/<int:entry_id>/approve", methods=["POST"])

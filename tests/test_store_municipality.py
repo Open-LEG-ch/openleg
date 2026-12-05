@@ -15,6 +15,7 @@ import database
 from store import municipality
 
 _REEXPORTED = (
+    "get_approved_municipality_claims_by_email",
     "get_municipality",
     "get_municipality_by_admin_email",
 )
@@ -113,15 +114,17 @@ def test_get_municipality_with_no_args_returns_none():
 
 
 def test_get_municipality_by_admin_email_uses_database_connection_seam(monkeypatch):
-    cur = _FakeCursor(one={"id": 7, "admin_email": "admin@baden.ch"})
+    cur = _FakeCursor(rows=[{"id": 7, "admin_email": "admin@baden.ch"}])
     monkeypatch.setattr(database, "get_connection", _conn_ctx(cur))
 
     row = municipality.get_municipality_by_admin_email("Admin@Baden.CH")
     assert row == {"id": 7, "admin_email": "admin@baden.ch"}
     query, params = cur.executed[0]
     assert "municipalities" in query
-    assert "LOWER(admin_email) = LOWER(%s)" in query
-    assert params == ("Admin@Baden.CH",)
+    assert "c.email_key = %s" in query
+    assert "c.municipality_id = m.id" in query
+    assert "c.status = 'approved'" in query
+    assert params == ("admin@baden.ch",)
 
 
 def test_get_municipality_missing_returns_none(monkeypatch):

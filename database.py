@@ -352,9 +352,14 @@ from store.metering import (  # noqa: F401
 )
 from store.municipality import (  # noqa: F401
     get_all_municipalities,
+    get_approved_municipality_claim,
+    get_approved_municipality_claims_by_email,
     get_municipality,
     get_municipality_by_admin_email,
+    list_municipality_claims_for_review,
+    review_municipality_claim,
     save_municipality,
+    submit_municipality_claim,
     update_municipality_status,
 )
 from store.ops import (  # noqa: F401

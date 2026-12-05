@@ -11,6 +11,7 @@ from store import (
     contact_request,
     equipment,
     metering,
+    municipality,
     telemetry,
     verein,
     verein_finance,
@@ -532,7 +533,6 @@ def _create_base_schema(connection=None):
                     kanton VARCHAR(2) DEFAULT 'ZH',
                     dso_name VARCHAR(255),
                     population INTEGER,
-                    admin_email VARCHAR(255),
                     admin_building_id VARCHAR(64) REFERENCES buildings(building_id),
                     onboarding_status VARCHAR(32) DEFAULT 'pending',
                     data_agreement_signed_at TIMESTAMP,
@@ -563,6 +563,81 @@ def _create_base_schema(connection=None):
                 CREATE INDEX IF NOT EXISTS idx_municipality_access_tokens_expires_at
                 ON municipality_access_tokens(expires_at)
             """)
+
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS municipality_claims (
+                    id BIGSERIAL PRIMARY KEY,
+                    municipality_id INTEGER NOT NULL REFERENCES municipalities(id) ON DELETE CASCADE,
+                    email VARCHAR(255) NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending'
+                        CHECK (status IN ('pending', 'approved', 'rejected')),
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    reviewed_by TEXT,
+                    reviewed_at TIMESTAMP,
+                    CHECK (
+                        (status = 'pending' AND reviewed_by IS NULL AND reviewed_at IS NULL)
+                        OR (status <> 'pending' AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)
+                    )
+                )
+            """)
+            cur.execute("""
+                ALTER TABLE municipality_claims ADD COLUMN IF NOT EXISTS email_key TEXT COLLATE "C"
+            """)
+            cur.execute("DROP INDEX IF EXISTS idx_municipality_claims_pending_email")
+            cur.execute("DROP INDEX IF EXISTS idx_municipality_claims_approved_email")
+            cur.execute("""
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_municipality_claims_approved
+                ON municipality_claims (municipality_id) WHERE status = 'approved'
+            """)
+            cur.execute("""
+                SELECT id, email FROM municipality_claims WHERE email_key IS NULL
+            """)
+            for claim in cur.fetchall():
+                key = municipality.municipality_claim_email_key(claim["email"])
+                if key is not None:
+                    cur.execute(
+                        "UPDATE municipality_claims SET email_key = %s WHERE id = %s",
+                        (key, claim["id"]),
+                    )
+            cur.execute("""
+                CREATE INDEX IF NOT EXISTS idx_municipality_claims_pending_key
+                ON municipality_claims (municipality_id, email_key) WHERE status = 'pending'
+            """)
+            cur.execute("""
+                CREATE INDEX IF NOT EXISTS idx_municipality_claims_approved_key
+                ON municipality_claims (email_key) WHERE status = 'approved'
+            """)
+            # Requeue legacy contacts and retire links issued under the old rules
+            # in the same transaction as removing the legacy authority column.
+            cur.execute("""
+                SELECT 1 FROM information_schema.columns
+                WHERE table_schema = current_schema()
+                    AND table_name = 'municipalities' AND column_name = 'admin_email'
+            """)
+            if cur.fetchone():
+                cur.execute("""
+                    SELECT id, admin_email, COALESCE(updated_at, created_at, CURRENT_TIMESTAMP) AS created_at
+                    FROM municipalities WHERE admin_email IS NOT NULL
+                """)
+                for contact in cur.fetchall():
+                    email = contact["admin_email"]
+                    mid = contact["id"]
+                    if municipality.has_pending_municipality_claim(cur, mid, email):
+                        continue
+                    # A null key marks a malformed legacy address for rejection.
+                    key = municipality.municipality_claim_email_key(email)
+                    cur.execute(
+                        """
+                        INSERT INTO municipality_claims (municipality_id, email, email_key, created_at)
+                        VALUES (%s, %s, %s, %s)
+                        """,
+                        (mid, email, key, contact["created_at"]),
+                    )
+                cur.execute("""
+                    UPDATE municipality_access_tokens SET revoked_at = CURRENT_TIMESTAMP
+                    WHERE used_at IS NULL AND revoked_at IS NULL
+                """)
+                cur.execute("ALTER TABLE municipalities DROP COLUMN admin_email")
 
             # Meter readings (15-min smart meter data)
             cur.execute("""

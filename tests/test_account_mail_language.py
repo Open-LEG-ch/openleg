@@ -46,12 +46,14 @@ def test_municipality_mail_uses_bound_admin_preference(
 ):
     monkeypatch.setattr(
         municipality.db,
-        "get_municipality_by_admin_email",
-        lambda _, **_kwargs: {
-            "id": 7,
-            "admin_email": "admin@example.ch",
-            "admin_building_id": "admin-building",
-        },
+        "get_approved_municipality_claims_by_email",
+        lambda _, **_kwargs: [
+            {
+                "id": 7,
+                "admin_email": "admin@example.ch",
+                "admin_building_id": "admin-building",
+            }
+        ],
     )
     monkeypatch.setattr(
         municipality.db,

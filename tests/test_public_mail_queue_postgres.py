@@ -120,7 +120,8 @@ def test_public_route_queues_before_account_lookup_and_token_write(
 
     db = interest_database
     assert db.save_utility_client("known-utility", "Known", KNOWN)
-    assert db.save_municipality(2554, "Riedholz", kanton="SO", admin_email=KNOWN)
+    claim = db.submit_municipality_claim(2554, "Riedholz", KNOWN, kanton="SO")
+    assert db.review_municipality_claim(claim, approve=True, reviewed_by="test")
     assert test_interest_postgres.save_registration(email=KNOWN, verified=True)
     assert db.save_building(
         "test-building", KNOWN, {"lat": 47.2, "lon": 8.2}, {}, verified=True
@@ -140,7 +141,7 @@ def test_public_route_queues_before_account_lookup_and_token_write(
     lookups = (
         "get_building_by_email",
         "get_utility_client_by_email",
-        "get_municipality_by_admin_email",
+        "get_approved_municipality_claims_by_email",
         "request_verein_applicant_access",
         "submit_verein_application",
         "save_building",
@@ -338,7 +339,8 @@ def test_recipient_lookup_failure_retries_public_job(
 
     db = interest_database
     assert db.save_building("lookup-building", KNOWN, {"lat": 47.2, "lon": 8.2}, {})
-    assert db.save_municipality(2554, "Riedholz", kanton="SO", admin_email=KNOWN)
+    claim = db.submit_municipality_claim(2554, "Riedholz", KNOWN, kanton="SO")
+    assert db.review_municipality_claim(claim, approve=True, reviewed_by="test")
     assert db.save_utility_client("lookup-utility", "Known", KNOWN)
     send = Mock(return_value=True)
     monkeypatch.setattr(email_utils, "send_email", send)

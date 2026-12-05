@@ -120,7 +120,13 @@ def create_worker():
             return "utility", ACCOUNTS["utility"]
         if session.get("municipality_id"):
             municipality = db.get_municipality(bfs_number=999999)
-            if municipality and session["municipality_id"] == municipality["id"]:
+            if (
+                municipality
+                and municipality["approved_claim_id"]
+                and session.get("municipality_claim_id")
+                == municipality["approved_claim_id"]
+                and session["municipality_id"] == municipality["id"]
+            ):
                 return "municipality", ACCOUNTS["municipality"]
         return None, None
 
@@ -142,9 +148,13 @@ def create_worker():
             logins.sign_in("utility_client_id", "sonnwil-utility")
         else:
             municipality = db.get_municipality(bfs_number=999999)
-            if not municipality:
+            if not municipality or not municipality["approved_claim_id"]:
                 abort(410)
-            logins.sign_in("municipality_id", municipality["id"])
+            logins.sign_in(
+                "municipality_id",
+                municipality["id"],
+                municipality_claim_id=municipality["approved_claim_id"],
+            )
         return account["destination"]
 
     @web.context_processor

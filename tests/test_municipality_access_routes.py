@@ -65,7 +65,12 @@ def test_anonymous_query_identifier_cannot_open_municipality_dashboard(
 def test_municipality_session_identity_selects_dashboard(app_module, monkeypatch):
     import municipality
 
-    municipality_row = {"id": 7, "name": "Baden", "subdomain": "baden"}
+    municipality_row = {
+        "id": 7,
+        "name": "Baden",
+        "subdomain": "baden",
+        "approved_claim_id": 21,
+    }
     get_municipality = MagicMock(return_value=municipality_row)
     monkeypatch.setattr(municipality.db, "get_municipality", get_municipality)
     monkeypatch.setattr(
@@ -84,12 +89,13 @@ def test_municipality_session_identity_selects_dashboard(app_module, monkeypatch
     client = app_module.web.test_client()
     with client.session_transaction() as state:
         state["municipality_id"] = 7
+        state["municipality_claim_id"] = 21
 
     response = client.get("/gemeinde/dashboard?bfs=9999&subdomain=attacker")
 
     assert response.status_code == 200
     assert "Baden" in response.get_data(as_text=True)
-    get_municipality.assert_called_once_with(municipality_id=7)
+    get_municipality.assert_called_once_with(municipality_id=7, strict=True)
 
 
 def test_access_request_does_not_disclose_registered_email(app_module, monkeypatch):
@@ -98,14 +104,14 @@ def test_access_request_does_not_disclose_registered_email(app_module, monkeypat
     fake_queue(monkeypatch)
     find_by_email = MagicMock(
         side_effect=lambda email, **_kwargs: (
-            {"id": 7, "admin_email": email} if email == "known@example.ch" else None
+            [{"id": 7, "admin_email": email}] if email == "known@example.ch" else []
         )
     )
     send_email = MagicMock(return_value=True)
     issue_token = MagicMock(return_value="a" * 43)
     monkeypatch.setattr(
         municipality.db,
-        "get_municipality_by_admin_email",
+        "get_approved_municipality_claims_by_email",
         find_by_email,
         raising=False,
     )
@@ -130,7 +136,9 @@ def test_access_request_does_not_disclose_registered_email(app_module, monkeypat
     assert message in unknown.get_data(as_text=True)
     assert message in known.get_data(as_text=True)
     send_email.assert_not_called()
+    find_by_email.assert_not_called()
     process_mail(client)
+    assert find_by_email.call_args.kwargs == {"municipality_id": None, "strict": True}
     issue_token.assert_called_once_with(
         access_token.MUNICIPALITY, municipality.db, 7, ttl_seconds=900
     )
@@ -142,7 +150,9 @@ def test_access_request_does_not_disclose_registered_email(app_module, monkeypat
 def test_magic_link_is_single_use_and_creates_clean_session(app_module, monkeypatch):
     import municipality
 
-    consume = MagicMock(side_effect=[7, None])
+    consume = MagicMock(
+        side_effect=[{"municipality_id": 7, "approved_claim_id": 21}, None]
+    )
     consumed_kinds = []
 
     def consume_token(kind, repository, token):
@@ -151,7 +161,7 @@ def test_magic_link_is_single_use_and_creates_clean_session(app_module, monkeypa
         consumed_kinds.append(kind)
         return consume(token)
 
-    monkeypatch.setattr(access_token, "consume", consume_token)
+    monkeypatch.setattr(access_token, "consume_record", consume_token)
     token = "a" * 43
     client = app_module.web.test_client()
 
@@ -164,6 +174,7 @@ def test_magic_link_is_single_use_and_creates_clean_session(app_module, monkeypa
     assert accepted.headers["Referrer-Policy"] == "no-referrer"
     with client.session_transaction() as state:
         assert state["municipality_id"] == 7
+        assert state["municipality_claim_id"] == 21
         assert state["municipality_csrf_token"]
 
     replay = app_module.web.test_client().get(f"/gemeinde/access/{token}")
@@ -181,9 +192,15 @@ def test_logout_requires_csrf_revokes_links_and_clears_session(app_module, monke
         "revoke_municipality_access_tokens",
         revoke,
     )
+    monkeypatch.setattr(
+        municipality.db,
+        "get_municipality",
+        lambda municipality_id, **_: {"id": municipality_id, "approved_claim_id": 21},
+    )
     client = app_module.web.test_client()
     with client.session_transaction() as state:
         state["municipality_id"] = 7
+        state["municipality_claim_id"] = 21
         state["municipality_csrf_token"] = "csrf-secret"
 
     rejected = client.post("/gemeinde/logout")
@@ -195,6 +212,7 @@ def test_logout_requires_csrf_revokes_links_and_clears_session(app_module, monke
     revoke.assert_called_once_with(7)
     with client.session_transaction() as state:
         assert "municipality_id" not in state
+        assert "municipality_claim_id" not in state
         assert "municipality_csrf_token" not in state
 
 
@@ -204,7 +222,7 @@ def test_access_request_is_limited_to_five_attempts_per_minute(monkeypatch):
     import municipality
 
     monkeypatch.setattr(
-        municipality.db, "get_municipality_by_admin_email", lambda _email: None
+        municipality.db, "get_approved_municipality_claims_by_email", lambda _email: []
     )
     web = imported_app.create_app(
         {
@@ -237,12 +255,13 @@ def test_normal_municipality_keeps_production_invitation_and_contract_contact(
     """Sandbox presentation changes leave ordinary municipality actions available."""
     import municipality
 
-    row = {"id": 7, "name": "Baden", "subdomain": "baden"}
+    row = {"id": 7, "name": "Baden", "subdomain": "baden", "approved_claim_id": 21}
     monkeypatch.setattr(municipality.db, "get_municipality", lambda **_: row)
     monkeypatch.setattr(municipality.db, "get_stats", lambda **_: {})
     client = app_module.web.test_client()
     with client.session_transaction() as state:
         state["municipality_id"] = 7
+        state["municipality_claim_id"] = 21
     page = client.get("/gemeinde/dashboard?lang=de-CH")
     assert page.status_code == 200
     assert 'value="https://baden.openleg.ch?lang=de-CH"' in page.text

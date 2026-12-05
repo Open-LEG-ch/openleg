@@ -1,0 +1,62 @@
+{% extends "product_base.html" %}
+{% block meta %}
+<title>{{ _('Anfragen für Gemeindezugang') }}</title>
+{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8">
+  <a class="text-brand underline" href="{{ url_for('admin.admin_ops') }}">{{ _('Ops Dashboard') }}</a>
+  <h1 class="text-2xl font-bold mb-6">{{ _('Anfragen für Gemeindezugang') }}</h1>
+  {% if error %}<p class="mb-4" role="alert">{{ error }}</p>{% endif %}
+  {% if claims %}
+  <div class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-brand focus-visible:-outline-offset-2" role="region" tabindex="0" aria-label="{{ _('Anfragen für Gemeindezugang') }}">
+    <table class="w-full text-sm bg-white">
+      <thead class="bg-sky">
+        <tr>
+          <th scope="col" class="px-4 py-3 text-left">{{ _('Gemeinde') }}</th>
+          <th scope="col" class="text-left">{{ _('BFS-Nummer') }}</th>
+          <th scope="col" class="text-left">{{ _('E-Mail') }}</th>
+          <th scope="col" class="text-left">{{ _('Eingereicht am') }}</th>
+          <th scope="col" class="text-left">{{ _('Aktionen') }}</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200">
+      {% for claim in claims %}
+        <tr>
+          <th scope="row" class="px-4 py-3 text-left">{{ claim.name }}</th>
+          <td>{{ claim.bfs_number or '-' }}</td>
+          <td>{{ claim.email }}</td>
+          <td><time datetime="{{ claim.created_at.isoformat() }}">{{ claim.created_at.strftime('%d.%m.%Y %H:%M') }}</time></td>
+          <td>
+            {% if claim.status == 'approved' %}
+            <span>{{ _('Freigegeben') }}</span>
+            <form method="post" action="{{ url_for('admin.admin_resend_municipality_access', claim_id=claim.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="underline">{{ _('Zugangslink erneut senden') }}</button>
+            </form>
+            {% else %}
+            {% if claim.can_approve %}
+            <form method="post" action="{{ url_for('admin.admin_review_municipality_claim', claim_id=claim.id, decision='approve') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="underline">{{ _('Freigeben') }}</button>
+            </form>
+            {% elif not claim.has_valid_email %}
+            <span>{{ _('Diese Anfrage hat eine ungültige E-Mail-Adresse.') }}</span>
+            {% else %}
+            <span>{{ _('Zugang bereits vergeben') }}</span>
+            {% endif %}
+            <form method="post" action="{{ url_for('admin.admin_review_municipality_claim', claim_id=claim.id, decision='reject') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="underline">{{ _('Ablehnen') }}</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>{{ _('Keine offenen Anfragen.') }}</p>
+  {% endif %}
+</div>
+{% endblock %}

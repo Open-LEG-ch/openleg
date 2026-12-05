@@ -64,7 +64,7 @@ class VillageSessions:
         return {key: session[key] for key in _IDENTITIES if session.get(key)}
 
     @staticmethod
-    def _set_identity(field, identifier):
+    def _set_identity(field, identifier, *, municipality_claim_id=None):
         if field not in _IDENTITIES:
             raise ValueError("unknown sandbox identity")
         if field == "dashboard_building_id":
@@ -74,12 +74,15 @@ class VillageSessions:
             session.permanent = True
             session[field] = identifier
             if field == "municipality_id":
+                session["municipality_claim_id"] = municipality_claim_id
                 session["municipality_csrf_token"] = secrets.token_urlsafe(32)
         session["sandbox_csrf"] = secrets.token_urlsafe(32)
 
-    def sign_in(self, field, identifier):
+    def sign_in(self, field, identifier, *, municipality_claim_id=None):
         """Replace role context and revoke earlier cookies when the response commits."""
-        self._set_identity(field, identifier)
+        self._set_identity(
+            field, identifier, municipality_claim_id=municipality_claim_id
+        )
         g.sandbox_new_login = True
 
     @staticmethod
@@ -148,7 +151,11 @@ class VillageSessions:
                         if previous.get(key) != value
                     }
                     if login_field:
-                        self._set_identity(login_field, current[login_field])
+                        self._set_identity(
+                            login_field,
+                            current[login_field],
+                            municipality_claim_id=session.get("municipality_claim_id"),
+                        )
                     elif len(current) > 1 or "utility_client_id" in changed:
                         if len(changed) != 1:
                             _clear_dashboard_session()

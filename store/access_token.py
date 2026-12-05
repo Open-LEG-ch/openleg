@@ -51,17 +51,29 @@ def _save_token(table: str, column: str, token_hash: str, subject, ttl_seconds) 
 
 def _consume_token(table: str, column: str, token_hash: str) -> dict | None:
     """Atomically mark a token as used and return its subject if still valid."""
+    from_clause = ""
+    claim_filter = ""
+    returning = column
+    if table == _MUNICIPALITY_TABLE:
+        from_clause = "FROM municipality_claims AS claim"
+        claim_filter = f"""
+                      AND claim.municipality_id = {table}.{column}
+                      AND claim.status = 'approved'
+        """
+        returning = f"{table}.{column}, claim.id AS approved_claim_id"
     try:
         with _get_connection() as conn, conn.cursor() as cur:
             cur.execute(
                 f"""
                     UPDATE {table}
                     SET used_at = CURRENT_TIMESTAMP
+                    {from_clause}
                     WHERE token_hash = %s
                       AND expires_at > CURRENT_TIMESTAMP
                       AND used_at IS NULL
                       AND revoked_at IS NULL
-                    RETURNING {column}
+                      {claim_filter}
+                    RETURNING {returning}
                 """,
                 (token_hash,),
             )
@@ -70,6 +82,8 @@ def _consume_token(table: str, column: str, token_hash: str) -> dict | None:
                 return dict(row)
             return None
     except Exception as e:
+        if table == _MUNICIPALITY_TABLE:
+            raise
         logger.error(f"[DB] Error consuming access token in {table}: {e}")
         return None
 
@@ -127,7 +141,7 @@ def save_municipality_access_token(
 
 
 def consume_municipality_access_token(token_hash: str) -> dict | None:
-    """Atomically mark a token as used and return its municipality if still valid."""
+    """Consume a valid token for an approved claim, propagating database errors."""
     return _consume_token(_MUNICIPALITY_TABLE, _MUNICIPALITY_COLUMN, token_hash)
 
 

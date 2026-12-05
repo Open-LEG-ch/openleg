@@ -49,9 +49,8 @@ def test_register_accepts_known_municipality(monkeypatch):
         "validate_email_address",
         lambda email: (True, email.strip().lower(), ""),
     )
-    monkeypatch.setattr(municipality.db, "save_municipality", lambda **_kwargs: 1)
     monkeypatch.setattr(
-        municipality.db, "update_municipality_status", lambda *_args, **_kwargs: True
+        municipality.db, "submit_municipality_claim", lambda *_args, **_kwargs: 1
     )
     monkeypatch.setattr(municipality.db, "track_event", lambda *_args, **_kwargs: True)
 
@@ -61,7 +60,10 @@ def test_register_accepts_known_municipality(monkeypatch):
     )
 
     assert response.status_code == 200
-    assert response.get_json()["municipality_id"] == 1
+    assert response.get_json() == {
+        "success": True,
+        "message": "Falls wir Ihre Anfrage freigeben, senden wir Ihnen einen Zugangslink per E-Mail.",
+    }
 
 
 def test_register_rejects_unknown_municipality(monkeypatch):

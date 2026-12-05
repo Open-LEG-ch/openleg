@@ -3,6 +3,9 @@ default,oauth,worker	admin.admin_billing_workspace	/admin/abrechnungen	GET HEAD 
 default,oauth,worker	admin.admin_calculated_meter_assignment	/admin/vnb-calculated-values/<territory>/mappings/<metering_point_id>	OPTIONS POST	token	X-Admin-Token required by require_admin for machine endpoints.
 default,oauth,worker	admin.admin_e66_calculated_values	/admin/vnb-calculated-values/<territory>/e66	OPTIONS POST	token	X-Admin-Token required by require_admin for machine endpoints.
 default,oauth,worker	admin.admin_logout	/admin/logout	OPTIONS POST	session_csrf	Admin session and CSRF, or X-Admin-Token, through require_admin.
+default,oauth,worker	admin.admin_resend_municipality_access	/admin/municipality-claims/<int:claim_id>/resend	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
+default,oauth,worker	admin.admin_review_municipality_claim	/admin/municipality-claims/<int:claim_id>/<decision>	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
+default,oauth,worker	admin.admin_set_sdat_sender_eics	/admin/sdat-schedules/<territory>/sender-eics	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
 default,oauth,worker	admin.admin_registry_approve	/admin/registry/<int:entry_id>/approve	OPTIONS POST	session_csrf	Admin session and CSRF, or X-Admin-Token, through require_admin.
 default,oauth,worker	admin.admin_registry_reject	/admin/registry/<int:entry_id>/reject	OPTIONS POST	session_csrf	Admin session and CSRF, or X-Admin-Token, through require_admin.
 default,oauth,worker	admin.admin_run_sdat_schedule	/admin/sdat-schedules/<territory>/run	OPTIONS POST	token	X-Admin-Token required by require_admin for machine endpoints.

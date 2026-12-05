@@ -80,8 +80,10 @@ def mail_app(monkeypatch, request, interest_database):
     )
     monkeypatch.setattr(
         db,
-        "get_municipality_by_admin_email",
-        lambda email, **_kwargs: None if email == UNKNOWN else {"id": "municipality-1"},
+        "get_approved_municipality_claims_by_email",
+        lambda email, **_kwargs: (
+            [] if email == UNKNOWN else [{"id": 1, "admin_email": email}]
+        ),
     )
     monkeypatch.setattr(
         db,
@@ -918,7 +920,9 @@ def test_token_write_failure_leaves_quota_for_retry(
     # Use real token creation with an injected failure at persistence.
     monkeypatch.setattr(access_token, "issue", _issue_access_token)
     monkeypatch.setattr(
-        db, "get_municipality_by_admin_email", lambda _, **_kwargs: {"id": 1}
+        db,
+        "get_approved_municipality_claims_by_email",
+        lambda email, **_kwargs: [{"id": 1, "admin_email": email}],
     )
     if route == "/utility/register":
         from store import utility
