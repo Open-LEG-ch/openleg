@@ -788,11 +788,13 @@ def create_gateway(
         response.headers["Cache-Control"] = "no-store"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self' 'unsafe-inline'; "
             "style-src 'self'; img-src 'self' data:; "
             "font-src 'self'; connect-src 'self'; frame-src 'none'; "
-            "form-action 'self'; base-uri 'self'; object-src 'none'"
+            "form-action 'self'; base-uri 'self'; object-src 'none'; "
+            "frame-ancestors 'none'"
         )
         return response
 

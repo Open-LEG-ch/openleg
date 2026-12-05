@@ -109,6 +109,7 @@ def apply_private_response_headers(response):
             f"default-src 'self'; script-src 'self'{script_nonce}; "
             "style-src 'self'; img-src 'self' data:; "
             "font-src 'self' data:; connect-src 'self'; form-action 'self'; "
-            "frame-src 'none'; object-src 'none'; base-uri 'self'"
+            "frame-src 'none'; object-src 'none'; base-uri 'self'; "
+            "frame-ancestors 'none'"
         )
     return response

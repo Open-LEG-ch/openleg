@@ -262,37 +262,3 @@ def check_request_size(request, max_content_length=1024 * 1024):
         return False, gettext_noop("Anfrage ist zu gross")
 
     return True, None
-
-
-# Security headers configuration
-SECURITY_HEADERS = {
-    "X-Content-Type-Options": "nosniff",
-    "X-Frame-Options": "DENY",
-    "X-XSS-Protection": "1; mode=block",
-    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
-    "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "geolocation=(), microphone=(), camera=()",
-}
-
-# Content Security Policy
-CSP_POLICY = {
-    "default-src": ["'self'"],
-    "script-src": [
-        "'self'",
-        "https://cdn.tailwindcss.com",
-        "https://unpkg.com",
-        "'unsafe-inline'",  # Required for Tailwind and Leaflet
-    ],
-    "style-src": ["'self'"],
-    "img-src": [
-        "'self'",
-        "data:",
-        "https:",
-        "http:",  # For map tiles
-    ],
-    "font-src": ["'self'", "data:", "https://fonts.gstatic.com"],
-    "connect-src": ["'self'"],
-    "frame-ancestors": ["'none'"],
-    "base-uri": ["'self'"],
-    "form-action": ["'self'"],
-}

@@ -1164,6 +1164,7 @@ def create_app(config=None, *, load_environment=True, check_database=True):
     limiter.init_app(application)
     Talisman(
         application,
+        frame_options="DENY",
         force_https=application.config["APP_BASE_URL"].startswith("https://"),
         session_cookie_secure=application.config["SESSION_COOKIE_SECURE"],
         content_security_policy={
@@ -1191,6 +1192,10 @@ def create_app(config=None, *, load_environment=True, check_database=True):
                 "https://www.googletagmanager.com",
                 "https://stats.openleg.ch",
             ],
+            "object-src": "'none'",
+            "base-uri": "'self'",
+            "form-action": "'self'",
+            "frame-ancestors": "'none'",
         },
         content_security_policy_nonce_in=["script-src"],
     )

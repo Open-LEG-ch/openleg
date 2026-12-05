@@ -17,13 +17,16 @@ flag loosens. Intentional exceptions carry their reason here:
   way with an explicit environment override.
 - ``Referrer-Policy: strict-origin-when-cross-origin`` is Talisman's default;
   private invoice surfaces additionally pin ``no-referrer`` (their own tests).
+- OAuth consent adds only the selected registered callback origin to
+  ``form-action``. Callbacks with IP literals that CSP cannot match use a
+  separate browser navigation.
 """
 
 import re
 from html.parser import HTMLParser
 from pathlib import Path
 from unittest import mock
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from flask import render_template
@@ -374,6 +377,24 @@ class TestHeadersOnEverySurface:
         for header in _SECURITY_HEADERS:
             assert header in response.headers, f"{path} misses {header}"
 
+    @pytest.mark.parametrize("path", ["/", "/?token=synthetic"])
+    @pytest.mark.parametrize(
+        "directive, source",
+        [
+            ("object-src", "'none'"),
+            ("base-uri", "'self'"),
+            ("form-action", "'self'"),
+            ("frame-ancestors", "'none'"),
+        ],
+    )
+    def test_csp_restricts_objects_base_urls_forms_and_framing(
+        self, client, path, directive, source
+    ):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.content_security_policy[directive] == source
+        assert response.headers["X-Frame-Options"] == "DENY"
+
     def test_csp_keeps_script_sources_narrow(self, client):
         response = client.get("/")
         csp = response.headers["Content-Security-Policy"]
@@ -393,6 +414,107 @@ class TestHeadersOnEverySurface:
             "https://region1.google-analytics.com",
             *_ANALYTICS_ORIGINS,
         }
+
+
+@pytest.mark.parametrize(
+    "callback, form_action",
+    [
+        (
+            "https://client.example:8443/callback?registered=yes",
+            "'self' https://client.example:8443",
+        ),
+        (
+            "http://127.0.0.1:8765/callback?registered=yes",
+            "'self' http://127.0.0.1:8765",
+        ),
+        ("http://[::1]:8765/callback?registered=yes", "'self'"),
+        # Browsers normalize these IPv4 aliases, so they use the Refresh path.
+        ("https://127.1:8765/callback?registered=yes", "'self'"),
+        ("https://0x7f.0.0.1:8765/callback?registered=yes", "'self'"),
+        # A percent-encoded host also navigates to its normalized form.
+        ("https://%6Cocalhost:8765/callback?registered=yes", "'self'"),
+    ],
+)
+def test_oauth_consent_allows_only_its_registered_callback(
+    monkeypatch, callback, form_action
+):
+    import oauth_server
+
+    application = _make_app(
+        OAUTH_ISSUER="https://auth.example",
+        OAUTH_RESOURCE="https://mcp.example/mcp",
+        OAUTH_INTROSPECTION_SECRET="s" * 64,
+        OAUTH_DOWNSTREAM_KEY="0123456789abcdef" * 4,  # gitleaks:allow
+        OAUTH_CLIENTS={
+            "client": {
+                "name": "Test client",
+                "redirect_uris": [callback, "https://other.example/callback"],
+            }
+        },
+    )
+    monkeypatch.setattr(
+        oauth_server.formation_wizard,
+        "get_user_communities",
+        lambda building: [{"community_id": "example", "name": "Example"}],
+    )
+    monkeypatch.setattr(oauth_server, "_admin_for", lambda community, building: True)
+    monkeypatch.setattr(oauth_server.db, "save_oauth_code", lambda *args: None)
+    client = application.test_client()
+    with client.session_transaction() as state:
+        state["dashboard_building_id"] = "admin"
+        state["dashboard_csrf_token"] = "csrf"
+    fields = {
+        "client_id": "client",
+        "redirect_uri": callback,
+        "response_type": "code",
+        "scope": "community:example billing.read",
+        "resource": "https://mcp.example/mcp",
+        "state": "test-state",
+        "code_challenge": "a" * 43,
+        "code_challenge_method": "S256",
+    }
+    # Exercise both the standard and private-response CSP on the consent page.
+    for extra in ({}, {"token": "synthetic"}):
+        consent = client.get("/oauth/authorize", query_string={**fields, **extra})
+        assert consent.status_code == 200
+        assert '<form method="post">' in consent.text
+        assert consent.content_security_policy.form_action == form_action
+        assert consent.content_security_policy.frame_ancestors == "'none'"
+        assert consent.headers["X-Frame-Options"] == "DENY"
+
+    for decision in ("approve", "deny"):
+        result = client.post(
+            "/oauth/authorize",
+            data={
+                **fields,
+                "decision": decision,
+                "csrf_token": "csrf",
+                "capabilities": "billing.read",
+            },
+        )
+        assert result.content_security_policy.form_action == "'self'"
+        if form_action == "'self'":
+            assert result.status_code == 200
+            prefix = "0; url="
+            assert result.headers["Refresh"].startswith(prefix)
+            location = result.headers["Refresh"].removeprefix(prefix)
+        else:
+            assert result.status_code == 302
+            location = result.location
+        assert location.startswith(callback + "&")
+        query = parse_qs(urlsplit(location).query)
+        assert query["state"] == ["test-state"]
+        if decision == "approve":
+            assert query["code"][0].startswith("olc_")
+        else:
+            assert query["error"] == ["access_denied"]
+
+    invalid = client.get(
+        "/oauth/authorize",
+        query_string={**fields, "redirect_uri": "https://unregistered.example/cb"},
+    )
+    assert invalid.status_code == 400
+    assert invalid.content_security_policy.form_action == "'self'"
 
 
 class TestCookielessMatomoTracking:

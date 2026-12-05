@@ -4,6 +4,7 @@
 import base64
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 import re
@@ -20,9 +21,11 @@ from flask import (
     request,
     session,
 )
+from werkzeug.urls import iri_to_uri
 
 import database as db
 import formation_wizard
+from app_config import validated_public_site_url
 from i18n import gettext as _
 from operator_api import CAPABILITIES, _admin_for, _require_csrf, _token_hash
 from translation_markers import gettext_noop as _N
@@ -83,6 +86,59 @@ def private_headers(response):
     return response
 
 
+@oauth_bp.after_app_request
+def allow_consent_callback(response):
+    # Run after Talisman and the private-response policy have set the CSP.
+    source = request.environ.get("openleg.oauth_consent_callback_source")
+    if source and response.status_code == 200:
+        policy = response.content_security_policy
+        if policy.form_action == "'self'":
+            policy.form_action = f"'self' {source}"
+    return response
+
+
+def _callback_origin(parsed):
+    return iri_to_uri(validated_public_site_url(f"{parsed.scheme}://{parsed.netloc}"))
+
+
+_PLAIN_HOST = re.compile(
+    r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*"
+)
+
+
+def _ends_in_number(host):
+    # WHATWG URL parsing treats such a host as IPv4 (for example 127.1 or
+    # 0x7f.0.0.1) and navigates to the normalized address, which a CSP host
+    # source written in the registered form never matches.
+    labels = host.split(".")
+    if len(labels) > 1 and not labels[-1]:
+        labels.pop()
+    return re.fullmatch(r"[0-9]+|0[xX][0-9a-fA-F]*", labels[-1]) is not None
+
+
+def _callback_csp_source(uri):
+    """Return the callback origin as a form-action source, or None.
+
+    None selects the Refresh fallback. Only plain ASCII host names and
+    127.0.0.1 are emitted, because a browser normalizes any other host form
+    (percent-encoding, IPv4 aliases, other IP literals) before it compares
+    the navigation with the policy.
+    """
+    try:
+        origin = _callback_origin(urlsplit(uri))
+    except ValueError:
+        return None
+    host = urlsplit(origin).hostname
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        if _ends_in_number(host) or not _PLAIN_HOST.fullmatch(host):
+            return None
+        return origin
+    # CSP host sources only portably support 127.0.0.1 among IP literals.
+    return origin if str(address) == "127.0.0.1" else None
+
+
 def downstream_token(access_token):
     # Only the authorization server holds the key for the operator audience.
     return (
@@ -122,16 +178,24 @@ def authorize():
     client = current_app.config.get("OAUTH_CLIENTS", {}).get(p.get("client_id"))
     if not client or p.get("redirect_uri") not in client["redirect_uris"]:
         return invalid()
+    # Redirect only to the registered URI that the request matched exactly.
+    registered = client["redirect_uris"]
+    uri = registered[registered.index(p["redirect_uri"])]
+    callback_source = _callback_csp_source(uri)
 
     def callback(**query):
         if "state" in p:
             query["state"] = p["state"]
         # RFC 9207 lets the client reject a response from a mixed-up issuer.
         query["iss"] = current_app.config["OAUTH_ISSUER"]
-        # Redirect only to the registered URI that the request matched exactly.
-        registered = client["redirect_uris"]
-        uri = registered[registered.index(p["redirect_uri"])]
-        return redirect(uri + ("&" if "?" in uri else "?") + urlencode(query))
+        response = redirect(uri + ("&" if "?" in uri else "?") + urlencode(query))
+        if request.method == "POST" and callback_source is None:
+            # Refresh starts a separate navigation for an IP literal that
+            # cannot be listed in form-action. The redirect body offers a link.
+            response.status_code = 200
+            location = iri_to_uri(response.headers.pop("Location"))
+            response.headers["Refresh"] = f"0; url={location}"
+        return response
 
     if request.method == "POST" and set(p) - PROTOCOL_FIELDS - CONSENT_FIELDS:
         return callback(error="invalid_request")
@@ -174,6 +238,7 @@ def authorize():
         caps = list(dict.fromkeys(selected))
     if request.method == "GET":
         session.setdefault("dashboard_csrf_token", secrets.token_urlsafe(32))
+        request.environ["openleg.oauth_consent_callback_source"] = callback_source
         return render_template(
             "oauth_consent.html",
             client=client["name"],

@@ -69,6 +69,16 @@ def _enter(client):
     return dashboard
 
 
+def test_gateway_restricts_objects_base_urls_forms_and_framing(village):
+    page = village.test_client().get("/sandbox")
+    assert page.status_code == 200
+    assert page.content_security_policy.object_src == "'none'"
+    assert page.content_security_policy.base_uri == "'self'"
+    assert page.content_security_policy.form_action == "'self'"
+    assert page.content_security_policy.frame_ancestors == "'none'"
+    assert page.headers["X-Frame-Options"] == "DENY"
+
+
 @pytest.mark.integration
 def test_gateway_and_product_worker_use_same_origin_styles(village):
     from sandbox_runtime import UnixConnection
