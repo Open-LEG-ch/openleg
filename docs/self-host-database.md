@@ -143,7 +143,9 @@ COMMIT;
 
 The updated `scripts/openleg backup` omits owners and grants. Restore into an
 empty, provisioned database as the owner, then rerun the migration command to
-grant runtime access. Older dumps may contain ownership and grant statements
+grant runtime access. `scripts/openleg restore` does both. Until the migration
+runs, restored functions keep PostgreSQL's default `EXECUTE` grant to `PUBLIC`,
+so start the app only after it has finished. Older dumps may contain ownership and grant statements
 for the old roles. Restore those with the matching roles and follow the
 ownership transfer above. A rollback to an app release that runs DDL on every
 startup needs a schema-owner connection for that release.

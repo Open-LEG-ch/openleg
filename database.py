@@ -39,11 +39,13 @@ _pool_pid = None
 # garbage collected here: that would end sessions the parent still owns.
 _inherited_pools: list[object] = []
 _pool_lock = threading.Lock()
+# Serialises pool creation: a failed concurrent init must not restore an older
+# pool over one another thread just installed.
+_init_lock = threading.RLock()
 
 
 def init_db():
     """Initialize database connection pool and create tables if needed."""
-    global _connection_pool, _pool_pid
     read_only = release_mode.read_only_enabled()
 
     if not HAS_POSTGRES:
@@ -54,6 +56,12 @@ def init_db():
         logger.warning("[DB] DATABASE_URL not set, using fallback JSON storage")
         return False
 
+    with _init_lock:
+        return _init_pool(read_only)
+
+
+def _init_pool(read_only):
+    global _connection_pool, _pool_pid
     previous_pool, previous_pid = _connection_pool, _pool_pid
     new_pool = None
     ready = False
@@ -131,12 +139,14 @@ def is_db_available() -> bool:
     global _db_initialized
     read_only = release_mode.read_only_enabled()
     if not _db_initialized:
-        _db_initialized = init_db()
-        if _db_initialized and not read_only:
-            try:
-                seed_default_tenant()
-            except Exception as e:
-                logger.warning(f"[DB] Could not seed default tenant: {e}")
+        with _init_lock:
+            if not _db_initialized:
+                _db_initialized = init_db()
+                if _db_initialized and not read_only:
+                    try:
+                        seed_default_tenant()
+                    except Exception as e:
+                        logger.warning(f"[DB] Could not seed default tenant: {e}")
     return _db_initialized and _connection_pool is not None
 
 

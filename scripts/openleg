@@ -88,6 +88,8 @@ case "${1:-}" in
       exit 1
     fi
     $COMPOSE exec -T postgres psql -w -v ON_ERROR_STOP=1 -U openleg_owner -d openleg < "$2"
+    # The dump carries no grants; reapply them before the app uses the data.
+    $COMPOSE run --rm migrate
     ;;
   stop)
     $COMPOSE stop
