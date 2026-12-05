@@ -586,8 +586,8 @@ it.
 ## store/schema_migrations
 
 - **Tables:** `openleg_schema_revision`
-- **Holds:** the schema revision the last migration applied, plus the
-  runtime role grants that migration maintains.
+- **Holds:** one row per migrated schema with the schema revision the last
+  migration applied and whether extended locales are enabled.
 - **Purpose:** lets `python -m db_migrate` run DDL as the owner role and lets
   a data-only runtime login confirm the schema is current before serving.
 - **Owner:** the platform / the database operator.
