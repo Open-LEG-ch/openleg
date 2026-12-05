@@ -195,8 +195,8 @@ def test_parsing_a_release_needs_less_memory_than_its_csv():
 
 def test_shared_readings_stay_bounded_when_every_row_is_a_new_spelling(monkeypatch):
     # Equal values may repeat in other spellings (5, 05, 5.0, ...). Only the
-    # last one per interval is kept, so sharing must not retain the rest.
-    monkeypatch.setattr(forecast, "MAX_SHARED_READINGS", 1_000)
+    # last one per interval is kept, so sharing may retain at most a small,
+    # fixed amount beyond parsing without it.
     spellings = (
         "{v}",
         "0{v}",
@@ -216,13 +216,18 @@ def test_shared_readings_stay_bounded_when_every_row_is_a_new_spelling(monkeypat
                 for spelling in spellings
             )
     data = ("\n".join(lines) + "\n").encode("ascii")
+    forecast.parse_radiation(data, RELEASED_AT)  # warm parser caches first
     rows, peak = traced_peak(forecast.parse_radiation, data, RELEASED_AT)
+    monkeypatch.setattr(forecast, "MAX_SHARED_READINGS", 0)
+    unshared, unshared_peak = traced_peak(forecast.parse_radiation, data, RELEASED_AT)
+    assert rows == unshared
     assert {
         key: {str(reading.radiation_w_m2) for reading in readings}
         for key, readings in rows.items()
     } == {(2, point): {f"{point}.0"} for point in range(1, 151)}
     assert all(len(readings) == 28 for readings in rows.values())
-    assert peak / len(data) < 3
+    # 33,600 distinct readings exceed the cap; uncapped they cost ~11 MiB.
+    assert peak - unshared_peak < 2 * 1024 * 1024
 
 
 def test_equal_duplicate_keeps_its_last_spelling_and_leading_zeros_normalise():

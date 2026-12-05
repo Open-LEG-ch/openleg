@@ -14,10 +14,10 @@ SWISS_TIME = ZoneInfo("Europe/Zurich")
 SOURCE_PREFIX = "https://data.geo.admin.ch/ch.meteoschweiz.ogd-local-forecasting/"
 MAX_CSV_BYTES = 34 * 1024 * 1024
 MAX_ROWS = 2_000_000
-# A real release has about 2,000 distinct (hour, value) pairs and at most
-# 28 hours x ~1,000 whole W/m2 values; the cap keeps odd input from
-# retaining a reading per row.
-MAX_SHARED_READINGS = 32_768
+# The 2026-12-05 release shared 1,853 (hour, value) readings. An entry costs
+# about 340 bytes when a later spelling supersedes it, so odd input can add
+# at most about 1.4 MiB.
+MAX_SHARED_READINGS = 4_096
 MAX_POINT_DISTANCE_KM = 20
 RELEASE_MAX_AGE = timedelta(hours=3)
 
