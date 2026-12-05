@@ -124,11 +124,14 @@ def test_concurrent_first_use_creates_one_pool(monkeypatch):
 def test_failed_init_cannot_clear_a_pool_installed_meanwhile(monkeypatch):
     second_ready = threading.Event()
     calls = []
+    overlapped = []
 
     def prepare(conn, read_only):
         calls.append(threading.current_thread())
         if len(calls) == 1:
-            assert second_ready.wait(WAIT)
+            # init_db swallows exceptions, so record the handshake for the
+            # pytest thread instead of asserting here.
+            overlapped.append(second_ready.wait(WAIT))
             raise RuntimeError("first start fails")
         second_ready.set()
 
@@ -141,6 +144,7 @@ def test_failed_init_cannot_clear_a_pool_installed_meanwhile(monkeypatch):
     succeeding.start()
     _finish(failing, succeeding)
 
+    assert overlapped == [True], "the two initialisations never overlapped"
     assert failing_result["value"] is False
     assert succeeding_result["value"] is True
     assert database._connection_pool is _FakePool.created[-1]
