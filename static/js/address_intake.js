@@ -6,14 +6,15 @@
     const config = JSON.parse(root.querySelector('[data-address-config]').textContent);
     const messages = config.messages;
     const get = id => root.querySelector('#' + id);
-  // Map (Leaflet kommt von einem CDN; der Funnel muss auch ohne Karte funktionieren)
+  // Die Adressprüfung funktioniert auch ohne Karte.
   let map = null;
   try {
       if (typeof L === 'undefined') throw new Error('Map unavailable');
       map = L.map(get('map'), {zoomControl: false}).setView(config.map.center, config.map.zoom);
       L.control.zoom({zoomInTitle: messages.zoomIn, zoomOutTitle: messages.zoomOut}).addTo(map);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 18, attribution: '&copy; OpenStreetMap'
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 18,
+          attribution: '<a href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap</a>'
       }).addTo(map);
   } catch (_) {
       map = null;

@@ -134,6 +134,30 @@ MOCK_PROFILES_LIST = [
 
 
 @pytest.fixture
+def municipality_profile_with_solar(monkeypatch):
+    """Provide a municipality profile that renders the public solar chart."""
+    import database
+    import municipality_profile
+
+    monkeypatch.setattr(database, "get_interest_count", lambda *args, **kwargs: 0)
+    monkeypatch.setattr(
+        municipality_profile,
+        "profile_context",
+        lambda *args, **kwargs: {
+            "profile": {"bfs_number": 261, "name": "Synthetic", "kanton": "ZH"},
+            "solar": {
+                "suitable_roof_area_m2": 250000,
+                "total_roof_area_m2": 500000,
+                "potential_kwp": 180000,
+                "utilization_pct": 8.3,
+            },
+            "solar_score": None,
+            "jsonld": {},
+        },
+    )
+
+
+@pytest.fixture
 def mock_db():
     """Mock database module."""
     with patch.dict("sys.modules", {"database": MagicMock()}):

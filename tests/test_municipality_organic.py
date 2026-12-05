@@ -120,10 +120,13 @@ def test_public_municipality_profile_route_is_restored(monkeypatch):
     )
 
     response = _client().get("/gemeinde/profil/261")
+    html = response.get_data(as_text=True)
 
     assert response.status_code == 200
-    assert "Dietikon" in response.get_data(as_text=True)
-    assert "&lt; 3 bestätigte Interessierte" in response.get_data(as_text=True)
+    assert "Dietikon" in html
+    assert "&lt; 3 bestätigte Interessierte" in html
+    assert '<img src="/rangliste/badge/261.svg?lang=de-CH"' in html
+    assert "http://localhost/rangliste/badge/261.svg?lang=de-CH" in html
 
 
 def test_verzeichnis_renders_empty_state_with_canonical(monkeypatch):

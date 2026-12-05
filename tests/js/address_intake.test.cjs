@@ -177,15 +177,23 @@ test('keyboard focus follows the address journey without the map', async () => {
 });
 
 
-test('Leaflet initializes with the serialized component center and zoom', () => {
+test('Leaflet initializes with the configured view and linked OpenStreetMap attribution', () => {
     const views = [];
+    const tileLayers = [];
     const map = {setView(center, zoom) {views.push({center: Array.from(center), zoom}); return this;}};
     const layer = {addTo() {return this;}};
     const {elements} = setup([], {L: {
         map() {return map;},
         control: {zoom() {return layer;}},
-        tileLayer() {return layer;}
+        tileLayer(url, {attribution}) {
+            tileLayers.push({url, attribution});
+            return layer;
+        }
     }});
     assert.deepEqual(views, [{center: [47, 8], zoom: 8}]);
+    assert.deepEqual(tileLayers, [{
+        url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        attribution: '<a href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap</a>'
+    }]);
     assert.equal(elements.map.classList.contains('hidden'), false);
 });
