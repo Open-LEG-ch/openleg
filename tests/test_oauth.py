@@ -297,7 +297,9 @@ def test_oauth_gate_covers_both_protocol_eras(monkeypatch, mode):
                     mode=mode,
                 ) as client,
             ):
-                result = await client.call_tool("get_search", {"q": "Dietikon"})
+                result = await client.call_tool(
+                    "search_municipalities", {"q": "Dietikon"}
+                )
                 assert not result.is_error
                 assert result.structured_content == {"items": ["public result"]}
                 # Anonymous protected requests stop at the HTTP 401 challenge.
@@ -362,7 +364,7 @@ def test_oauth_anonymous_public_and_protected_requests(monkeypatch):
                         "params": {"name": name, "arguments": {"q": "Dietikon"}},
                     }
 
-                response = await client.post("/mcp", json=call("get_search"))
+                response = await client.post("/mcp", json=call("search_municipalities"))
                 assert response.status_code == 200
                 assert response.json()["result"]["structuredContent"] == {
                     "items": ["public result"]
@@ -386,12 +388,12 @@ def test_oauth_anonymous_public_and_protected_requests(monkeypatch):
                         "params": {"uri": "openleg://communities/leg/summary"},
                     },
                 ]
-                malformed_call = call("get_search")
+                malformed_call = call("search_municipalities")
                 malformed_call["params"]["name"] = []
                 for payload in [
                     malformed_call,
                     *protected,
-                    [call("get_search"), protected[0]],
+                    [call("search_municipalities"), protected[0]],
                 ]:
                     response = await client.post("/mcp", json=payload)
                     assert response.status_code == 401
@@ -401,7 +403,7 @@ def test_oauth_anonymous_public_and_protected_requests(monkeypatch):
                 for authorization in ("", "Bearer olk_static", "Bearer ola_invalid"):
                     response = await client.post(
                         "/mcp",
-                        json=call("get_search"),
+                        json=call("search_municipalities"),
                         headers={"Authorization": authorization},
                     )
                     assert response.status_code == 401
@@ -417,7 +419,7 @@ def test_oauth_anonymous_public_and_protected_requests(monkeypatch):
                 # The SDK itself currently rejects batches, after replay.
                 response = await client.post(
                     "/mcp",
-                    content=json.dumps([call("get_search")]).encode(),
+                    content=json.dumps([call("search_municipalities")]).encode(),
                     headers={"Content-Type": "application/json"},
                 )
                 assert response.status_code != 401
@@ -726,7 +728,9 @@ def test_upstream_calls_pass_the_https_redirect_behind_tls(monkeypatch):
         async def check():
             async with app.router.lifespan_context(app):
                 async with session(app) as sdk:
-                    result = await sdk.call_tool("get_search", {"q": "Baden"})
+                    result = await sdk.call_tool(
+                        "search_municipalities", {"q": "Baden"}
+                    )
                     assert not result.is_error, result
                     assert result.structured_content["query"] == "Baden"
                 async with session(app, {"Authorization": "Bearer ola_access"}) as sdk:

@@ -24,6 +24,20 @@ def test_commands_cover_contract_and_exclude_submissions(capsys):
     assert len(expected) == 12
 
 
+def test_misspelled_command_is_a_hidden_alias_for_one_release(capsys):
+    """#1072 fixed listCalculatedDeliverys; scripts using it keep working."""
+    from openleg_ctl import contract, parser
+
+    root = parser(contract())
+    old = root.parse_args(["listCalculatedDeliverys", "--community-id", "one"])
+    new = root.parse_args(["listCalculatedDeliveries", "--community-id", "one"])
+    assert (old.path, old.method) == (new.path, new.method)
+    assert old.path.endswith("/metering/calculated-deliveries")
+    usage = root.format_help()
+    assert "listCalculatedDeliveries" in usage
+    assert "listCalculatedDeliverys" not in usage
+
+
 @pytest.mark.parametrize(
     "extra",
     [["--token", "olk_secret"], ["--limit", "olk_secret"], ["--dry-run", "false"]],
