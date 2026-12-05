@@ -9,6 +9,7 @@ import pytest
 
 import solar_forecast as forecast
 import solar_forecast_cache as weather
+from tests.test_solar_forecast import traced_peak
 
 
 class Response:
@@ -109,6 +110,18 @@ def test_stream_limit_is_enforced_without_a_content_length(upstream):
     with pytest.raises(forecast.ForecastError, match="too_large"):
         weather._download(weather.COLLECTION_URL, 3)
     assert upstream.closed
+
+
+def test_a_large_body_is_held_once(upstream):
+    # A radiation CSV is about 30 MB, and a second full copy at the end of the
+    # download doubled the scheduled refresh's peak memory.
+    body = bytes(range(256)) * (16 * 1024)
+    upstream.response = Response(body=body)
+    downloaded, peak = traced_peak(weather._download, weather.COLLECTION_URL, len(body))
+    assert downloaded == body
+    assert type(downloaded) is bytes
+    ratio = peak / len(body)
+    assert ratio < 1.5
 
 
 def test_body_transfer_does_not_extend_deadline(upstream, monkeypatch):

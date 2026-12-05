@@ -12,7 +12,13 @@ import pytest
 import redis
 
 import solar_forecast_cache as weather
-from tests.test_solar_forecast import PREFIX, asset, items
+from tests.test_solar_forecast import (
+    PREFIX,
+    asset,
+    items,
+    release_points,
+    release_radiation,
+)
 
 pytestmark = pytest.mark.integration
 NOW = datetime(2026, 10, 25, 1, 30, tzinfo=UTC)
@@ -53,7 +59,7 @@ def forecast_redis(monkeypatch):
         client.close()
 
 
-def responses(release="202610250100", radiation=RADIATION):
+def responses(release="202610250100", radiation=RADIATION, points=POINTS):
     name, data = asset(
         release, **{"file:checksum": "1220" + hashlib.sha256(radiation).hexdigest()}
     )
@@ -63,19 +69,21 @@ def responses(release="202610250100", radiation=RADIATION):
                 "assets": {
                     weather.POINTS_NAME: {
                         "href": PREFIX + weather.POINTS_NAME,
-                        "file:checksum": "1220" + hashlib.sha256(POINTS).hexdigest(),
+                        "file:checksum": "1220" + hashlib.sha256(points).hexdigest(),
                     }
                 }
             }
         ).encode(),
         weather.ITEMS_URL: json.dumps(items((name, data))).encode(),
-        PREFIX + weather.POINTS_NAME: POINTS,
+        PREFIX + weather.POINTS_NAME: points,
         data["href"]: radiation,
     }
 
 
-def publish(client, *, release="202610250100", radiation=RADIATION, now=NOW):
-    downloads = responses(release, radiation)
+def publish(
+    client, *, release="202610250100", radiation=RADIATION, points=POINTS, now=NOW
+):
+    downloads = responses(release, radiation, points)
     return weather.refresh(
         now=now, redis_client=client, download=lambda url, limit: downloads[url]
     )
@@ -261,3 +269,90 @@ def test_unchanged_complete_generation_does_not_download_csv_again(forecast_redi
     }
     assert called == [weather.COLLECTION_URL, weather.ITEMS_URL]
     assert read(forecast_redis)["intervals"][0]["radiation_w_m2"] == "100"
+
+
+EDGE_POINTS = (
+    "point_id;point_type_id;point_name;point_coordinates_wgs84_lat;point_coordinates_wgs84_lon\r\n"
+    "1;1;Station;47.0;8.0\r\n"
+    "1;2;Münchenbuchsee;47.001;8.0\r\n"
+    "2;2;Seengen;47.327328;8.18845\r\n"
+    "2;2;Seengen;47.327328;8.18845\r\n"
+    "3;2;Ohne Werte;46.5;7.5\r\n"
+    "1;3;Gipfel;46.9;8.1\r\n"
+).encode("latin-1")
+EDGE_RADIATION = (
+    b"point_id;point_type_id;Date;gre000h0\n"
+    b"1;1;202610250200;999\n"
+    b"1;2;202610250100;5\n"
+    b"1;2;202610250200;007\n"
+    b"1;2;202610250300;1.50\n"
+    b"1;2;202610250400;\n"
+    b"1;2;202610250500;0\n"
+    b"2;2;202610250300;5.0\n"
+    b"2;2;202610250300;5.00\n"
+    b"2;2;202610250200;0\n"
+    b"2;2;202610260500;12.3\n"
+    b"2;2;202610260600;99\n"
+    b"1;3;202610250200;50\n"
+)
+
+
+def published_state(client):
+    """Values and TTLs of every key the refresh left in this test's namespace."""
+    values, ttls = {}, {}
+    for key in client.scan_iter(match=weather.KEY_PREFIX + "*"):
+        name = key.decode().removeprefix(weather.KEY_PREFIX)
+        values[name] = client.get(key)
+        ttls[name] = client.ttl(key)
+    assert 0 < ttls.pop("attempt") <= 840
+    assert all(
+        weather.CACHE_SECONDS - 5 <= ttl <= weather.CACHE_SECONDS
+        for ttl in ttls.values()
+    )
+    return values
+
+
+def test_refresh_publishes_exactly_these_keys_and_values(forecast_redis):
+    assert publish(forecast_redis, radiation=EDGE_RADIATION, points=EDGE_POINTS) == {
+        "state": "updated"
+    }
+    version = (
+        "202610250100-"
+        + hashlib.sha256(EDGE_RADIATION).hexdigest()
+        + "-"
+        + hashlib.sha256(EDGE_POINTS).hexdigest()
+    )
+    source_url = PREFIX + "20261025-ch/vnut12.lssw.202610250100.gre000h0.csv"
+    assert published_state(forecast_redis) == {
+        "attempt": b"1",
+        "published": (
+            f'{{"version": "{version}", '
+            '"released_at": "2026-10-25T01:00:00+00:00", '
+            f'"source_url": "{source_url}", '
+            '"points": [[2, 1, "M\\u00fcnchenbuchsee", 47.001, 8.0], '
+            '[2, 2, "Seengen", 47.327328, 8.18845], '
+            '[2, 3, "Ohne Werte", 46.5, 7.5]]}'
+        ).encode(),
+        f"{version}:2:1": b'[["2026-10-25T02:00:00+00:00", "7"], '
+        b'["2026-10-25T03:00:00+00:00", "1.50"], '
+        b'["2026-10-25T05:00:00+00:00", "0"]]',
+        f"{version}:2:2": b'[["2026-10-25T02:00:00+00:00", "0"], '
+        b'["2026-10-25T03:00:00+00:00", "5.00"], '
+        b'["2026-10-26T05:00:00+00:00", "12.3"]]',
+        f"{version}:2:3": b"[]",
+    }
+
+
+def test_refresh_output_for_a_release_shaped_fixture_is_unchanged(forecast_redis):
+    # Pinned from the refresh before #1104 changed how it holds memory.
+    assert publish(
+        forecast_redis, radiation=release_radiation(200), points=release_points(200)
+    ) == {"state": "updated"}
+    values = published_state(forecast_redis)
+    assert len(values) == 2 + 200
+    digest = hashlib.sha256()
+    for name in sorted(values):
+        digest.update(name.encode() + b"\0" + values[name] + b"\0")
+    assert digest.hexdigest() == (
+        "fa08d3f8b646f3067a40b52bf366f362215ddf2c24197cb37b64a2f0dad2fa6e"
+    )
