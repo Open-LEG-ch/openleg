@@ -39,7 +39,7 @@ _POINT_STUB_SQL = """
     ON CONFLICT (metering_point_id) DO NOTHING
 """
 
-# Every reading write locks its metering points until commit. source_only below
+# Every reading write locks its metering points until commit. same_source below
 # compares against the statement snapshot, so a concurrent import of the same
 # series must not commit between that snapshot and the row update. Locks are
 # taken in key order to avoid deadlocks; the two-key form keeps them apart from
@@ -54,8 +54,9 @@ _READING_LOCK_SQL = """
 
 # The WHERE guard does double duty: it skips rows whose values and source
 # document are both unchanged, which keeps the table from churning, and it makes
-# RETURNING report exactly the rows it wrote. xmax = 0 marks a fresh insert;
-# any other returned row is either a corrected value or a source-only rewrite.
+# RETURNING report exactly the rows it wrote. A precedence refresh also rewrites
+# unchanged rows; the caller counts those as unchanged. xmax = 0 marks a fresh
+# insert; any other row is a corrected value or a source-only rewrite.
 _READING_UPSERT_SQL = f"""
     INSERT INTO metering_point_readings ({", ".join(_READING_COLUMNS)})
     VALUES %s
@@ -97,10 +98,14 @@ _READING_UPSERT_SQL = f"""
         -- document moved (overlapping deliveries), not a corrected reading.
         -- Postgres 16 has no RETURNING OLD; _READING_LOCK_SQL keeps that
         -- snapshot current. A row it cannot see counts as a correction, the
-        -- conservative side. An explicit precedence refresh counts as a
-        -- correction because it deliberately reapplies the scoped reading.
-        NOT {{refresh_precedence}} AND EXISTS (
-            SELECT 1 FROM metering_point_readings AS previous
+        -- conservative side. NULL marks a correction, FALSE a source-only
+        -- rewrite, and TRUE a precedence refresh that left the row as it was.
+        (
+            SELECT bool_or(
+                previous.source_document_id
+                    IS NOT DISTINCT FROM metering_point_readings.source_document_id
+            )
+            FROM metering_point_readings AS previous
             WHERE previous.metering_point_id
                       = metering_point_readings.metering_point_id
               AND previous.direction = metering_point_readings.direction
@@ -117,7 +122,7 @@ _READING_UPSERT_SQL = f"""
                       IS NOT DISTINCT FROM metering_point_readings.condition_code
               AND previous.resolution_minutes
                       IS NOT DISTINCT FROM metering_point_readings.resolution_minutes
-        ) AS source_only
+        ) AS same_source
 """
 
 _POINT_UPSERT_SQL = """
@@ -459,12 +464,12 @@ def save_metering_point_readings(
                         page_size=1000,
                         fetch=True,
                     )
-                    changed.extend(returned or [])
+                    changed.extend(
+                        row for row in returned or [] if row["same_source"] is not True
+                    )
 
                 new = sum(1 for row in changed if row["inserted"])
-                source_only = sum(
-                    1 for row in changed if not row["inserted"] and row["source_only"]
-                )
+                source_only = sum(1 for row in changed if row["same_source"] is False)
                 samples = [
                     (
                         row["metering_point_id"],
@@ -472,7 +477,7 @@ def save_metering_point_readings(
                         row["measured_at"],
                     )
                     for row in changed
-                    if not row["inserted"] and not row["source_only"]
+                    if not row["inserted"] and row["same_source"] is None
                 ][:20]
                 return {
                     "written": len(values),

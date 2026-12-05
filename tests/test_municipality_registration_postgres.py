@@ -446,6 +446,51 @@ def test_one_inbox_can_request_links_for_each_approved_municipality(registration
     assert "Second Municipality" in dashboards[1]
 
 
+def test_a_retried_municipality_link_does_not_hold_back_the_next(registration):
+    web, db, sender = registration
+    client = web.test_client()
+    operator, csrf = _operator(web)
+    for bfs in (261, 262):
+        assert _register(client, FIRST, bfs).status_code == 200
+        approval = _action(operator.get(CLAIMS), "approve")
+        assert operator.post(approval, data={"csrf_token": csrf}).status_code == 302
+    sender.reset_mock()
+    sender.side_effect = [False, True, True]
+
+    assert _request_link(client, FIRST).status_code == 200
+    assert process_mail(client)["sent"] == 0
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT retry_count, public_payload FROM scheduled_emails
+            WHERE status = 'pending' ORDER BY id
+            """
+        )
+        pending = [
+            (row["retry_count"], row["public_payload"]["municipality_id"])
+            for row in cur.fetchall()
+        ]
+    first, second = (db.get_municipality(bfs_number=bfs)["id"] for bfs in (261, 262))
+    # The retry keeps its own count; the next municipality starts fresh.
+    assert pending == [(1, first), (0, second)]
+
+    assert process_mail(client) == {"sent": 2, "failed": 0, "total": 2}
+    dashboards = [
+        web.test_client().get(_mail_link_from(call), follow_redirects=True).text
+        for call in sender.call_args_list[1:]
+    ]
+    assert sorted("Synthetic" in page for page in dashboards) == [False, True]
+    assert sorted("Second Municipality" in page for page in dashboards) == [
+        False,
+        True,
+    ]
+
+
+def _mail_link_from(call):
+    url = urlsplit(call.args[2].split("\n\n")[1])
+    return f"{url.path}?{url.query}"
+
+
 @pytest.mark.parametrize("source", ["registration", "legacy-contact", "existing-claim"])
 def test_approved_email_lookup_uses_the_same_key_for_new_and_migrated_claims(
     registration, source

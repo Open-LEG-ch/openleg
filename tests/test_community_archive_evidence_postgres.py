@@ -801,6 +801,34 @@ def test_restore_quarantines_readings_without_an_e66_ledger(
         assert db.get_period_readings(leg, *period) == []
 
 
+def test_quarantine_accepts_readings_without_an_archived_id(
+    interest_database, monkeypatch, operator_archive
+):
+    db = interest_database
+    _, exported = operator_archive
+    archive = json.loads(exported)
+    datasets = archive["datasets"]
+    datasets["sdat_imports"].clear()
+    _rehash(archive, "sdat_imports")
+    for row in datasets["metering_point_readings"][1:]:
+        row.pop("id")
+    _rehash(archive, "metering_point_readings")
+
+    with clean_destination(db, monkeypatch):
+        _configure_destination_eics(db)
+        checked = community_archive.restore_community_archive(
+            json.dumps(archive), dry_run=True
+        )
+        assert checked["valid"], checked
+        restored = community_archive.restore_community_archive(json.dumps(archive))
+
+        assert restored["restored"]
+        assert [item["reason"] for item in restored["quarantined_e66"]] == [
+            "missing_e66_ledger"
+        ]
+        assert db.get_metering_point_reading_stats()["total_readings"] == 0
+
+
 @pytest.mark.parametrize("archived_territory", ["dietikon", None])
 def test_legacy_archive_readings_require_the_archived_territory(
     interest_database, monkeypatch, operator_archive, archived_territory

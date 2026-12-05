@@ -222,7 +222,7 @@ def test_readings_upsert_reports_counts_and_correction_samples(monkeypatch):
             "direction": "consumption",
             "measured_at": MEASURED_AT + timedelta(minutes=15 * offset),
             "inserted": offset == 0,
-            "source_only": False,
+            "same_source": None,
         }
         for offset in range(25)
     ]
@@ -261,9 +261,10 @@ def test_readings_upsert_counts_source_only_rewrites_apart_from_corrections(
             "direction": "consumption",
             "measured_at": MEASURED_AT + timedelta(minutes=15 * offset),
             "inserted": False,
-            "source_only": offset > 0,
+            # A precedence refresh returns the untouched row with TRUE.
+            "same_source": None if offset == 0 else offset == 4,
         }
-        for offset in range(4)
+        for offset in range(5)
     ]
     calls = _capture_execute_values(monkeypatch, returned)
 
@@ -279,7 +280,7 @@ def test_readings_upsert_counts_source_only_rewrites_apart_from_corrections(
         "unchanged": 1,
         "samples": [(POINT, "consumption", MEASURED_AT)],
     }, "a new document ID alone must not read as a corrected value"
-    assert "AS source_only" in calls[-1]["sql"]
+    assert "AS same_source" in calls[-1]["sql"]
 
 
 def test_readings_upsert_uses_fallback_source_document_id_and_page_size(monkeypatch):

@@ -364,6 +364,48 @@ def claim_public_dispatch(email_id):
             raise RuntimeError("Public mail dispatch claim unavailable")
 
 
+def _hand_off_next_municipality(cur, email_id):
+    """Queue the next municipality now instead of behind a pending retry."""
+    cur.execute(
+        """
+        WITH job AS (
+            SELECT email, template_key, created_at, public_payload, public_source
+            FROM scheduled_emails
+            WHERE id = %s AND status = 'pending'
+              AND template_key = 'municipality_access'
+              AND jsonb_array_length(public_payload->'remaining_municipality_ids') > 0
+        ), handed_off AS (
+            INSERT INTO scheduled_emails
+                (email, template_key, created_at, public_payload, public_source, send_at)
+            SELECT email, template_key, created_at,
+                   public_payload || jsonb_build_object(
+                       'municipality_id', public_payload->'remaining_municipality_ids'->0,
+                       'remaining_municipality_ids',
+                       (public_payload->'remaining_municipality_ids') - 0
+                   ),
+                   public_source, statement_timestamp()
+            FROM job
+            WHERE (
+                SELECT COUNT(*) < %s
+                       AND COUNT(*) FILTER (WHERE pending.public_source = job.public_source) < %s
+                FROM scheduled_emails AS pending
+                WHERE pending.status = 'pending' AND pending.public_payload IS NOT NULL
+            )
+            RETURNING id
+        )
+        UPDATE scheduled_emails
+        SET public_payload = public_payload - 'remaining_municipality_ids'
+        WHERE id = %s AND EXISTS (SELECT 1 FROM handed_off)
+        """,
+        (
+            email_id,
+            MAX_PENDING_PUBLIC_EMAILS,
+            MAX_PENDING_PUBLIC_EMAILS_PER_SOURCE,
+            email_id,
+        ),
+    )
+
+
 def finish_public_email(email_id, outcome):
     """Apply the existing retry bound and scrub every terminal public job."""
     with _get_connection() as conn, conn.cursor() as cur:
@@ -379,6 +421,11 @@ def finish_public_email(email_id, outcome):
                 (PUBLIC_EMAIL_MAX_AGE_HOURS, email_id),
             )
         elif outcome == "failed":
+            # Admissions count pending jobs under this lock. Take it before the
+            # row lock so the hand-off below stays within both caps.
+            cur.execute(
+                "SELECT pg_advisory_xact_lock(615529225, hashtext(current_schema()))"
+            )
             cur.execute(
                 """
                 UPDATE scheduled_emails
@@ -391,6 +438,7 @@ def finish_public_email(email_id, outcome):
                 """,
                 (MAX_EMAIL_ATTEMPTS, email_id),
             )
+            _hand_off_next_municipality(cur, email_id)
         elif outcome == "uncertain":
             cur.execute(
                 """

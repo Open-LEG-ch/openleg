@@ -1098,9 +1098,14 @@ class PostgresArchiveStore:
             quarantined_ids = {}
             if quarantined:
                 for table in _QUARANTINED_SEQUENCE_TABLES:
-                    retained_ids = {row["id"] for row in datasets.get(table, [])}
+                    # Rows without an archived ID take theirs from the sequence.
+                    retained_ids = {
+                        row["id"] for row in datasets.get(table, []) if "id" in row
+                    }
                     skipped_ids = {
-                        row["id"] for row in archived_datasets.get(table, [])
+                        row["id"]
+                        for row in archived_datasets.get(table, [])
+                        if "id" in row
                     } - retained_ids
                     if skipped_ids:
                         quarantined_ids[table] = max(skipped_ids)

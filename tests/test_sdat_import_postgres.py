@@ -902,11 +902,36 @@ def test_forced_replay_refreshes_the_scoped_series(interest_database, tmp_path):
     )
 
     assert report.succeeded
-    assert report.readings.corrected == FIXTURE_READINGS
-    assert report.readings.unchanged == 0
+    # Only the reading the operator file changed is a correction.
+    assert (
+        report.readings.corrected,
+        report.readings.source_only,
+        report.readings.unchanged,
+    ) == (1, FIXTURE_READINGS - 1, 0)
     readings = db.get_period_readings(community_id, *period)
     assert readings[0]["community_kwh"] == 0.040
     assert {row["source_document_id"] for row in readings} == {DOCUMENT_ID}
+
+
+def test_forced_identical_replay_reports_no_corrections(interest_database, tmp_path):
+    db = interest_database
+    _register_point(db, POINTS[0], "dietikon")
+    first = delivery(tmp_path, "scoped.xml")
+    assert sdat_import.import_paths(
+        [str(first)], territory="dietikon", compress=False
+    ).succeeded
+
+    report = sdat_import.import_paths(
+        [str(first)], force=True, territory="dietikon", compress=False
+    )
+
+    assert report.succeeded
+    assert (
+        report.readings.corrected,
+        report.readings.source_only,
+        report.readings.unchanged,
+    ) == (0, 0, FIXTURE_READINGS)
+    assert db.get_sdat_import(DOCUMENT_ID)["corrected_count"] == 0
 
 
 def test_forced_replay_cannot_change_the_vnb_leg_of_a_scoped_document(

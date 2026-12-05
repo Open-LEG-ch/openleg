@@ -474,8 +474,10 @@ def test_oauth_consent_allows_only_its_registered_callback(
         "code_challenge_method": "S256",
     }
     # Exercise both the standard and private-response CSP on the consent page.
-    for extra in ({}, {"token": "synthetic"}):
-        consent = client.get("/oauth/authorize", query_string={**fields, **extra})
+    # "state" is a sensitive query parameter, so the standard case omits it.
+    standard = {key: value for key, value in fields.items() if key != "state"}
+    for query in (standard, {**fields, "token": "synthetic"}):
+        consent = client.get("/oauth/authorize", query_string=query)
         assert consent.status_code == 200
         assert '<form method="post">' in consent.text
         assert consent.content_security_policy.form_action == form_action

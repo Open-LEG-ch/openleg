@@ -493,8 +493,10 @@ territory matches. A different assignment leaves the rows in storage for
 operators and logs the LEG, masked point and number of withheld readings.
 Operators can inspect the original rows by source territory and document ID.
 A CLI replay with `--force` keeps any prior scoped admission. For a scoped
-delivery, it refreshes the reading timestamps and counts refreshed rows as
-corrections, so the replay takes precedence over an overlapping unscoped series.
+delivery, it refreshes the reading timestamps, so the replay takes precedence
+over an overlapping unscoped series. The report still classifies each reading by
+its values: a changed value is a correction, a new source document alone is a
+source update, and an identical reading is unchanged.
 
 Register writes that specify a LEG require its administrator to have a
 territory. The schema upgrade fills missing administrator territories when the
