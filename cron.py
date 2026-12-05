@@ -128,7 +128,10 @@ def api_cron_backfill_elcom():
         try:
             tariffs = public_data.fetch_elcom_tariffs(bfs, year=year)
             if tariffs:
-                result["saved"] += int(db.save_elcom_tariffs(tariffs) or 0)
+                saved = int(db.save_elcom_tariffs(tariffs) or 0)
+                result["saved"] += saved
+                if saved:
+                    public_data.invalidate_profile_cache(bfs)
         except Exception:
             logger.exception("ElCom backfill failed for BFS %s", bfs)
             result["errors"].append({"bfs": bfs, "error": "fetch_failed"})

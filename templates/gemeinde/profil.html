@@ -41,7 +41,7 @@
     <p class="text-xs uppercase tracking-wide text-ink-muted">{{ _("Gemessene und amtlich ausgewiesene Werte") }}</p>
     <h2 id="measured-title" class="text-xl font-semibold mt-1 mb-5">{{ _("Messwerte") }}</h2>
     <div class="grid sm:grid-cols-2 lg:grid-cols-4 border-t border-slate-200">
-      {% if h4_tariff %}
+      {% if h4_tariff and h4_tariff.get('total_rp_kwh') is not none %}
       <div class="py-4 sm:pr-5 border-b border-slate-200">
         <p class="text-xs text-ink-muted uppercase tracking-wide">{{ _("H4 Stromtarif") }}</p>
         <p class="font-mono tabular-nums text-2xl font-bold mt-1">{{ "%.1f"|format(h4_tariff.total_rp_kwh|float) }} <span class="text-sm font-normal">{{ _("Rp/kWh") }}</span></p>
@@ -73,7 +73,7 @@
     <div class="overflow-x-auto mt-6 border-t border-slate-200">
       <table class="w-full text-sm">
         <thead><tr class="border-b text-left text-ink-muted"><th class="py-2">{{ _("Kategorie") }}</th><th class="py-2 text-right">{{ _("Total") }}</th><th class="py-2 text-right">{{ _("Energie") }}</th><th class="py-2 text-right">{{ _("Netz") }}</th><th class="py-2 text-right">{{ _("Abgaben") }}</th></tr></thead>
-        <tbody>{% for t in tariffs %}<tr class="border-b hover:bg-slate-50/60"><td class="py-2">{{ t.category }}</td><td class="py-2 text-right font-mono tabular-nums">{{ "%.1f"|format(t.total_rp_kwh|float) }}</td><td class="py-2 text-right font-mono tabular-nums">{{ "%.1f"|format(t.energy_rp_kwh|default(0)|float) }}</td><td class="py-2 text-right font-mono tabular-nums">{{ "%.1f"|format(t.grid_rp_kwh|default(0)|float) }}</td><td class="py-2 text-right font-mono tabular-nums">{{ "%.1f"|format((t.municipality_fee_rp_kwh|default(0)|float) + (t.kev_rp_kwh|default(0)|float)) }}</td></tr>{% endfor %}</tbody>
+        <tbody>{% for t in tariffs %}<tr class="border-b hover:bg-slate-50/60"><td class="py-2">{{ t.category }}</td><td class="py-2 text-right font-mono tabular-nums">{% if t.get('total_rp_kwh') is not none %}{{ "%.1f"|format(t.total_rp_kwh|float) }}{% else %}{{ _("k. A.") }}{% endif %}</td><td class="py-2 text-right font-mono tabular-nums">{{ "%.1f"|format(t.energy_rp_kwh|default(0)|float) }}</td><td class="py-2 text-right font-mono tabular-nums">{% if t.get('grid_rp_kwh') is not none %}{{ "%.1f"|format(t.grid_rp_kwh|float) }}{% else %}{{ _("k. A.") }}{% endif %}</td><td class="py-2 text-right font-mono tabular-nums">{{ "%.1f"|format((t.municipality_fee_rp_kwh|default(0)|float) + (t.kev_rp_kwh|default(0)|float)) }}</td></tr>{% endfor %}</tbody>
       </table>
       <a href="#data-provenance" data-source-marker="elcom-table" class="inline-block mt-2 font-mono text-xs text-ink-muted hover:text-brand">{{ _("Quelle: ElCom / LINDAS, Angaben in Rp/kWh") }}</a>
     </div>
@@ -100,19 +100,33 @@
     {% if league_chips %}<div class="mt-6"><h3 class="font-semibold">{{ _("So steht %(profile_name)s im Vergleich", profile_name=profile.name) }}</h3><div class="flex flex-wrap gap-3 mt-3">{% for chip in league_chips %}<span class="text-sm border-b border-slate-200 pb-1">{{ _(chip.label) }}: <span class="font-mono tabular-nums">{{ _("Rang %(chip_rank)s von %(chip_total)s", chip_rank=chip.rank, chip_total=chip.total) }}</span></span>{% endfor %}</div><a href="#data-provenance" data-source-marker="ranking" class="font-mono text-xs text-ink-muted hover:text-brand">{{ _("Berechnet aus der OpenLEG Rangliste") }}</a></div>{% endif %}
   </section>
 
-  {% if value_gap %}
-  <section data-evidence-tier="modelled" aria-labelledby="modelled-title" class="mb-10 border-y border-slate-200 py-6 text-ink-muted">
-    <p class="text-xs uppercase tracking-wide">{{ _("Modellierte Projektion") }}</p>
+  {% set show_gap_breakdown = value_gap and display_value_gap and not display_value_gap.stale and display_value_gap.amount|float == value_gap.annual_savings_chf %}
+  <section {% if show_gap_breakdown %}data-evidence-tier="modelled" {% endif %}aria-labelledby="modelled-title" class="mb-10 border-y border-slate-200 py-6 text-ink-muted">
+    <p class="text-xs uppercase tracking-wide">{{ _("Modellierte Projektion") }}{% if not show_gap_breakdown %} - {{ _("Nicht verfügbar") }}{% endif %}</p>
     <h2 id="modelled-title" class="text-xl font-semibold text-ink mt-1">{{ _("LEG-Potenzial für %(profile_name)s", profile_name=profile.name) }}</h2>
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-5 mt-5">
+      {% if show_gap_breakdown %}
       <div><p class="text-sm">{{ _("Netzgebühr aktuell") }}</p><p class="font-mono tabular-nums text-lg text-ink">{{ _("%(value_1f_format_value_gap_grid_fee_rp_kwh)s Rp/kWh", value_1f_format_value_gap_grid_fee_rp_kwh="%.1f"|format(value_gap.grid_fee_rp_kwh)) }}</p><a href="#data-provenance" data-source-marker="leg-grid" class="font-mono text-xs hover:text-brand">{{ _("Quelle: ElCom") }}</a></div>
       <div><p class="text-sm">{{ _("Modellierte Reduktion") }}</p><p class="font-mono tabular-nums text-lg text-ink">{{ _("%(value_1f_format_value_gap_savings_rp_kwh)s Rp/kWh", value_1f_format_value_gap_savings_rp_kwh="%.1f"|format(value_gap.savings_rp_kwh)) }}</p><a href="#data-provenance" data-source-marker="leg-reduction" class="font-mono text-xs hover:text-brand">{{ _("OpenLEG Annahme") }}</a></div>
-      <div><p class="text-sm">{{ _("Modellierter Richtwert pro Haushalt") }}</p><p class="font-mono tabular-nums text-lg text-ink">{{ _("CHF %(value_0f_format_value_gap_annual_savings_chf)s/Jahr", value_0f_format_value_gap_annual_savings_chf="%.0f"|format(value_gap.annual_savings_chf)) }}</p><a href="#data-provenance" data-source-marker="leg-savings" class="font-mono text-xs hover:text-brand">{{ _("H4 Modellrechnung") }}</a></div>
+      {% endif %}
+      <div>
+        <p class="text-sm">{{ _("Modellierter Richtwert pro Haushalt") }}</p>
+        {% if display_value_gap %}
+        <p class="font-mono tabular-nums text-lg text-ink">{{ _("CHF %(value_0f_format_value_gap_annual_savings_chf)s/Jahr", value_0f_format_value_gap_annual_savings_chf="%.0f"|format(display_value_gap.amount)) }}</p>
+        {% if display_value_gap.stale %}<p class="text-sm">{{ _("Veraltet") }}</p>{% endif %}
+        <a href="#data-provenance" data-source-marker="leg-savings" class="font-mono text-xs hover:text-brand">{{ _("H4 Modellrechnung") }}</a>
+        {% else %}
+        <p class="text-sm">{{ _("Nicht verfügbar") }}</p>
+        {% endif %}
+      </div>
+      {% if show_gap_breakdown %}
       <div><p class="text-sm">{{ _("Modellierter Sparanteil") }}</p><p class="font-mono tabular-nums text-lg text-ink">{{ "%.0f"|format(value_gap.savings_pct) }}%</p><a href="#data-provenance" data-source-marker="leg-share" class="font-mono text-xs hover:text-brand">{{ _("H4 Modellrechnung") }}</a></div>
+      {% endif %}
     </div>
+    {% if show_gap_breakdown %}
     <p class="text-xs mt-4">{{ _("Annahme: %(value_0f_format_value_gap_assumed_consumption_kwh_replace)s kWh Jahresverbrauch und %(value_0f_format_value_gap_grid_reduction_pct)s%% tiefere Netzgebühren auf NE7.", value_0f_format_value_gap_assumed_consumption_kwh_replace="{:,.0f}".format(value_gap.assumed_consumption_kwh)|replace(",", "'"), value_0f_format_value_gap_grid_reduction_pct="%.0f"|format(value_gap.grid_reduction_pct)) }}</p>
+    {% endif %}
   </section>
-  {% endif %}
 
   {% if profile.get('pv_score_pct') is not none %}
   <section class="mb-8"><h2 class="text-lg font-semibold">{{ _("Datenqualität") }}</h2><p class="text-sm text-ink-muted mt-2">{{ _("Die Solarnutzung beruht auf") }} {% if profile.get('pv_plant_match_rate') is not none %}{{ _("%(value_0f_format_profile_pv_plant_match_rate_float)s %% deterministisch zugeordneten PV-Anlagen", value_0f_format_profile_pv_plant_match_rate_float="%.0f"|format(profile.pv_plant_match_rate|float)) }}{% else %}{{ _("öffentlich gemeldeten PV-Anlagen") }}{% endif %}{% if profile.get('pv_snapshot_year') %}{{ _(", Stand %(profile_pv_snapshot_year)s", profile_pv_snapshot_year=profile.pv_snapshot_year) }}{% endif %}{{ _(". Das Dachpotenzial ist geschätzt, deshalb sind Werte über 100 % möglich.") }}</p><a href="mailto:hallo@openleg.ch?subject={{ _('Datenkorrektur %(name)s (BFS %(bfs)s)', name=profile.name, bfs=profile.bfs_number)|urlencode }}" class="text-brand text-sm hover:underline">{{ _("Daten melden oder korrigieren") }}</a></section>

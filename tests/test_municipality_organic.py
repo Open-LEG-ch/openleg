@@ -106,7 +106,7 @@ def test_public_municipality_profile_route_is_restored(monkeypatch):
         "pv_score_pct": 42.0,
     }
     monkeypatch.setattr(
-        municipality.db, "get_municipality_profile", lambda _bfs: profile
+        municipality.db, "get_municipality_profile", lambda _bfs, **kwargs: profile
     )
     monkeypatch.setattr(
         municipality.db, "get_elcom_tariffs", lambda *_args, **_kwargs: []
@@ -205,7 +205,11 @@ def test_verzeichnis_filters_by_query_and_projects_ranking(monkeypatch):
     response = _client().get("/gemeinde/verzeichnis?q=Diet&kanton=ZH&sort=population")
     html = response.get_data(as_text=True)
 
-    assert captured == {"kanton": "ZH", "order_by": "population"}
+    assert captured == {
+        "kanton": "ZH",
+        "order_by": "population",
+        "descending": False,
+    }
     assert response.status_code == 200
     assert "Dietikon" in html
     assert "Winterthur" not in html

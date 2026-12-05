@@ -272,9 +272,7 @@ def get_municipality_leg_potential(bfs):
         bfs, year=year, grid_reduction_pct=grid_reduction
     )
     if not gap:
-        return jsonify(
-            {"error": "No H4 tariff found. Refresh data first.", "bfs_number": bfs}
-        ), 404
+        return jsonify({"error": "No usable H4 tariff found", "bfs_number": bfs}), 404
 
     # Scale for participants
     gap["num_participants"] = num_participants
@@ -324,9 +322,12 @@ def rankings():
     if metric not in allowed_metrics:
         metric = "energy_transition_score"
 
-    profiles = db.get_all_municipality_profiles(kanton=kanton_filter, order_by=metric)
-    # Reverse for descending (except name)
-    if metric != "name":
+    profiles = db.get_all_municipality_profiles(
+        kanton=kanton_filter,
+        order_by=metric,
+        descending=metric == "leg_value_gap_chf",
+    )
+    if metric in {"energy_transition_score", "population"}:
         profiles = list(reversed(profiles))
     profiles = profiles[:limit]
 
@@ -385,7 +386,7 @@ def leg_value_gap():
         int(bfs), year=year, grid_reduction_pct=grid_reduction
     )
     if not gap:
-        return jsonify({"error": "No H4 tariff found"}), 404
+        return jsonify({"error": "No usable H4 tariff found"}), 404
 
     # Custom consumption scaling
     custom_savings = float(gap["savings_rp_kwh"]) * avg_consumption / 100.0
@@ -609,6 +610,10 @@ def api_docs():
 
 def _serialize_profile(p):
     """Convert DB profile dict to JSON-safe format."""
+    sources = p.get("data_sources")
+    gap_stale = (
+        sources.get("leg_value_gap_stale") if isinstance(sources, dict) else None
+    )
     return {
         "bfs_number": p.get("bfs_number"),
         "name": p.get("name", ""),
@@ -621,6 +626,7 @@ def _serialize_profile(p):
         "electricity_consumption_mwh": _to_float(p.get("electricity_consumption_mwh")),
         "renewable_production_mwh": _to_float(p.get("renewable_production_mwh")),
         "leg_value_gap_chf": _to_float(p.get("leg_value_gap_chf")),
+        "leg_value_gap_stale": gap_stale if isinstance(gap_stale, bool) else None,
         "energy_transition_score": _to_float(p.get("energy_transition_score")),
     }
 

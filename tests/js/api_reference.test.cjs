@@ -16,7 +16,10 @@ class Element {
 function descendants(node, tag) {
     return node.children.flatMap(child => typeof child === 'object' ? [...(child.tagName === tag ? [child] : []), ...descendants(child, tag)] : []);
 }
-const labels = {parameters:'Paramètres', requestBody:'Contenu JSON', schema:'Schéma', execute:'Exécuter', response:'Réponse', responses:'Réponses', invalidJson:'JSON non valide', loading:'Chargement', networkError:'Erreur réseau', requestFailed:'La requête a échoué.', errors:{'bfs_number required':'Veuillez indiquer le numéro OFS de la commune.'}};
+const labels = {parameters:'Paramètres', requestBody:'Contenu JSON', schema:'Schéma', execute:'Exécuter', response:'Réponse', responses:'Réponses', invalidJson:'JSON non valide', loading:'Chargement', networkError:'Erreur réseau', requestFailed:'La requête a échoué.', errors:{
+    'bfs_number required':'Veuillez indiquer le numéro OFS de la commune.',
+    'No usable H4 tariff found':'Le calcul de la CEL nécessite des données tarifaires H4 valides pour l’année choisie.',
+}};
 function widget(operation, method='get', response={status:200,body:'<script>untrusted</script>'}) {
     const root = new Element('root');
     const requests = [];
@@ -62,6 +65,15 @@ test('human API errors are localized while the protocol payload stays unchanged'
     await form.listeners.submit({preventDefault(){}});
     assert.equal(descendants(root,'p').at(-1).textContent,'Réponse · HTTP 400 · Veuillez indiquer le numéro OFS de la commune.');
     assert.deepEqual(JSON.parse(descendants(root,'pre').at(-1).textContent),payload);
+});
+
+test('unusable H4 tariffs show the localized explanation', async () => {
+    const payload = {error:'No usable H4 tariff found'};
+    const {root, form} = widget({}, 'get', {status:404, body:JSON.stringify(payload)});
+    await form.listeners.submit({preventDefault(){}});
+    assert.equal(descendants(root, 'p').at(-1).textContent,
+        'Réponse · HTTP 404 · Le calcul de la CEL nécessite des données tarifaires H4 valides pour l’année choisie.');
+    assert.deepEqual(JSON.parse(descendants(root, 'pre').at(-1).textContent), payload);
 });
 
 test('unknown errors use a safe localized fallback and preserve diagnostic text', async () => {

@@ -333,9 +333,12 @@ def api_municipalities():
 
 @municipality_bp.route("/profil/<int:bfs>")
 def profil(bfs):
-    ctx = municipality_profile.profile_context(
-        bfs, site_url=request.url_root.rstrip("/")
-    )
+    try:
+        ctx = municipality_profile.profile_context(
+            bfs, site_url=request.url_root.rstrip("/")
+        )
+    except db.MunicipalityProfileUnavailable:
+        abort(503)
     if ctx is None:
         abort(404)
     try:
@@ -391,11 +394,12 @@ def verzeichnis():
     query = request.args.get("q", "").strip()
     profile_order = "name" if order_by == "interest" else order_by
     profiles = db.get_all_municipality_profiles(
-        kanton=kanton_filter, order_by=profile_order
+        kanton=kanton_filter,
+        order_by=profile_order,
+        descending=profile_order == "leg_value_gap_chf",
     )
     if order_by in {
         "energy_transition_score",
-        "leg_value_gap_chf",
         "population",
         "pv_score_pct",
     }:
@@ -434,6 +438,9 @@ def verzeichnis():
                 (profile.get("name") or "").casefold(),
             )
         )
+    limit = request.args.get("limit", type=int)
+    if limit is not None:
+        profiles = profiles[: max(0, limit)]
     return render_template(
         "gemeinde/verzeichnis.html",
         profiles=profiles,

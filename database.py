@@ -361,6 +361,7 @@ from store.ops import (  # noqa: F401
     save_ops_snapshot,
 )
 from store.profile import (  # noqa: F401
+    MunicipalityProfileUnavailable,
     get_all_elcom_tariffs,
     get_all_municipality_profile_bfs_numbers,
     get_all_municipality_profiles,
@@ -368,7 +369,10 @@ from store.profile import (  # noqa: F401
     get_municipality_profile,
     get_profile_bfs_missing_elcom_tariffs,
     get_sonnendach_municipal,
+    mark_leg_value_gap_stale,
+    municipality_refresh_transaction,
     save_elcom_tariffs,
+    save_elcom_tariffs_with_readback,
     save_municipality_profile,
     save_sonnendach_municipal,
     search_municipality_profiles,

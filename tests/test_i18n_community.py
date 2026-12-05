@@ -83,6 +83,11 @@ def test_profile_cache_keeps_metadata_isolated_between_languages(app, monkeypatc
         "league_chips": [{"label": "Kanton VD", "rank": 2}],
     }
     monkeypatch.setattr(
+        municipality_profile.db,
+        "get_municipality_profile",
+        lambda _, **kwargs: neutral["profile"],
+    )
+    monkeypatch.setattr(
         municipality_profile, "_build_profile_context", lambda *a, **k: neutral
     )
     monkeypatch.setattr(

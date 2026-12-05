@@ -166,7 +166,7 @@ msgid_plural "%(num)s Gemeinden in dieser Liga"
 msgstr[0] ""
 msgstr[1] ""
 
-#: municipality.py:384
+#: municipality.py:387
 #, python-format
 msgid "%(num)s Interessierte"
 msgid_plural "%(num)s Interessierte"
@@ -215,7 +215,7 @@ msgid_plural "%(num)s Treffer. Wählen Sie mit den Pfeiltasten."
 msgstr[0] ""
 msgstr[1] ""
 
-#: municipality.py:380
+#: municipality.py:383
 #, python-format
 msgid "%(num)s bestätigte Interessierte"
 msgid_plural "%(num)s bestätigte Interessierte"
@@ -268,7 +268,7 @@ msgstr ""
 msgid "%(title)s | OpenLEG"
 msgstr ""
 
-#: templates/gemeinde/profil.html:118
+#: templates/gemeinde/profil.html:132
 #, python-format
 msgid "%(value_0f_format_profile_pv_plant_match_rate_float)s %% deterministisch zugeordneten PV-Anlagen"
 msgstr ""
@@ -278,12 +278,12 @@ msgstr ""
 msgid "%(value_0f_format_profile_pv_score_pct_float)s%% des Dachpotenzials genutzt"
 msgstr ""
 
-#: templates/gemeinde/profil.html:108
+#: templates/gemeinde/profil.html:109
 #, python-format
 msgid "%(value_1f_format_value_gap_grid_fee_rp_kwh)s Rp/kWh"
 msgstr ""
 
-#: templates/gemeinde/profil.html:109
+#: templates/gemeinde/profil.html:110
 #, python-format
 msgid "%(value_1f_format_value_gap_savings_rp_kwh)s Rp/kWh"
 msgstr ""
@@ -300,7 +300,7 @@ msgstr ""
 msgid "(aus)"
 msgstr ""
 
-#: templates/gemeinde/profil.html:122
+#: templates/gemeinde/profil.html:136
 #, python-format
 msgid "(rund %(num)s weiteres Dach), um bei vergleichbar grossen Gemeinden ins obere Viertel zu kommen."
 msgid_plural "(rund %(num)s weitere Dächer), um bei vergleichbar grossen Gemeinden ins obere Viertel zu kommen."
@@ -311,7 +311,7 @@ msgstr[1] ""
 msgid ") minus Abrechnungsgebühr."
 msgstr ""
 
-#: templates/gemeinde/profil.html:122
+#: templates/gemeinde/profil.html:136
 #, python-format
 msgid "+%(format_improvement_needed_kw_int_replace)s kW"
 msgstr ""
@@ -332,7 +332,7 @@ msgstr ""
 msgid ", Seiten in"
 msgstr ""
 
-#: templates/gemeinde/profil.html:118
+#: templates/gemeinde/profil.html:132
 #, python-format
 msgid ", Stand %(profile_pv_snapshot_year)s"
 msgstr ""
@@ -450,7 +450,7 @@ msgstr ""
 msgid "- [Öffentliche API](%(url)s): Tarife, Solardaten, Rangliste, ohne API-Key"
 msgstr ""
 
-#: templates/gemeinde/profil.html:118
+#: templates/gemeinde/profil.html:132
 msgid ". Das Dachpotenzial ist geschätzt, deshalb sind Werte über 100 % möglich."
 msgstr ""
 
@@ -532,7 +532,7 @@ msgstr ""
 msgid "10-Jahres-Einsparung"
 msgstr ""
 
-#: templates/api_docs.html:91
+#: templates/api_docs.html:92
 msgid "10-year financial projection"
 msgstr ""
 
@@ -660,11 +660,11 @@ msgstr ""
 msgid "9. Kontakt"
 msgstr ""
 
-#: municipality.py:376
+#: municipality.py:379
 msgid "< 3 Interessierte"
 msgstr ""
 
-#: municipality.py:376
+#: municipality.py:379
 msgid "< 3 bestätigte Interessierte"
 msgstr ""
 
@@ -705,11 +705,11 @@ msgstr ""
 msgid "API ansehen"
 msgstr ""
 
-#: templates/gemeinde/verzeichnis.html:129
+#: templates/gemeinde/verzeichnis.html:130
 msgid "API nutzen"
 msgstr ""
 
-#: templates/gemeinde/verzeichnis.html:140 templates/release/footer.html:10
+#: templates/gemeinde/verzeichnis.html:141 templates/release/footer.html:10
 msgid "API-Dokumentation"
 msgstr ""
 
@@ -982,11 +982,11 @@ msgstr ""
 msgid "Address"
 msgstr ""
 
-#: templates/api_docs.html:95
+#: templates/api_docs.html:96
 msgid "Address autocomplete"
 msgstr ""
 
-#: templates/api_docs.html:98
+#: templates/api_docs.html:99
 msgid "Address energy profile"
 msgstr ""
 
@@ -994,7 +994,7 @@ msgstr ""
 msgid "Address lookup and energy profiles"
 msgstr ""
 
-#: templates/api_docs.html:97
+#: templates/api_docs.html:98
 msgid "Address suggestions"
 msgstr ""
 
@@ -1056,7 +1056,7 @@ msgid "Adresse oder, falls die Adressprüfung nicht gelingt, Postleitzahl und Ge
 msgstr ""
 
 #: templates/fuer_bewohner.html:36 templates/fuer_bewohner.html:60 templates/fuer_bewohner.html:73
-#: templates/gemeinde/pilotgemeinde.html:38 templates/gemeinde/pilotgemeinde.html:42
+#: templates/gemeinde/pilotgemeinde.html:51 templates/gemeinde/pilotgemeinde.html:55
 #: templates/how-it-works.html:84 templates/how-it-works.html:166 templates/index.html:70
 #: templates/index.html:257 templates/partials/address_intake.html:41
 #: templates/partials/address_intake.html:114 templates/pricing.html:60
@@ -1190,7 +1190,7 @@ msgstr ""
 msgid "Aktueller Snapshot:"
 msgstr ""
 
-#: templates/api_docs.html:72
+#: templates/api_docs.html:73
 msgid "All tariffs"
 msgstr ""
 
@@ -1226,7 +1226,7 @@ msgstr ""
 msgid "Alle Funktionen sind kostenlos. Die"
 msgstr ""
 
-#: templates/gemeinde/verzeichnis.html:138
+#: templates/gemeinde/verzeichnis.html:139
 msgid "Alle Gemeindedaten sind frei über unsere REST API verfügbar. Kein API-Key nötig."
 msgstr ""
 
@@ -1234,7 +1234,7 @@ msgstr ""
 msgid "Alle Grössen"
 msgstr ""
 
-#: municipality.py:446 rangliste.py:52 templates/leg_verzeichnis/liste.html:13
+#: municipality.py:453 rangliste.py:52 templates/leg_verzeichnis/liste.html:13
 msgid "Alle Kantone"
 msgstr ""
 
@@ -1385,7 +1385,7 @@ msgstr ""
 msgid "Anfangseinlage"
 msgstr ""
 
-#: templates/api_docs.html:104 templates/sandbox/operator.html:30
+#: templates/api_docs.html:105 templates/sandbox/operator.html:30
 msgid "Anfrage ausführen"
 msgstr ""
 
@@ -1393,7 +1393,7 @@ msgstr ""
 msgid "Anfrage bestätigen"
 msgstr ""
 
-#: templates/api_docs.html:110
+#: templates/api_docs.html:111
 msgid "Anfrage fehlgeschlagen. Prüfen Sie die Angaben und versuchen Sie es erneut."
 msgstr ""
 
@@ -1409,7 +1409,7 @@ msgstr ""
 msgid "Anfrage prüfen"
 msgstr ""
 
-#: templates/api_docs.html:108
+#: templates/api_docs.html:109
 msgid "Anfrage wird ausgeführt…"
 msgstr ""
 
@@ -1421,7 +1421,7 @@ msgstr ""
 msgid "Anfrage zurückziehen"
 msgstr ""
 
-#: templates/api_docs.html:103
+#: templates/api_docs.html:104
 msgid "Anfrageinhalt (JSON)"
 msgstr ""
 
@@ -1521,7 +1521,7 @@ msgstr ""
 msgid "Anmeldungen:"
 msgstr ""
 
-#: templates/gemeinde/profil.html:113
+#: templates/gemeinde/profil.html:127
 #, python-format
 msgid ""
 "Annahme: %(value_0f_format_value_gap_assumed_consumption_kwh_replace)s kWh Jahresverbrauch und "
@@ -1581,7 +1581,7 @@ msgstr ""
 msgid "Anträge und Mitglieder filtern"
 msgstr ""
 
-#: templates/api_docs.html:105 templates/leg_invoice_detail.html:125
+#: templates/api_docs.html:106 templates/leg_invoice_detail.html:125
 #: templates/leg_workspace/members.html:47 templates/member_invoice_detail.html:196
 #: templates/sandbox/questions.html:27
 msgid "Antwort"
@@ -1603,7 +1603,7 @@ msgstr ""
 msgid "Antwort:"
 msgstr ""
 
-#: templates/api_docs.html:106 templates/member_invoice_detail.html:198
+#: templates/api_docs.html:107 templates/member_invoice_detail.html:198
 msgid "Antworten"
 msgstr ""
 
@@ -1691,7 +1691,7 @@ msgstr ""
 msgid "Auch Ihre Gemeinde kann den Anfang machen."
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:40
+#: templates/gemeinde/pilotgemeinde.html:53
 msgid "Auch der unbequeme Teil"
 msgstr ""
 
@@ -1913,7 +1913,7 @@ msgstr ""
 msgid "Automatisch verbucht"
 msgstr ""
 
-#: templates/api_docs.html:94
+#: templates/api_docs.html:95
 msgid "Available templates"
 msgstr ""
 
@@ -1921,7 +1921,7 @@ msgstr ""
 msgid "BACS: Gerätesicherheit"
 msgstr ""
 
-#: templates/gemeinde/profil.html:136
+#: templates/gemeinde/profil.html:150
 msgid "BFE Anlagenregister"
 msgstr ""
 
@@ -1942,7 +1942,7 @@ msgid ""
 msgstr ""
 
 #: templates/fuer_bewohner.html:121 templates/gemeinde/methodik.html:28
-#: templates/gemeinde/pilotgemeinde.html:45 templates/gemeinde/profil.html:136
+#: templates/gemeinde/pilotgemeinde.html:58 templates/gemeinde/profil.html:150
 #: templates/gemeinde/rangliste.html:32 templates/gemeinde/rangliste_fortschritte.html:36
 #: templates/gemeinde/vergleich.html:30 templates/gemeinde/verzeichnis.html:23
 #: templates/leg_verzeichnis/leg_check.html:67
@@ -1989,7 +1989,7 @@ msgstr ""
 msgid "BKW"
 msgstr ""
 
-#: templates/gemeinde/profil.html:129
+#: templates/gemeinde/profil.html:143
 msgid "Badge einbetten"
 msgstr ""
 
@@ -2719,7 +2719,7 @@ msgstr ""
 msgid "Bitte geben Sie Ihre Gemeinde an."
 msgstr ""
 
-#: templates/api_docs.html:117
+#: templates/api_docs.html:118
 msgid "Bitte geben Sie die BFS-Gemeindenummer an."
 msgstr ""
 
@@ -2727,7 +2727,7 @@ msgstr ""
 msgid "Bitte geben Sie ein gültiges Datum ein."
 msgstr ""
 
-#: templates/api_docs.html:122
+#: templates/api_docs.html:124
 msgid "Bitte geben Sie eine Adresse an."
 msgstr ""
 
@@ -2763,7 +2763,7 @@ msgstr ""
 msgid "Bitte geben Sie einen gültigen Jahresverbrauch ein."
 msgstr ""
 
-#: templates/api_docs.html:107
+#: templates/api_docs.html:108
 msgid "Bitte geben Sie gültiges JSON ein."
 msgstr ""
 
@@ -2777,7 +2777,7 @@ msgstr ""
 msgid "Bitte geben Sie mindestens %(value)s Zeichen ein."
 msgstr ""
 
-#: templates/gemeinde/profil.html:132 templates/leg_verzeichnis/leg_check.html:54
+#: templates/gemeinde/profil.html:146 templates/leg_verzeichnis/leg_check.html:54
 #: templates/leg_verzeichnis/liste.html:19 templates/telemetry_dashboard.html:46
 #: templates/telemetry_shared.html:19
 msgid "Bitte laden Sie die Seite später erneut."
@@ -2877,7 +2877,7 @@ msgstr ""
 msgid "Buchungen mit privaten Quellen und bereinigten öffentlichen Angaben"
 msgstr ""
 
-#: templates/api_docs.html:99
+#: templates/api_docs.html:100
 msgid "Building energy profile"
 msgstr ""
 
@@ -2890,12 +2890,12 @@ msgstr ""
 msgid "CHF %(value_0f_format_p_leg_value_gap_chf_float)s"
 msgstr ""
 
-#: templates/gemeinde/profil.html:110
+#: templates/gemeinde/profil.html:115
 #, python-format
 msgid "CHF %(value_0f_format_value_gap_annual_savings_chf)s/Jahr"
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:32
+#: templates/gemeinde/pilotgemeinde.html:35
 #, python-format
 msgid "CHF %(value_gap_annual_savings_chf_round_0_int)s"
 msgstr ""
@@ -2936,7 +2936,7 @@ msgstr ""
 msgid "Cache und kurzfristige technische Zustände."
 msgstr ""
 
-#: templates/api_docs.html:87
+#: templates/api_docs.html:88
 msgid "Calculate LEG value gap"
 msgstr ""
 
@@ -2968,11 +2968,11 @@ msgstr ""
 msgid "Cloud optional"
 msgstr ""
 
-#: templates/api_docs.html:90
+#: templates/api_docs.html:91
 msgid "Cluster assignments"
 msgstr ""
 
-#: templates/api_docs.html:89
+#: templates/api_docs.html:90
 msgid "Cluster buildings for LEG"
 msgstr ""
 
@@ -3248,7 +3248,7 @@ msgstr ""
 msgid "Daten hochladen"
 msgstr ""
 
-#: templates/gemeinde/profil.html:118
+#: templates/gemeinde/profil.html:132
 msgid "Daten melden oder korrigieren"
 msgstr ""
 
@@ -3260,11 +3260,11 @@ msgstr ""
 msgid "Daten und Methodik"
 msgstr ""
 
-#: templates/gemeinde/verzeichnis.html:129
+#: templates/gemeinde/verzeichnis.html:130
 msgid "Daten werden wöchentlich aktualisiert."
 msgstr ""
 
-#: templates/gemeinde/verzeichnis.html:125
+#: templates/gemeinde/verzeichnis.html:126
 msgid ""
 "Daten: ElCom, BFE Sonnendach, <a href=\"https://www.energiereporter.ch/\" "
 "class=\"hover:underline\">Energie Reporter (geoimpact und EnergieSchweiz)</a>."
@@ -3282,7 +3282,7 @@ msgstr ""
 msgid "Datenhoheit"
 msgstr ""
 
-#: templates/gemeinde/profil.html:118
+#: templates/gemeinde/profil.html:132
 #, python-format
 msgid "Datenkorrektur %(name)s (BFS %(bfs)s)"
 msgstr ""
@@ -3291,7 +3291,7 @@ msgstr ""
 msgid "Datenpipeline"
 msgstr ""
 
-#: templates/gemeinde/profil.html:118
+#: templates/gemeinde/profil.html:132
 msgid "Datenqualität"
 msgstr ""
 
@@ -3326,7 +3326,7 @@ msgstr ""
 msgid "Datenschutzstufen:"
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:45 templates/gemeinde/profil.html:136
+#: templates/gemeinde/pilotgemeinde.html:58 templates/gemeinde/profil.html:150
 #: templates/leg_kalkulator.html:252 templates/leg_verzeichnis/detail.html:57
 #: templates/leg_verzeichnis/leg_check.html:67
 msgid "Datenstand"
@@ -3415,7 +3415,7 @@ msgstr ""
 msgid "Den Verein unterstützen"
 msgstr ""
 
-#: templates/api_docs.html:84
+#: templates/api_docs.html:85
 msgid "Density band in inhabitants per km²: low < 250, mid < 1000, high < 3000, very_high from 3000"
 msgstr ""
 
@@ -3867,7 +3867,7 @@ msgstr ""
 msgid "Die Abrechnungsperiode ist ungültig."
 msgstr ""
 
-#: templates/api_docs.html:123
+#: templates/api_docs.html:125
 msgid "Die Adresse konnte nicht analysiert werden."
 msgstr ""
 
@@ -3991,7 +3991,7 @@ msgstr ""
 msgid "Die Daten aus Ihrer letzten Stromrechnung reichen."
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:40
+#: templates/gemeinde/pilotgemeinde.html:53
 msgid ""
 "Die Daten gehören den Bewohnern. OpenLEG verkauft keine Bürgerdaten und gibt sie nicht an Dritte "
 "weiter."
@@ -4036,7 +4036,7 @@ msgid ""
 "konkrete Anschluss- und Vertragssituation muss gesondert geklärt werden."
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:40
+#: templates/gemeinde/pilotgemeinde.html:53
 msgid "Die ElCom ist die zuständige Aufsichts- und Schlichtungsstelle für Streitfälle im Strommarkt."
 msgstr ""
 
@@ -4073,7 +4073,7 @@ msgstr ""
 msgid "Die Gemeinden sind nach Namen sortiert."
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:38
+#: templates/gemeinde/pilotgemeinde.html:51
 msgid "Die Gemeinschaft beim Verteilnetzbetreiber anmelden."
 msgstr ""
 
@@ -4083,7 +4083,7 @@ msgid ""
 "der gemäss separater Vollmacht bestimmt wird."
 msgstr ""
 
-#: templates/api_docs.html:121
+#: templates/api_docs.html:123
 msgid "Die Gruppenbildung ist fehlgeschlagen."
 msgstr ""
 
@@ -4455,7 +4455,7 @@ msgstr ""
 msgid "Die Software selbst ausprobieren."
 msgstr ""
 
-#: templates/gemeinde/profil.html:118
+#: templates/gemeinde/profil.html:132
 msgid "Die Solarnutzung beruht auf"
 msgstr ""
 
@@ -4463,7 +4463,7 @@ msgstr ""
 msgid "Die Sprache bleibt bis zur nächsten Auswahl erhalten."
 msgstr ""
 
-#: templates/api_docs.html:116
+#: templates/api_docs.html:117
 msgid "Die Suchanfrage muss mindestens 2 Zeichen enthalten."
 msgstr ""
 
@@ -4681,7 +4681,7 @@ msgstr ""
 msgid "Dienst"
 msgstr ""
 
-#: i18n.py:100 templates/gemeinde/profil.html:132 templates/leg_verzeichnis/leg_check.html:54
+#: i18n.py:100 templates/gemeinde/profil.html:146 templates/leg_verzeichnis/leg_check.html:54
 #: templates/leg_verzeichnis/liste.html:19 verein_event_routes.py:34 verein_finance_routes.py:40
 #: verein_payment_routes.py:42 verein_routes.py:64
 msgid "Dienst vorübergehend nicht verfügbar"
@@ -4755,7 +4755,7 @@ msgid ""
 "kann verbucht werden."
 msgstr ""
 
-#: templates/gemeinde/verzeichnis.html:137
+#: templates/gemeinde/verzeichnis.html:138
 msgid "Diese Daten per API nutzen"
 msgstr ""
 
@@ -5228,7 +5228,7 @@ msgid ""
 "Angaben nicht. Änderungen nur durch zuständige Fachpersonen beauftragen."
 msgstr ""
 
-#: templates/gemeinde/profil.html:122
+#: templates/gemeinde/profil.html:136
 msgid "Eigene Dächer mit PV ausstatten, Solarpflicht prüfen und eine LEG gründen."
 msgstr ""
 
@@ -5291,7 +5291,7 @@ msgstr ""
 msgid "Ein Arbeitsstand statt einer Werbepräsentation"
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:40
+#: templates/gemeinde/pilotgemeinde.html:53
 msgid "Ein Austritt ist möglich. Danach kehrt der Haushalt in die Grundversorgung zurück."
 msgstr ""
 
@@ -5899,7 +5899,7 @@ msgstr ""
 msgid "Energieprofil"
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:42
+#: templates/gemeinde/pilotgemeinde.html:55
 msgid "Energieprofil ansehen"
 msgstr ""
 
@@ -6172,7 +6172,7 @@ msgid "Ersetzte Katalogversionen"
 msgstr ""
 
 #: templates/dashboard.html:193 templates/dashboard.html:329 templates/fuer_bewohner.html:117
-#: templates/gemeinde/profil.html:134
+#: templates/gemeinde/profil.html:148
 msgid "Ersparnis berechnen"
 msgstr ""
 
@@ -6350,7 +6350,7 @@ msgstr ""
 msgid "Fallstudie: LEG-Potenzial in "
 msgstr ""
 
-#: municipality_profile.py:367
+#: municipality_profile.py:370
 #, python-format
 msgid "Fallstudie: LEG-Potenzial in %(name)s"
 msgstr ""
@@ -6437,7 +6437,7 @@ msgid ""
 "Solardächer zeigen die Idee der gemeinsamen Stromnutzung."
 msgstr ""
 
-#: templates/api_docs.html:92
+#: templates/api_docs.html:93
 msgid "Financial projections"
 msgstr ""
 
@@ -6835,6 +6835,10 @@ msgid ""
 " Entscheid zur Beendigung treffen. Sie können Beschwerde einlegen. Kontakt: %(contact)s."
 msgstr ""
 
+#: templates/api_docs.html:70 templates/api_docs.html:119
+msgid "Für das gewählte Jahr fehlen gültige H4-Tarifdaten für die LEG-Berechnung."
+msgstr ""
+
 #: templates/release/finance.html:16
 msgid ""
 "Für das zuletzt abgeschlossene Quartal liegt noch kein freigegebener Bericht vor. Der neueste "
@@ -6952,7 +6956,7 @@ msgstr ""
 msgid "Für einen festen Checkout, den Sie vor Installation und Updates selbst prüfen."
 msgstr ""
 
-#: templates/api_docs.html:120
+#: templates/api_docs.html:122
 msgid "Für jedes Gebäude sind Breiten- und Längengrad erforderlich."
 msgstr ""
 
@@ -7061,7 +7065,7 @@ msgstr ""
 msgid "Gebäude nicht gefunden."
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:38
+#: templates/gemeinde/pilotgemeinde.html:51
 msgid "Gebäude, Nachbarschaft und Netzgebiet abgleichen."
 msgstr ""
 
@@ -7151,7 +7155,7 @@ msgstr ""
 msgid "Gemeinde im Kanton %(kanton)s"
 msgstr ""
 
-#: municipality.py:185 templates/api_docs.html:113
+#: municipality.py:185 templates/api_docs.html:114
 msgid "Gemeinde nicht gefunden."
 msgstr ""
 
@@ -7260,7 +7264,7 @@ msgstr ""
 msgid "Gemeindeverwaltung"
 msgstr ""
 
-#: municipality_profile.py:271 templates/gemeinde/profil.html:24 templates/gemeinde/verzeichnis.html:17
+#: municipality_profile.py:280 templates/gemeinde/profil.html:24 templates/gemeinde/verzeichnis.html:17
 #: templates/leg_verzeichnis/leg_check.html:92
 msgid "Gemeindeverzeichnis"
 msgstr ""
@@ -7336,7 +7340,7 @@ msgstr ""
 msgid "Genf"
 msgstr ""
 
-#: templates/gemeinde/profil.html:143
+#: templates/gemeinde/profil.html:157
 msgid "Genutzt"
 msgstr ""
 
@@ -7686,7 +7690,7 @@ msgstr ""
 msgid "Grundlagen zur Prüfung:"
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:38
+#: templates/gemeinde/pilotgemeinde.html:51
 msgid "Gruppe bilden"
 msgstr ""
 
@@ -7857,7 +7861,7 @@ msgstr ""
 msgid "Gültig-ab-Datum im Format JJJJ-MM-TT eingeben."
 msgstr ""
 
-#: templates/gemeinde/profil.html:110 templates/gemeinde/profil.html:111
+#: templates/gemeinde/profil.html:117 templates/gemeinde/profil.html:123
 msgid "H4 Modellrechnung"
 msgstr ""
 
@@ -8478,7 +8482,7 @@ msgstr ""
 msgid "Im betroffenen Firmwarebereich"
 msgstr ""
 
-#: templates/gemeinde/profil.html:132
+#: templates/gemeinde/profil.html:146
 #, python-format
 msgid "Im offenen Verzeichnis ist noch keine LEG aus %(profile_name)s eingetragen."
 msgstr ""
@@ -8866,7 +8870,7 @@ msgstr ""
 msgid "Jede Zeile steht öffentlich auf GitHub, unter der Lizenz AGPL."
 msgstr ""
 
-#: templates/gemeinde/profil.html:122
+#: templates/gemeinde/profil.html:136
 #, python-format
 msgid ""
 "Jede zusätzliche Dachanlage hebt die Solarnutzung von %(profile_name)s. Starten Sie mit den "
@@ -8947,7 +8951,7 @@ msgstr ""
 msgid "Kanton %(b_kanton)s"
 msgstr ""
 
-#: municipality_profile.py:276 pv_badge.py:50
+#: municipality_profile.py:285 pv_badge.py:50
 #, python-format
 msgid "Kanton %(kanton)s"
 msgstr ""
@@ -8989,11 +8993,11 @@ msgstr ""
 msgid "Kein Geschäftsmodell"
 msgstr ""
 
-#: templates/api_docs.html:118
+#: templates/api_docs.html:120
 msgid "Kein H4-Tarif gefunden."
 msgstr ""
 
-#: templates/api_docs.html:115
+#: templates/api_docs.html:116
 msgid "Kein H4-Tarif gefunden. Aktualisieren Sie zuerst die Daten."
 msgstr ""
 
@@ -9149,7 +9153,7 @@ msgstr ""
 msgid "Keine Gemeinde gefunden."
 msgstr ""
 
-#: templates/gemeinde/verzeichnis.html:128
+#: templates/gemeinde/verzeichnis.html:129
 msgid "Keine Gemeinden gefunden"
 msgstr ""
 
@@ -9221,7 +9225,7 @@ msgstr ""
 msgid "Keine Snapshots"
 msgstr ""
 
-#: templates/api_docs.html:114
+#: templates/api_docs.html:115
 msgid "Keine Solardaten gefunden."
 msgstr ""
 
@@ -9398,7 +9402,7 @@ msgstr ""
 msgid "Konflikt: Der vorhandene Zielstand wurde nicht überschrieben."
 msgstr ""
 
-#: templates/gemeinde/profil.html:122
+#: templates/gemeinde/profil.html:136
 msgid "Konkrete Massnahmen"
 msgstr ""
 
@@ -9653,7 +9657,7 @@ msgstr ""
 msgid "LEG anlegen | OpenLEG"
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:38
+#: templates/gemeinde/pilotgemeinde.html:51
 msgid "LEG anmelden"
 msgstr ""
 
@@ -9665,7 +9669,7 @@ msgstr ""
 msgid "LEG beim Netzbetreiber anmelden"
 msgstr ""
 
-#: templates/api_docs.html:93
+#: templates/api_docs.html:94
 msgid "LEG contract templates"
 msgstr ""
 
@@ -9886,7 +9890,7 @@ msgid "LEG-Verwaltung"
 msgstr ""
 
 #: templates/admin/ops.html:36 templates/api_docs.html:38 templates/fuer_gemeinden.html:107
-#: templates/gemeinde/profil.html:132 templates/leg_verzeichnis/detail.html:57
+#: templates/gemeinde/profil.html:146 templates/leg_verzeichnis/detail.html:57
 #: templates/leg_verzeichnis/leg_check.html:66 templates/release/navigation.html:8
 msgid "LEG-Verzeichnis"
 msgstr ""
@@ -10214,7 +10218,7 @@ msgid ""
 "möglich."
 msgstr ""
 
-#: templates/gemeinde/profil.html:132
+#: templates/gemeinde/profil.html:146
 #, python-format
 msgid "Lokale Elektrizitätsgemeinschaften in %(profile_name)s"
 msgstr ""
@@ -10318,7 +10322,7 @@ msgstr ""
 msgid "Manuelles Paket vorbereiten"
 msgstr ""
 
-#: templates/api_docs.html:77
+#: templates/api_docs.html:78
 msgid "Max number of results"
 msgstr ""
 
@@ -10635,7 +10639,7 @@ msgstr ""
 msgid "Mieter/in"
 msgstr ""
 
-#: templates/api_docs.html:119
+#: templates/api_docs.html:121
 msgid "Mindestens 2 Gebäude sind erforderlich."
 msgstr ""
 
@@ -10866,23 +10870,23 @@ msgstr ""
 msgid "Modell unbekannt"
 msgstr ""
 
-#: templates/gemeinde/profil.html:105
+#: templates/gemeinde/pilotgemeinde.html:46 templates/gemeinde/profil.html:105
 msgid "Modellierte Projektion"
 msgstr ""
 
-#: templates/gemeinde/profil.html:109
+#: templates/gemeinde/profil.html:110
 msgid "Modellierte Reduktion"
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:32
+#: templates/gemeinde/pilotgemeinde.html:33
 msgid "Modellierter Richtwert"
 msgstr ""
 
-#: templates/gemeinde/profil.html:110
+#: templates/gemeinde/profil.html:113
 msgid "Modellierter Richtwert pro Haushalt"
 msgstr ""
 
-#: templates/gemeinde/profil.html:111
+#: templates/gemeinde/profil.html:123
 msgid "Modellierter Sparanteil"
 msgstr ""
 
@@ -11228,7 +11232,7 @@ msgstr ""
 msgid "Netzentgeltvorteil"
 msgstr ""
 
-#: templates/gemeinde/profil.html:108
+#: templates/gemeinde/profil.html:109
 msgid "Netzgebühr aktuell"
 msgstr ""
 
@@ -11262,7 +11266,7 @@ msgstr ""
 msgid "Netzwerkfehler."
 msgstr ""
 
-#: templates/api_docs.html:109 templates/partials/address_intake.html:123
+#: templates/api_docs.html:110 templates/partials/address_intake.html:123
 #: templates/utility/register.html:154
 msgid "Netzwerkfehler. Bitte erneut versuchen."
 msgstr ""
@@ -11355,7 +11359,7 @@ msgstr ""
 msgid "Nicht festgelegt"
 msgstr ""
 
-#: templates/gemeinde/profil.html:143
+#: templates/gemeinde/profil.html:157
 msgid "Nicht geeignet"
 msgstr ""
 
@@ -11373,7 +11377,9 @@ msgstr ""
 msgid "Nicht unterstützte Genauigkeit"
 msgstr ""
 
-#: municipality.py:371 templates/admin/ops.html:45 templates/admin/ops.html:49
+#: municipality.py:374 templates/admin/ops.html:45 templates/admin/ops.html:49
+#: templates/gemeinde/pilotgemeinde.html:40 templates/gemeinde/pilotgemeinde.html:46
+#: templates/gemeinde/profil.html:105 templates/gemeinde/profil.html:119
 msgid "Nicht verfügbar"
 msgstr ""
 
@@ -11399,7 +11405,7 @@ msgstr ""
 msgid "Nidwalden"
 msgstr ""
 
-#: templates/api_docs.html:70
+#: templates/api_docs.html:71
 msgid "No H4 tariff"
 msgstr ""
 
@@ -11705,7 +11711,7 @@ msgstr ""
 msgid "Nächster Schritt"
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:42 templates/gemeinde/profil.html:122
+#: templates/gemeinde/pilotgemeinde.html:55 templates/gemeinde/profil.html:136
 #, python-format
 msgid "Nächster Schritt für %(profile_name)s"
 msgstr ""
@@ -11906,7 +11912,7 @@ msgstr ""
 msgid "OpenLEG Admin: Ops"
 msgstr ""
 
-#: templates/gemeinde/profil.html:109
+#: templates/gemeinde/profil.html:110
 msgid "OpenLEG Annahme"
 msgstr ""
 
@@ -11914,7 +11920,7 @@ msgstr ""
 msgid "OpenLEG Berechnung"
 msgstr ""
 
-#: templates/gemeinde/profil.html:136
+#: templates/gemeinde/profil.html:150
 msgid "OpenLEG Berechnungen"
 msgstr ""
 
@@ -11926,7 +11932,7 @@ msgstr ""
 msgid "OpenLEG Interessenmeldungen"
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:32 templates/gemeinde/pilotgemeinde.html:45
+#: templates/gemeinde/pilotgemeinde.html:38 templates/gemeinde/pilotgemeinde.html:58
 msgid "OpenLEG Modellrechnung"
 msgstr ""
 
@@ -12102,7 +12108,7 @@ msgid ""
 "können. Angaben zum Netzbetreiber stammen aus dem Eintrag und sind nicht amtlich verifiziert."
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:33
+#: templates/gemeinde/pilotgemeinde.html:44
 #, python-format
 msgid ""
 "OpenLEG rechnet mit %(value_gap_grid_reduction_pct_round_0_int)s Prozent tieferer Netznutzung "
@@ -12268,7 +12274,7 @@ msgstr ""
 msgid "PLZ"
 msgstr ""
 
-#: templates/api_docs.html:96
+#: templates/api_docs.html:97
 msgid "PLZ range e.g. 8000-8999"
 msgstr ""
 
@@ -12307,7 +12313,7 @@ msgstr ""
 msgid "Panel-Jahr"
 msgstr ""
 
-#: templates/api_docs.html:101
+#: templates/api_docs.html:102
 msgid "Parameter"
 msgstr ""
 
@@ -12316,7 +12322,7 @@ msgstr ""
 msgid "Parse-Fehler mit Delimiter '%(delimiter)s'."
 msgstr ""
 
-#: templates/api_docs.html:79
+#: templates/api_docs.html:80
 msgid "Part of the municipality name"
 msgstr ""
 
@@ -12390,7 +12396,7 @@ msgstr ""
 msgid "Plattform"
 msgstr ""
 
-#: templates/api_docs.html:83
+#: templates/api_docs.html:84
 msgid "Population band: small < 5000, medium < 20000, large < 100000, xl from 100000"
 msgstr ""
 
@@ -12423,7 +12429,7 @@ msgstr ""
 msgid "Postleitzahlen: amtliches Gebäudeadressverzeichnis von swisstopo."
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:38
+#: templates/gemeinde/pilotgemeinde.html:51
 msgid "Potenzial klären"
 msgstr ""
 
@@ -12729,11 +12735,11 @@ msgid ""
 "die simulierte Unterschrift. Erst alle Unterschriften geben die Netzbetreiber-Anmeldung frei."
 msgstr ""
 
-#: templates/gemeinde/profil.html:134
+#: templates/gemeinde/profil.html:148
 msgid "Prüfen Sie das Potenzial für eine lokale Stromgemeinschaft."
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:42
+#: templates/gemeinde/pilotgemeinde.html:55
 msgid "Prüfen Sie das vollständige Energieprofil oder starten Sie mit einer Adresse."
 msgstr ""
 
@@ -12981,7 +12987,7 @@ msgstr ""
 msgid "Quelle: BFE Sonnendach"
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:23 templates/gemeinde/profil.html:108
+#: templates/gemeinde/pilotgemeinde.html:23 templates/gemeinde/profil.html:109
 msgid "Quelle: ElCom"
 msgstr ""
 
@@ -13061,7 +13067,7 @@ msgstr ""
 msgid "Quellvertrag"
 msgstr ""
 
-#: templates/api_docs.html:86
+#: templates/api_docs.html:87
 msgid "Query too short"
 msgstr ""
 
@@ -13101,15 +13107,15 @@ msgstr ""
 msgid "Rangliste ansehen"
 msgstr ""
 
-#: templates/api_docs.html:74
+#: templates/api_docs.html:75
 msgid "Ranked list"
 msgstr ""
 
-#: templates/api_docs.html:73
+#: templates/api_docs.html:74
 msgid "Ranked municipalities"
 msgstr ""
 
-#: templates/api_docs.html:82
+#: templates/api_docs.html:83
 msgid "Ranking metric"
 msgstr ""
 
@@ -13547,7 +13553,7 @@ msgid ""
 "digitales Display (keine Drehscheibe)."
 msgstr ""
 
-#: templates/api_docs.html:102
+#: templates/api_docs.html:103
 msgid "Schema"
 msgstr ""
 
@@ -13637,15 +13643,15 @@ msgstr ""
 msgid "Score with component breakdown"
 msgstr ""
 
-#: templates/api_docs.html:75
+#: templates/api_docs.html:76
 msgid "Search municipalities"
 msgstr ""
 
-#: templates/api_docs.html:76
+#: templates/api_docs.html:77
 msgid "Search query (min 2 chars)"
 msgstr ""
 
-#: templates/api_docs.html:85
+#: templates/api_docs.html:86
 msgid "Search results"
 msgstr ""
 
@@ -14156,12 +14162,12 @@ msgstr ""
 
 #: pv_badge.py:27 pv_badge.py:52 templates/gemeinde/dashboard.html:43 templates/gemeinde/profil.html:92
 #: templates/gemeinde/rangliste.html:84 templates/gemeinde/verzeichnis.html:46
-#: templates/gemeinde/verzeichnis.html:105 templates/gemeinde/verzeichnis.html:109
-#: templates/gemeinde/verzeichnis.html:113
+#: templates/gemeinde/verzeichnis.html:106 templates/gemeinde/verzeichnis.html:110
+#: templates/gemeinde/verzeichnis.html:114
 msgid "Solarnutzung"
 msgstr ""
 
-#: pv_badge.py:26 pv_badge.py:51 templates/gemeinde/profil.html:127
+#: pv_badge.py:26 pv_badge.py:51 templates/gemeinde/profil.html:141
 #, python-format
 msgid "Solarnutzung %(name)s"
 msgstr ""
@@ -14251,7 +14257,7 @@ msgstr ""
 msgid "Sonnwil ausprobieren"
 msgstr ""
 
-#: templates/api_docs.html:78
+#: templates/api_docs.html:79
 msgid "Sort order: name, population, energy_transition_score or leg_value_gap_chf"
 msgstr ""
 
@@ -14493,7 +14499,7 @@ msgstr ""
 msgid "Stromgemeinschaft"
 msgstr ""
 
-#: templates/gemeinde/profil.html:134 templates/partials/site_nav.html:12
+#: templates/gemeinde/profil.html:148 templates/partials/site_nav.html:12
 #: templates/partials/site_nav.html:37
 msgid "Stromgemeinschaft gründen"
 msgstr ""
@@ -14502,24 +14508,24 @@ msgstr ""
 msgid "Stromgemeinschaften im offenen Verzeichnis"
 msgstr ""
 
-#: municipality_profile.py:140
+#: municipality_profile.py:147
 #, python-format
 msgid "Stromtarif %(name)s%(year_part)s: %(h4_total)s Rp/kWh, Solar und LEG | OpenLEG"
 msgstr ""
 
-#: municipality_profile.py:146
+#: municipality_profile.py:153
 #, python-format
 msgid ""
 "Stromtarif %(name)s: %(h4_total)s Rp/kWh im H4-Profil. OpenLEG zeigt Solarnutzung und LEG-"
 "Potenzial für die Gemeinde."
 msgstr ""
 
-#: municipality_profile.py:154
+#: municipality_profile.py:161
 #, python-format
 msgid "Stromtarif %(name)s: OpenLEG zeigt Solarnutzung, Energieprofil und LEG-Potenzial für die Gemeinde."
 msgstr ""
 
-#: municipality_profile.py:152
+#: municipality_profile.py:159
 #, python-format
 msgid "Stromtarif %(name)s: Solar und LEG | OpenLEG"
 msgstr ""
@@ -14647,7 +14653,7 @@ msgid ""
 " Steuerberatung und legt diese Werte nicht fest. Prüfen Sie Ihre Wahl vor dem Speichern."
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:38
+#: templates/gemeinde/pilotgemeinde.html:51
 msgid "Tarife, Verbrauch und lokale Produktion prüfen."
 msgstr ""
 
@@ -14655,15 +14661,15 @@ msgstr ""
 msgid "Tariff records"
 msgstr ""
 
-#: templates/api_docs.html:81
+#: templates/api_docs.html:82
 msgid "Tariff year"
 msgstr ""
 
-#: templates/api_docs.html:80
+#: templates/api_docs.html:81
 msgid "Tariff year; omit for all years"
 msgstr ""
 
-#: templates/api_docs.html:71
+#: templates/api_docs.html:72
 msgid "Tariffs across municipalities"
 msgstr ""
 
@@ -14697,7 +14703,7 @@ msgstr ""
 msgid "Teilnahme bestätigen"
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:38
+#: templates/gemeinde/pilotgemeinde.html:51
 msgid "Teilnahme, Rollen und Abrechnung festlegen."
 msgstr ""
 
@@ -14970,7 +14976,7 @@ msgstr ""
 msgid "Ungenutzt"
 msgstr ""
 
-#: templates/gemeinde/profil.html:143
+#: templates/gemeinde/profil.html:157
 msgid "Ungenutzt (geeignet)"
 msgstr ""
 
@@ -15120,7 +15126,7 @@ msgstr ""
 msgid "VNB-Plausibilität"
 msgstr ""
 
-#: templates/api_docs.html:88
+#: templates/api_docs.html:89
 msgid "Value-gap analysis"
 msgstr ""
 
@@ -15132,8 +15138,9 @@ msgstr ""
 msgid "Verabschiedete Statuten lesen"
 msgstr ""
 
-#: templates/telemetry_dashboard.html:18 templates/telemetry_dashboard.html:22
-#: templates/telemetry_shared.html:14
+#: templates/gemeinde/pilotgemeinde.html:37 templates/gemeinde/profil.html:116
+#: templates/gemeinde/verzeichnis.html:103 templates/telemetry_dashboard.html:18
+#: templates/telemetry_dashboard.html:22 templates/telemetry_shared.html:14
 msgid "Veraltet"
 msgstr ""
 
@@ -15376,7 +15383,7 @@ msgstr ""
 msgid "Verteilmodell:"
 msgstr ""
 
-#: municipality_profile.py:273 templates/fuer_gemeinden.html:70
+#: municipality_profile.py:282 templates/fuer_gemeinden.html:70
 #: templates/gemeinde/pilotgemeinde.html:23
 msgid "Verteilnetzbetreiber"
 msgstr ""
@@ -15467,7 +15474,7 @@ msgstr ""
 msgid "Verwenden Sie nichtnegative CHF-Beträge mit Punkt und höchstens zwei Nachkommastellen."
 msgstr ""
 
-#: templates/api_docs.html:112
+#: templates/api_docs.html:113
 msgid "Verzeichniseintrag nicht gefunden."
 msgstr ""
 
@@ -15677,7 +15684,7 @@ msgstr ""
 msgid "Vorbilder"
 msgstr ""
 
-#: templates/gemeinde/profil.html:122
+#: templates/gemeinde/profil.html:136
 #, python-format
 msgid "Vorbilder in %(profile_kanton)s"
 msgstr ""
@@ -15787,7 +15794,7 @@ msgstr ""
 msgid "Warum spare ich mit einer LEG Geld?"
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:38
+#: templates/gemeinde/pilotgemeinde.html:51
 msgid "Was Baden als Nächstes tun kann"
 msgstr ""
 
@@ -15891,7 +15898,7 @@ msgstr ""
 msgid "Was passiert als Nächstes?"
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:40
+#: templates/gemeinde/pilotgemeinde.html:53
 msgid "Was passiert bei einem Austritt?"
 msgstr ""
 
@@ -15911,7 +15918,7 @@ msgstr ""
 msgid "Was zuerst passiert, wer was entscheidet und wann der Netzbetreiber ins Spiel kommt."
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:40
+#: templates/gemeinde/pilotgemeinde.html:53
 msgid "Was, wenn der Netzbetreiber nicht kooperiert?"
 msgstr ""
 
@@ -16008,7 +16015,7 @@ msgstr ""
 msgid "Welche Voraussetzungen muss eine LEG erfüllen?"
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:40
+#: templates/gemeinde/pilotgemeinde.html:53
 msgid "Wem gehören die Daten?"
 msgstr ""
 
@@ -16168,7 +16175,7 @@ msgstr ""
 msgid "Wie weiter?"
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:33
+#: templates/gemeinde/pilotgemeinde.html:44
 msgid "Wie wir diesen Wert herleiten"
 msgstr ""
 
@@ -16393,7 +16400,7 @@ msgstr ""
 msgid "Woher kommen die Messdaten?"
 msgstr ""
 
-#: templates/gemeinde/profil.html:134
+#: templates/gemeinde/profil.html:148
 #, python-format
 msgid "Wohnen Sie in %(profile_name)s?"
 msgstr ""
@@ -16660,7 +16667,7 @@ msgstr ""
 msgid "Ziel verwerfen"
 msgstr ""
 
-#: templates/gemeinde/profil.html:122
+#: templates/gemeinde/profil.html:136
 msgid "Ziel:"
 msgstr ""
 
@@ -16761,7 +16768,7 @@ msgstr ""
 msgid "Zum Inhalt springen"
 msgstr ""
 
-#: templates/gemeinde/profil.html:132
+#: templates/gemeinde/profil.html:146
 msgid "Zum LEG-Check"
 msgstr ""
 
@@ -17055,7 +17062,7 @@ msgstr ""
 msgid "free"
 msgstr ""
 
-#: templates/gemeinde/verzeichnis.html:128
+#: templates/gemeinde/verzeichnis.html:129
 #, python-format
 msgid "für \"%(query)s\""
 msgstr ""
@@ -17101,12 +17108,12 @@ msgstr ""
 msgid "in den letzten 30 Tagen"
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:45 templates/gemeinde/profil.html:59
-#: templates/gemeinde/profil.html:136 templates/gemeinde/rangliste.html:110
-#: templates/gemeinde/rangliste_fortschritte.html:35 templates/gemeinde/vergleich.html:84
-#: templates/gemeinde/vergleich.html:85 templates/gemeinde/vergleich.html:90
-#: templates/gemeinde/vergleich.html:91 templates/gemeinde/vergleich.html:96
-#: templates/gemeinde/vergleich.html:97
+#: templates/gemeinde/pilotgemeinde.html:58 templates/gemeinde/profil.html:59
+#: templates/gemeinde/profil.html:76 templates/gemeinde/profil.html:150
+#: templates/gemeinde/rangliste.html:110 templates/gemeinde/rangliste_fortschritte.html:35
+#: templates/gemeinde/vergleich.html:84 templates/gemeinde/vergleich.html:85
+#: templates/gemeinde/vergleich.html:90 templates/gemeinde/vergleich.html:91
+#: templates/gemeinde/vergleich.html:96 templates/gemeinde/vergleich.html:97
 msgid "k. A."
 msgstr ""
 
@@ -17269,7 +17276,7 @@ msgstr ""
 msgid "pro"
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:32
+#: templates/gemeinde/pilotgemeinde.html:36
 msgid "pro Haushalt und Jahr"
 msgstr ""
 
@@ -17742,7 +17749,7 @@ msgstr ""
 msgid "Übungsdateien"
 msgstr ""
 
-#: templates/gemeinde/profil.html:118
+#: templates/gemeinde/profil.html:132
 msgid "öffentlich gemeldeten PV-Anlagen"
 msgstr ""
 

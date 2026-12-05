@@ -310,6 +310,9 @@ def test_reporter_stops_reading_an_oversized_archive_before_consuming_it_all(
 def test_refresh_persists_reporter_installed_pv_before_potential(
     monkeypatch, installed_kwp
 ):
+    from contextlib import nullcontext
+    from unittest.mock import MagicMock
+
     import database
     import municipality_profile
 
@@ -345,17 +348,24 @@ def test_refresh_persists_reporter_installed_pv_before_potential(
         return _response(archive)
 
     saved = []
+    monkeypatch.setattr(
+        database, "municipality_refresh_transaction", lambda _: nullcontext(MagicMock())
+    )
     monkeypatch.setattr(requests, "get", get)
     monkeypatch.setattr(public_data, "fetch_elcom_tariffs", lambda *_args: [])
     monkeypatch.setattr(
         database,
         "get_municipality_profile",
-        lambda _bfs: {"name": "Old", "kanton": "OW", "solar_installed_kwp": 222},
+        lambda _bfs, *, cur: {
+            "name": "Old",
+            "kanton": "OW",
+            "solar_installed_kwp": 222,
+        },
     )
     monkeypatch.setattr(
         database,
         "save_municipality_profile",
-        lambda profile: saved.append(dict(profile)),
+        lambda profile, *, cur: saved.append(dict(profile)) or True,
     )
     monkeypatch.setattr(
         municipality_profile, "invalidate_profile_cache", lambda _bfs: None

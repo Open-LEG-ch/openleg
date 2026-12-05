@@ -51,6 +51,46 @@ and failures use safe log messages without response bodies or exception text.
   guidance.
 - `api_public.py` exposes selected public read models.
 
+The municipality API list sorts known `leg_value_gap_chf` values in ascending
+order when requested. Rankings and the directory put the largest gaps first.
+Missing values sort last so known gaps appear first in limited results.
+
+Municipality profile responses, including rankings and search, expose
+`leg_value_gap_chf` and `leg_value_gap_stale`. Refresh and calculators select
+the first row whose category starts with `H4` and whose grid fee and total
+are positive and finite. The base refresh consumed the ElCom response in
+`ORDER BY ?operator ?category` order. Refresh keeps that order and reads back
+the final values for rows written in the refresh transaction. A PostgreSQL
+transaction-scoped advisory lock serializes refreshes for the same BFS number.
+Tariff writes and the profile estimate commit together. If multiple writes
+target the same row, the last write supplies its values at the first
+occurrence's position. Without usable inputs from that write, refresh marks
+the last estimate stale.
+
+The base reads took the first H4 in `get_elcom_tariffs` order. For a specified
+year the query uses `ORDER BY category`. Across years it uses
+`ORDER BY year DESC, category`. Neither query specifies an operator tie-break.
+Reads keep this order and skip unusable H4 rows.
+
+At 40% grid fee reduction and 4,500 kWh per year, a small positive fee can
+produce an annual estimate that rounds to CHF 0. Refresh records usable H4
+provenance for such zeros when it writes them. The old `elcom` flag indicated
+receipt of any tariff category, so zeros without write-time H4 provenance
+read as `null` and stale writes clear them. Freshness is `null` on profiles
+that predate the stale flag. The profile page uses the selected tariff for
+its configured year. The pilot page selects the latest usable tariff across
+years. Both show the live projection and breakdown when a usable tariff
+exists. A retained stale estimate takes precedence, with a stale label and
+the breakdown hidden. The profile cache keys its context by the committed
+profile's timestamp, saved amount, and stale state so a late cache write
+cannot replace the context for a newer refresh.
+
+Canton refresh processes the union of Energie Reporter discoveries, saved
+profiles in the requested canton, and the seed list for Zurich. A failed
+profile write appears in `errors` as `profile_write_failed` and is excluded
+from the refreshed count. Refresh rolls back its tariff writes and marks the
+retained estimate stale while still holding the municipality lock.
+
 ## PV Import
 
 Run from a configured development environment:

@@ -452,7 +452,7 @@ def profile_page(directory, monkeypatch):
 
     client, db = directory
     profile = {"bfs_number": 4021, "name": "Fictional Baden", "kanton": "AG"}
-    monkeypatch.setattr(db, "get_municipality_profile", lambda bfs: profile)
+    monkeypatch.setattr(db, "get_municipality_profile", lambda bfs, **kwargs: profile)
     monkeypatch.setattr(db, "get_elcom_tariffs", lambda *args, **kwargs: [])
     monkeypatch.setattr(db, "get_sonnendach_municipal", lambda bfs: None)
     monkeypatch.setattr(db, "get_interest_count", lambda bfs, **kwargs: 0)
@@ -542,7 +542,11 @@ def test_pages_do_not_link_to_the_directory_while_the_site_gate_is_off(
     monkeypatch.setattr(
         database,
         "get_municipality_profile",
-        lambda bfs: {"bfs_number": 4021, "name": "Fictional Baden", "kanton": "AG"},
+        lambda bfs, **kwargs: {
+            "bfs_number": 4021,
+            "name": "Fictional Baden",
+            "kanton": "AG",
+        },
     )
     monkeypatch.setattr(database, "get_elcom_tariffs", lambda *args, **kwargs: [])
     monkeypatch.setattr(database, "get_sonnendach_municipal", lambda bfs: None)

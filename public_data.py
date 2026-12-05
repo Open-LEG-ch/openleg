@@ -10,6 +10,7 @@ import io
 import logging
 import zipfile
 from datetime import UTC, datetime
+from math import isfinite
 
 import requests
 
@@ -393,7 +394,7 @@ def compute_leg_value_gap(h4_tariff: dict, grid_reduction_pct: float = 40.0) -> 
     """
     grid_rp = float(h4_tariff.get("grid_rp_kwh", 0) or 0)
     total_rp = float(h4_tariff.get("total_rp_kwh", 0) or 0)
-    if grid_rp <= 0 or total_rp <= 0:
+    if not (isfinite(grid_rp) and isfinite(total_rp) and grid_rp > 0 and total_rp > 0):
         return {"annual_savings_chf": 0, "monthly_savings_chf": 0, "savings_pct": 0}
 
     savings_rp_kwh = grid_rp * (grid_reduction_pct / 100.0)
@@ -410,6 +411,17 @@ def compute_leg_value_gap(h4_tariff: dict, grid_reduction_pct: float = 40.0) -> 
         "grid_reduction_pct": grid_reduction_pct,
         "assumed_consumption_kwh": annual_kwh,
     }
+
+
+def select_h4_tariff(tariffs, *, grid_reduction_pct: float = 40.0):
+    """Return the first usable H4 in the order supplied by the caller."""
+    h4_tariffs = [t for t in tariffs if str(t.get("category")).startswith("H4")]
+    for tariff in h4_tariffs:
+        gap = compute_leg_value_gap(tariff, grid_reduction_pct=grid_reduction_pct)
+        if "grid_fee_rp_kwh" in gap:
+            return tariff, gap
+    # A partial tariff can still supply measured fields to the profile pages.
+    return (h4_tariffs[0] if h4_tariffs else None), None
 
 
 def compute_energy_transition_score(profile: dict) -> float:
@@ -449,6 +461,18 @@ def _select_bulk_row(
     return row, "ok" if row else "missing_row"
 
 
+def invalidate_profile_cache(bfs_number: int) -> None:
+    """Invalidate after a write. The cache TTL bounds staleness on failure."""
+    try:
+        import municipality_profile
+
+        municipality_profile.invalidate_profile_cache(bfs_number)
+    except Exception as e:
+        logger.warning(
+            f"[PUBLIC] Profile cache invalidation failed for {bfs_number}: {e}"
+        )
+
+
 def refresh_municipality(
     bfs_number: int,
     year: int = 2026,
@@ -479,31 +503,63 @@ def refresh_municipality(
 
     # ElCom tariffs
     tariffs = fetch_elcom_tariffs(bfs_number, year)
-    if tariffs is None:
-        result["sources"]["elcom"] = "fetch_failed"
-    elif not tariffs:
-        result["sources"]["elcom"] = "empty"
-    else:
-        saved = db.save_elcom_tariffs(tariffs)
+    if not tariffs:
+        result["sources"]["elcom"] = "fetch_failed" if tariffs is None else "empty"
+
+    with db.municipality_refresh_transaction(bfs_number) as cur:
+        if er_data is None and sd_data is None and not tariffs:
+            changed = db.mark_leg_value_gap_stale(bfs_number, cur=cur)
+            result["persistence"] = "skipped"
+        else:
+            changed = _persist_municipality_refresh(
+                cur, result, tariffs, er_row, sd_row
+            )
+    if changed:
+        invalidate_profile_cache(bfs_number)
+    return result
+
+
+def _persist_municipality_refresh(cur, result, tariffs, er_row, sd_row):
+    import database as db
+
+    bfs_number = result["bfs_number"]
+    # Keep the municipality lock while recovering from a failed write.
+    cur.execute("SAVEPOINT municipality_refresh")
+    persisted_tariffs = []
+    if tariffs:
+        try:
+            saved, persisted_tariffs = db.save_elcom_tariffs_with_readback(
+                tariffs, cur=cur
+            )
+        except Exception:
+            logger.error("[PUBLIC_DATA] Tariff write failed for BFS %s", bfs_number)
+            cur.execute("ROLLBACK TO SAVEPOINT municipality_refresh")
+            saved = 0
         result["sources"]["elcom"] = {"records": len(tariffs), "saved": saved}
 
-    if er_data is None and sd_data is None and not tariffs:
-        result["persistence"] = "skipped"
-        return result
-
-    # Find H4 tariff for value-gap calculation
-    h4 = next(
-        (t for t in (tariffs or []) if t.get("category", "").startswith("H4")), None
-    )
-    value_gap = compute_leg_value_gap(h4) if h4 else {"annual_savings_chf": 0}
+    # The ElCom response is ordered by operator, then category. Keep that
+    # order while calculating from the final persisted values.
+    _, value_gap = select_h4_tariff(persisted_tariffs)
 
     # Get existing profile or create stub
-    existing = db.get_municipality_profile(bfs_number)
-    data_sources = dict(existing.get("data_sources") or {}) if existing else {}
+    existing = db.get_municipality_profile(bfs_number, cur=cur)
+    stored_sources = (existing or {}).get("data_sources")
+    data_sources = dict(stored_sources) if isinstance(stored_sources, dict) else {}
+    gap_stale = value_gap is None
+    if gap_stale:
+        value_gap = {
+            "annual_savings_chf": (existing or {}).get("leg_value_gap_chf"),
+            "stale": True,
+        }
+    elif value_gap["annual_savings_chf"] == 0:
+        data_sources["leg_value_gap_valid_h4"] = True
+    else:
+        data_sources.pop("leg_value_gap_valid_h4", None)
+    data_sources["leg_value_gap_stale"] = gap_stale
     data_sources["elcom"] = bool(tariffs)
-    if er_data is not None:
+    if result["sources"]["energie_reporter"] != "fetch_failed":
         data_sources["energie_reporter"] = er_row is not None
-    if sd_data is not None:
+    if result["sources"]["sonnendach"] != "fetch_failed":
         data_sources["sonnendach"] = sd_row is not None
     data_sources["last_refresh"] = datetime.now(UTC).isoformat()
     profile = {
@@ -527,7 +583,7 @@ def refresh_municipality(
         "renewable_production_mwh": existing.get("renewable_production_mwh")
         if existing
         else None,
-        "leg_value_gap_chf": value_gap.get("annual_savings_chf", 0),
+        "leg_value_gap_chf": None if gap_stale else value_gap["annual_savings_chf"],
         "data_sources": data_sources,
     }
     if er_row is None:
@@ -554,22 +610,23 @@ def refresh_municipality(
         profile["solar_installed_kwp"] = er_row["solar_installed_kwp"]
     elif sd_row and sd_row.get("potential_kwp") is not None:
         profile["solar_installed_kwp"] = sd_row.get("potential_kwp")
-    db.save_municipality_profile(profile)
-    # Ein erfolgreicher Refresh ist die Invalidierung des Profil-Caches
-    # (#527). Scheitert die Invalidierung, begrenzt die Rueckhalt-TTL die
-    # Staerke; sie darf den Refresh selbst nie fehlschlagen lassen.
     try:
-        import municipality_profile
-
-        municipality_profile.invalidate_profile_cache(bfs_number)
-    except Exception as e:
-        logger.warning(
-            f"[PUBLIC] Profile cache invalidation failed for {bfs_number}: {e}"
-        )
-    result["profile"] = profile
+        profile_saved = db.save_municipality_profile(profile, cur=cur)
+    except Exception:
+        logger.error("[PUBLIC_DATA] Profile write failed for BFS %s", bfs_number)
+        profile_saved = False
+    if not profile_saved:
+        cur.execute("ROLLBACK TO SAVEPOINT municipality_refresh")
+        if tariffs:
+            result["sources"]["elcom"]["saved"] = 0
+        result["persistence"] = "profile_write_failed"
+        return db.mark_leg_value_gap_stale(bfs_number, cur=cur)
+    result["profile"] = {
+        **profile,
+        "leg_value_gap_chf": value_gap["annual_savings_chf"],
+    }
     result["value_gap"] = value_gap
-
-    return result
+    return True
 
 
 def refresh_canton(kanton: str = "ZH", year: int = 2026) -> dict:
@@ -607,6 +664,10 @@ def refresh_canton(kanton: str = "ZH", year: int = 2026) -> dict:
 
     # 3. Merge and save profiles
     all_bfs = set(er_by_bfs)
+    all_bfs.update(
+        profile["bfs_number"]
+        for profile in db.get_all_municipality_profiles(kanton=target_kanton or None)
+    )
     if target_kanton == "ZH":
         all_bfs.update(ZH_BFS_NUMBERS)
     er_preloaded = None if er_failed else list(er_by_bfs.values())
@@ -619,7 +680,10 @@ def refresh_canton(kanton: str = "ZH", year: int = 2026) -> dict:
                 _energie_reporter=er_preloaded,
                 _sonnendach=sd_preloaded,
             )
-            if municipal.get("persistence") == "skipped":
+            persistence = municipal.get("persistence")
+            if persistence == "profile_write_failed":
+                result["errors"].append({"bfs": bfs, "error": persistence})
+            if persistence in {"skipped", "profile_write_failed"}:
                 continue
             result["municipalities"] += 1
         except Exception:

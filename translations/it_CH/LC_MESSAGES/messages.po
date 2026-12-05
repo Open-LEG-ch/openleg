@@ -16619,7 +16619,7 @@ msgstr "Leggere gli statuti adottati"
 #: templates/telemetry_dashboard.html:18 templates/telemetry_dashboard.html:22
 #: templates/telemetry_shared.html:14
 msgid "Veraltet"
-msgstr "Vecchio"
+msgstr "Dati obsoleti"
 
 #. Draft translation; native language and domain review pending.
 #: templates/release/event.html:5 templates/verein/events.html:6
@@ -23774,3 +23774,8 @@ msgstr ""
 #, python-format
 msgid "%(approver)s hat die Rechnungen freigegeben."
 msgstr "%(approver)s ha approvato le fatture."
+
+#. Draft translation; native language and domain review pending.
+#: templates/api_docs.html:82
+msgid "Für das gewählte Jahr fehlen gültige H4-Tarifdaten für die LEG-Berechnung."
+msgstr "Il calcolo della CLE richiede dati tariffari H4 validi per l’anno selezionato."

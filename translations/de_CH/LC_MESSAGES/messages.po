@@ -19968,3 +19968,7 @@ msgstr ""
 #, python-format
 msgid "%(approver)s hat die Rechnungen freigegeben."
 msgstr "%(approver)s hat die Rechnungen freigegeben."
+
+#: templates/api_docs.html:82
+msgid "Für das gewählte Jahr fehlen gültige H4-Tarifdaten für die LEG-Berechnung."
+msgstr "Für das gewählte Jahr fehlen gültige H4-Tarifdaten für die LEG-Berechnung."

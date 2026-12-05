@@ -21139,3 +21139,8 @@ msgstr ""
 #, python-format
 msgid "%(approver)s hat die Rechnungen freigegeben."
 msgstr "%(approver)s a approuvé les factures."
+
+#. Draft translation; native language and domain review pending.
+#: templates/api_docs.html:82
+msgid "Für das gewählte Jahr fehlen gültige H4-Tarifdaten für die LEG-Berechnung."
+msgstr "Le calcul de la CEL nécessite des données tarifaires H4 valides pour l’année choisie."
