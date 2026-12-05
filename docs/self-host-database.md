@@ -153,7 +153,9 @@ load the dump and run this first, then load the dump and run the migration:
 
 ```sql
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
-``` Older dumps may contain ownership and grant statements
+```
+
+Older dumps may contain ownership and grant statements
 for the old roles. Restore those with the matching roles and follow the
 ownership transfer above. A rollback to an app release that runs DDL on every
 startup needs a schema-owner connection for that release.
