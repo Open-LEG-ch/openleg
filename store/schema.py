@@ -912,6 +912,8 @@ def create_tables(connection=None):
                     billing_policy_snapshot JSONB,
                     prepared_by VARCHAR(64),
                     prepared_at TIMESTAMPTZ,
+                    approved_by VARCHAR(64),
+                    approved_at TIMESTAMPTZ,
                     calculated_values_fingerprint VARCHAR(64),
                     status VARCHAR(32) DEFAULT 'draft',
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -954,8 +956,28 @@ def create_tables(connection=None):
                     ADD COLUMN IF NOT EXISTS billing_policy_snapshot JSONB,
                     ADD COLUMN IF NOT EXISTS prepared_by VARCHAR(64),
                     ADD COLUMN IF NOT EXISTS prepared_at TIMESTAMPTZ,
+                    ADD COLUMN IF NOT EXISTS approved_by VARCHAR(64),
+                    ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ,
                     ADD COLUMN IF NOT EXISTS calculated_values_fingerprint VARCHAR(64),
                     ADD COLUMN IF NOT EXISTS status VARCHAR(32) DEFAULT 'draft'
+            """)
+
+            cur.execute("""
+                CREATE OR REPLACE FUNCTION reject_billing_approval_mutation()
+                RETURNS trigger AS $$
+                BEGIN
+                    RAISE EXCEPTION 'Recorded billing approvals are immutable';
+                END;
+                $$ LANGUAGE plpgsql
+            """)
+            cur.execute("""
+                DROP TRIGGER IF EXISTS billing_approval_immutable ON billing_periods
+            """)
+            cur.execute("""
+                CREATE TRIGGER billing_approval_immutable
+                BEFORE UPDATE OR DELETE ON billing_periods
+                FOR EACH ROW WHEN (OLD.approved_at IS NOT NULL)
+                EXECUTE FUNCTION reject_billing_approval_mutation()
             """)
 
             cur.execute("""

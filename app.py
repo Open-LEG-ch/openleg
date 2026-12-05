@@ -1059,7 +1059,14 @@ def api_billing_period(community_id, period_id):
         abort(503)
     if not period:
         return jsonify({"error": _("Period not found")}), 404
-    return jsonify(period)
+    # Approver attribution stays in the LEG billing audit view and archive.
+    return jsonify(
+        {
+            key: value
+            for key, value in period.items()
+            if key not in ("approved_by", "approved_at")
+        }
+    )
 
 
 # --- Metrics ---

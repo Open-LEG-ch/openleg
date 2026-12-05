@@ -19963,3 +19963,8 @@ msgstr ""
 "Eine LEG\n"
 "gründen und\n"
 "betreiben."
+
+#: templates/leg_billing_period.html:45
+#, python-format
+msgid "%(approver)s hat die Rechnungen freigegeben."
+msgstr "%(approver)s hat die Rechnungen freigegeben."

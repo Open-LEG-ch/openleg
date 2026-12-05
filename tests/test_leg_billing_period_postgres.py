@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Billing-period pages through HTTP and PostgreSQL."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
+from psycopg2.errors import RaiseException
 from psycopg2.extras import Json
 
 import database as db
@@ -192,12 +193,36 @@ def test_period_progress_follows_prepare_approve_deliver_and_pay(workspace):  # 
 
     _set_session(workspace, AUDITOR)
     assert 'name="confirm_approval"' in workspace.get(url).text
+    before_approval = datetime.now(UTC)
     response = workspace.post(url + "/approve", data=approve)
     assert response.status_code == 302
     assert response.location == url + "?approved=1"
+    issued = db.get_billing_period(period, COMMUNITY, include_line_items=False)
+    assert issued["approved_by"] == AUDITOR
+    approved_at = issued["approved_at"]
+    assert before_approval <= approved_at <= datetime.now(UTC)
     approved = _assert_stage(workspace, url, "approved", "Freigegeben")
-    assert 'id="approved-at"' in approved
+    assert f'id="approved-at" datetime="{approved_at.isoformat()}"' in approved
+    assert f"{AUDITOR} hat die Rechnungen freigegeben." in approved
     assert 'name="confirm_approval"' not in approved
+
+    for statement in (
+        "UPDATE billing_periods SET approved_by = NULL WHERE id = %s",
+        "UPDATE billing_periods SET approved_at = NULL WHERE id = %s",
+        "DELETE FROM billing_periods WHERE id = %s",
+    ):
+        with (
+            pytest.raises(
+                RaiseException, match="Recorded billing approvals are immutable"
+            ),
+            db.get_connection() as conn,
+            conn.cursor() as cur,
+        ):
+            cur.execute(statement, (period,))
+
+    _set_session(workspace, ADMIN)
+    assert workspace.post(url + "/approve", data=approve).status_code == 302
+    assert db.get_billing_period(period, COMMUNITY, include_line_items=False) == issued
 
     with db.get_connection() as conn, conn.cursor() as cur:
         cur.execute(

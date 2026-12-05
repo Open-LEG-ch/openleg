@@ -23500,3 +23500,9 @@ msgid ""
 msgstr ""
 "Set up and run a\n"
 "LEG."
+
+#. Draft translation; native language and domain review pending.
+#: templates/leg_billing_period.html:45
+#, python-format
+msgid "%(approver)s hat die Rechnungen freigegeben."
+msgstr "%(approver)s approved the invoices."

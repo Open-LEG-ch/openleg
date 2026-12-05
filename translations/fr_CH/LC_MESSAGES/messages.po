@@ -21133,3 +21133,9 @@ msgstr ""
 "Créer et\n"
 "exploiter une\n"
 "LEG."
+
+#. Draft translation; native language and domain review pending.
+#: templates/leg_billing_period.html:45
+#, python-format
+msgid "%(approver)s hat die Rechnungen freigegeben."
+msgstr "%(approver)s a approuvé les factures."

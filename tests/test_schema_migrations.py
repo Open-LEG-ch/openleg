@@ -264,6 +264,7 @@ def test_create_tables_migrates_a_billing_periods_table_in_its_old_shape():
             assert _column(cur, "metering_points", "expected_directions") is None
 
         create_tables()
+        create_tables()
 
         with database.get_connection() as conn, conn.cursor() as cur:
             assert (
@@ -282,6 +283,11 @@ def test_create_tables_migrates_a_billing_periods_table_in_its_old_shape():
             assert _column(cur, "billing_periods", "input_fingerprint") is not None
             assert (
                 _column(cur, "billing_periods", "billing_policy_snapshot") is not None
+            )
+            assert _column(cur, "billing_periods", "approved_by") == "character varying"
+            assert (
+                _column(cur, "billing_periods", "approved_at")
+                == "timestamp with time zone"
             )
             for column in (
                 "participant_id",
@@ -328,12 +334,14 @@ def test_create_tables_migrates_a_billing_periods_table_in_its_old_shape():
 
             cur.execute(
                 """
-                SELECT community_id, period_start, period_end
+                SELECT community_id, period_start, period_end, approved_by, approved_at
                 FROM billing_periods WHERE id = %s
                 """,
                 (period_id,),
             )
             row = cur.fetchone()
+            assert row["approved_by"] is None
+            assert row["approved_at"] is None
 
         assert (
             database.upsert_metering_points(

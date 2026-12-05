@@ -749,11 +749,17 @@ def insert_approved_invoice(
     )
 
 
-def mark_billing_period_issued(cur: BillingCursor, period_id: int) -> None:
-    """Persist the issued status on the caller's transaction."""
+def mark_billing_period_issued(
+    cur: BillingCursor, period_id: int, approver_id: str | None
+) -> None:
+    """Record issuance and the approval on the caller's transaction."""
     cur.execute(
-        "UPDATE billing_periods SET status = 'issued' WHERE id = %s",
-        (period_id,),
+        """
+        UPDATE billing_periods
+        SET status = 'issued', approved_by = %s, approved_at = statement_timestamp()
+        WHERE id = %s
+        """,
+        (approver_id, period_id),
     )
 
 
