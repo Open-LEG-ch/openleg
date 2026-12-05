@@ -35,6 +35,7 @@ import community_access
 import dashboard as dashboard_module
 import database as db
 import payment_reconciliation
+import public_mail
 import quartierakku
 import security_utils
 import solar_forecast_cache
@@ -43,7 +44,6 @@ from admin import require_admin
 from email_localization import gettext, recipient_locale
 from i18n import gettext as _
 from i18n import localized_url, normalize_locale
-from security_extensions import RecipientMailAttempt
 from store import contact_request
 from telemetry import TelemetryError
 
@@ -429,65 +429,8 @@ def register_dashboard_routes(bp, *, send_email, limiter, render_city_template):
         normalized_email = security_utils.normalize_dashboard_sign_in_email(
             request.form.get("email")
         )
-        building_ids = []
         if normalized_email:
-            building_ids = [
-                (profile.get("building_id") or "").strip()
-                for profile in db.get_building_by_email(normalized_email) or []
-            ]
-            building_ids = [building_id for building_id in building_ids if building_id]
-
-        try:
-            with RecipientMailAttempt() as attempt:
-                if building_ids and attempt.reserve(normalized_email):
-                    links_by_locale = {}
-                    for building_id in building_ids:
-                        token = access_token.issue(
-                            access_token.DASHBOARD,
-                            db,
-                            building_id,
-                            ttl_seconds=current_app.config[
-                                "DASHBOARD_ACCESS_TOKEN_TTL_SECONDS"
-                            ],
-                        )
-                        if not token:
-                            continue
-                        locale = recipient_locale(
-                            db.get_building(building_id), normalized_email
-                        )
-                        url = localized_url(
-                            access_token.access_url(
-                                access_token.DASHBOARD,
-                                current_app.config["APP_BASE_URL"],
-                                token,
-                            ),
-                            locale,
-                        )
-                        links_by_locale.setdefault(locale, []).append(url)
-                    if links_by_locale:
-                        attempt.send(
-                            send_email,
-                            normalized_email,
-                            " / ".join(
-                                gettext("Ihr Dashboard-Zugangslink", locale=locale)
-                                for locale in links_by_locale
-                            ),
-                            "\n\n".join(
-                                gettext(
-                                    "Öffnen Sie Ihr Dashboard über diesen Link:\n\n"
-                                    "%(url)s\n\n"
-                                    "Falls Sie diesen Link nicht angefordert haben, können Sie diese "
-                                    "E-Mail ignorieren.",
-                                    url="\n".join(urls),
-                                    locale=locale,
-                                )
-                                for locale, urls in links_by_locale.items()
-                            ),
-                        )
-        except Exception:
-            current_app.logger.exception(
-                "Failed to prepare or send dashboard access email"
-            )
+            public_mail.enqueue("dashboard_access", normalized_email)
         return render_city_template(
             "dashboard.html",
             **_dashboard_public_context(

@@ -2,15 +2,16 @@
 """Persist recipient choices without changing a verified owner's preference."""
 
 from pathlib import Path
-from types import SimpleNamespace
+from unittest.mock import patch
 
 import psycopg2
 import pytest
 from flask import Flask
 
 import email_automation
-import interest_intake
 from tests import test_dashboard_access_routes, test_interest_postgres
+from tests.mail_queue_helpers import process_mail
+from tests.security_review_fixtures import make_web
 
 _set_session = test_dashboard_access_routes._set_session
 app_module = test_dashboard_access_routes.app_module
@@ -202,21 +203,26 @@ def test_coverage_intake_persists_choice_without_delivering_real_mail(
     interest_database,
 ):
     captured = []
-    result = interest_intake.submit(
-        {
-            "email": "coverage@example.invalid",
-            "plz": "8000",
-            "municipality_name": "Synthetic municipality",
-            "preferred_locale": "fr-CH",
-        },
-        db=interest_database,
-        security=SimpleNamespace(
-            validate_email_address=lambda email: (True, email, None),
-            sanitize_string=lambda value, **kwargs: value,
-        ),
-        base_url="https://example.invalid",
-        send_email=lambda *args: captured.append(args),
-    )
+    import email_utils
+
+    client = make_web().test_client()
+    with patch.object(
+        email_utils,
+        "send_email",
+        side_effect=lambda *args, **kwargs: captured.append(args) or True,
+    ):
+        response = client.post(
+            "/api/register_interest",
+            json={
+                "email": "coverage@example.ch",
+                "plz": "8000",
+                "municipality_name": "Synthetic municipality",
+                "preferred_locale": "fr-CH",
+            },
+        )
+        assert response.status_code == 202
+        process_mail(client)
+    result = response.json
     assert result["accepted"] is True
     assert len(captured) == 1
     with interest_database.get_connection() as conn, conn.cursor() as cur:

@@ -2,12 +2,9 @@
 """Validation and orchestration for unresolved address interest."""
 
 import re
-import secrets
 import uuid
 
 import registration
-from email_localization import gettext as _
-from i18n import localized_url
 from locale_policy import require_recipient_locale
 from translation_markers import gettext_noop
 
@@ -20,9 +17,7 @@ class InterestIntakeError(Exception):
         self.message = message
 
 
-def submit(
-    data, *, db, security, base_url, send_email, reserve_confirmation_email=None
-):
+def submit(data, *, db, security, enqueue_confirmation):
     if not isinstance(data, dict):
         raise InterestIntakeError(gettext_noop("Bitte senden Sie ein JSON-Objekt."))
     try:
@@ -72,10 +67,10 @@ def submit(
     canonical_name = municipality.get("name") if municipality else municipality_name
 
     request_id = str(uuid.uuid4())
-    verification_token = secrets.token_urlsafe(32)
-    saved = db.save_coverage_request(
+    enqueue_confirmation(
+        email,
+        locale=preferred_locale,
         request_id=request_id,
-        email=email,
         address=address,
         plz=plz,
         municipality_name=canonical_name,
@@ -83,30 +78,7 @@ def submit(
         bfs_number=bfs_number,
         roles=roles,
         has_solar=has_solar,
-        verification_token=verification_token,
-        **(
-            {"preferred_locale": preferred_locale} if "preferred_locale" in data else {}
-        ),
     )
-    if not saved:
-        raise InterestIntakeError(
-            gettext_noop("Die Interessenmeldung konnte nicht gespeichert werden.")
-        )
-
-    verification_url = localized_url(
-        f"{base_url.rstrip('/')}/interest/confirm/{verification_token}",
-        preferred_locale,
-    )
-    if reserve_confirmation_email is None or reserve_confirmation_email(email):
-        send_email(
-            email,
-            _("OpenLEG: Interessenmeldung bestätigen", locale=preferred_locale),
-            _(
-                "Bestätigen Sie Ihre Interessenmeldung:\n\n%(verification_url)s\n\nErst danach wird Ihre Anmeldung anonym gezählt. Falls Sie sich nicht angemeldet haben, ignorieren Sie diese E-Mail.",
-                verification_url=verification_url,
-                locale=preferred_locale,
-            ),
-        )
     return {
         "accepted": True,
         "message": gettext_noop(

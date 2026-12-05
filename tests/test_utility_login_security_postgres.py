@@ -6,8 +6,10 @@ from urllib.parse import urlsplit
 
 import pytest
 
+import email_utils
 from tests import security_review_fixtures
 from tests import test_interest_postgres as interest_postgres_tests
+from tests.mail_queue_helpers import process_mail
 
 app_module = security_review_fixtures.app_module
 interest_database = interest_postgres_tests.interest_database
@@ -18,19 +20,18 @@ pytestmark = pytest.mark.integration
 def test_utility_links_store_only_digests_and_reset_the_session(
     app_module, interest_database, monkeypatch
 ):
-    import utility_portal
-
     db = interest_database
     assert db.save_utility_client("synthetic-grid", "Synthetic grid", "grid@example.ch")
     mails = []
     monkeypatch.setattr(
-        utility_portal,
+        email_utils,
         "send_email",
         lambda to, subject, body, **kwargs: mails.append(body) or True,
     )
     client = app_module.web.test_client()
     response = client.post("/utility/login", json={"email": "grid@example.ch"})
     assert response.status_code == 200
+    process_mail(client)
     link = re.search(r"https?://\S+", mails[-1]).group()
     path = urlsplit(link).path
     assert path.startswith("/utility/access/")
@@ -96,11 +97,8 @@ def test_utility_links_store_only_digests_and_reset_the_session(
 def test_invalid_utility_registration_has_the_same_response_for_any_email(
     app_module, interest_database, monkeypatch, field, value
 ):
-    import utility_portal
-
     known, unknown = "known@example.ch", "unknown@example.ch"
     assert interest_database.save_utility_client("synthetic-grid", "Grid", known)
-    monkeypatch.setattr(utility_portal, "_send_magic_link", lambda *_: None)
     client = app_module.web.test_client()
 
     responses = [

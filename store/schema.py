@@ -439,6 +439,18 @@ def create_tables(connection=None):
                 ADD COLUMN IF NOT EXISTS retry_count INTEGER DEFAULT 0
             """)
 
+            cur.execute("""
+                ALTER TABLE scheduled_emails
+                ADD COLUMN IF NOT EXISTS public_payload JSONB,
+                ADD COLUMN IF NOT EXISTS public_source TEXT,
+                ADD COLUMN IF NOT EXISTS public_dispatch_claimed BOOLEAN NOT NULL DEFAULT FALSE
+            """)
+            cur.execute("""
+                CREATE INDEX IF NOT EXISTS idx_scheduled_public_email_pending
+                ON scheduled_emails (send_at, id)
+                WHERE status = 'pending' AND public_payload IS NOT NULL
+            """)
+
             # Street leaderboard cache table
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS street_stats (

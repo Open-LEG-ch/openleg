@@ -7,6 +7,8 @@ from unittest.mock import MagicMock
 import pytest
 
 import access_token
+import email_utils
+from tests.mail_queue_helpers import fake_queue, process_mail
 from tests.test_app_organic_routes import _disable_rate_limit_hooks
 
 
@@ -144,15 +146,18 @@ def test_access_request_has_same_public_response_for_known_and_unknown_email(
     app_module, monkeypatch
 ):
     client = app_module.web.test_client()
+    fake_queue(monkeypatch)
     send = MagicMock(return_value=True)
-    monkeypatch.setattr(app_module, "send_email", send)
+    monkeypatch.setattr(email_utils, "send_email", send)
     monkeypatch.setattr(
         access_token,
         "issue",
         lambda _kind, _db, _building_id, **_kwargs: "a" * 43,
     )
 
-    monkeypatch.setattr(app_module.db, "get_building_by_email", lambda _email: [])
+    monkeypatch.setattr(
+        app_module.db, "get_building_by_email", lambda _email, **_kwargs: []
+    )
     unknown = client.post(
         "/dashboard/access/request", data={"email": "unknown@example.ch"}
     )
@@ -160,7 +165,9 @@ def test_access_request_has_same_public_response_for_known_and_unknown_email(
     monkeypatch.setattr(
         app_module.db,
         "get_building_by_email",
-        lambda _email: [{"building_id": "building-known"}],
+        lambda email, **_kwargs: (
+            [{"building_id": "building-known"}] if email == "known@example.ch" else []
+        ),
     )
     known = client.post("/dashboard/access/request", data={"email": "known@example.ch"})
 
@@ -170,6 +177,8 @@ def test_access_request_has_same_public_response_for_known_and_unknown_email(
     )
     assert generic_message in unknown.get_data(as_text=True)
     assert generic_message in known.get_data(as_text=True)
+    send.assert_not_called()
+    process_mail(client)
     send.assert_called_once()
     body = send.call_args.args[2]
     assert "/dashboard/access/" in body
@@ -184,15 +193,18 @@ def test_access_request_stays_generic_when_mail_delivery_raises(
     monkeypatch.setattr(
         app_module.db,
         "get_building_by_email",
-        lambda _email: [{"building_id": "building-known"}],
+        lambda email, **_kwargs: (
+            [{"building_id": "building-known"}] if email == "known@example.ch" else []
+        ),
     )
     monkeypatch.setattr(
         access_token,
         "issue",
         lambda _kind, _db, _building_id, **_kwargs: "a" * 43,
     )
+    fake_queue(monkeypatch)
     monkeypatch.setattr(
-        app_module,
+        email_utils,
         "send_email",
         MagicMock(side_effect=RuntimeError("mail transport unavailable")),
     )
@@ -202,6 +214,7 @@ def test_access_request_stays_generic_when_mail_delivery_raises(
     )
 
     assert response.status_code == 200
+    assert process_mail(client)["failed"] == 1
     assert (
         "Falls die Adresse berechtigt ist und wir eine E-Mail senden können"
         in response.get_data(as_text=True)

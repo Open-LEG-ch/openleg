@@ -213,8 +213,10 @@ def _postgres_lower(email, cursor=None):
 class RecipientMailAttempt:
     """Return unused quota on exit, using the original backend and windows."""
 
-    def __init__(self, *, verein_application=False):
+    def __init__(self, *, verein_application=False, purpose=None):
         self.verein_application = verein_application
+        self.purpose = purpose
+        self.capped = False
         self._storage = None
         self._windows = []
 
@@ -234,7 +236,7 @@ class RecipientMailAttempt:
         secret = current_app.secret_key
         if isinstance(secret, str):
             secret = secret.encode()
-        # The IP check selects Flask-Limiter's memory fallback first.
+        # Use Flask-Limiter's selected backend, including an active memory fallback.
         # Direct storage calls keep recipient quotas out of response headers.
         storage = limiter.limiter.storage
         try:
@@ -260,15 +262,20 @@ class RecipientMailAttempt:
                 )
             self._windows = _reserve_mail_windows(storage, windows)
             if not self._windows:
+                self.capped = True
                 current_app.logger.warning(
-                    "Recipient mail limit reached at %s", request.endpoint
+                    "Recipient mail limit reached at %s",
+                    self.purpose or request.endpoint,
                 )
                 return False
             self._storage = storage
         except (RedisError, StorageError, DatabaseError):
             current_app.logger.warning(
-                "Recipient mail limiter unavailable at %s", request.endpoint
+                "Recipient mail limiter unavailable at %s",
+                self.purpose or request.endpoint,
             )
+            if self.purpose:
+                raise RuntimeError("Recipient mail limiter unavailable") from None
             return False
         return True
 

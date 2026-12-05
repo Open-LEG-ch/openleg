@@ -112,7 +112,9 @@ def use_token(token: str) -> bool:
         return False
 
 
-def create_coverage_deletion_tokens(email: str, *, reserve_mail=None) -> list[str]:
+def create_coverage_deletion_tokens(
+    email: str, *, reserve_mail=None, raise_on_failure=False
+) -> list[str]:
     """Bind one hour deletion links to the mailbox's existing coverage records."""
     try:
         with _get_connection() as conn, conn.cursor() as cur:
@@ -145,6 +147,8 @@ def create_coverage_deletion_tokens(email: str, *, reserve_mail=None) -> list[st
                 tokens.append(token)
             return tokens
     except Exception:
+        if raise_on_failure:
+            raise
         logger.exception("[DB] Error creating coverage deletion tokens")
         return []
 
@@ -331,3 +335,32 @@ def delete_tokens_for_building(building_id: str, token_type: str | None = None) 
     except Exception as e:
         logger.error(f"[DB] Error deleting tokens: {e}")
         return 0
+
+
+def issue_building_verification(
+    building_id, email, revision, requested_at, *, reserve_mail
+):
+    """Issue a confirmation link only for the queued registration revision."""
+    with _get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT preferred_locale FROM buildings
+            WHERE building_id = %s AND LOWER(email) = LOWER(%s)
+              AND verification_revision = %s AND verification_requested_at = %s AND verified IS NOT TRUE
+            FOR UPDATE
+            """,
+            (building_id, email, revision, requested_at),
+        )
+        row = cur.fetchone()
+        if row is None or not reserve_mail(email, cursor=cur):
+            return None
+        token = str(uuid.uuid4())
+        cur.execute(
+            """
+            INSERT INTO tokens (
+                token, building_id, token_type, verification_revision, expires_at
+            ) VALUES (%s, %s, 'verification', %s, CURRENT_TIMESTAMP + INTERVAL '30 days')
+            """,
+            (action_token.digest(token), building_id, revision),
+        )
+        return token, row["preferred_locale"]

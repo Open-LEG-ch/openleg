@@ -47,7 +47,9 @@ def get_municipality(bfs_number=None, subdomain=None, municipality_id=None):
         return None
 
 
-def get_municipality_by_admin_email(email: str) -> dict | None:
+def get_municipality_by_admin_email(
+    email: str, *, raise_on_failure=False
+) -> dict | None:
     """Find a municipality by its registered admin email address."""
     try:
         with _get_connection() as conn, conn.cursor() as cur:
@@ -58,6 +60,8 @@ def get_municipality_by_admin_email(email: str) -> dict | None:
             row = cur.fetchone()
             return dict(row) if row else None
     except Exception as e:
+        if raise_on_failure:
+            raise
         logger.error(f"[DB] Error getting municipality by admin email: {e}")
         return None
 

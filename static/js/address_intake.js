@@ -234,10 +234,6 @@
           if (res.ok) {
               get('step-register').classList.add('hidden');
               showRegistrationSuccess(data.message);
-              if (data.referral_link) {
-                  get('referral-link').value = data.referral_link;
-                  get('referral-link-box').classList.remove('hidden');
-              }
           } else {
               get('form-error').textContent = res.status === 429
                   ? messages.rateLimit

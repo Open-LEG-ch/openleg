@@ -134,6 +134,9 @@ Existing registrations default to German;
 changing the page language alone does not change a saved preference. See
 [recipient language](docs/internationalization.md#recipient-language).
 
+Public forms acknowledge email requests when they enter the queue. The scheduled
+mail queue checks eligibility and sends links. See [public mail requests](docs/client-address-forwarding.md#public-mail-requests).
+
 Complete E66 LEG deliveries can also enter the calculated-values evidence path
 directly. An administrator records explicit meter-assignment validity, then
 uploads the original XML to `/admin/vnb-calculated-values/<territory>/e66`.
@@ -443,6 +446,10 @@ die gespeicherte Sprache, ebenso die Benachrichtigung über eine freigegebene
 Rechnung und die Löschbestätigung für den jeweiligen Eintrag. Bestehende Anmeldungen
 behalten Deutsch. Ein Sprachwechsel auf der Seite ändert diese Einstellung nicht.
 Siehe [E-Mail-Sprache](docs/internationalization.md#recipient-language).
+
+Öffentliche Formulare bestätigen den Eingang der Anfrage. Die E-Mail-Warteschlange
+prüft die Berechtigung und sendet die Links. Siehe
+[öffentliche E-Mail-Anfragen](docs/client-address-forwarding.md#public-mail-requests).
 
 ### Schnellstart
 

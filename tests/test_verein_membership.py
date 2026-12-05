@@ -13,6 +13,7 @@ import pytest
 from psycopg2.extras import RealDictCursor
 
 from tests import test_i18n
+from tests.mail_queue_helpers import process_mail
 
 app_module = test_i18n.app_module
 isolated_environment = test_i18n.isolated_environment
@@ -29,6 +30,7 @@ def membership(web, monkeypatch):
         pytest.skip("Set OPENLEG_TEST_VEREIN_DATABASE_URL for native membership tests")
     import database
     import email_utils
+    from store import schema as schema_store
     from store import verein
 
     schema = "verein_test_" + uuid.uuid4().hex
@@ -49,8 +51,7 @@ def membership(web, monkeypatch):
             conn.close()
 
     monkeypatch.setattr(database, "get_connection", connection)
-    with connection() as conn, conn.cursor() as cur:
-        verein.create_tables(cur)
+    schema_store.create_tables()
     mail = []
     monkeypatch.setattr(email_utils, "EMAIL_ENABLED", True)
     monkeypatch.setattr(
@@ -93,6 +94,7 @@ def _accepted(membership):
             "terms": "yes",
         },
     )
+    process_mail(client)
     client.get(re.search(r"http://localhost(/verein/bestaetigen/\S+)", mail[0][2])[1])
     reviewer_id = store.provision_reviewer(
         "reviewer@example.org", "Reviewer", "correct-horse-battery-staple"
@@ -220,6 +222,7 @@ def test_member_can_access_only_own_record_and_request_resignation(membership):
         },
     )
     assert requested.status_code == 202
+    process_mail(client)
     access = re.search(r"http://localhost(/verein/mitglied/zugang/\S+)", mail[-1][2])[1]
     owner = client.application.test_client()
     opened = owner.get(access)
@@ -596,6 +599,7 @@ def test_application_is_confirmed_before_private_board_review(membership):
     )
     assert response.status_code == 202
     assert "Mitglied" not in response.json.get("status", "")
+    process_mail(client)
     assert len(mail) == 1
     confirmation = re.search(r"http://localhost(/verein/bestaetigen/\S+)", mail[0][2])[
         1
@@ -651,6 +655,7 @@ def test_existing_member_keeps_access_when_new_admissions_close(membership):
         },
     )
     assert response.status_code == 202
+    process_mail(client)
     assert "/verein/mitglied/zugang/" in mail[-1][2]
 
 
@@ -695,6 +700,7 @@ def test_board_admission_creates_one_membership_and_one_fee(membership):
             "terms": "yes",
         },
     )
+    process_mail(client)
     confirmation = re.search(r"http://localhost(/verein/bestaetigen/\S+)", mail[0][2])[
         1
     ]

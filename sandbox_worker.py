@@ -197,7 +197,10 @@ def create_worker():
 
     @web.get("/sandbox/inbox")
     def inbox():
+        from email_automation import process_public_mail
         from sandbox_mail import messages
+
+        process_public_mail()
 
         return render_template(
             "sandbox/inbox.html",

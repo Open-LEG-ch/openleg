@@ -3722,11 +3722,6 @@ msgid "Der Anhang ist keine gültige PDF-Datei."
 msgstr "L'allegato non è un file PDF valido."
 
 #. Draft translation; native language and domain review pending.
-#: verein_routes.py:271
-msgid "Der Antrag ist gespeichert. Bitte versuchen Sie den E-Mail-Versand erneut."
-msgstr "La richiesta è salvata. Riprova la spedizione di posta elettronica."
-
-#. Draft translation; native language and domain review pending.
 #: store/formation_activation.py:154
 msgid "Der Beleg stimmt nicht mehr mit der Startbestätigung überein."
 msgstr "La ricevuta non corrisponde più alla conferma di avvio."
@@ -3758,11 +3753,6 @@ msgstr ""
 #: verein_finance.py:115 verein_finance.py:119
 msgid "Der Buchungsbetrag muss grösser als null sein."
 msgstr "L'importo della registrazione deve essere maggiore di zero."
-
-#. Draft translation; native language and domain review pending.
-#: verein_routes.py:244
-msgid "Der E-Mail-Versand ist derzeit nicht verfügbar."
-msgstr "La spedizione di posta elettronica non è attualmente disponibile."
 
 #. Draft translation; native language and domain review pending.
 #: registry_intake.py:101
@@ -4497,11 +4487,6 @@ msgstr ""
 "I contenuti di questo sito web sono soggetti al diritto d'autore. Ogni utilizzo è "
 "subordinato al previo consenso dei titolari dei diritti, se non consentito dalla "
 "legge."
-
-#. Draft translation; native language and domain review pending.
-#: interest_intake.py:91 registration.py:165
-msgid "Die Interessenmeldung konnte nicht gespeichert werden."
-msgstr "Impossibile salvare il messaggio di interesse."
 
 #. Draft translation; native language and domain review pending.
 #: payment_reconciliation.py:97
@@ -7484,15 +7469,6 @@ msgid "Für diesen Messkanal fehlen neue Daten. Prüfen Sie die Messquelle."
 msgstr ""
 "Mancano nuovi dati per questo canale di misurazione, controlla la fonte di "
 "misurazione."
-
-#. Draft translation; native language and domain review pending.
-#: registration.py:158
-msgid ""
-"Für dieses Gebäude besteht bereits eine bestätigte Anmeldung mit einer anderen E"
-"-Mail-Adresse."
-msgstr ""
-"Per questo edificio esiste già una registrazione confermata con un altro indirizzo "
-"e-mail."
 
 #. Draft translation; native language and domain review pending.
 #: dashboard.py:847
@@ -16013,11 +15989,6 @@ msgid "Technische Betriebsdokumentation"
 msgstr "Documentazione tecnica di esercizio"
 
 #. Draft translation; native language and domain review pending.
-#: templates/partials/address_intake.html:92
-msgid "Teilen Sie Ihren Einladungslink"
-msgstr "Condividi il tuo link di invito"
-
-#. Draft translation; native language and domain review pending.
 #: templates/gemeinde/dashboard.html:126
 msgid ""
 "Teilen Sie diesen Link auf Ihrer Website, im Mitteilungsblatt oder per E-Mail. "
@@ -17694,11 +17665,6 @@ msgstr ""
 #: templates/index.html:566
 msgid "Wir konnten die Adresse nicht prüfen."
 msgstr "Non riuscivamo a controllare l'indirizzo."
-
-#. Draft translation; native language and domain review pending.
-#: utility_portal.py:138
-msgid "Wir konnten die Registrierung nicht speichern. Bitte versuchen Sie es später erneut."
-msgstr "Non siamo riusciti a salvare la registrazione. Per favore riprova più tardi."
 
 #. Draft translation; native language and domain review pending.
 #: templates/partials/address_intake.html:42

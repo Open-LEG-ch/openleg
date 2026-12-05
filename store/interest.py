@@ -34,8 +34,9 @@ def save_coverage_request(
     bfs_number,
     roles,
     has_solar,
-    verification_token,
+    verification_token=None,
     preferred_locale="de_CH",
+    on_saved=None,
 ):
     """Persist an address-coverage request pending email verification."""
     canonical_locale = require_recipient_locale(preferred_locale)
@@ -60,10 +61,14 @@ def save_coverage_request(
                     bfs_number,
                     json.dumps(roles),
                     has_solar,
-                    action_token.digest(verification_token),
+                    action_token.digest(verification_token)
+                    if verification_token
+                    else None,
                     canonical_locale,
                 ),
             )
+            if on_saved is not None:
+                on_saved(cur)
             return True
     except Exception:
         logger.exception("[DB] Error saving coverage request")
@@ -303,3 +308,31 @@ def get_municipality_interest_summary(bfs_number, *, strict=False):
         if strict:
             raise InterestReadUnavailable from None
         return {}
+
+
+def issue_coverage_verification(request_id, email, *, reserve_mail):
+    """Issue a link for a pending coverage request that still owns this mailbox."""
+    import secrets
+
+    with _get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT preferred_locale FROM coverage_requests
+            WHERE request_id = %s AND email = %s AND NOT verified
+            FOR UPDATE
+            """,
+            (request_id, email),
+        )
+        row = cur.fetchone()
+        if row is None or not reserve_mail(email, cursor=cur):
+            return None
+        token = secrets.token_urlsafe(32)
+        cur.execute(
+            """
+            UPDATE coverage_requests
+            SET verification_token = %s, token_expires_at = CURRENT_TIMESTAMP + INTERVAL '30 days'
+            WHERE request_id = %s
+            """,
+            (action_token.digest(token), request_id),
+        )
+        return token, row["preferred_locale"]

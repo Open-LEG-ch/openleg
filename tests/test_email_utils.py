@@ -11,11 +11,7 @@ import email_utils
 
 
 def test_send_email_verifies_smtp_certificate_and_hostname(monkeypatch):
-    monkeypatch.delenv("OPENLEG_SANDBOX_WORKER", raising=False)
-    monkeypatch.setattr(email_utils, "EMAIL_ENABLED", True)
-    smtp = MagicMock()
-    monkeypatch.setattr(email_utils.smtplib, "SMTP", smtp)
-    server = smtp.return_value.__enter__.return_value
+    server = _smtp(monkeypatch)
 
     assert email_utils.send_email("recipient@example.ch", "Subject", "Body") is True
 
@@ -30,8 +26,10 @@ def _smtp(monkeypatch):
     monkeypatch.delenv("OPENLEG_SANDBOX_WORKER", raising=False)
     monkeypatch.setattr(email_utils, "EMAIL_ENABLED", True)
     smtp = MagicMock()
-    monkeypatch.setattr(email_utils.smtplib, "SMTP", smtp)
-    return smtp.return_value.__enter__.return_value
+    monkeypatch.setattr(email_utils, "_DeliverySMTP", smtp)
+    server = smtp.return_value
+    server.data_reply_missing = False
+    return server
 
 
 def test_send_email_logs_in_only_after_starttls(monkeypatch):

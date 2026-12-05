@@ -1,18 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Registration validation and orchestration."""
 
-import logging
 import re
-import threading
 import time
-import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from functools import partial
 from typing import Any
 
 from locale_policy import require_recipient_locale
-from security_extensions import RecipientMailAttempt
 from translation_markers import gettext_noop
 
 CONSENT_VERSION = "2026-01-01"
@@ -27,11 +22,8 @@ ALLOWED_ROLES = {
 
 @dataclass(frozen=True, kw_only=True)
 class RegistrationDeps:
-    db: Any
     security: Any
-    app_base_url: str
-    thread: Callable[..., Any] = threading.Thread
-    send_confirmation_email: Callable[..., Any]
+    enqueue_confirmation: Callable[..., Any]
     find_provisional_matches: Callable[..., Any]
     collect_building_locations: Callable[..., Any]
 
@@ -97,7 +89,6 @@ def parse_roles(raw_roles):
 
 
 def register(data, *, city_id, user_type, deps: RegistrationDeps):
-    db = deps.db
     security = deps.security
     try:
         preferred_locale = require_recipient_locale(
@@ -143,82 +134,47 @@ def register(data, *, city_id, user_type, deps: RegistrationDeps):
 
     consents = parse_consents(data.get("consents"))
 
-    referrer_id = None
-    if referral_code:
-        referrer = db.get_building_by_referral_code(referral_code)
-        if referrer:
-            referrer_id = referrer.get("building_id")
-
-    verification_token = str(uuid.uuid4())
-    try:
-        saved = db.save_building(
-            building_id=building_id,
-            email=email,
-            profile=profile,
-            consents=consents,
-            user_type=user_type,
-            phone=phone,
-            referrer_id=referrer_id,
-            city_id=city_id,
-            roles=roles,
-            has_solar=has_solar,
-            verified=False,
-            verification_token=verification_token,
-            **(
-                {"preferred_locale": preferred_locale}
-                if "preferred_locale" in data
-                else {}
-            ),
-        )
-    except db.VerifiedRegistrationConflict as error:
-        raise RegistrationError(
-            gettext_noop(
-                "Für dieses Gebäude besteht bereits eine bestätigte Anmeldung "
-                "mit einer anderen E-Mail-Adresse."
-            ),
-            status=409,
-        ) from error
-    if not saved:
-        raise RegistrationError(
-            gettext_noop("Die Interessenmeldung konnte nicht gespeichert werden."),
-            status=503,
-        )
-
-    verification_url = f"{deps.app_base_url}/confirm/{verification_token}"
-
-    attempt = RecipientMailAttempt()
-    if attempt.reserve(email):
-        try:
-            deps.thread(
-                target=partial(deps.send_confirmation_email, mail_attempt=attempt),
-                args=(email, verification_url, building_id, profile.get("address", "")),
-                daemon=True,
-            ).start()
-        except Exception:
-            attempt.release()
-            logging.getLogger(__name__).exception(
-                "Failed to start registration email task"
-            )
-    db.track_event("registration", building_id, {"type": user_type, "city_id": city_id})
-
     cluster_info = deps.find_provisional_matches(profile)
     locations = deps.collect_building_locations(
         city_id=city_id,
         bfs_number=profile.get("bfs_number"),
         exclude_building_id=building_id,
     )
-    referral_link = None
-    ref_code = db.get_referral_code(building_id)
-    if ref_code:
-        referral_link = f"{deps.app_base_url}/?ref={ref_code}"
-
     payload = {
         "buildings": locations,
         "match_found": bool(cluster_info),
         # Legacy acceptance flag. It is independent of delivery and the quota.
         "verification_email_sent": True,
-        "referral_link": referral_link,
+        "referral_link": None,
     }
     if cluster_info:
         payload["cluster_info"] = cluster_info
+    deps.enqueue_confirmation(
+        email,
+        locale=preferred_locale,
+        building_id=building_id,
+        profile={
+            field: profile.get(field)
+            for field in (
+                "address",
+                "lat",
+                "lon",
+                "plz",
+                "building_type",
+                "annual_consumption_kwh",
+                "potential_pv_kwp",
+                "bfs_number",
+                "municipality_name",
+                "canton",
+            )
+            if field in profile
+        },
+        consents=consents,
+        user_type=user_type,
+        phone=phone,
+        referral_code=referral_code,
+        city_id=city_id,
+        roles=roles,
+        has_solar=has_solar,
+    )
     return payload

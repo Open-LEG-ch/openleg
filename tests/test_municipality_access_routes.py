@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """HTTP contracts for private municipality dashboard access."""
 
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 
 import access_token
+import email_utils
+from tests.mail_queue_helpers import fake_queue, process_mail
 from tests.test_app_organic_routes import _disable_rate_limit_hooks
 
 
@@ -94,7 +95,12 @@ def test_municipality_session_identity_selects_dashboard(app_module, monkeypatch
 def test_access_request_does_not_disclose_registered_email(app_module, monkeypatch):
     import municipality
 
-    find_by_email = MagicMock(return_value=None)
+    fake_queue(monkeypatch)
+    find_by_email = MagicMock(
+        side_effect=lambda email, **_kwargs: (
+            {"id": 7, "admin_email": email} if email == "known@example.ch" else None
+        )
+    )
     send_email = MagicMock(return_value=True)
     issue_token = MagicMock(return_value="a" * 43)
     monkeypatch.setattr(
@@ -111,24 +117,20 @@ def test_access_request_does_not_disclose_registered_email(app_module, monkeypat
         return f"{base_url}/gemeinde/access/{token}"
 
     monkeypatch.setattr(access_token, "access_url", build_url)
-    monkeypatch.setattr(
-        municipality,
-        "email_utils",
-        SimpleNamespace(send_email=send_email),
-        raising=False,
-    )
+    monkeypatch.setattr(email_utils, "send_email", send_email)
     client = app_module.web.test_client()
 
     unknown = client.post(
         "/gemeinde/access/request", data={"email": "unknown@example.ch"}
     )
-    find_by_email.return_value = {"id": 7, "admin_email": "known@example.ch"}
     known = client.post("/gemeinde/access/request", data={"email": "known@example.ch"})
 
     assert unknown.status_code == known.status_code == 200
     message = "Falls die Adresse berechtigt ist und wir eine E-Mail senden können"
     assert message in unknown.get_data(as_text=True)
     assert message in known.get_data(as_text=True)
+    send_email.assert_not_called()
+    process_mail(client)
     issue_token.assert_called_once_with(
         access_token.MUNICIPALITY, municipality.db, 7, ttl_seconds=900
     )
@@ -197,6 +199,7 @@ def test_logout_requires_csrf_revokes_links_and_clears_session(app_module, monke
 
 
 def test_access_request_is_limited_to_five_attempts_per_minute(monkeypatch):
+    fake_queue(monkeypatch)
     import app as imported_app
     import municipality
 

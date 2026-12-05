@@ -14,7 +14,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: templates/partials/address_intake.html:120
+#: templates/partials/address_intake.html:116
 #, python-format
 msgid ""
 " Geschätztes Autarkie-Potenzial: %(percent)s%. Netzbetreiber und Netzebene müssen noch geprüft "
@@ -39,7 +39,7 @@ msgstr ""
 msgid "%(approver)s hat die Rechnungen freigegeben."
 msgstr ""
 
-#: templates/partials/address_intake.html:119
+#: templates/partials/address_intake.html:115
 #, python-format
 msgid "%(count)s Interessierte in derselben Gemeinde."
 msgstr ""
@@ -76,12 +76,12 @@ msgid_plural "%(count)s auffällige Messfenster"
 msgstr[0] ""
 msgstr[1] ""
 
-#: templates/partials/address_intake.html:118
+#: templates/partials/address_intake.html:114
 #, python-format
 msgid "%(count)s interessierte Person in derselben Gemeinde."
 msgstr ""
 
-#: verein_routes.py:451
+#: verein_routes.py:397
 #, python-format
 msgid "%(count)s neue Beitragsjahre erfasst. Benachrichtigungen werden erst über den Versand ausgelöst."
 msgstr ""
@@ -166,7 +166,7 @@ msgid_plural "%(num)s Gemeinden in dieser Liga"
 msgstr[0] ""
 msgstr[1] ""
 
-#: municipality.py:392
+#: municipality.py:355
 #, python-format
 msgid "%(num)s Interessierte"
 msgid_plural "%(num)s Interessierte"
@@ -215,7 +215,7 @@ msgid_plural "%(num)s Treffer. Wählen Sie mit den Pfeiltasten."
 msgstr[0] ""
 msgstr[1] ""
 
-#: municipality.py:388
+#: municipality.py:351
 #, python-format
 msgid "%(num)s bestätigte Interessierte"
 msgid_plural "%(num)s bestätigte Interessierte"
@@ -253,7 +253,7 @@ msgstr[1] ""
 msgid "%(platform_name)s · LEG für %(city_name)s"
 msgstr ""
 
-#: app.py:256
+#: public_mail.py:237
 #, python-format
 msgid "%(platform_name)s: Interessenmeldung bestätigen"
 msgstr ""
@@ -660,15 +660,15 @@ msgstr ""
 msgid "9. Kontakt"
 msgstr ""
 
-#: municipality.py:384
+#: municipality.py:347
 msgid "< 3 Interessierte"
 msgstr ""
 
-#: municipality.py:384
+#: municipality.py:347
 msgid "< 3 bestätigte Interessierte"
 msgstr ""
 
-#: templates/partials/address_intake.html:122
+#: templates/partials/address_intake.html:118
 msgid "<strong>Noch keine Nachbarn gefunden.</strong> Sie können trotzdem registrieren."
 msgstr ""
 
@@ -733,7 +733,7 @@ msgstr ""
 msgid "API-Schlüssel für diese Seite"
 msgstr ""
 
-#: utility_portal.py:334
+#: utility_portal.py:310
 msgid "API-Schlüssel generiert. Bitte sicher aufbewahren, er wird nur einmal angezeigt."
 msgstr ""
 
@@ -781,7 +781,7 @@ msgstr ""
 #: templates/contact_requests.html:32 templates/leg_workspace/formation.html:74
 #: templates/leg_workspace/members.html:51 templates/release/homepage.html:64
 #: templates/sandbox/formation.html:37 templates/sandbox/formation.html:85
-#: templates/sandbox/metering.html:4 verein_routes.py:45
+#: templates/sandbox/metering.html:4 verein_routes.py:46
 msgid "Abgelehnt"
 msgstr ""
 
@@ -797,7 +797,7 @@ msgstr ""
 msgid "Abgemeldet"
 msgstr ""
 
-#: templates/release/events.html:7 templates/verein/events.html:8 verein_routes.py:54
+#: templates/release/events.html:7 templates/verein/events.html:8 verein_routes.py:55
 msgid "Abgesagt"
 msgstr ""
 
@@ -805,7 +805,7 @@ msgstr ""
 msgid "Abgeschlossen"
 msgstr ""
 
-#: verein_routes.py:50
+#: verein_routes.py:51
 msgid "Abgewiesen"
 msgstr ""
 
@@ -1015,7 +1015,7 @@ msgstr ""
 msgid "Adresse (optional)"
 msgstr ""
 
-#: templates/partials/address_intake.html:108
+#: templates/partials/address_intake.html:104
 msgid "Adresse eingeben. Ab 3 Zeichen zeigen wir Vorschläge."
 msgstr ""
 
@@ -1027,7 +1027,7 @@ msgstr ""
 msgid "Adresse enthält ungültige Zeichen"
 msgstr ""
 
-#: templates/partials/address_intake.html:109
+#: templates/partials/address_intake.html:105
 msgid "Adresse gewählt. Jetzt prüfen."
 msgstr ""
 
@@ -1043,11 +1043,11 @@ msgstr ""
 msgid "Adresse ist zu kurz"
 msgstr ""
 
-#: app.py:556
+#: app.py:511
 msgid "Adresse konnte nicht analysiert werden."
 msgstr ""
 
-#: app.py:548
+#: app.py:503
 msgid "Adresse konnte nicht eindeutig geprüft werden."
 msgstr ""
 
@@ -1059,7 +1059,7 @@ msgstr ""
 #: templates/gemeinde/pilotgemeinde.html:51 templates/gemeinde/pilotgemeinde.html:55
 #: templates/how-it-works.html:84 templates/how-it-works.html:166 templates/index.html:70
 #: templates/index.html:257 templates/partials/address_intake.html:41
-#: templates/partials/address_intake.html:115 templates/pricing.html:60
+#: templates/partials/address_intake.html:111 templates/pricing.html:60
 msgid "Adresse prüfen"
 msgstr ""
 
@@ -1134,7 +1134,7 @@ msgstr ""
 msgid "Aktion derzeit nicht möglich"
 msgstr ""
 
-#: formation_wizard.py:57 municipality.py:102 municipality.py:301 verein_routes.py:46
+#: formation_wizard.py:57 municipality.py:101 municipality.py:264 verein_routes.py:47
 msgid "Aktiv"
 msgstr ""
 
@@ -1234,7 +1234,7 @@ msgstr ""
 msgid "Alle Grössen"
 msgstr ""
 
-#: municipality.py:458 rangliste.py:52 templates/leg_verzeichnis/liste.html:13
+#: municipality.py:421 rangliste.py:52 templates/leg_verzeichnis/liste.html:13
 msgid "Alle Kantone"
 msgstr ""
 
@@ -1461,7 +1461,7 @@ msgstr ""
 msgid "Anlagenhinweise"
 msgstr ""
 
-#: app.py:147 formation_guide.py:65
+#: app.py:143 formation_guide.py:65
 msgid "Anleitung zum eigenen Betrieb"
 msgstr ""
 
@@ -1755,7 +1755,7 @@ msgstr ""
 msgid "Aufgabenstatus"
 msgstr ""
 
-#: verein_routes.py:44
+#: verein_routes.py:45
 msgid "Aufgenommen"
 msgstr ""
 
@@ -1834,7 +1834,7 @@ msgid ""
 "Messwert, %(estimated)s mit Schätzwerten, %(unsynchronized)s mit abweichenden Messzeiten."
 msgstr ""
 
-#: verein_routes.py:47
+#: verein_routes.py:48
 msgid "Ausgetreten"
 msgstr ""
 
@@ -1977,7 +1977,7 @@ msgstr ""
 msgid "BFS-Nummer"
 msgstr ""
 
-#: municipality.py:60
+#: municipality.py:59
 msgid "BFS-Nummer und E-Mail erforderlich."
 msgstr ""
 
@@ -2074,7 +2074,7 @@ msgstr ""
 msgid "Bedingungen des Demodorfs"
 msgstr ""
 
-#: verein_routes.py:48
+#: verein_routes.py:49
 msgid "Beendet"
 msgstr ""
 
@@ -2413,7 +2413,7 @@ msgstr ""
 msgid "Bestätigen"
 msgstr ""
 
-#: verein_routes.py:275
+#: public_mail.py:402
 #, python-format
 msgid ""
 "Bestätigen Sie Ihre E-Mail für den Mitgliedsantrag:\n"
@@ -2423,7 +2423,7 @@ msgid ""
 "Die Bestätigung ist noch keine Aufnahme. Der Vorstand prüft den Antrag."
 msgstr ""
 
-#: app.py:261
+#: public_mail.py:242
 #, python-format
 msgid ""
 "Bestätigen Sie Ihre Interessenmeldung für eine Lokale Elektrizitätsgemeinschaft (LEG) in "
@@ -2439,7 +2439,7 @@ msgid ""
 "Ihr %(platform_name)s-Team"
 msgstr ""
 
-#: interest_intake.py:105
+#: public_mail.py:283
 #, python-format
 msgid ""
 "Bestätigen Sie Ihre Interessenmeldung:\n"
@@ -2454,7 +2454,7 @@ msgstr ""
 msgid "Bestätigen Sie den vollständigen Konten- und Anbieterumfang ohne fehlende Fremdwährungsbestände."
 msgstr ""
 
-#: app.py:795
+#: public_mail.py:331
 #, python-format
 msgid ""
 "Bestätigen Sie die Löschung Ihres Adressprofils oder Ihrer offenen Gebietsanfrage bei OpenLEG "
@@ -2479,7 +2479,7 @@ msgid "Bestätigen Sie, dass der Eintrag «"
 msgstr ""
 
 #: formation_wizard.py:51 formation_wizard.py:74 templates/leg_workspace/formation.html:74
-#: templates/leg_workspace/members.html:51 verein_routes.py:53
+#: templates/leg_workspace/members.html:51 verein_routes.py:54
 msgid "Bestätigt"
 msgstr ""
 
@@ -2690,7 +2690,7 @@ msgstr ""
 msgid "Bisherige Versionen"
 msgstr ""
 
-#: templates/partials/address_intake.html:125
+#: templates/partials/address_intake.html:121
 msgid "Bitte E-Mail angeben."
 msgstr ""
 
@@ -2711,7 +2711,7 @@ msgstr ""
 msgid "Bitte füllen Sie dieses Feld aus."
 msgstr ""
 
-#: interest_intake.py:50
+#: interest_intake.py:45
 msgid "Bitte geben Sie Ihre Gemeinde an."
 msgstr ""
 
@@ -2735,7 +2735,7 @@ msgstr ""
 msgid "Bitte geben Sie eine gültige E-Mail-Adresse ein."
 msgstr ""
 
-#: interest_intake.py:44
+#: interest_intake.py:39
 msgid "Bitte geben Sie eine gültige Schweizer PLZ an."
 msgstr ""
 
@@ -2747,7 +2747,7 @@ msgstr ""
 msgid "Bitte geben Sie eine gültige URL ein."
 msgstr ""
 
-#: templates/partials/form_validation.html:6 utility_portal.py:145
+#: templates/partials/form_validation.html:6 utility_portal.py:144
 msgid "Bitte geben Sie eine gültige Zahl ein."
 msgstr ""
 
@@ -2786,7 +2786,7 @@ msgid ""
 "Suchparameter oder Fragmente sein."
 msgstr ""
 
-#: verein_routes.py:248
+#: verein_routes.py:220 verein_routes.py:224
 msgid "Bitte prüfen Sie Name, E-Mail und die Aufnahmebedingungen."
 msgstr ""
 
@@ -2811,7 +2811,7 @@ msgstr ""
 msgid "Bitte registrieren Sie zuerst Ihre Gemeinde."
 msgstr ""
 
-#: interest_intake.py:27 registration.py:61 utility_portal.py:89
+#: interest_intake.py:22 registration.py:53 utility_portal.py:88
 msgid "Bitte senden Sie ein JSON-Objekt."
 msgstr ""
 
@@ -2820,7 +2820,7 @@ msgid "Bitte sicher speichern, wird nur einmal angezeigt:"
 msgstr ""
 
 #: verein_event_routes.py:35 verein_finance_routes.py:41 verein_payment_routes.py:43
-#: verein_routes.py:65
+#: verein_routes.py:66
 msgid "Bitte versuchen Sie es später erneut."
 msgstr ""
 
@@ -2833,11 +2833,11 @@ msgstr ""
 msgid "Bitte wählen"
 msgstr ""
 
-#: interest_intake.py:34 registration.py:108
+#: interest_intake.py:29 registration.py:99
 msgid "Bitte wählen Sie eine gültige Sprache."
 msgstr ""
 
-#: registration.py:86 registration.py:92
+#: registration.py:78 registration.py:84
 msgid "Bitte wählen Sie gültige Rollen aus."
 msgstr ""
 
@@ -2849,7 +2849,7 @@ msgstr ""
 msgid "Bitte zwei Gemeinden mit verfügbaren Daten wählen."
 msgstr ""
 
-#: app.py:91 formation_guide.py:9
+#: app.py:87 formation_guide.py:9
 msgid "Brauchen die Teilnehmenden eigene Smart Meter?"
 msgstr ""
 
@@ -3032,7 +3032,7 @@ msgstr ""
 msgid "Danke für die Bestätigung"
 msgstr ""
 
-#: app.py:126 formation_guide.py:44
+#: app.py:122 formation_guide.py:44
 msgid "Darf ich OpenLEG installieren, anpassen oder forken?"
 msgstr ""
 
@@ -3098,7 +3098,7 @@ msgstr ""
 msgid "Das Energieprofil konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
 msgstr ""
 
-#: dashboard_routes.py:1287
+#: dashboard_routes.py:1230
 msgid "Das Formular ist abgelaufen. Öffnen Sie die Buchung erneut."
 msgstr ""
 
@@ -3419,7 +3419,7 @@ msgstr ""
 msgid "Deployment-Runbooks und Hostnamen"
 msgstr ""
 
-#: utility_portal.py:322 utility_portal.py:352
+#: utility_portal.py:298 utility_portal.py:328
 msgid "Der API-Schlüssel konnte nicht geändert werden."
 msgstr ""
 
@@ -3437,10 +3437,6 @@ msgstr ""
 
 #: dashboard.py:2207
 msgid "Der Anhang ist keine gültige PDF-Datei."
-msgstr ""
-
-#: verein_routes.py:283
-msgid "Der Antrag ist gespeichert. Bitte versuchen Sie den E-Mail-Versand erneut."
 msgstr ""
 
 #: templates/leg_workspace/formation.html:69 templates/leg_workspace/members.html:42
@@ -3483,10 +3479,6 @@ msgstr ""
 
 #: verein_finance.py:119
 msgid "Der Buchungsbetrag muss grösser als null sein."
-msgstr ""
-
-#: verein_routes.py:252
-msgid "Der E-Mail-Versand ist derzeit nicht verfügbar."
 msgstr ""
 
 #: registry_intake.py:104
@@ -3650,7 +3642,7 @@ msgstr ""
 msgid "Der Teilnahmeweg ist noch nicht freigegeben. Fragen dazu: %(contact)s."
 msgstr ""
 
-#: registration.py:71 utility_portal.py:109 verein_finance.py:63
+#: registration.py:63 utility_portal.py:108 verein_finance.py:63
 msgid "Der Text ist zu lang oder enthält ungültige Zeichen."
 msgstr ""
 
@@ -3701,14 +3693,14 @@ msgid ""
 "teilnehmenden Endverbraucher erreichen."
 msgstr ""
 
-#: app.py:117 formation_guide.py:35
+#: app.py:113 formation_guide.py:35
 msgid ""
 "Der Verteilnetzbetreiber rechnet Netznutzung und Messung ab, bei Teilnehmenden in der "
 "Grundversorgung auch den übrigen Strombezug. Die LEG oder ihr Dienstleister rechnet den innerhalb"
 " der Gemeinschaft ausgetauschten Strom ab."
 msgstr ""
 
-#: verein_routes.py:388
+#: verein_routes.py:334
 #, python-format
 msgid ""
 "Der Vorstand hat Ihre Mitgliedschaft beendet. Begründung: %(reason)s\n"
@@ -3779,7 +3771,7 @@ msgstr ""
 msgid "Der Zahlungseintrag enthält keinen gültigen Betrag."
 msgstr ""
 
-#: municipality.py:172
+#: municipality.py:171
 msgid "Der Zugangslink ist ungültig oder bereits verwendet."
 msgstr ""
 
@@ -3804,7 +3796,7 @@ msgid ""
 "anschliessend."
 msgstr ""
 
-#: app.py:899
+#: app.py:789
 msgid ""
 "Der mit diesem Link verknüpfte Eintrag (Adressprofil oder offene Gebietsanfrage) ist jetzt "
 "erfolgreich gelöscht."
@@ -3871,7 +3863,7 @@ msgstr ""
 msgid "Die Akku-Konfiguration ist unvollständig oder passt nicht zu den abgerechneten Mitgliedern."
 msgstr ""
 
-#: dashboard_routes.py:1457
+#: dashboard_routes.py:1400
 msgid "Die Aktion ist für den aktuellen Rechnungsstatus nicht zulässig."
 msgstr ""
 
@@ -4100,10 +4092,6 @@ msgstr ""
 msgid ""
 "Die Inhalte auf dieser Website unterliegen dem Urheberrecht. Jede Verwertung\n"
 "      bedarf der vorherigen Zustimmung der Rechteinhaber, soweit nicht gesetzlich zulässig."
-msgstr ""
-
-#: interest_intake.py:93 registration.py:183
-msgid "Die Interessenmeldung konnte nicht gespeichert werden."
 msgstr ""
 
 #: payment_reconciliation.py:325
@@ -4679,7 +4667,7 @@ msgstr ""
 
 #: i18n.py:100 templates/gemeinde/profil.html:146 templates/leg_verzeichnis/leg_check.html:54
 #: templates/leg_verzeichnis/liste.html:19 verein_event_routes.py:34 verein_finance_routes.py:40
-#: verein_payment_routes.py:42 verein_routes.py:64
+#: verein_payment_routes.py:42 verein_routes.py:65
 msgid "Dienst vorübergehend nicht verfügbar"
 msgstr ""
 
@@ -4857,7 +4845,7 @@ msgid ""
 "Quelldokumente."
 msgstr ""
 
-#: dashboard_routes.py:1420
+#: dashboard_routes.py:1363
 msgid ""
 "Dieser Abrechnungsentwurf konnte nicht freigegeben werden. Er ist unvollständig, nicht "
 "vollständig abgeglichen oder wurde zwischenzeitlich verändert. Prüfen Sie die Periode und "
@@ -5101,11 +5089,11 @@ msgstr ""
 msgid "E-Mail"
 msgstr ""
 
-#: dashboard.py:134 dashboard.py:136 dashboard.py:2322 verein_routes.py:310
+#: dashboard.py:134 dashboard.py:136 dashboard.py:2322 verein_routes.py:256
 msgid "E-Mail bestätigt"
 msgstr ""
 
-#: verein_routes.py:42
+#: verein_routes.py:43
 msgid "E-Mail noch nicht bestätigt"
 msgstr ""
 
@@ -5128,7 +5116,7 @@ msgstr ""
 msgid "E-Mail-Adresse ist erforderlich"
 msgstr ""
 
-#: security_utils.py:83 utility_portal.py:123
+#: security_utils.py:83 utility_portal.py:122
 msgid "E-Mail-Adresse ist zu lang"
 msgstr ""
 
@@ -5270,7 +5258,7 @@ msgstr ""
 msgid "Eigentümer-Dashboard"
 msgstr ""
 
-#: municipality.py:132 municipality.py:313 templates/partials/address_intake.html:52
+#: municipality.py:131 municipality.py:276 templates/partials/address_intake.html:52
 #: templates/partials/address_intake.html:80
 msgid "Eigentümer/in"
 msgstr ""
@@ -5356,7 +5344,7 @@ msgid ""
 "gemeinsamen Netzanschlusspunkt."
 msgstr ""
 
-#: dashboard_routes.py:1402
+#: dashboard_routes.py:1345
 msgid "Ein anderer Vorgang ändert gerade die Berechtigungen. Bitte erneut versuchen."
 msgstr ""
 
@@ -5651,7 +5639,7 @@ msgstr ""
 msgid "Eingang"
 msgstr ""
 
-#: verein_routes.py:51
+#: verein_routes.py:52
 msgid "Eingegangen, sofort wirksam"
 msgstr ""
 
@@ -5961,7 +5949,7 @@ msgstr ""
 msgid "Entwicklung"
 msgstr ""
 
-#: billing_workspace.py:201 dashboard.py:477 templates/verein/events.html:8 verein_routes.py:52
+#: billing_workspace.py:201 dashboard.py:477 templates/verein/events.html:8 verein_routes.py:53
 msgid "Entwurf"
 msgstr ""
 
@@ -6301,13 +6289,13 @@ msgstr ""
 msgid "Falls Sie keinen gültigen Link mehr haben, senden wir Ihnen einen neuen Zugang per E-Mail."
 msgstr ""
 
-#: app.py:833 dashboard_routes.py:425 municipality.py:196 verein_routes.py:110
+#: app.py:723 dashboard_routes.py:425 municipality.py:195 verein_routes.py:82
 msgid ""
 "Falls die Adresse berechtigt ist und wir eine E-Mail senden können, erhalten Sie einen Link. "
 "Falls keine E-Mail ankommt, versuchen Sie es in einer Stunde erneut."
 msgstr ""
 
-#: utility_portal.py:247
+#: utility_portal.py:223
 msgid ""
 "Falls ein Konto zu dieser Adresse gehört und wir einen Login-Link senden können, erhalten Sie "
 "eine E-Mail. Fordern Sie den Login-Link später erneut an, falls keine E-Mail ankommt."
@@ -6317,7 +6305,7 @@ msgstr ""
 msgid "Falls ein Profil zu Ihrer E-Mail-Adresse existiert, erhalten Sie einen neuen Zugangslink."
 msgstr ""
 
-#: app.py:617 interest_intake.py:113 verein_routes.py:291
+#: app.py:570 interest_intake.py:85 verein_routes.py:237
 msgid ""
 "Falls wir eine E-Mail an diese Adresse senden können, erhalten Sie einen Bestätigungslink. "
 "Versuchen Sie es später erneut, falls keine E-Mail ankommt."
@@ -6459,7 +6447,7 @@ msgstr ""
 msgid "Firmenname und E-Mail sind Pflichtfelder."
 msgstr ""
 
-#: utility_portal.py:115
+#: utility_portal.py:114
 msgid "Firmenname und E-Mail sind erforderlich."
 msgstr ""
 
@@ -6771,7 +6759,7 @@ msgstr ""
 msgid "Für Gemeinden: Potenzial sehen, Einstieg schaffen."
 msgstr ""
 
-#: verein_routes.py:371
+#: verein_routes.py:317
 #, python-format
 msgid ""
 "Für Ihr Beitragsjahr ab %(period)s beträgt der Jahresbeitrag CHF %(amount)s und ist am %(due_on)s"
@@ -6813,7 +6801,7 @@ msgid ""
 " Anmeldung ein."
 msgstr ""
 
-#: verein_routes.py:360
+#: verein_routes.py:306
 #, python-format
 msgid ""
 "Für das Beitragsjahr ab %(period)s sind CHF %(amount)s offen. Bitte zahlen Sie innerhalb von "
@@ -6879,10 +6867,6 @@ msgstr ""
 
 #: templates/telemetry_dashboard.html:32
 msgid "Für diesen Messkanal fehlen neue Daten. Prüfen Sie die Messquelle."
-msgstr ""
-
-#: registration.py:176
-msgid "Für dieses Gebäude besteht bereits eine bestätigte Anmeldung mit einer anderen E-Mail-Adresse."
 msgstr ""
 
 #: dashboard.py:1774
@@ -7047,7 +7031,7 @@ msgstr ""
 msgid "Gebiet und Voraussetzungen prüfen"
 msgstr ""
 
-#: app.py:723
+#: app.py:673
 msgid "Gebäude nicht gefunden."
 msgstr ""
 
@@ -7141,7 +7125,7 @@ msgstr ""
 msgid "Gemeinde im Kanton %(kanton)s"
 msgstr ""
 
-#: municipality.py:185 templates/api_docs.html:114
+#: municipality.py:184 templates/api_docs.html:114
 msgid "Gemeinde nicht gefunden."
 msgstr ""
 
@@ -7204,7 +7188,7 @@ msgstr ""
 msgid "Gemeinde-Dashboard öffnen"
 msgstr ""
 
-#: municipality.py:136 templates/partials/address_intake.html:56
+#: municipality.py:135 templates/partials/address_intake.html:56
 #: templates/partials/address_intake.html:80
 msgid "Gemeinde/Organisation"
 msgstr ""
@@ -7786,7 +7770,7 @@ msgstr ""
 msgid "Gründungsstand lesen"
 msgstr ""
 
-#: utility_portal.py:439
+#: public_mail.py:121
 #, python-format
 msgid ""
 "Guten Tag,\n"
@@ -7800,7 +7784,7 @@ msgid ""
 "Ihr OpenLEG-Team"
 msgstr ""
 
-#: verein_routes.py:49
+#: verein_routes.py:50
 msgid "Gutgeheissen"
 msgstr ""
 
@@ -8171,7 +8155,7 @@ msgstr ""
 msgid "Identische Wiederholung"
 msgstr ""
 
-#: verein_routes.py:312
+#: verein_routes.py:258
 msgid "Ihr Antrag wartet auf die Prüfung durch den Vorstand. Sie sind noch kein Mitglied."
 msgstr ""
 
@@ -8185,11 +8169,11 @@ msgid ""
 "der Vorstand muss den Austritt nicht bewilligen."
 msgstr ""
 
-#: dashboard_routes.py:472
+#: public_mail.py:76
 msgid "Ihr Dashboard-Zugangslink"
 msgstr ""
 
-#: municipality.py:226
+#: public_mail.py:101
 msgid "Ihr Gemeinde-Dashboard-Zugangslink"
 msgstr ""
 
@@ -8205,7 +8189,7 @@ msgstr ""
 msgid "Ihr LEG-Eintrag im offenen Verzeichnis wurde erfolgreich beansprucht."
 msgstr ""
 
-#: verein_routes.py:353
+#: verein_routes.py:299
 #, python-format
 msgid ""
 "Ihr Mitgliedsantrag wurde abgelehnt. Begründung: %(reason)s\n"
@@ -8213,7 +8197,7 @@ msgid ""
 "Sie können bei der Mitgliederversammlung Beschwerde einlegen. Kontakt: %(contact)s."
 msgstr ""
 
-#: verein_routes.py:343
+#: verein_routes.py:289
 #, python-format
 msgid ""
 "Ihr Mitgliedsantrag wurde angenommen. Die Mitgliedschaft beginnt mit der Aufnahme. Der "
@@ -8283,7 +8267,7 @@ msgstr ""
 msgid "Ihre Aufgabe"
 msgstr ""
 
-#: verein_routes.py:382
+#: verein_routes.py:328
 #, python-format
 msgid ""
 "Ihre Austrittserklärung ist eingegangen. Der Austritt ist mit Eingang wirksam und benötigt keine "
@@ -8359,11 +8343,11 @@ msgstr ""
 msgid "Ihre LEG wählt, wie sie betrieben wird."
 msgstr ""
 
-#: email_automation.py:46
+#: email_automation.py:48
 msgid "Ihre LEG-Gemeinschaft kann starten"
 msgstr ""
 
-#: email_automation.py:55 templates/emails/formation_nudge.html:6
+#: email_automation.py:57 templates/emails/formation_nudge.html:6
 #: templates/emails/formation_nudge.html:28
 msgid "Ihre LEG-Gründung wartet"
 msgstr ""
@@ -8539,7 +8523,7 @@ msgid ""
 "die mögliche Ersparnis."
 msgstr ""
 
-#: municipality.py:101 municipality.py:149
+#: municipality.py:100 municipality.py:148
 msgid "In Prüfung"
 msgstr ""
 
@@ -8677,7 +8661,7 @@ msgstr ""
 msgid "Interesse für Ihre Gemeinde anmelden"
 msgstr ""
 
-#: templates/partials/address_intake.html:128
+#: templates/partials/address_intake.html:124
 msgid "Interessenmeldung fehlgeschlagen."
 msgstr ""
 
@@ -8757,7 +8741,7 @@ msgstr ""
 msgid "Ist Ihr LEG-Eintrag bei OpenLEG noch aktuell?"
 msgstr ""
 
-#: app.py:154 formation_guide.py:72
+#: app.py:150 formation_guide.py:72
 msgid "Ist OpenLEG an einen bestimmten Netzbetreiber gebunden?"
 msgstr ""
 
@@ -8774,7 +8758,7 @@ msgstr ""
 msgid "Ja"
 msgstr ""
 
-#: app.py:130 formation_guide.py:48
+#: app.py:126 formation_guide.py:48
 msgid ""
 "Ja. Unter der Lizenz AGPL-3.0-or-later dürfen Sie OpenLEG installieren, nutzen und anpassen. Auch"
 " ein Fork ist erlaubt. Wenn Sie eine veränderte Version über ein Netzwerk anbieten, müssen Sie "
@@ -8907,11 +8891,11 @@ msgstr ""
 msgid "Kanal"
 msgstr ""
 
-#: app.py:165 formation_guide.py:83
+#: app.py:161 formation_guide.py:83
 msgid "Kann OpenLEG unsere Gruppe persönlich unterstützen?"
 msgstr ""
 
-#: app.py:103 formation_guide.py:21
+#: app.py:99 formation_guide.py:21
 msgid "Kann eine LEG mehrere Gemeinden oder VNB-Gebiete umfassen?"
 msgstr ""
 
@@ -9087,7 +9071,7 @@ msgstr ""
 msgid "Keine Datei ausgewählt"
 msgstr ""
 
-#: app.py:533 app.py:585 app.py:642
+#: app.py:488 app.py:540 app.py:595
 msgid "Keine Daten empfangen."
 msgstr ""
 
@@ -9258,7 +9242,7 @@ msgstr ""
 msgid "Keine ausstehenden Einträge"
 msgstr ""
 
-#: app.py:563
+#: app.py:518
 msgid "Keine direkten Partner gefunden."
 msgstr ""
 
@@ -9302,7 +9286,7 @@ msgstr ""
 msgid "Keine offenen Schritte."
 msgstr ""
 
-#: templates/partials/address_intake.html:110
+#: templates/partials/address_intake.html:106
 msgid ""
 "Keine passende Adresse gefunden. Sie können die Eingabe prüfen oder Ihr Interesse für die "
 "Gemeinde anmelden."
@@ -10126,7 +10110,7 @@ msgstr ""
 msgid "Lizenz"
 msgstr ""
 
-#: app.py:139 formation_guide.py:57 templates/release/pricing.html:6
+#: app.py:135 formation_guide.py:57 templates/release/pricing.html:6
 msgid "Lizenz lesen"
 msgstr ""
 
@@ -10225,7 +10209,7 @@ msgstr ""
 msgid "Lokale Stromgemeinschaften seit dem 1. Januar erlaubt."
 msgstr ""
 
-#: municipality.py:135 templates/partials/address_intake.html:55
+#: municipality.py:134 templates/partials/address_intake.html:55
 #: templates/partials/address_intake.html:80
 msgid "Lokales Unternehmen"
 msgstr ""
@@ -10610,7 +10594,7 @@ msgstr ""
 msgid "Methodik und Datenquellen"
 msgstr ""
 
-#: municipality.py:133 municipality.py:314 templates/partials/address_intake.html:53
+#: municipality.py:132 municipality.py:277 templates/partials/address_intake.html:53
 #: templates/partials/address_intake.html:80
 msgid "Mieter/in"
 msgstr ""
@@ -10785,7 +10769,7 @@ msgstr ""
 msgid "Mitgliedsanträge"
 msgstr ""
 
-#: templates/verein/index.html:12 verein_routes.py:230
+#: templates/verein/index.html:12 verein_routes.py:202
 msgid "Mitgliedsanträge sind noch nicht geöffnet."
 msgstr ""
 
@@ -10793,7 +10777,7 @@ msgstr ""
 msgid "Mitgliedsbeitrag"
 msgstr ""
 
-#: templates/verein/application.html:10 verein_routes.py:229
+#: templates/verein/application.html:10 verein_routes.py:201
 msgid "Mitgliedschaft"
 msgstr ""
 
@@ -10978,7 +10962,7 @@ msgstr ""
 msgid "Nachbarn finden"
 msgstr ""
 
-#: templates/partials/address_intake.html:36 templates/partials/address_intake.html:121
+#: templates/partials/address_intake.html:36 templates/partials/address_intake.html:117
 msgid "Nachbarn gefunden. Sie können sich jetzt registrieren."
 msgstr ""
 
@@ -11065,13 +11049,13 @@ msgid ""
 "Ihre Anschlüsse passen, klären Sie mit dem Netzbetreiber."
 msgstr ""
 
-#: app.py:107 formation_guide.py:25
+#: app.py:103 formation_guide.py:25
 msgid ""
 "Nein. Eine LEG bleibt innerhalb einer politischen Gemeinde und im Netzgebiet eines "
 "Verteilnetzbetreibers. Für mehrere Gemeinden oder VNB-Gebiete braucht es separate lokale LEGs."
 msgstr ""
 
-#: app.py:94 formation_guide.py:12
+#: app.py:90 formation_guide.py:12
 msgid ""
 "Nein. Vorhandene gesetzeskonforme Smart Meter des Verteilnetzbetreibers werden weiterverwendet. "
 "Fehlende erforderliche Geräte installiert der Verteilnetzbetreiber nach einem gültigen Antrag. "
@@ -11237,12 +11221,12 @@ msgstr ""
 msgid "Netztrennung"
 msgstr ""
 
-#: templates/gemeinde/onboarding.html:168 templates/partials/address_intake.html:127
+#: templates/gemeinde/onboarding.html:168 templates/partials/address_intake.html:123
 #: templates/utility/dashboard.html:180 templates/utility/login.html:77
 msgid "Netzwerkfehler."
 msgstr ""
 
-#: templates/api_docs.html:110 templates/partials/address_intake.html:124
+#: templates/api_docs.html:110 templates/partials/address_intake.html:120
 #: templates/utility/register.html:154
 msgid "Netzwerkfehler. Bitte erneut versuchen."
 msgstr ""
@@ -11255,7 +11239,7 @@ msgstr ""
 msgid "Neue LEG erstellen"
 msgstr ""
 
-#: email_automation.py:100
+#: email_automation.py:102
 #, python-format
 msgid "Neue LEG-Interessenmeldung in %(municipality_name)s"
 msgstr ""
@@ -11353,7 +11337,7 @@ msgstr ""
 msgid "Nicht unterstützte Genauigkeit"
 msgstr ""
 
-#: municipality.py:379 templates/admin/ops.html:45 templates/admin/ops.html:49
+#: municipality.py:342 templates/admin/ops.html:45 templates/admin/ops.html:49
 #: templates/gemeinde/pilotgemeinde.html:40 templates/gemeinde/pilotgemeinde.html:46
 #: templates/gemeinde/profil.html:105 templates/gemeinde/profil.html:119
 msgid "Nicht verfügbar"
@@ -11459,7 +11443,7 @@ msgstr ""
 msgid "Noch keine LEG aus %(profile_name)s eingetragen. Vielleicht gründen Sie die erste?"
 msgstr ""
 
-#: templates/partials/address_intake.html:123
+#: templates/partials/address_intake.html:119
 msgid "Noch keine Nachbarn gefunden. Sie können trotzdem starten."
 msgstr ""
 
@@ -12023,7 +12007,7 @@ msgid ""
 " Gemeinden und Entwickler, ohne Lizenzkosten oder Datenverkauf."
 msgstr ""
 
-#: app.py:158 formation_guide.py:76 templates/leg_gruenden.html:87
+#: app.py:154 formation_guide.py:76 templates/leg_gruenden.html:87
 msgid ""
 "OpenLEG ist ohne Bindung an einen bestimmten VNB konzipiert. Noch ist nicht jede VNB-Anbindung "
 "fertig umgesetzt. Anmeldung und Datenlieferung müssen pro VNB konfiguriert werden."
@@ -12187,15 +12171,15 @@ msgstr ""
 msgid "OpenLEG. Kein eigener technischer Betrieb."
 msgstr ""
 
-#: utility_portal.py:437
+#: public_mail.py:119
 msgid "OpenLEG: Ihr Login-Link"
 msgstr ""
 
-#: interest_intake.py:103
+#: public_mail.py:281
 msgid "OpenLEG: Interessenmeldung bestätigen"
 msgstr ""
 
-#: app.py:790
+#: public_mail.py:327
 msgid "OpenLEG: Löschung bestätigen"
 msgstr ""
 
@@ -12212,7 +12196,7 @@ msgstr ""
 msgid "Ops Dashboard"
 msgstr ""
 
-#: email_automation.py:41
+#: email_automation.py:43
 msgid "Optimieren Sie Ihr LEG-Matching"
 msgstr ""
 
@@ -12302,7 +12286,7 @@ msgstr ""
 msgid "Part of the municipality name"
 msgstr ""
 
-#: app.py:570
+#: app.py:525
 msgid "Partner gefunden!"
 msgstr ""
 
@@ -12310,7 +12294,7 @@ msgstr ""
 msgid "Passwort"
 msgstr ""
 
-#: app.py:1102
+#: app.py:992
 msgid "Period not found"
 msgstr ""
 
@@ -12590,7 +12574,7 @@ msgstr ""
 msgid "Profil speichern"
 msgstr ""
 
-#: registration.py:132
+#: registration.py:123
 msgid "Profildaten fehlen."
 msgstr ""
 
@@ -12646,7 +12630,7 @@ msgstr ""
 msgid "Prüfdatum der Quelle"
 msgstr ""
 
-#: templates/partials/address_intake.html:112
+#: templates/partials/address_intake.html:108
 msgid "Prüfe..."
 msgstr ""
 
@@ -12837,7 +12821,7 @@ msgid "Prüfung"
 msgstr ""
 
 #: templates/leg_verzeichnis/eintragen.html:24 templates/partials/registry_trust.html:4
-#: verein_routes.py:43
+#: verein_routes.py:44
 msgid "Prüfung ausstehend"
 msgstr ""
 
@@ -13314,15 +13298,15 @@ msgstr ""
 msgid "Registrierung erfolgreich! Ihre Instanz: %(subdomain)s.openleg.ch"
 msgstr ""
 
-#: municipality.py:97 templates/utility/register.html:150
+#: municipality.py:96 templates/utility/register.html:150
 msgid "Registrierung fehlgeschlagen."
 msgstr ""
 
-#: templates/partials/address_intake.html:126
+#: templates/partials/address_intake.html:122
 msgid "Registrierung fehlgeschlagen. Bitte versuchen Sie es erneut."
 msgstr ""
 
-#: app.py:143 formation_guide.py:61
+#: app.py:139 formation_guide.py:61
 msgid "Repository öffnen"
 msgstr ""
 
@@ -13525,7 +13509,7 @@ msgstr ""
 msgid "Schlüssel für diese Antwort"
 msgstr ""
 
-#: email_automation.py:36
+#: email_automation.py:38
 msgid "Schnelle Frage: Haben Sie einen Smart Meter?"
 msgstr ""
 
@@ -13729,11 +13713,11 @@ msgid ""
 "es können laufende Kosten entstehen."
 msgstr ""
 
-#: app.py:733 app.py:740
+#: app.py:683 app.py:690
 msgid "Server-Fehler beim Verarbeiten der Messdaten."
 msgstr ""
 
-#: app.py:578
+#: app.py:533
 msgid "Server-Fehler. Bitte später erneut versuchen."
 msgstr ""
 
@@ -13799,7 +13783,7 @@ msgstr ""
 msgid "Sie dürfen Abrechnungen vorbereiten. Die Administration bleibt einem anderen Konto vorbehalten."
 msgstr ""
 
-#: dashboard_routes.py:1140 dashboard_routes.py:1316
+#: dashboard_routes.py:1083 dashboard_routes.py:1259
 msgid "Sie dürfen in dieser LEG keine Zahlungen zuordnen."
 msgstr ""
 
@@ -14191,7 +14175,7 @@ msgstr ""
 msgid "Solarstrom im Quartier teilen. Eine LEG gründen."
 msgstr ""
 
-#: municipality.py:134 templates/partials/address_intake.html:54
+#: municipality.py:133 templates/partials/address_intake.html:54
 #: templates/partials/address_intake.html:80
 msgid "Solarstromproduzent/in"
 msgstr ""
@@ -14653,10 +14637,6 @@ msgstr ""
 msgid "Technische Betriebsdokumentation"
 msgstr ""
 
-#: templates/partials/address_intake.html:91
-msgid "Teilen Sie Ihren Einladungslink"
-msgstr ""
-
 #: templates/gemeinde/dashboard.html:133
 msgid ""
 "Teilen Sie diesen Link auf Ihrer Website, im Mitteilungsblatt oder per E-Mail. Interessierte "
@@ -14871,11 +14851,11 @@ msgstr ""
 #: advisories.py:43 advisories.py:48 equipment.py:15 equipment.py:49 equipment.py:55 equipment.py:61
 #: equipment.py:67 equipment.py:73 equipment.py:78 equipment.py:84 templates/advisories.html:23
 #: templates/advisories.html:84 templates/equipment_form.html:19 templates/equipment_form.html:54
-#: templates/equipment_index.html:14 verein_routes.py:55
+#: templates/equipment_index.html:14 verein_routes.py:56
 msgid "Unbekannt"
 msgstr ""
 
-#: municipality.py:68
+#: municipality.py:67
 msgid "Unbekannte BFS-Nummer."
 msgstr ""
 
@@ -14980,7 +14960,7 @@ msgstr ""
 msgid "Ungültige Schweizer Telefonnummer"
 msgstr ""
 
-#: utility_portal.py:210
+#: utility_portal.py:188
 msgid "Ungültiger oder abgelaufener Login-Link."
 msgstr ""
 
@@ -15030,7 +15010,7 @@ msgstr ""
 msgid "Unterstützt werden nur camt.053 und camt.054."
 msgstr ""
 
-#: app.py:172 formation_guide.py:90
+#: app.py:168 formation_guide.py:90
 msgid "Unterstützung anfragen"
 msgstr ""
 
@@ -15197,15 +15177,15 @@ msgstr ""
 msgid "Verein und Unabhängigkeitsregeln"
 msgstr ""
 
-#: verein_routes.py:273
+#: public_mail.py:400
 msgid "Verein: E-Mail bestätigen"
 msgstr ""
 
-#: verein_routes.py:414
+#: verein_routes.py:360
 msgid "Verein: Mitgliedschaft und Jahresbeitrag"
 msgstr ""
 
-#: verein_routes.py:97
+#: public_mail.py:356
 msgid "Verein: persönlicher Zugang"
 msgstr ""
 
@@ -15287,15 +15267,15 @@ msgstr ""
 msgid "Vergleichsjahr"
 msgstr ""
 
-#: templates/partials/address_intake.html:107
+#: templates/partials/address_intake.html:103
 msgid "Vergrössern"
 msgstr ""
 
-#: municipality.py:103
+#: municipality.py:102
 msgid "Verifiziert"
 msgstr ""
 
-#: templates/partials/address_intake.html:107
+#: templates/partials/address_intake.html:103
 msgid "Verkleinern"
 msgstr ""
 
@@ -15707,7 +15687,7 @@ msgstr ""
 msgid "Vorschau der öffentlichen Angaben"
 msgstr ""
 
-#: templates/partials/address_intake.html:111
+#: templates/partials/address_intake.html:107
 msgid "Vorschläge nicht verfügbar. Sie können die Adresse trotzdem prüfen."
 msgstr ""
 
@@ -15715,7 +15695,7 @@ msgstr ""
 msgid "Vorschläge sind gerade nicht verfügbar. Mit Enter öffnen Sie die Trefferseite."
 msgstr ""
 
-#: app.py:168 formation_guide.py:86
+#: app.py:164 formation_guide.py:86
 msgid ""
 "Vorträge, Workshops und Projektunterstützung bieten wir nach vorgängiger Vereinbarung gegen "
 "Honorar an."
@@ -16035,7 +16015,7 @@ msgstr ""
 msgid "Wer handelt mit diesem Schlüssel?"
 msgstr ""
 
-#: app.py:114 formation_guide.py:32
+#: app.py:110 formation_guide.py:32
 msgid "Wer ist für die Abrechnung zuständig?"
 msgstr ""
 
@@ -16160,7 +16140,7 @@ msgstr ""
 msgid "Willkommen bei %(platform_name)s"
 msgstr ""
 
-#: email_automation.py:28
+#: email_automation.py:30
 #, python-format
 msgid "Willkommen bei %(platform_name)s! Ihre Nachbarn warten"
 msgstr ""
@@ -16198,7 +16178,7 @@ msgid ""
 "erhalten Sie die nächsten Schritte."
 msgstr ""
 
-#: app.py:887
+#: app.py:777
 msgid ""
 "Wir haben den mit diesem Link verknüpften Eintrag (Adressprofil oder offene Gebietsanfrage) nicht"
 " gelöscht. Der Link ist möglicherweise abgelaufen. Fordern Sie einen neuen Bestätigungslink an."
@@ -16214,12 +16194,8 @@ msgstr ""
 msgid "Wir haben genug Interessierte in Ihrer Nähe gefunden. Jetzt geht es an die Gründung."
 msgstr ""
 
-#: templates/partials/address_intake.html:117
+#: templates/partials/address_intake.html:113
 msgid "Wir konnten die Adresse nicht prüfen."
-msgstr ""
-
-#: utility_portal.py:167
-msgid "Wir konnten die Registrierung nicht speichern. Bitte versuchen Sie es später erneut."
 msgstr ""
 
 #: templates/partials/address_intake.html:40
@@ -16245,7 +16221,7 @@ msgstr ""
 msgid "Wir prüfen Ihre Adresse und laden Solarpotenzial und Nachbarschaft."
 msgstr ""
 
-#: templates/partials/address_intake.html:113
+#: templates/partials/address_intake.html:109
 msgid "Wir prüfen Ihre Adresse. Einen Moment bitte."
 msgstr ""
 
@@ -16435,7 +16411,7 @@ msgstr ""
 msgid "Wählen Sie eine gültige Gemeinde oder bestätigen Sie «Keine Gemeinde»."
 msgstr ""
 
-#: site_release.py:90 utility_portal.py:133
+#: site_release.py:90 utility_portal.py:132
 msgid "Wählen Sie einen Kanton aus der Liste."
 msgstr ""
 
@@ -16639,7 +16615,7 @@ msgstr ""
 msgid "Zielgruppe"
 msgstr ""
 
-#: verein_routes.py:400
+#: verein_routes.py:346
 #, python-format
 msgid ""
 "Zu Ihrem Gesuch wurde ein Entscheid erfasst: %(reason)s. Den aktuellen Status, die Beitragsfrist "
@@ -16655,11 +16631,11 @@ msgstr ""
 msgid "Zu meinen Solargeräten"
 msgstr ""
 
-#: app.py:190 templates/partials/address_intake.html:116
+#: app.py:186 templates/partials/address_intake.html:112
 msgid "Zu viele Anfragen. Bitte warten Sie eine Minute und versuchen Sie es erneut."
 msgstr ""
 
-#: templates/partials/address_intake.html:114
+#: templates/partials/address_intake.html:110
 msgid "Zu viele Anfragen. Bitte warten Sie eine Minute."
 msgstr ""
 
@@ -16997,7 +16973,7 @@ msgstr ""
 msgid "bis 40"
 msgstr ""
 
-#: app.py:717
+#: app.py:667
 msgid "building_id und csv_content erforderlich."
 msgstr ""
 
@@ -17254,7 +17230,7 @@ msgid ""
 "einen Abrechnungslauf und definitive Rechnungsdokumente sind noch kein durchgängiger Ablauf."
 msgstr ""
 
-#: app.py:714
+#: app.py:664
 msgid "tier muss 1, 2 oder 3 sein."
 msgstr ""
 
@@ -17580,7 +17556,7 @@ msgstr ""
 msgid "Öffnen Sie Ihr Dashboard über den Link aus Ihrer E-Mail."
 msgstr ""
 
-#: dashboard_routes.py:477
+#: public_mail.py:80
 #, python-format
 msgid ""
 "Öffnen Sie Ihr Dashboard über diesen Link:\n"
@@ -17590,7 +17566,7 @@ msgid ""
 "Falls Sie diesen Link nicht angefordert haben, können Sie diese E-Mail ignorieren."
 msgstr ""
 
-#: municipality.py:228
+#: public_mail.py:103
 #, python-format
 msgid ""
 "Öffnen Sie Ihr Gemeinde-Dashboard über diesen Link:\n"
@@ -17600,7 +17576,7 @@ msgid ""
 "Falls Sie diesen Link nicht angefordert haben, können Sie diese E-Mail ignorieren."
 msgstr ""
 
-#: verein_routes.py:100
+#: public_mail.py:358
 #, python-format
 msgid ""
 "Öffnen Sie Ihren persönlichen Vereinszugang:\n"

@@ -8,7 +8,9 @@ import pytest
 
 import action_token
 import database as db
+import email_utils
 from tests import test_interest_confirmation_routes, test_interest_postgres
+from tests.mail_queue_helpers import process_mail
 
 interest_database = test_interest_postgres.interest_database
 interest_client = test_interest_confirmation_routes.interest_client
@@ -44,15 +46,17 @@ def test_deletion_mail_uses_each_record_language_with_one_shared_mailbox(
         preferred_locale="de_CH",
     )
     coverage()
-    import app
 
     captured = []
-    monkeypatch.setattr(app, "send_email", lambda *args: captured.append(args))
+    monkeypatch.setattr(
+        email_utils, "send_email", lambda *args, **kwargs: captured.append(args) or True
+    )
     response = client.post(
         "/unsubscribe?lang=fr-CH",
         data={"email": "MEMBER@example.com", "preferred_locale": "fr-CH"},
     )
     assert response.status_code == 200
+    process_mail(client)
     assert "member@example.com" not in response.text
     ((recipient, subject, body),) = captured
     assert recipient.casefold() == "member@example.com"

@@ -6,7 +6,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+import email_utils
+from email_automation import process_public_mail
 from tests import test_i18n
+from tests.mail_queue_helpers import fake_queue, process_mail
 
 with test_i18n._synthetic_environment():
     import access_token
@@ -44,7 +47,7 @@ def test_municipality_mail_uses_bound_admin_preference(
     monkeypatch.setattr(
         municipality.db,
         "get_municipality_by_admin_email",
-        lambda _: {
+        lambda _, **_kwargs: {
             "id": 7,
             "admin_email": "admin@example.ch",
             "admin_building_id": "admin-building",
@@ -60,12 +63,15 @@ def test_municipality_mail_uses_bound_admin_preference(
     )
     monkeypatch.setattr(access_token, "issue", lambda *a, **k: "a" * 43)
     send = MagicMock(return_value=True)
-    monkeypatch.setattr(municipality.email_utils, "send_email", send)
-    response = app_module.web.test_client().post(
+    fake_queue(monkeypatch)
+    monkeypatch.setattr(email_utils, "send_email", send)
+    client = app_module.web.test_client()
+    response = client.post(
         "/gemeinde/access/request?lang=de",
         data={"email": "admin@example.ch", "preferred_locale": "de_CH"},
     )
     assert response.status_code == 200
+    process_mail(client)
     recipient, subject, body = send.call_args.args
     assert recipient == "admin@example.ch"
     assert ("Votre lien" if matching else "Ihr Gemeinde") in subject
@@ -81,16 +87,28 @@ def test_municipality_mail_uses_bound_admin_preference(
 def test_utility_mail_uses_persisted_preference(web, monkeypatch, stored, expected):
     monkeypatch.setattr(
         utility_portal.db,
-        "get_utility_client",
-        lambda _: {"contact_email": "contact@example.ch", "preferred_locale": stored},
+        "get_utility_client_by_email",
+        lambda _, **_kwargs: {
+            "client_id": "client-a",
+            "contact_email": "contact@example.ch",
+            "preferred_locale": stored,
+        },
     )
     monkeypatch.setattr(
         utility_portal.db, "save_utility_access_token", MagicMock(return_value=True)
     )
     send = MagicMock(return_value=True)
-    monkeypatch.setattr(utility_portal, "send_email", send)
-    with web.test_request_context("/utility/login?lang=fr"):
-        utility_portal._send_magic_link("client-a", "contact@example.ch")
+    monkeypatch.setattr(email_utils, "send_email", send)
+    fake_queue(monkeypatch)
+    client = web.test_client()
+    assert (
+        client.post(
+            "/utility/login?lang=fr", json={"email": "contact@example.ch"}
+        ).status_code
+        == 200
+    )
+    with web.app_context():
+        assert process_public_mail()[0] == 1
     assert expected in send.call_args.args[1]
     assert "15" in send.call_args.args[2]
     assert (
@@ -99,19 +117,13 @@ def test_utility_mail_uses_persisted_preference(web, monkeypatch, stored, expect
 
 
 def test_utility_registration_saves_selected_language(web, monkeypatch):
-    monkeypatch.setattr(
-        utility_portal.db, "get_utility_client_by_email", lambda _: None
-    )
-    save = MagicMock(return_value=True)
-    monkeypatch.setattr(utility_portal.db, "save_utility_client", save)
-    monkeypatch.setattr(utility_portal.db, "track_event", MagicMock())
-    monkeypatch.setattr(utility_portal, "_send_magic_link", MagicMock())
+    jobs = fake_queue(monkeypatch)
     response = web.test_client().post(
         "/utility/register?lang=fr",
         json={"company_name": "Synthetic", "contact_email": "contact@example.ch"},
     )
     assert response.status_code == 200
-    assert save.call_args.kwargs["preferred_locale"] == "fr_CH"
+    assert jobs[0]["public_payload"]["locale"] == "fr_CH"
 
 
 def test_public_login_cannot_override_recipient_language(web, monkeypatch):
@@ -120,20 +132,26 @@ def test_public_login_cannot_override_recipient_language(web, monkeypatch):
         "contact_email": "contact@example.ch",
         "preferred_locale": "fr_CH",
     }
-    monkeypatch.setattr(utility_portal.db, "get_utility_client_by_email", lambda _: row)
+    monkeypatch.setattr(
+        utility_portal.db, "get_utility_client_by_email", lambda _, **_kwargs: row
+    )
     monkeypatch.setattr(utility_portal.db, "get_utility_client", lambda _: row)
     monkeypatch.setattr(
         utility_portal.db, "save_utility_access_token", MagicMock(return_value=True)
     )
     send = MagicMock(return_value=True)
     save = MagicMock()
-    monkeypatch.setattr(utility_portal, "send_email", send)
+    monkeypatch.setattr(email_utils, "send_email", send)
     monkeypatch.setattr(utility_portal.db, "save_utility_client", save)
-    response = web.test_client().post(
+    fake_queue(monkeypatch)
+    client = web.test_client()
+    response = client.post(
         "/utility/login?lang=de",
         json={"email": "contact@example.ch", "preferred_locale": "de_CH"},
     )
     assert response.status_code == 200
+    with web.app_context():
+        assert process_public_mail()[0] == 1
     assert "Votre lien" in send.call_args.args[1]
     save.assert_not_called()
 
@@ -141,16 +159,28 @@ def test_public_login_cannot_override_recipient_language(web, monkeypatch):
 def test_unbound_utility_address_uses_german(web, monkeypatch):
     monkeypatch.setattr(
         utility_portal.db,
-        "get_utility_client",
-        lambda _: {"contact_email": "other@example.ch", "preferred_locale": "fr_CH"},
+        "get_utility_client_by_email",
+        lambda _, **_kwargs: {
+            "client_id": "client-a",
+            "contact_email": "other@example.ch",
+            "preferred_locale": "fr_CH",
+        },
     )
     monkeypatch.setattr(
         utility_portal.db, "save_utility_access_token", MagicMock(return_value=True)
     )
     send = MagicMock(return_value=True)
-    monkeypatch.setattr(utility_portal, "send_email", send)
-    with web.test_request_context("/?lang=fr"):
-        utility_portal._send_magic_link("client-a", "contact@example.ch")
+    monkeypatch.setattr(email_utils, "send_email", send)
+    fake_queue(monkeypatch)
+    client = web.test_client()
+    assert (
+        client.post(
+            "/utility/login?lang=fr", json={"email": "contact@example.ch"}
+        ).status_code
+        == 200
+    )
+    with web.app_context():
+        assert process_public_mail()[0] == 1
     assert "Ihr Login" in send.call_args.args[1]
 
 

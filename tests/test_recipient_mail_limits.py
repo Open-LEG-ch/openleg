@@ -7,6 +7,7 @@ import re
 import secrets
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from threading import Barrier
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -41,17 +42,17 @@ REGISTRATION_ROUTES = (
 
 
 @pytest.fixture
-def mail_app(monkeypatch, request):
+def mail_app(monkeypatch, request, interest_database):
     import access_token
     import database as db
     import email_utils
-    import utility_portal
     import verein_routes
     from security_extensions import limiter
+    from store import interest, token
 
     monkeypatch.setattr(limiter, "enabled", True)
     monkeypatch.setattr(limiter, "_headers_enabled", True)
-    config = {"SITE_RELEASE_ENABLED": True}
+    config = {"SITE_RELEASE_ENABLED": True, "CRON_SECRET": "quota-test"}
     if getattr(request, "param", None) == "redis":
         storage_uri = os.environ.get("OPENLEG_TEST_MAIL_REDIS_URL")
         if not storage_uri:
@@ -65,24 +66,27 @@ def mail_app(monkeypatch, request):
 
     import app
 
-    for module in (app, email_utils, utility_portal):
+    interest_database._connection_pool.maxconn = 20
+    for module in (app, email_utils):
         monkeypatch.setattr(module, "send_email", send)
     monkeypatch.setattr(email_utils, "EMAIL_ENABLED", True)
     monkeypatch.setattr(verein_routes, "accepting_applications", lambda: True)
     monkeypatch.setattr(
         db,
         "get_building_by_email",
-        lambda email: [] if email == UNKNOWN else [{"building_id": "test-building"}],
+        lambda email, **_kwargs: (
+            [] if email == UNKNOWN else [{"building_id": "test-building"}]
+        ),
     )
     monkeypatch.setattr(
         db,
         "get_municipality_by_admin_email",
-        lambda email: None if email == UNKNOWN else {"id": "municipality-1"},
+        lambda email, **_kwargs: None if email == UNKNOWN else {"id": "municipality-1"},
     )
     monkeypatch.setattr(
         db,
         "get_utility_client_by_email",
-        lambda email: (
+        lambda email, **_kwargs: (
             {"client_id": "utility-1"} if email.lower() in (RECIPIENT, OTHER) else None
         ),
     )
@@ -102,9 +106,34 @@ def mail_app(monkeypatch, request):
     monkeypatch.setattr(db, "create_coverage_deletion_tokens", Mock(return_value=[]))
     monkeypatch.setattr(db, "get_deletion_recipient_locale", Mock(return_value=None))
 
-    monkeypatch.setattr(db, "save_building", Mock(return_value=True))
-    monkeypatch.setattr(db, "save_utility_client", Mock(return_value=True))
-    monkeypatch.setattr(db, "save_coverage_request", Mock(return_value=True))
+    def save_building(*, on_saved, **kwargs):
+        with db.get_connection() as conn, conn.cursor() as cur:
+            on_saved(
+                cur,
+                {
+                    "verification_revision": 1,
+                    "verification_requested_at": datetime.now(UTC),
+                },
+            )
+        return True
+
+    def save_registration(*, on_saved, **kwargs):
+        with db.get_connection() as conn, conn.cursor() as cur:
+            on_saved(cur)
+        return True
+
+    def issue(*_, reserve_mail):
+        return ("test-token", "de_CH") if reserve_mail(RECIPIENT) else None
+
+    monkeypatch.setattr(db, "save_building", Mock(side_effect=save_building))
+    monkeypatch.setattr(db, "save_utility_client", Mock(side_effect=save_registration))
+    monkeypatch.setattr(
+        db, "save_coverage_request", Mock(side_effect=save_registration)
+    )
+    monkeypatch.setattr(token, "issue_building_verification", Mock(side_effect=issue))
+    monkeypatch.setattr(
+        interest, "issue_coverage_verification", Mock(side_effect=issue)
+    )
     monkeypatch.setattr(
         db,
         "submit_verein_application",
@@ -119,15 +148,6 @@ def mail_app(monkeypatch, request):
     monkeypatch.setattr(db, "search_municipality_profiles", Mock(return_value=[]))
     monkeypatch.setattr(app, "find_provisional_matches", Mock(return_value=None))
     monkeypatch.setattr(app, "collect_building_locations", Mock(return_value=[]))
-    monkeypatch.setattr(
-        app,
-        "threading",
-        SimpleNamespace(
-            Thread=lambda *, target, args, daemon: SimpleNamespace(
-                start=lambda: target(*args)
-            ),
-        ),
-    )
     return web, send
 
 
@@ -159,6 +179,20 @@ def _post(client, route, number, email=RECIPIENT):
     )
 
 
+def _process(client):
+    response = client.post(
+        "/api/cron/process-emails", headers={"X-Cron-Secret": "quota-test"}
+    )
+    assert response.status_code == 200
+    return response.json
+
+
+def _post_and_process(client, *args):
+    response = _post(client, *args)
+    _process(client)
+    return response
+
+
 def _response(response):
     body = re.sub(rb'nonce="[^"]+"', b'nonce=""', response.data)
     return (
@@ -182,20 +216,24 @@ def test_recipient_cap_across_client_ips(mail_app, route, caplog, monkeypatch):
         monkeypatch.setattr(
             db,
             "get_utility_client_by_email",
-            lambda email: {"client_id": "utility-1"} if email == UNKNOWN else None,
+            lambda email, **_kwargs: (
+                {"client_id": "utility-1"} if email == UNKNOWN else None
+            ),
         )
 
-    first = _post(client, route, 1)
+    first = _post_and_process(client, route, 1)
     assert first.status_code in (200, 202)
     assert first.headers.get("X-RateLimit-Limit")
-    assert _response(_post(client, route, 2)) == _response(first)
-    assert _response(_post(client, route, 3)) == _response(first)
+    assert _response(_post_and_process(client, route, 2)) == _response(first)
+    assert _response(_post_and_process(client, route, 3)) == _response(first)
     assert send.call_count == 3
-    capped = _post(client, route, 4, "  INBOX@EXAMPLE.CH  ")
+    capped = _post_and_process(client, route, 4, "  INBOX@EXAMPLE.CH  ")
     assert send.call_count == 3
     assert _response(capped) == _response(first)
     if route in REQUEST_ROUTES or route == "/utility/register":
-        assert _response(_post(client, route, 5, UNKNOWN)) == _response(first)
+        assert _response(_post_and_process(client, route, 5, UNKNOWN)) == _response(
+            first
+        )
         assert send.call_count == 3
     assert "Recipient mail limit reached" in caplog.text
     assert RECIPIENT not in caplog.text.lower()
@@ -252,9 +290,9 @@ def test_capped_access_and_deletion_acknowledgements_offer_retry(
     with client.session_transaction() as session:
         session["locale"] = locale
     for number in range(1, 4):
-        uncapped = _post(client, route, number)
-    capped = _post(client, route, 4)
-    unknown = _post(client, route, 5, UNKNOWN)
+        uncapped = _post_and_process(client, route, number)
+    capped = _post_and_process(client, route, 4)
+    unknown = _post_and_process(client, route, 5, UNKNOWN)
 
     assert send.call_count == 3
     assert capped.status_code == (202 if route.startswith("/verein/") else 200)
@@ -342,11 +380,11 @@ def test_mail_budget_is_shared_and_private(mail_app):
     web, send = mail_app
     client = web.test_client()
     for number, route in enumerate(REQUEST_ROUTES[:3], start=1):
-        assert _post(client, route, number).status_code == 200
+        assert _post_and_process(client, route, number).status_code == 200
     assert send.call_count == 3
-    assert _post(client, "/utility/login", 4).status_code == 200
+    assert _post_and_process(client, "/utility/login", 4).status_code == 200
     assert send.call_count == 3
-    assert _post(client, "/utility/login", 5, OTHER).status_code == 200
+    assert _post_and_process(client, "/utility/login", 5, OTHER).status_code == 200
     assert send.call_count == 4
 
     digest = hmac.digest(
@@ -377,11 +415,11 @@ def test_all_links_fit_in_one_delivery(mail_app, route, monkeypatch):
     monkeypatch.setattr(
         db,
         "get_building_by_email",
-        lambda _: [{"building_id": f"profile-{i}"} for i in range(5)],
+        lambda _, **_kwargs: [{"building_id": f"profile-{i}"} for i in range(5)],
     )
     access_token.issue.side_effect = [character * 43 for character in "abcde"]
     web, send = mail_app
-    assert _post(web.test_client(), route, 1).status_code == 200
+    assert _post_and_process(web.test_client(), route, 1).status_code == 200
     send.assert_called_once()
     link_path = route.removesuffix("/request")
     assert len(set(re.findall(rf"{link_path}/([\w-]+)", send.call_args.args[2]))) == 5
@@ -397,9 +435,9 @@ def test_capped_verein_retry_keeps_the_emailed_confirmation(
     web, send = mail_app
     client = web.test_client()
     for number in range(1, 4):
-        assert _post(client, "/verein/beitreten", number).status_code == 202
+        assert _post_and_process(client, "/verein/beitreten", number).status_code == 202
     token = re.search(r"/verein/bestaetigen/([\w-]+)", send.call_args.args[2])[1]
-    assert _post(client, "/verein/beitreten", 4).status_code == 202
+    assert _post_and_process(client, "/verein/beitreten", 4).status_code == 202
     assert send.call_count == 3
     verein.confirm(token)
 
@@ -429,7 +467,10 @@ def test_daily_rejections_leave_the_next_hours_full_quota(mail_app, monkeypatch)
     for hour in range(3):
         for slot in range(3):
             assert (
-                _post(client, "/utility/login", hour * 3 + slot + 1).status_code == 200
+                _post_and_process(
+                    client, "/utility/login", hour * 3 + slot + 1
+                ).status_code
+                == 200
             )
         if in_memory:
             if hour == 2:
@@ -441,7 +482,7 @@ def test_daily_rejections_leave_the_next_hours_full_quota(mail_app, monkeypatch)
         assert send.call_count == min((hour + 1) * 3, 8)
 
     for number in range(10, 13):
-        assert _post(client, "/utility/login", number).status_code == 200
+        assert _post_and_process(client, "/utility/login", number).status_code == 200
     assert send.call_count == 8
     if in_memory:
         clock.return_value = daily_expiry
@@ -449,7 +490,7 @@ def test_daily_rejections_leave_the_next_hours_full_quota(mail_app, monkeypatch)
         security.limiter.storage.clear(daily_key)
 
     for number in range(13, 17):
-        assert _post(client, "/utility/login", number).status_code == 200
+        assert _post_and_process(client, "/utility/login", number).status_code == 200
         assert send.call_count == min(number - 4, 11)
 
 
@@ -458,10 +499,12 @@ def test_ip_limit_still_applies_to_distinct_recipients(mail_app):
     client = web.test_client()
     for number in range(5):
         assert (
-            _post(client, "/unsubscribe", 1, f"other{number}@example.ch").status_code
+            _post_and_process(
+                client, "/unsubscribe", 1, f"other{number}@example.ch"
+            ).status_code
             == 200
         )
-    assert _post(client, "/unsubscribe", 1, RECIPIENT).status_code == 429
+    assert _post_and_process(client, "/unsubscribe", 1, RECIPIENT).status_code == 429
 
 
 def test_recipient_quota_uses_limiter_fallback(mail_app, monkeypatch, caplog):
@@ -476,7 +519,7 @@ def test_recipient_quota_uses_limiter_fallback(mail_app, monkeypatch, caplog):
     web, send = mail_app
     client = web.test_client()
     for number in range(1, 5):
-        assert _post(client, "/utility/login", number).status_code == 200
+        assert _post_and_process(client, "/utility/login", number).status_code == 200
     assert send.call_count == 3
     assert "falling back to in-memory storage" in caplog.text
 
@@ -489,14 +532,16 @@ def test_storage_failure_during_reservation_keeps_success_response(
 
     web, send = mail_app
     client = web.test_client()
-    normal = _post(client, "/utility/login", 1)
+    normal = _post_and_process(client, "/utility/login", 1)
     redis = limiter.storage.get_connection()
 
     def fail_recipient_reservation(*args, **kwargs):
         raise ConnectionError("storage unavailable")
 
     monkeypatch.setattr(redis, "eval", fail_recipient_reservation)
-    assert _response(_post(client, "/utility/login", 2)) == _response(normal)
+    assert _response(_post_and_process(client, "/utility/login", 2)) == _response(
+        normal
+    )
     send.assert_called_once()
 
 
@@ -509,29 +554,43 @@ def test_ineligible_access_leaves_budget_for_eligible_requests(
     web, send = mail_app
     client = web.test_client()
     for number in range(1, 4):
-        assert _post(client, route, number, UNKNOWN).status_code in (200, 202)
+        assert _post_and_process(client, route, number, UNKNOWN).status_code in (
+            200,
+            202,
+        )
     send.assert_not_called()
 
     monkeypatch.setattr(
-        db, "get_utility_client_by_email", lambda _: {"client_id": "utility-1"}
+        db,
+        "get_utility_client_by_email",
+        lambda _, **_kwargs: {"client_id": "utility-1"},
     )
     for number in range(4, 8):
-        assert _post(client, "/utility/login", number, UNKNOWN).status_code == 200
+        assert (
+            _post_and_process(client, "/utility/login", number, UNKNOWN).status_code
+            == 200
+        )
     assert send.call_count == 3
 
 
 @pytest.mark.parametrize("mail_app", ["memory", "redis"], indirect=True)
 def test_parallel_eligible_requests_reserve_at_most_three_deliveries(mail_app):
     web, send = mail_app
-    start = Barrier(12)
+    requests = REQUEST_ROUTES * 2
+    start = Barrier(len(requests))
 
-    def post(number):
+    def post(request):
+        number, route = request
         with web.test_client() as client:
             start.wait(timeout=10)
-            return _post(client, "/utility/login", number).status_code
+            return _post(client, route, number).status_code
 
-    with ThreadPoolExecutor(max_workers=12) as pool:
-        assert list(pool.map(post, range(1, 13))) == [200] * 12
+    with ThreadPoolExecutor(max_workers=len(requests)) as pool:
+        assert (
+            list(pool.map(post, enumerate(requests, start=1)))
+            == [200, 200, 200, 200, 202] * 2
+        )
+    assert _process(web.test_client())["total"] == len(REQUEST_ROUTES)
     assert send.call_count == 3
 
 
@@ -564,11 +623,14 @@ def test_recipient_quota_uses_postgres_email_identity(
     web, send = mail_app
     client = web.test_client()
     for number in range(1, 4):
-        assert _post(client, "/utility/login", number, first).status_code == 200
+        assert (
+            _post_and_process(client, "/utility/login", number, first).status_code
+            == 200
+        )
     assert send.call_count == 3
-    assert _post(client, "/utility/login", 4, same).status_code == 200
+    assert _post_and_process(client, "/utility/login", 4, same).status_code == 200
     assert send.call_count == 3
-    assert _post(client, "/utility/login", 5, distinct).status_code == 200
+    assert _post_and_process(client, "/utility/login", 5, distinct).status_code == 200
     assert send.call_count == 4
     assert send.call_args.args[0] == distinct
 
@@ -580,7 +642,7 @@ def test_building_registration_acknowledges_acceptance_without_claiming_delivery
     web, send = mail_app
     client = web.test_client()
     for number in range(1, 5):
-        response = _post(client, route, number)
+        response = _post_and_process(client, route, number)
         assert response.status_code == 200
         payload = response.get_json()
         assert payload["verification_email_sent"] is True
@@ -596,7 +658,7 @@ def test_utility_registration_acknowledges_request_in_json_and_after_form_redire
 ):
     import database as db
 
-    monkeypatch.setattr(db, "get_utility_client_by_email", lambda _: None)
+    monkeypatch.setattr(db, "get_utility_client_by_email", lambda _, **_kwargs: None)
     web, send = mail_app
     client = web.test_client()
     message = (
@@ -605,7 +667,7 @@ def test_utility_registration_acknowledges_request_in_json_and_after_form_redire
         "falls keine E-Mail ankommt."
     )
     for number in range(1, 5):
-        assert _post(client, "/utility/register", number).get_json() == {
+        assert _post_and_process(client, "/utility/register", number).get_json() == {
             "success": True,
             "message": message,
         }
@@ -615,6 +677,7 @@ def test_utility_registration_acknowledges_request_in_json_and_after_form_redire
             environ_overrides={"REMOTE_ADDR": f"192.0.2.{number + 10}"},
             follow_redirects=True,
         )
+        _process(client)
         assert response.status_code == 200
         assert message in response.text
     assert send.call_count == 3
@@ -638,9 +701,9 @@ def test_confirmed_verein_application_does_not_spend_mail_budget(
     web, send = mail_app
     client = web.test_client()
     for number in range(1, 4):
-        assert _post(client, "/verein/beitreten", number).status_code == 202
+        assert _post_and_process(client, "/verein/beitreten", number).status_code == 202
     send.assert_not_called()
-    assert _post(client, "/utility/login", 4).status_code == 200
+    assert _post_and_process(client, "/utility/login", 4).status_code == 200
     send.assert_called_once()
 
 
@@ -659,7 +722,10 @@ def test_coverage_only_deletion_checks_eligibility_before_reserving(
     web, send = mail_app
     client = web.test_client()
     for number in range(1, 4):
-        assert _post(client, "/unsubscribe", number, UNKNOWN).status_code == 200
+        assert (
+            _post_and_process(client, "/unsubscribe", number, UNKNOWN).status_code
+            == 200
+        )
     send.assert_not_called()
     assert save_coverage_request(
         request_id="coverage-only",
@@ -674,7 +740,10 @@ def test_coverage_only_deletion_checks_eligibility_before_reserving(
         verification_token="initial",
     )
     for number in range(4, 8):
-        assert _post(client, "/unsubscribe", number, UNKNOWN).status_code == 200
+        assert (
+            _post_and_process(client, "/unsubscribe", number, UNKNOWN).status_code
+            == 200
+        )
     assert send.call_count == 3
     with interest_database.get_connection() as conn, conn.cursor() as cur:
         cur.execute(
@@ -700,7 +769,10 @@ def test_verein_member_access_reserves_the_casefolded_application_identity(
     client = web.test_client()
     for number in range(1, 4):
         assert (
-            _post(client, "/verein/mitglied/zugang", number, address).status_code == 202
+            _post_and_process(
+                client, "/verein/mitglied/zugang", number, address
+            ).status_code
+            == 202
         )
     send.assert_not_called()
 
@@ -714,11 +786,16 @@ def test_verein_member_access_reserves_the_casefolded_application_identity(
     verein.confirm(token)
     for number in range(4, 7):
         assert (
-            _post(client, "/verein/mitglied/zugang", number, address).status_code == 202
+            _post_and_process(
+                client, "/verein/mitglied/zugang", number, address
+            ).status_code
+            == 202
         )
     assert send.call_count == 3
     assert (
-        _post(client, "/verein/mitglied/zugang", 7, canonical_address).status_code
+        _post_and_process(
+            client, "/verein/mitglied/zugang", 7, canonical_address
+        ).status_code
         == 202
     )
     assert send.call_count == 3
@@ -762,12 +839,15 @@ def test_verein_shares_the_delivery_address_quota_with_utility(
     web, send = mail_app
     client = web.test_client()
     for number in range(1, 4):
-        assert _post(client, "/utility/login", number, address).status_code == 200
+        assert (
+            _post_and_process(client, "/utility/login", number, address).status_code
+            == 200
+        )
     assert [call.args[0] for call in send.call_args_list] == [address] * 3
-    assert _post(client, route, 4, address).status_code == 202
+    assert _post_and_process(client, route, 4, address).status_code == 202
     assert send.call_count == 3
 
-    assert _post(client, route, 5, application_address).status_code == 202
+    assert _post_and_process(client, route, 5, application_address).status_code == 202
     assert send.call_count == 4
     assert send.call_args.args[0] == application_address
 
@@ -778,7 +858,7 @@ def test_confirmation_acknowledgement_offers_retry_even_at_the_cap(mail_app, rou
     client = web.test_client()
     messages = []
     for number in range(1, 5):
-        response = _post(client, route, number)
+        response = _post_and_process(client, route, number)
         assert response.status_code == 202
         messages.append(response.get_json()["message"])
     assert send.call_count == 3
@@ -837,19 +917,29 @@ def test_token_write_failure_leaves_quota_for_retry(
 
     # Use real token creation with an injected failure at persistence.
     monkeypatch.setattr(access_token, "issue", _issue_access_token)
-    monkeypatch.setattr(db, "get_municipality_by_admin_email", lambda _: {"id": 1})
+    monkeypatch.setattr(
+        db, "get_municipality_by_admin_email", lambda _, **_kwargs: {"id": 1}
+    )
     if route == "/utility/register":
-        monkeypatch.setattr(db, "get_utility_client_by_email", lambda _: None)
+        from store import utility
+
+        monkeypatch.setattr(
+            db, "get_utility_client_by_email", utility.get_utility_client_by_email
+        )
+        monkeypatch.setattr(db, "save_utility_client", utility.save_utility_client)
     save = Mock(side_effect=[False, False, False, True])
     monkeypatch.setattr(db, save_name, save)
 
     web, send = mail_app
     client = web.test_client()
-    failed = [_post(client, route, number) for number in range(1, 4)]
+    failed = _post(client, route, 1)
+    for _ in range(3):
+        assert _process(client)["failed"] == 1
     send.assert_not_called()
-    recovered = _post(client, route, 4)
+    retry_route = "/utility/login" if route == "/utility/register" else route
+    recovered = _post_and_process(client, retry_route, 4)
     assert recovered.status_code == 200
-    assert all(_response(response) == _response(recovered) for response in failed)
+    assert _response(failed) == _response(recovered)
     assert save.call_count == 4
     send.assert_called_once()
 
@@ -863,22 +953,25 @@ def test_failed_mail_dispatch_still_counts_against_quota(mail_app, raises):
         send.side_effect = OSError("SMTP unavailable")
     client = web.test_client()
     for number in range(1, 5):
-        assert _post(client, "/dashboard/access/request", number).status_code == 200
+        assert (
+            _post_and_process(client, "/dashboard/access/request", number).status_code
+            == 200
+        )
     assert send.call_count == 3
 
 
 @pytest.mark.integration
 @pytest.mark.parametrize("mail_app", ["memory", "redis"], indirect=True)
 @pytest.mark.parametrize(
-    ("route", "table", "condition", "failure_status"),
+    ("route", "table", "condition", "status"),
     [
         ("/unsubscribe", "tokens", "FALSE", 200),
-        ("/verein/mitglied/zugang", "verein_applicant_access", "FALSE", 503),
-        ("/verein/beitreten", "verein_applications", "confirmation_hash IS NULL", 503),
+        ("/verein/mitglied/zugang", "verein_applicant_access", "FALSE", 202),
+        ("/verein/beitreten", "verein_applications", "confirmation_hash IS NULL", 202),
     ],
 )
 def test_transactional_token_write_failure_leaves_quota_for_retry(
-    mail_app, interest_database, monkeypatch, route, table, condition, failure_status
+    mail_app, interest_database, monkeypatch, route, table, condition, status
 ):
     from store import token, verein
     from store.interest import save_coverage_request
@@ -927,105 +1020,90 @@ def test_transactional_token_write_failure_leaves_quota_for_retry(
 
     web, send = mail_app
     client = web.test_client()
-    for number in range(1, 4):
-        assert _post(client, route, number, email).status_code == failure_status
+    assert _post(client, route, 1, email).status_code == status
+    for _ in range(3):
+        assert _process(client)["failed"] == 1
     send.assert_not_called()
 
     with db.get_connection() as conn, conn.cursor() as cur:
         cur.execute(f"ALTER TABLE {table} DROP CONSTRAINT token_write_failure")
-    assert _post(client, route, 4, email).status_code == (
+    assert _post_and_process(client, route, 4, email).status_code == (
         200 if route == "/unsubscribe" else 202
     )
     send.assert_called_once()
 
 
 @pytest.mark.parametrize(
-    ("route", "save_name", "failure_status", "success_status"),
+    ("route", "store_module", "issue_name", "status"),
     [
-        ("/api/register_anonymous", "save_building", 503, 200),
-        ("/api/register_full", "save_building", 503, 200),
-        ("/api/register_interest", "save_coverage_request", 400, 202),
+        ("/api/register_anonymous", "token", "issue_building_verification", 200),
+        ("/api/register_full", "token", "issue_building_verification", 200),
+        ("/api/register_interest", "interest", "issue_coverage_verification", 202),
     ],
 )
 def test_registration_token_write_failure_spends_no_quota(
-    mail_app, monkeypatch, route, save_name, failure_status, success_status
+    mail_app, monkeypatch, route, store_module, issue_name, status
 ):
-    import database as db
+    from store import interest, token
 
-    save = Mock(side_effect=[False, False, False, True])
-    monkeypatch.setattr(db, save_name, save)
-    web, send = mail_app
-    client = web.test_client()
-    for number in range(1, 4):
-        assert _post(client, route, number).status_code == failure_status
-    send.assert_not_called()
-    assert _post(client, route, 4).status_code == success_status
-    send.assert_called_once()
+    store = {"interest": interest, "token": token}[store_module]
 
+    def fail(*_, reserve_mail):
+        assert reserve_mail(RECIPIENT)
+        raise ValueError("token persistence unavailable")
 
-@pytest.mark.parametrize("route", ["/api/register_anonymous", "/api/register_full"])
-def test_registration_worker_releases_quota_on_mail_preparation_failure(
-    mail_app, monkeypatch, route
-):
-    import app
-
-    tasks = []
-
-    def queue(*, target, args, daemon):
-        return SimpleNamespace(start=lambda: tasks.append((target, args)))
-
-    monkeypatch.setattr(app.threading, "Thread", queue)
     web, send = mail_app
     client = web.test_client()
     with monkeypatch.context() as patch:
-        patch.setattr(app, "gettext", Mock(side_effect=ValueError("mail preparation")))
-        for number in range(1, 4):
-            assert _post(client, route, number).status_code == 200
-            target, args = tasks.pop()
-            with pytest.raises(ValueError, match="mail preparation"):
-                target(*args)
-        send.assert_not_called()
-
-    assert _post(client, route, 4).status_code == 200
-    target, args = tasks.pop()
-    target(*args)
+        patch.setattr(store, issue_name, fail)
+        response = _post(client, route, 1)
+        assert response.status_code == status
+        for _ in range(3):
+            assert _process(client)["failed"] == 1
+    send.assert_not_called()
+    recovered = _post_and_process(client, route, 4)
+    assert _response(recovered) == _response(response)
     send.assert_called_once()
 
 
-def test_registration_releases_quota_on_thread_start_failure(mail_app, monkeypatch):
-    import app
+@pytest.mark.parametrize(
+    "route", ["/api/register_anonymous", "/api/register_full", "/api/register_interest"]
+)
+def test_registration_worker_releases_quota_on_mail_preparation_failure(
+    mail_app, monkeypatch, route
+):
+    import public_mail
+
+    web, send = mail_app
+    client = web.test_client()
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            public_mail, "gettext", Mock(side_effect=ValueError("mail preparation"))
+        )
+        accepted = _post(client, route, 1)
+        for _ in range(3):
+            assert _process(client)["failed"] == 1
+        send.assert_not_called()
+    assert _response(_post_and_process(client, route, 4)) == _response(accepted)
+    send.assert_called_once()
+
+
+def test_registration_spends_no_quota_on_enqueue_failure(mail_app, monkeypatch):
+    from store import email_queue
 
     web, send = mail_app
     client = web.test_client()
     route = "/api/register_anonymous"
-    start = Mock(side_effect=RuntimeError("thread unavailable"))
     with monkeypatch.context() as patch:
         patch.setattr(
-            app.threading, "Thread", Mock(return_value=SimpleNamespace(start=start))
+            email_queue,
+            "schedule_public_email",
+            Mock(side_effect=RuntimeError("queue unavailable")),
         )
         for number in range(1, 4):
-            assert _post(client, route, number).status_code == 200
-    assert start.call_count == 3
+            assert _post(client, route, number).status_code == 503
     send.assert_not_called()
-    assert _post(client, route, 4).status_code == 200
-    send.assert_called_once()
-
-
-def test_interest_releases_quota_on_mail_preparation_failure(mail_app, monkeypatch):
-    import interest_intake
-
-    web, send = mail_app
-    client = web.test_client()
-    route = "/api/register_interest"
-    with monkeypatch.context() as patch:
-        patch.setattr(
-            interest_intake, "_", Mock(side_effect=ValueError("mail preparation"))
-        )
-        for number in range(1, 4):
-            with pytest.raises(ValueError, match="mail preparation"):
-                _post(client, route, number)
-    send.assert_not_called()
-    assert _post(client, route, 4).status_code == 202
+    assert _post_and_process(client, route, 4).status_code == 200
     send.assert_called_once()
 
 

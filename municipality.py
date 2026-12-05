@@ -21,16 +21,15 @@ from flask import (
 
 import access_token
 import database as db
-import email_utils
 import municipality_profile
+import public_mail
 import pv_data
 import security_utils
 from cantons import SWISS_CANTONS
-from email_localization import gettext, recipient_locale
 from i18n import gettext as _
 from i18n import localized_url, ngettext, normalize_locale, select_locale
 from ranking import Ranking
-from security_extensions import RecipientMailAttempt, rate_limit
+from security_extensions import rate_limit
 from translation_markers import gettext_noop
 
 logger = logging.getLogger(__name__)
@@ -198,44 +197,8 @@ def access_request():
         "in einer Stunde erneut."
     )
     is_valid, normalized_email, _error = security_utils.validate_email_address(email)
-    municipality = (
-        db.get_municipality_by_admin_email(normalized_email)
-        if is_valid and normalized_email
-        else None
-    )
-    municipality_id = municipality.get("id") if municipality else None
-    try:
-        with RecipientMailAttempt() as attempt:
-            if municipality_id and attempt.reserve(normalized_email):
-                token = access_token.issue(
-                    access_token.MUNICIPALITY, db, municipality_id, ttl_seconds=900
-                )
-                if token:
-                    admin_id = municipality.get("admin_building_id")
-                    profile = db.get_building(admin_id) if admin_id else None
-                    locale = recipient_locale(profile, normalized_email)
-                    url = access_token.access_url(
-                        access_token.MUNICIPALITY,
-                        current_app.config["APP_BASE_URL"],
-                        token,
-                    )
-                    url = localized_url(url, locale=locale)
-                    attempt.send(
-                        email_utils.send_email,
-                        normalized_email,
-                        gettext("Ihr Gemeinde-Dashboard-Zugangslink", locale=locale),
-                        gettext(
-                            "Öffnen Sie Ihr Gemeinde-Dashboard über diesen Link:\n\n"
-                            "%(url)s\n\nFalls Sie diesen Link nicht angefordert haben, "
-                            "können Sie diese E-Mail ignorieren.",
-                            locale=locale,
-                            url=url,
-                        ),
-                    )
-    except Exception:
-        current_app.logger.exception(
-            "Failed to prepare or send municipality dashboard access email"
-        )
+    if is_valid and normalized_email:
+        public_mail.enqueue("municipality_access", normalized_email)
     return render_template(
         "gemeinde/dashboard.html",
         municipality=None,

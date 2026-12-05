@@ -3113,10 +3113,6 @@ msgstr "Der Abrechnungsentwurf hat keine Richtlinien-Kopie."
 msgid "Der Anhang ist keine gültige PDF-Datei."
 msgstr "Der Anhang ist keine gültige PDF-Datei."
 
-#: verein_routes.py:248 verein_routes.py:265 verein_routes.py:271 verein_routes.py:274
-msgid "Der Antrag ist gespeichert. Bitte versuchen Sie den E-Mail-Versand erneut."
-msgstr "Der Antrag ist gespeichert. Bitte versuchen Sie den E-Mail-Versand erneut."
-
 #: store/formation_activation.py:154
 msgid "Der Beleg stimmt nicht mehr mit der Startbestätigung überein."
 msgstr "Der Beleg stimmt nicht mehr mit der Startbestätigung überein."
@@ -3146,10 +3142,6 @@ msgstr ""
 #: verein_finance.py:115 verein_finance.py:119
 msgid "Der Buchungsbetrag muss grösser als null sein."
 msgstr "Der Buchungsbetrag muss grösser als null sein."
-
-#: verein_routes.py:221 verein_routes.py:238 verein_routes.py:244 verein_routes.py:247
-msgid "Der E-Mail-Versand ist derzeit nicht verfügbar."
-msgstr "Der E-Mail-Versand ist derzeit nicht verfügbar."
 
 #: registry_intake.py:101 registry_intake.py:104
 msgid "Der Eintrag konnte nicht gespeichert werden."
@@ -3794,10 +3786,6 @@ msgstr ""
 "Die Inhalte auf dieser Website unterliegen dem Urheberrecht. Jede Verwertung\n"
 "      bedarf der vorherigen Zustimmung der Rechteinhaber, soweit nicht gesetzlich "
 "zulässig."
-
-#: interest_intake.py:91 registration.py:165
-msgid "Die Interessenmeldung konnte nicht gespeichert werden."
-msgstr "Die Interessenmeldung konnte nicht gespeichert werden."
 
 #: payment_reconciliation.py:97
 msgid "Die Kontoauszugsdatei ist kein gültiges XML."
@@ -6321,14 +6309,6 @@ msgstr "Für diese Route ist eine geprüfte Empfängeradresse in CH oder LI erfo
 #: templates/telemetry_dashboard.html:32
 msgid "Für diesen Messkanal fehlen neue Daten. Prüfen Sie die Messquelle."
 msgstr "Für diesen Messkanal fehlen neue Daten. Prüfen Sie die Messquelle."
-
-#: registration.py:158
-msgid ""
-"Für dieses Gebäude besteht bereits eine bestätigte Anmeldung mit einer anderen E"
-"-Mail-Adresse."
-msgstr ""
-"Für dieses Gebäude besteht bereits eine bestätigte Anmeldung mit einer anderen E"
-"-Mail-Adresse."
 
 #: dashboard.py:847
 msgid "Für dieses Gültig-ab-Datum existiert bereits eine Version."
@@ -13447,10 +13427,6 @@ msgstr "Tatsächliche Gesprächssprachen"
 msgid "Technische Betriebsdokumentation"
 msgstr "Technische Betriebsdokumentation"
 
-#: templates/index.html:469 templates/partials/address_intake.html:92
-msgid "Teilen Sie Ihren Einladungslink"
-msgstr "Teilen Sie Ihren Einladungslink"
-
 #: templates/gemeinde/dashboard.html:126
 msgid ""
 "Teilen Sie diesen Link auf Ihrer Website, im Mitteilungsblatt oder per E-Mail. "
@@ -14840,10 +14816,6 @@ msgstr "Wir haben genug Interessierte in Ihrer Nähe gefunden. Jetzt geht es an 
 #: templates/index.html:566 templates/index.html:661
 msgid "Wir konnten die Adresse nicht prüfen."
 msgstr "Wir konnten die Adresse nicht prüfen."
-
-#: utility_portal.py:138
-msgid "Wir konnten die Registrierung nicht speichern. Bitte versuchen Sie es später erneut."
-msgstr "Wir konnten die Registrierung nicht speichern. Bitte versuchen Sie es später erneut."
 
 #: templates/index.html:419 templates/partials/address_intake.html:42
 msgid ""

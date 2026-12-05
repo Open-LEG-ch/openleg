@@ -22,6 +22,7 @@ def _pending_email():
 
 
 def _patch_queue(monkeypatch):
+    monkeypatch.setattr(email_automation, "process_public_mail", lambda: (0, 0, 0))
     monkeypatch.setattr(
         email_automation.db, "get_pending_emails", lambda limit=50: [_pending_email()]
     )

@@ -108,7 +108,7 @@ for (const [name,reply,message] of [
 });
 test('registration preserves locale, referral, roles, nullable solar and independent consents', async () => {
     for (const solar of ['', 'true', 'false']) for(const share of [false,true]) for(const updates of [false,true]) {
-        const {elements:e,roles,requests}=setup([{body:{profile_summary:profile}},{body:{message:'Check your inbox or try again later.', referral_link:'https://example.invalid/?ref=new'}}]);
+        const {elements:e,roles,requests}=setup([{body:{profile_summary:profile}},{body:{message:'Check your inbox or try again later.', referral_link:null}}]);
         await e['btn-check'].fire('click');
         e['email-input'].value='person@example.invalid'; e['phone-input'].value='+41 79 000 00 00';
         roles['interest-role']=[{value:'tenant'},{value:'solar_producer'}];
@@ -121,7 +121,6 @@ test('registration preserves locale, referral, roles, nullable solar and indepen
         assert.equal(e['step-success'].classList.contains('hidden'),false);
         assert.equal(e['registration-message'].textContent, 'Check your inbox or try again later.');
         assert.equal(e['registration-message'].classList.contains('hidden'), false);
-        assert.equal(e['referral-link'].value,'https://example.invalid/?ref=new');
     }
 });
 for(const [name,reply,message] of [

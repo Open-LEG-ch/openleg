@@ -332,6 +332,7 @@ def create_tables(cur):
             decision_reason TEXT,
             decision_reviewer UUID
         );
+        ALTER TABLE verein_applications ADD COLUMN IF NOT EXISTS submission_queue_id BIGINT;
         CREATE TABLE IF NOT EXISTS verein_events (
             id BIGSERIAL PRIMARY KEY,
             application_id UUID REFERENCES verein_applications(id) ON DELETE CASCADE,
@@ -458,7 +459,17 @@ class _ApplicationMailCapped(Exception):
     """Roll back a new application if its confirmation mail cannot be reserved."""
 
 
-def apply(*, email, name, affiliation, locale, privacy_version, reserve_mail=None):
+def apply(
+    *,
+    email,
+    name,
+    affiliation,
+    locale,
+    privacy_version,
+    reserve_mail=None,
+    on_prepared=None,
+    queue_id=None,
+):
     """Save or retry an unconfirmed application without exposing an existing member."""
     delivery_address = email.strip()
     email = delivery_address.casefold()
@@ -486,12 +497,19 @@ def apply(*, email, name, affiliation, locale, privacy_version, reserve_mail=Non
             created = cur.fetchone() is not None
             if not created:
                 cur.execute(
-                    """SELECT id FROM verein_applications
+                    """SELECT id, submission_queue_id FROM verein_applications
                         WHERE email=%s AND status='unconfirmed' FOR UPDATE""",
                     (email,),
                 )
                 row = cur.fetchone()
                 if not row:
+                    return None
+                previous_queue_id = row["submission_queue_id"]
+                if (
+                    queue_id is not None
+                    and previous_queue_id is not None
+                    and queue_id <= previous_queue_id
+                ):
                     return None
                 identifier = row["id"]
 
@@ -505,7 +523,8 @@ def apply(*, email, name, affiliation, locale, privacy_version, reserve_mail=Non
                 """UPDATE verein_applications
                     SET confirmation_hash=%s,confirmation_expires_at=%s,
                         name=%s,affiliation=%s,preferred_locale=%s,
-                        privacy_version=%s,policy_version=%s
+                        privacy_version=%s,policy_version=%s,
+                        submission_queue_id=COALESCE(%s,submission_queue_id)
                     WHERE id=%s""",
                 (
                     token_digest(token),
@@ -515,6 +534,7 @@ def apply(*, email, name, affiliation, locale, privacy_version, reserve_mail=Non
                     locale,
                     privacy_version,
                     "2026-11-06",
+                    queue_id,
                     identifier,
                 ),
             )
@@ -523,9 +543,39 @@ def apply(*, email, name, affiliation, locale, privacy_version, reserve_mail=Non
                     "INSERT INTO verein_events (application_id,action) VALUES (%s,'submitted')",
                     (identifier,),
                 )
+            if on_prepared is not None:
+                on_prepared(cur, token_digest(token))
             return token
     except _ApplicationMailCapped:
         return None
+
+
+def retry_application_confirmation(email, prior_hash, *, reserve_mail, on_prepared):
+    """Retry only while the same unconfirmed submission is current."""
+    with transaction_cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, preferred_locale FROM verein_applications
+            WHERE email = %s AND status = 'unconfirmed' AND confirmation_hash = %s
+            FOR UPDATE
+            """,
+            (email.strip().casefold(), prior_hash),
+        )
+        row = cur.fetchone()
+        if not row or not reserve_mail(email, cursor=cur):
+            return None
+        token = secrets.token_urlsafe(32)
+        digest = token_digest(token)
+        cur.execute(
+            """
+            UPDATE verein_applications
+            SET confirmation_hash = %s, confirmation_expires_at = CURRENT_TIMESTAMP + INTERVAL '24 hours'
+            WHERE id = %s
+            """,
+            (digest, row["id"]),
+        )
+        on_prepared(cur, digest)
+        return token, row["preferred_locale"]
 
 
 def confirm(token):

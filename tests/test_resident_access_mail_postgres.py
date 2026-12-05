@@ -6,7 +6,9 @@ from urllib.parse import urlsplit
 
 import pytest
 
+import email_utils
 from tests import test_dashboard_access_routes, test_interest_postgres
+from tests.mail_queue_helpers import process_mail
 
 app_module = test_dashboard_access_routes.app_module
 interest_database = test_interest_postgres.interest_database
@@ -35,14 +37,20 @@ def test_confirmation_mail_uses_saved_language_without_flask_context(
     identifier, email = profile(db, locale, verified=False)
     captured = []
     monkeypatch.setattr(
-        app_module, "send_email", lambda *args, **kwargs: captured.append(args)
+        email_utils, "send_email", lambda *args, **kwargs: captured.append(args) or True
     )
-    app_module.send_confirmation_email(
-        email,
-        "https://example.invalid/confirm/synthetic-confirmation",
-        identifier,
-        "Synthetic private address",
+    client = app_module.web.test_client()
+    response = client.post(
+        "/api/register_anonymous",
+        json={
+            "email": email,
+            "preferred_locale": locale,
+            "profile": {"building_id": identifier, "lat": 47.2, "lon": 8.2},
+        },
     )
+    assert response.status_code == 200
+    assert captured == []
+    process_mail(client)
     assert len(captured) == 1
     recipient, subject, body = captured[0]
     assert recipient == email
@@ -60,7 +68,7 @@ def test_access_request_cannot_select_the_recipients_language(
     identifier, email = profile(db, locale, verified=True)
     captured = []
     monkeypatch.setattr(
-        app_module, "send_email", lambda *args, **kwargs: captured.append(args)
+        email_utils, "send_email", lambda *args, **kwargs: captured.append(args) or True
     )
     client = app_module.web.test_client()
     caller_locale = "de-CH" if locale == "fr_CH" else "fr-CH"
@@ -70,6 +78,8 @@ def test_access_request_cannot_select_the_recipients_language(
     )
     assert response.status_code == 200
     assert email not in response.text
+    assert captured == []
+    process_mail(client)
     assert len(captured) == 1
     recipient, subject, body = captured[0]
     assert recipient == email
@@ -91,11 +101,16 @@ def test_confirmation_does_not_borrow_another_email_profiles_preference(
     identifier, _email = profile(interest_database, "fr_CH", verified=False)
     captured = []
     monkeypatch.setattr(
-        app_module, "send_email", lambda *args, **kwargs: captured.append(args)
+        email_utils, "send_email", lambda *args, **kwargs: captured.append(args) or True
     )
-    app_module.send_confirmation_email(
-        "other@example.invalid",
-        "https://example.invalid/confirm/synthetic-confirmation",
-        identifier,
+    client = app_module.web.test_client()
+    response = client.post(
+        "/api/register_anonymous",
+        json={
+            "email": "other@example.ch",
+            "profile": {"building_id": identifier, "lat": 47.2, "lon": 8.2},
+        },
     )
+    assert response.status_code == 200
+    process_mail(client)
     assert "Interessenmeldung" in captured[0][1]

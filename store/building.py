@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 class VerifiedRegistrationConflict(Exception):
-    """A verified building cannot be registered under another email."""
+    """A registration would overwrite a confirmed owner or newer submission."""
 
 
 def _get_connection():
@@ -39,13 +39,18 @@ def save_building(
     verified: bool = False,
     verification_token: str | None = None,
     preferred_locale: str = "de_CH",
+    *,
+    queued_at=None,
+    on_saved=None,
 ) -> bool:
     """Save or update a building record.
 
     When ``verification_token`` is given, the token is bound to the current
     verification revision inside the same transaction (30-day lifetime).
     An unverified email change bumps the revision, so older links stop verifying.
-    A verified building rejects registration under a different email.
+    A verified building rejects registration under a different email. Queued
+    intake uses its acceptance time to reject stale retries. on_saved records the
+    delivery reference in the same transaction.
     """
     canonical_locale = require_recipient_locale(preferred_locale)
     token_ttl_seconds = 30 * 24 * 60 * 60
@@ -68,7 +73,7 @@ def save_building(
                     ) VALUES (
                         %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
                         to_timestamp(%s), %s, %s, %s, %s, %s, %s, %s,
-                        %s, %s, %s, %s, CURRENT_TIMESTAMP, %s
+                        %s, %s, %s, %s, COALESCE(%s, CURRENT_TIMESTAMP), %s
                     )
                     ON CONFLICT (building_id) DO UPDATE SET
                         email = EXCLUDED.email,
@@ -97,11 +102,13 @@ def save_building(
                         preferred_locale = CASE WHEN buildings.verified IS TRUE
                             THEN buildings.preferred_locale
                             ELSE EXCLUDED.preferred_locale END,
-                        verification_requested_at = CURRENT_TIMESTAMP,
+                        verification_requested_at = EXCLUDED.verification_requested_at,
                         updated_at = CURRENT_TIMESTAMP
-                    WHERE buildings.verified IS NOT TRUE
-                       OR LOWER(buildings.email) = LOWER(EXCLUDED.email)
-                    RETURNING verification_revision
+                    WHERE (buildings.verified IS NOT TRUE
+                           OR LOWER(buildings.email) = LOWER(EXCLUDED.email))
+                      AND (%s::timestamp IS NULL OR buildings.verification_requested_at IS NULL
+                           OR buildings.verification_requested_at <= EXCLUDED.verification_requested_at)
+                    RETURNING verification_revision, verification_requested_at
                 """,
                 (
                     building_id,
@@ -126,7 +133,9 @@ def save_building(
                     profile.get("canton"),
                     json.dumps(roles or []),
                     has_solar,
+                    queued_at,
                     canonical_locale,
+                    queued_at,
                 ),
             )
 
@@ -191,6 +200,8 @@ def save_building(
                     (referrer_id, building_id),
                 )
 
+            if on_saved is not None:
+                on_saved(cur, row)
             return True
     except VerifiedRegistrationConflict:
         raise
@@ -222,7 +233,7 @@ def get_building(building_id: str) -> dict | None:
         return None
 
 
-def get_building_by_email(email: str) -> list[dict]:
+def get_building_by_email(email: str, *, raise_on_failure=False) -> list[dict]:
     """Find buildings by email address."""
     try:
         with _get_connection() as conn, conn.cursor() as cur:
@@ -235,6 +246,8 @@ def get_building_by_email(email: str) -> list[dict]:
             )
             return [dict(row) for row in cur.fetchall()]
     except Exception as e:
+        if raise_on_failure:
+            raise
         logger.error(f"[DB] Error finding buildings by email: {e}")
         return []
 

@@ -29,14 +29,13 @@ from flask import (
 
 import access_token
 import database as db
+import public_mail
 import security_utils
 from cantons import SWISS_CANTONS
-from email_localization import gettext, recipient_locale
-from email_utils import send_email
 from i18n import gettext as _
-from i18n import localized_url, select_locale
+from i18n import select_locale
 from locale_policy import normalize_locale
-from security_extensions import RecipientMailAttempt, limiter
+from security_extensions import limiter
 
 logger = logging.getLogger(__name__)
 
@@ -144,39 +143,18 @@ def register():
         except ValueError:
             return jsonify(error=_("Bitte geben Sie eine gültige Zahl ein.")), 400
 
-    if db.get_utility_client_by_email(contact_email):
-        return _registration_success()
-
-    client_id = str(uuid.uuid4())
-
-    saved = db.save_utility_client(
-        client_id=client_id,
+    public_mail.enqueue(
+        "utility_registration",
+        contact_email,
+        locale=select_locale(),
+        client_id=str(uuid.uuid4()),
         company_name=company_name,
-        contact_email=contact_email,
         contact_name=fields["contact_name"],
         contact_phone=contact_phone,
         vnb_name=fields["vnb_name"],
         population=population,
         kanton=kanton,
-        preferred_locale=select_locale(),
     )
-    if not saved:
-        return jsonify(
-            {
-                "error": _(
-                    "Wir konnten die Registrierung nicht speichern. "
-                    "Bitte versuchen Sie es später erneut."
-                )
-            }
-        ), 503
-
-    db.track_event(
-        "utility_registered",
-        None,
-        {"client_id": client_id, "company": company_name, "kanton": kanton},
-    )
-
-    _send_magic_link(client_id, contact_email)
     return _registration_success()
 
 
@@ -232,9 +210,7 @@ def login_submit():
     if not is_valid:
         return jsonify({"error": _(error)}), 400
 
-    client = db.get_utility_client_by_email(normalized)
-    if client:
-        _send_magic_link(client["client_id"], normalized)
+    public_mail.enqueue("utility_access", normalized)
     return _login_request_success()
 
 
@@ -409,40 +385,3 @@ def admin_clients():
     clients = db.get_all_utility_clients(status=status_filter)
     stats = db.get_utility_client_stats()
     return jsonify({"clients": clients, "stats": stats})
-
-
-# --- Helpers ---
-
-
-def _send_magic_link(client_id: str, email: str):
-    """Generate and send a magic login link."""
-    try:
-        with RecipientMailAttempt() as attempt:
-            if not attempt.reserve(email):
-                return False
-
-            token = access_token.issue(
-                access_token.UTILITY, db, client_id, ttl_seconds=MAGIC_LINK_TTL
-            )
-            if not token:
-                return False
-
-            locale = recipient_locale(
-                db.get_utility_client(client_id), email, email_field="contact_email"
-            )
-            login_url = localized_url(
-                access_token.access_url(access_token.UTILITY, _site_url(), token),
-                locale=locale,
-            )
-            subject = gettext("OpenLEG: Ihr Login-Link", locale=locale)
-            body = gettext(
-                "Guten Tag,\n\nKlicken Sie auf den folgenden Link, um sich bei OpenLEG anzumelden:\n\n"
-                "%(url)s\n\nDieser Link ist %(minutes)s Minuten gültig.\n\nIhr OpenLEG-Team",
-                locale=locale,
-                url=login_url,
-                minutes=MAGIC_LINK_TTL // 60,
-            )
-            attempt.send(send_email, email, subject, body)
-            logger.info(f"[UTILITY] Magic link sent to {email}")
-    except Exception:
-        logger.exception("Failed to prepare or send utility access email")

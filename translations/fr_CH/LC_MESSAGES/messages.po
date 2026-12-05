@@ -3245,11 +3245,6 @@ msgstr "Le projet de facturation ne contient pas de copie de politique."
 msgid "Der Anhang ist keine gültige PDF-Datei."
 msgstr "La pièce jointe n'est pas un fichier PDF valide."
 
-#. Draft translation; native language and domain review pending.
-#: verein_routes.py:271
-msgid "Der Antrag ist gespeichert. Bitte versuchen Sie den E-Mail-Versand erneut."
-msgstr "La demande est enregistrée. Veuillez réessayer l'envoi par e-mail."
-
 #: store/formation_activation.py:154
 msgid "Der Beleg stimmt nicht mehr mit der Startbestätigung überein."
 msgstr "Le justificatif ne correspond plus à la confirmation de mise en service."
@@ -3281,11 +3276,6 @@ msgstr ""
 #: verein_finance.py:115 verein_finance.py:119
 msgid "Der Buchungsbetrag muss grösser als null sein."
 msgstr "Le montant de l'écriture doit être supérieur à zéro."
-
-#. Draft checked against source; native language and domain review pending.
-#: verein_routes.py:221 verein_routes.py:238 verein_routes.py:244 verein_routes.py:247
-msgid "Der E-Mail-Versand ist derzeit nicht verfügbar."
-msgstr "L'envoi d'e-mails est momentanément indisponible."
 
 #: registry_intake.py:101
 msgid "Der Eintrag konnte nicht gespeichert werden."
@@ -3952,10 +3942,6 @@ msgid ""
 msgstr ""
 "Les contenus de ce site sont protégés par le droit d’auteur. Toute utilisation "
 "nécessite l’accord préalable des ayants droit, sauf si la loi l’autorise."
-
-#: interest_intake.py:91 registration.py:165
-msgid "Die Interessenmeldung konnte nicht gespeichert werden."
-msgstr "Votre manifestation d’intérêt n’a pas pu être enregistrée."
 
 #: payment_reconciliation.py:97
 msgid "Die Kontoauszugsdatei ist kein gültiges XML."
@@ -6580,12 +6566,6 @@ msgstr "Cette méthode exige une adresse du bénéficiaire vérifiée en CH ou a
 #: templates/telemetry_dashboard.html:32
 msgid "Für diesen Messkanal fehlen neue Daten. Prüfen Sie die Messquelle."
 msgstr "Ce canal ne reçoit plus de données récentes. Vérifiez la source de mesure."
-
-#: registration.py:158
-msgid ""
-"Für dieses Gebäude besteht bereits eine bestätigte Anmeldung mit einer anderen E"
-"-Mail-Adresse."
-msgstr "Une inscription confirmée avec une autre adresse e-mail existe déjà pour ce bâtiment."
 
 #: dashboard.py:847
 msgid "Für dieses Gültig-ab-Datum existiert bereits eine Version."
@@ -13919,10 +13899,6 @@ msgstr "Langues de conversation effectives"
 msgid "Technische Betriebsdokumentation"
 msgstr "Documentation technique opérationnelle"
 
-#: templates/index.html:469
-msgid "Teilen Sie Ihren Einladungslink"
-msgstr "Partagez votre lien d’invitation"
-
 #: templates/gemeinde/dashboard.html:126
 msgid ""
 "Teilen Sie diesen Link auf Ihrer Website, im Mitteilungsblatt oder per E-Mail. "
@@ -15372,10 +15348,6 @@ msgstr ""
 #: templates/index.html:661
 msgid "Wir konnten die Adresse nicht prüfen."
 msgstr "Nous n’avons pas pu vérifier l’adresse."
-
-#: utility_portal.py:138
-msgid "Wir konnten die Registrierung nicht speichern. Bitte versuchen Sie es später erneut."
-msgstr "Nous n’avons pas pu enregistrer l’inscription. Veuillez réessayer plus tard."
 
 #: templates/index.html:419
 msgid ""
