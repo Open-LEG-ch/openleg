@@ -630,6 +630,96 @@ def test_operator_origin_accepts_scheme_host_port(monkeypatch):
     assert create_app() is not None
 
 
+# Agreed in #1072: operator read tools are named after the task, not the
+# route. The old names must not stay as aliases.
+OPERATOR_READ_TOOLS = {
+    "listFormations": "list_formations",
+    "listMemberships": "list_membership_mutations",
+    "listJobs": "list_metering_jobs",
+    "listCalculatedDeliveries": "list_calculated_deliveries",
+    "listPeriods": "list_billing_periods",
+    "listInvoices": "list_invoices",
+    "listCases": "list_invoice_cases",
+    "listPayments": "list_payment_matches",
+}
+OLD_OPERATOR_READ_TOOLS = {
+    "list_memberships",
+    "list_jobs",
+    "list_calculated_deliverys",
+    "list_cases",
+    "list_payments",
+}
+
+
+def test_operator_read_tools_use_agreed_names(monkeypatch):
+    from mcp_sidecar.server import create_app
+
+    monkeypatch.setenv("OPENLEG_MCP_ENABLED", "true")
+    monkeypatch.setenv("OPENLEG_MCP_DEV_STATIC", "true")
+    app = create_app()
+
+    async def check():
+        async with app.router.lifespan_context(app), session(app) as sdk:
+            tools = (await sdk.list_tools()).tools
+            reads = {
+                t.meta["operationId"]: t.name
+                for t in tools
+                if t.meta and t.meta.get("operationId", "").startswith("list")
+            }
+            assert reads == OPERATOR_READ_TOOLS
+            assert not OLD_OPERATOR_READ_TOOLS & {t.name for t in tools}
+
+    asyncio.run(check())
+
+
+@pytest.mark.parametrize(("operation_id", "tool"), sorted(OPERATOR_READ_TOOLS.items()))
+def test_every_read_tool_keeps_its_untrusted_markers(monkeypatch, operation_id, tool):
+    """VNB-sourced text stays marked under the new tool names."""
+    from flask import Flask, jsonify
+
+    from mcp_sidecar.server import create_app
+    from tests.test_mcp_sidecar_postgres import operator_server
+
+    spec = yaml.safe_load(Path("docs/openapi/operator-v1.yaml").read_text())
+    path = next(
+        path
+        for path, methods in spec["paths"].items()
+        if methods.get("get", {}).get("operationId") == operation_id
+    )
+    fields = ["next_action", "response_status", "failure_code", "diagnostics"]
+    if operation_id == "listCalculatedDeliveries":
+        fields += ["contract_version", "format_version", "transport"]
+    key = {"listFormations": "submissions", "listMemberships": "mutations"}.get(
+        operation_id, "items"
+    )
+    body = {key: [{field: "VNB text" for field in fields}]}
+    if key == "items":
+        body["next_cursor"] = None
+
+    upstream = Flask(__name__)
+    upstream.add_url_rule(
+        path.replace("{community_id}", "one"), "page", lambda: jsonify(body)
+    )
+    monkeypatch.setenv("OPENLEG_MCP_ENABLED", "true")
+    monkeypatch.setenv("OPENLEG_MCP_DEV_STATIC", "true")
+    with operator_server(upstream) as origin:
+        monkeypatch.setenv("OPENLEG_OPERATOR_ORIGIN", origin)
+        app = create_app()
+
+        async def check():
+            async with (
+                app.router.lifespan_context(app),
+                session(app, {"Authorization": "Bearer olk_test"}) as sdk,
+            ):
+                result = await sdk.call_tool(tool, {"community_id": "one"})
+                assert not result.is_error, result.content
+                assert result.structured_content["untrusted_fields"] == [
+                    f"/{key}/0/{field}" for field in fields
+                ]
+
+        asyncio.run(check())
+
+
 @pytest.mark.parametrize(
     ("tool", "path", "body"),
     [
@@ -650,8 +740,8 @@ def test_operator_origin_accepts_scheme_host_port(monkeypatch):
         ),
         ("list_formations", "formation", {"submissions": {}}),
         ("list_formations", "formation", {"submissions": ["text"]}),
-        ("list_memberships", "membership-mutations", {"mutations": "none"}),
-        ("list_memberships", "membership-mutations", {"mutations": [7]}),
+        ("list_membership_mutations", "membership-mutations", {"mutations": "none"}),
+        ("list_membership_mutations", "membership-mutations", {"mutations": [7]}),
     ],
 )
 def test_malformed_upstream_page(monkeypatch, tool, path, body):
@@ -1010,6 +1100,29 @@ def test_initialize_returns_short_instructions(monkeypatch, mode):
         "untrusted_fields",
     ):
         assert term in instructions, term
+    # Public tools no longer share a get_ prefix (#1072).
+    assert "get_*" not in instructions
+    assert "Tools without a community_id parameter are public" in instructions
+
+
+def test_only_operator_tools_take_a_community(monkeypatch):
+    """The instructions tell public tools apart by their missing community_id."""
+    from mcp_sidecar.server import create_app
+    from tests.test_mcp_public import PUBLIC_NAMES
+
+    monkeypatch.setenv("OPENLEG_MCP_ENABLED", "true")
+    monkeypatch.setenv("OPENLEG_MCP_DEV_STATIC", "true")
+    app = create_app()
+
+    async def check():
+        async with app.router.lifespan_context(app), session(app) as sdk:
+            tools = (await sdk.list_tools()).tools
+            takes_community = {
+                t.name for t in tools if "community_id" in t.input_schema["properties"]
+            }
+            assert {t.name for t in tools} - takes_community == PUBLIC_NAMES
+
+    asyncio.run(check())
 
 
 def test_dev_static_operator_tools_still_require_community(monkeypatch):

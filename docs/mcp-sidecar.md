@@ -101,28 +101,50 @@ submissions wait for confirmation in the dashboard, and what
 `untrusted_fields` means. The text lives in `mcp_sidecar/server.py` as
 `INSTRUCTIONS`; a test keeps it under 1500 characters.
 
+## Operator read tools
+
+Each read operation in `docs/openapi/operator-v1.yaml` becomes one read-only
+tool. `OPERATOR_READ_TOOL_NAMES` in `mcp_sidecar/server.py` names it; a new read
+operation without a name there stops the sidecar at startup.
+
+| Tool | Operation ID |
+| --- | --- |
+| `list_formations` | `listFormations` |
+| `list_membership_mutations` | `listMemberships` |
+| `list_metering_jobs` | `listJobs` |
+| `list_calculated_deliveries` | `listCalculatedDeliveries` |
+| `list_billing_periods` | `listPeriods` |
+| `list_invoices` | `listInvoices` |
+| `list_invoice_cases` | `listCases` |
+| `list_payment_matches` | `listPayments` |
+
+Renaming a tool breaks saved host allowlists and approvals, and the sidecar
+keeps no aliases. Name changes go in the release notes with old and new names.
+
 ## Anonymous public tools
 
 Initialize and list tools without a credential. The following read-only tools
-use operation IDs, titles (`summary`), descriptions and input schemas, including
-parameter descriptions, from `docs/openapi/public-v1.json`. Operation
-descriptions there are for models and do not appear in the API reference;
-parameter descriptions do and need translations in `templates/api_docs.html`:
+take titles (`summary`), descriptions and input schemas, including parameter
+descriptions, from `docs/openapi/public-v1.json`. Their names describe the task
+and are mapped from the contract's operation IDs in `PUBLIC_TOOL_NAMES`
+(`mcp_sidecar/public.py`). Operation descriptions in the contract are for
+models and do not appear in the API reference; parameter descriptions do and
+need translations in `templates/api_docs.html`:
 
-| Tool | Public route |
-| --- | --- |
-| `get_municipalities` | `GET /api/v1/municipalities` |
-| `get_municipalities_bfs` | `GET /api/v1/municipalities/{bfs}` |
-| `get_municipalities_bfs_tariffs` | `GET /api/v1/municipalities/{bfs}/tariffs` |
-| `get_municipalities_bfs_solar` | `GET /api/v1/municipalities/{bfs}/solar` |
-| `get_tariffs` | `GET /api/v1/tariffs` |
-| `get_search` | `GET /api/v1/search` |
-| `get_rankings` | `GET /api/v1/rankings` |
-| `get_site_rankings` | `GET /api/v1/site/rankings` |
-| `get_site_rankings_movers` | `GET /api/v1/site/rankings/movers` |
+| Tool | Operation ID | Public route |
+| --- | --- | --- |
+| `list_municipalities` | `get_municipalities` | `GET /api/v1/municipalities` |
+| `search_municipalities` | `get_search` | `GET /api/v1/search` |
+| `get_municipality` | `get_municipalities_bfs` | `GET /api/v1/municipalities/{bfs}` |
+| `get_municipality_tariffs` | `get_municipalities_bfs_tariffs` | `GET /api/v1/municipalities/{bfs}/tariffs` |
+| `get_municipality_solar` | `get_municipalities_bfs_solar` | `GET /api/v1/municipalities/{bfs}/solar` |
+| `list_tariffs` | `get_tariffs` | `GET /api/v1/tariffs` |
+| `rank_municipalities` | `get_rankings` | `GET /api/v1/rankings` |
+| `get_solar_ranking` | `get_site_rankings` | `GET /api/v1/site/rankings` |
+| `get_solar_ranking_changes` | `get_site_rankings_movers` | `GET /api/v1/site/rankings/movers` |
 
-For example, call `get_search` with `{"q": "Dietikon"}` or
-`get_municipalities_bfs_tariffs` with `{"bfs": 243, "year": 2026}`.
+For example, call `search_municipalities` with `{"q": "Dietikon"}` or
+`get_municipality_tariffs` with `{"bfs": 243, "year": 2026}`.
 Address endpoints, calculators, score breakdowns, LEG potential, registry,
 homepage and template endpoints are not exposed.
 

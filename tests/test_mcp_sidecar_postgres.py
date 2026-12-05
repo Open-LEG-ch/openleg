@@ -198,7 +198,7 @@ def test_every_read_contract_and_http(operator_http, monkeypatch):
                     ).get_json()
                     expected.pop("schema_version")
                     actual = dict(result.structured_content)
-                    if op["operationId"] == "listCalculatedDeliverys":
+                    if op["operationId"] == "listCalculatedDeliveries":
                         # Rejected VNB deliveries keep the VNB's own version
                         # and transport strings, so those are untrusted too.
                         assert actual["untrusted_fields"] == [
@@ -442,7 +442,7 @@ def test_vnb_text_and_latest_formation(operator_http, monkeypatch):
                         ("next_action", "response_status", "failure_code"),
                     ),
                     (
-                        "list_memberships",
+                        "list_membership_mutations",
                         "mutations",
                         ("next_action", "response_status"),
                     ),

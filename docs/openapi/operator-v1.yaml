@@ -256,7 +256,7 @@ paths:
         passed validation.
         Filter by exact status; omit status for all states. Use limit (1-100, default
         50) and the opaque cursor returned as next_cursor; null ends pagination.
-      operationId: listCalculatedDeliverys
+      operationId: listCalculatedDeliveries
       x-openleg-capability: metering.read
       parameters:
       - $ref: '#/components/parameters/community_id'

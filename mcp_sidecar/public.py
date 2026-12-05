@@ -6,17 +6,19 @@ from pathlib import Path
 
 from mcp import types
 
-PUBLIC_OPERATION_IDS = (
-    "get_municipalities",
-    "get_municipalities_bfs",
-    "get_municipalities_bfs_tariffs",
-    "get_municipalities_bfs_solar",
-    "get_tariffs",
-    "get_search",
-    "get_rankings",
-    "get_site_rankings",
-    "get_site_rankings_movers",
-)
+# Contract operation ID -> tool name. The IDs follow URL paths; the tool
+# names describe the task for models.
+PUBLIC_TOOL_NAMES = {
+    "get_municipalities": "list_municipalities",
+    "get_search": "search_municipalities",
+    "get_municipalities_bfs": "get_municipality",
+    "get_municipalities_bfs_tariffs": "get_municipality_tariffs",
+    "get_municipalities_bfs_solar": "get_municipality_solar",
+    "get_tariffs": "list_tariffs",
+    "get_rankings": "rank_municipalities",
+    "get_site_rankings": "get_solar_ranking",
+    "get_site_rankings_movers": "get_solar_ranking_changes",
+}
 
 
 def public_operations():
@@ -26,8 +28,8 @@ def public_operations():
     operations = {}
     for path, methods in spec["paths"].items():
         for method, op in methods.items():
-            name = op.get("operationId")
-            if name not in PUBLIC_OPERATION_IDS:
+            name = PUBLIC_TOOL_NAMES.get(op.get("operationId"))
+            if name is None:
                 continue
             if method != "get":
                 raise RuntimeError("Public MCP operations must be GET")
@@ -58,6 +60,6 @@ def public_operations():
                     ),
                 ),
             )
-    if set(operations) != set(PUBLIC_OPERATION_IDS):
+    if set(operations) != set(PUBLIC_TOOL_NAMES.values()):
         raise RuntimeError("Missing public MCP contract operation")
     return operations

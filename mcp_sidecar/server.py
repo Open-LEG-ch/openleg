@@ -83,6 +83,20 @@ JSON_TYPES = {
 }
 
 
+# Tool names describe the task; the contract's operation IDs name routes and
+# openleg-ctl commands. Renaming a tool breaks host allowlists, so keep these.
+OPERATOR_READ_TOOL_NAMES = {
+    "listFormations": "list_formations",
+    "listMemberships": "list_membership_mutations",
+    "listJobs": "list_metering_jobs",
+    "listCalculatedDeliveries": "list_calculated_deliveries",
+    "listPeriods": "list_billing_periods",
+    "listInvoices": "list_invoices",
+    "listCases": "list_invoice_cases",
+    "listPayments": "list_payment_matches",
+}
+
+
 def operations():
     spec = yaml.safe_load(
         (Path(__file__).parents[1] / "docs/openapi/operator-v1.yaml").read_text()
@@ -94,10 +108,8 @@ def operations():
             continue
         op = methods["get"]
         operation_id = op["operationId"]
-        name = re.sub(r"(?<!^)(?=[A-Z])", "_", operation_id).lower()
-        # Preserve the first released tool's name.
-        if operation_id == "listPeriods":
-            name = "list_billing_periods"
+        # Every read needs an explicit task name; a new operation fails here.
+        name = OPERATOR_READ_TOOL_NAMES[operation_id]
         if name in reads or operation_id in ids:
             raise RuntimeError("Duplicate read operation")
         ids.add(operation_id)
@@ -158,7 +170,7 @@ UNTRUSTED_FIELDS = ("next_action", "response_status", "failure_code", "diagnosti
 # A rejected calculated delivery keeps the VNB's own version and transport
 # strings, which are not limited to the values OpenLEG supports.
 UNTRUSTED_BY_OPERATION = {
-    "listCalculatedDeliverys": ("contract_version", "format_version", "transport"),
+    "listCalculatedDeliveries": ("contract_version", "format_version", "transport"),
 }
 
 
@@ -342,7 +354,7 @@ Elektrizitätsgemeinschaft, a local electricity community). The VNB \
 (Verteilnetzbetreiber) is the grid operator that receives formation packages \
 and membership changes. A BFS number identifies a Swiss municipality.
 
-Public get_* tools need no sign-in.
+Tools without a community_id parameter are public and need no sign-in.
 
 Operator tools need a sign-in that covers exactly one LEG. Pass that LEG's \
 community_id; the ID of any other community returns not_found. A missing \

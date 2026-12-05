@@ -99,7 +99,9 @@ openleg-ctl confirmPaymentMatch-preview --community-id leg-1 --entry-id 7 \
 ```
 
 Read command names are the contract's exact `operationId`, including its
-spelling and capitalisation. Operations supporting `dry_run` get only an
+capitalisation. `listCalculatedDeliverys`, the old misspelled name of
+`listCalculatedDeliveries`, still works for one release after the rename but
+is no longer listed. Operations supporting `dry_run` get only an
 `operationId-preview` command. These commands always send `dry_run=true`;
 there is no override. Use each command's `--help` for its capability and inputs.
 Input flags are lowercase and replace underscores with hyphens. Header inputs
