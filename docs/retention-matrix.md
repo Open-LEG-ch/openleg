@@ -87,7 +87,7 @@ history or retention period. Scheduled email delivery reads the current choice.
 | store/ops | Unlimited today (finding, filed) | Not implemented | - | Job reports and snapshots; payloads are masked |
 | store/ranking | Follows the snapshot files | Snapshot regeneration | Replaced snapshots | - |
 | store/municipality | Life of the Gemeinde account | Not implemented | A current administrator's profile deletion is blocked by `municipalities.admin_building_id` (`NO ACTION`) until the retaining reference changes. | Onboarding state |
-| store/schema_migrations | Kept while the deployment exists; one row per migrated schema | None; each migration overwrites the recorded values | Nothing personal; the row holds the schema revision and whether extended locales are enabled | The current revision and locale flag, so the runtime can confirm the schema before serving |
+| store/schema_migrations | Kept while the deployment exists; one row per migrated schema | None; a migration only raises the recorded revision and never turns an enabled locale flag off | Nothing personal; the row holds the schema revision and whether extended locales are enabled | The current revision and locale flag, so the runtime can confirm the schema before serving |
 
 ## Contact request audit and limits (#567)
 
