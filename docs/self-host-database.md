@@ -153,6 +153,8 @@ load the dump and run this first, then load the dump and run the migration:
 
 ```sql
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+-- Also drop a schema-specific default, if one was ever configured.
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 ```
 
 Older dumps may contain ownership and grant statements
