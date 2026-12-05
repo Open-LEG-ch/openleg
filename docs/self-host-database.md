@@ -146,7 +146,14 @@ empty, provisioned database as the owner, then rerun the migration command to
 grant runtime access. `scripts/openleg restore` does both, and before loading
 it removes PostgreSQL's default `EXECUTE` grant to `PUBLIC` for functions the
 owner creates, so restored functions stay private even if the migration fails.
-Start the app only after the migration has finished. Older dumps may contain ownership and grant statements
+Start the app only after the migration has finished.
+
+For a manual restore into a custom database, connect as the role that will
+load the dump and run this first, then load the dump and run the migration:
+
+```sql
+ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+``` Older dumps may contain ownership and grant statements
 for the old roles. Restore those with the matching roles and follow the
 ownership transfer above. A rollback to an app release that runs DDL on every
 startup needs a schema-owner connection for that release.
