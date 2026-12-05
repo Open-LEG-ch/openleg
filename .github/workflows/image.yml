@@ -67,6 +67,7 @@ jobs:
           docker run --rm --entrypoint test "${IMAGE_REF}" -f /app/static/js/landing_segments.js
           docker run --rm --entrypoint test "${IMAGE_REF}" -f /app/static/images/landing/urban.webp
           docker run --rm --entrypoint test "${IMAGE_REF}" -f /app/static/css/openleg.css
+          docker run --rm --entrypoint python "${IMAGE_REF}" -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('pip') is not None)"
 
       - name: Block high-severity image vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -185,6 +186,7 @@ jobs:
           [[ "$(docker run --rm --entrypoint id "${IMAGE_REF}" -u)" != "0" ]]
           docker run --rm --entrypoint sh "${IMAGE_REF}" -c '! test -e /app/app.py'
           docker run --rm --entrypoint python "${IMAGE_REF}" -c "import mcp_sidecar.server"
+          docker run --rm --entrypoint python "${IMAGE_REF}" -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('pip') is not None)"
           if output="$(docker run --rm "${IMAGE_REF}" 2>&1)"; then
             echo "::error::The sidecar started without OPENLEG_MCP_ENABLED=true"
             exit 1
