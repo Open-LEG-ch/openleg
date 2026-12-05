@@ -940,6 +940,7 @@ def test_release_image_is_immutable_and_attested():
     assert "/app/static/js/landing_segments.js" in runtime_assets["run"]
     assert "/app/static/images/landing/urban.webp" in runtime_assets["run"]
     assert "/app/static/css/openleg.css" in runtime_assets["run"]
+    assert PIP_ABSENT in runtime_assets["run"]
     assert job["env"]["TRIVY_IMAGE_SRC"] == "docker"
     assert push["env"]["IMAGE_TAGS"] == build_steps[0]["with"]["tags"]
     assert steps.index(scan) < steps.index(push)
@@ -958,6 +959,14 @@ def test_release_image_is_immutable_and_attested():
     assert "RUN test -f /app/app.py" in dockerfile
     assert "test -f /app/templates/dashboard.html" in dockerfile
     assert "test -f /app/static/css/openleg.css" in dockerfile
+
+
+# pip vendors an old setuptools copy the image scan flags; the built images
+# must not contain it.
+PIP_ABSENT = (
+    '--entrypoint python "${IMAGE_REF}" -c "import importlib.util, sys; '
+    "sys.exit(importlib.util.find_spec('pip') is not None)\""
+)
 
 
 def test_mcp_sidecar_image_is_scanned_and_attested_like_the_release_image():
@@ -989,6 +998,7 @@ def test_mcp_sidecar_image_is_scanned_and_attested_like_the_release_image():
         "/app/app.py",
         "import mcp_sidecar.server",
         "MCP sidecar is disabled",
+        PIP_ABSENT,
     ):
         assert fragment in checks["run"]
 

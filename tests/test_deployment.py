@@ -215,21 +215,6 @@ class TestDockerfile:
         )
         assert pin and Version(pin[1]) >= Version("84.0.0")
 
-    @pytest.mark.parametrize("dockerfile", ["Dockerfile", "Dockerfile.mcp"])
-    def test_runtime_image_drops_pip_after_installing(self, dockerfile):
-        """pip 26.3 vendors setuptools 70.3.0 (CVE-2025-47273) and lists it in
-        its SBOM, so Trivy blocks the image. Nothing runs pip at runtime."""
-        with open(os.path.join(PROJECT_ROOT, dockerfile)) as handle:
-            instructions = handle.read().replace("\\\n", " ")
-        install = next(
-            line
-            for line in instructions.splitlines()
-            if line.startswith("RUN ") and "requirements-bootstrap.txt" in line
-        )
-        steps = [step.strip() for step in install.removeprefix("RUN ").split("&&")]
-        assert steps[-1] == "python -m pip uninstall --yes pip"
-        assert all("pip install" in step for step in steps[:-1])
-
 
 @pytest.mark.parametrize("overlay", [None, "docker-compose.quickstart.yml"])
 def test_compose_requires_split_passwords_before_initializing_postgres(overlay):
