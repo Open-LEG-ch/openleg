@@ -295,21 +295,18 @@ def test_readonly_init_skips_schema_and_seed(monkeypatch, release_mode, isolated
     assert seeded == []
 
 
-def test_normal_init_still_creates_schema_and_seeds(
-    monkeypatch, flag_zero, isolated_init
-):
-    url = os.environ.get("DATABASE_URL")
-    if not url:
-        pytest.skip("requires PostgreSQL DATABASE_URL")
-    created = []
-    seeded = []
-    monkeypatch.setattr(db, "DATABASE_URL", url)
-    monkeypatch.setattr(db, "_db_initialized", False)
-    monkeypatch.setattr(db, "create_tables", lambda: created.append("tables"))
-    monkeypatch.setattr(db, "seed_default_tenant", lambda: seeded.append("tenant"))
-    assert db.is_db_available()
-    assert created == ["tables"]
-    assert seeded == ["tenant"]
+def test_normal_init_still_creates_schema_and_seeds(release_database, monkeypatch):
+    monkeypatch.setenv("OPENLEG_RELEASE_READ_ONLY", "0")
+    with monkeypatch.context() as patch:
+        patch.setattr(db, "_connection_pool", None)
+        patch.setattr(db, "_pool_pid", None)
+        patch.setattr(db, "_db_initialized", False)
+        try:
+            assert db.is_db_available()
+            assert db.get_tenant_by_territory("zurich")["territory"] == "zurich"
+        finally:
+            if db._connection_pool is not None:
+                db._connection_pool.closeall()
 
 
 @pytest.fixture

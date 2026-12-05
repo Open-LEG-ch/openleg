@@ -42,12 +42,16 @@ class _FakeCursor:
         self.executed = []
 
     def execute(self, query, params=None):
-        self.executed.append(query)
+        # psycopg2.sql objects need a connection to render; their repr suffices here.
+        self.executed.append(query if isinstance(query, str) else repr(query))
 
     def fetchall(self):
         return []
 
     def fetchone(self):
+        # PostgreSQL always answers current_schema(); create_tables reads it.
+        if self.executed and "current_schema()" in self.executed[-1]:
+            return {"is_public": True}
         return None
 
     def __enter__(self):

@@ -583,6 +583,18 @@ it.
 - **Resident-visible:** branding only.
 - **Consent gate:** none.
 
+## store/schema_migrations
+
+- **Tables:** `openleg_schema_revision`
+- **Holds:** one row per migrated schema with the schema revision the last
+  migration applied and whether extended locales are enabled.
+- **Purpose:** lets `python -m db_migrate` run DDL as the owner role and lets
+  a data-only runtime login confirm the schema is current before serving.
+- **Owner:** the platform / the database operator.
+- **Sensitivity:** configuration, not personal.
+- **Resident-visible:** no.
+- **Consent gate:** none.
+
 ## store/api_client
 
 - **Tables:** `api_clients`, `api_usage`

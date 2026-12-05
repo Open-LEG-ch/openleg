@@ -3,6 +3,7 @@
 
 import os
 import re
+from pathlib import Path
 
 import pytest
 import yaml
@@ -49,9 +50,35 @@ class TestDockerCompose:
         with open(path) as f:
             self.config = yaml.safe_load(f)
 
-    def test_four_services(self):
-        assert len(self.config["services"]) == 4
-        assert "openclaw" not in self.config["services"]
+    def test_services(self):
+        assert set(self.config["services"]) == {
+            "flask",
+            "migrate",
+            "postgres",
+            "redis",
+            "caddy",
+        }
+
+    def test_app_waits_for_owner_migration_without_owner_credentials(self):
+        services = self.config["services"]
+        flask = services["flask"]
+        migrate = services["migrate"]
+        assert (
+            flask["depends_on"]["migrate"]["condition"]
+            == "service_completed_successfully"
+        )
+        assert migrate["depends_on"]["postgres"]["condition"] == "service_healthy"
+        assert "MIGRATION_DATABASE_URL=" in flask["environment"]
+        assert "OPENLEG_DB_OWNER_PASSWORD=" in flask["environment"]
+        assert "POSTGRES_PASSWORD=" in flask["environment"]
+        assert any(
+            e.startswith("DATABASE_URL=postgresql://openleg_app:")
+            for e in flask["environment"]
+        )
+        assert any(
+            e.startswith("MIGRATION_DATABASE_URL=postgresql://openleg_owner:")
+            for e in migrate["environment"]
+        )
 
     def test_flask_healthcheck(self):
         flask = self.config["services"]["flask"]
@@ -187,3 +214,28 @@ class TestDockerfile:
             re.MULTILINE,
         )
         assert pin and Version(pin[1]) >= Version("84.0.0")
+
+
+@pytest.mark.parametrize("overlay", [None, "docker-compose.quickstart.yml"])
+def test_compose_requires_split_passwords_before_initializing_postgres(overlay):
+    root = Path(PROJECT_ROOT)
+    configs = ["docker-compose.yml"]
+    if overlay:
+        configs.append(overlay)
+    environment = {}
+    for file in configs:
+        services = yaml.safe_load((root / file).read_text())["services"]
+        for service, config in services.items():
+            env = config.get("environment", {})
+            if isinstance(env, list):
+                env = dict(item.split("=", 1) for item in env)
+            environment.setdefault(service, {}).update(env)
+
+    for service, key, variable in (
+        ("postgres", "POSTGRES_PASSWORD", "POSTGRES_PASSWORD"),
+        ("postgres", "OPENLEG_DB_OWNER_PASSWORD", "OPENLEG_DB_OWNER_PASSWORD"),
+        ("postgres", "OPENLEG_APP_DB_PASSWORD", "OPENLEG_APP_DB_PASSWORD"),
+        ("migrate", "MIGRATION_DATABASE_URL", "OPENLEG_DB_OWNER_PASSWORD"),
+        ("flask", "DATABASE_URL", "OPENLEG_APP_DB_PASSWORD"),
+    ):
+        assert re.search(r"\$\{" + variable + r":\?[^}]+\}", environment[service][key])

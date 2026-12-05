@@ -40,10 +40,15 @@ def test_net_override_connects_flask_to_tailnet():
     assert "NET_ADMIN" in tailscale["cap_add"]
 
 
-def test_base_compose_stays_four_services():
+def test_base_compose_keeps_its_minimal_service_set():
     base = _load("docker-compose.yml")
-    assert len(base["services"]) == 4
-    assert "headscale" not in base["services"]
+    services = base["services"]
+    assert set(services) == {"caddy", "flask", "migrate", "postgres", "redis"}
+    assert "headscale" not in services
+    # The migration job runs once before Flask and is never reachable.
+    migrate = services["migrate"]
+    assert not migrate.get("ports") and not migrate.get("expose")
+    assert migrate.get("restart", "no") == "no"
 
 
 def test_headscale_config_example_present():

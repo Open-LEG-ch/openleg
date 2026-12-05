@@ -2,7 +2,9 @@
 """Database schema creation and inline migrations."""
 
 import logging
+from contextlib import nullcontext
 
+from community_archive import install_archive_sequence_function
 from locale_policy import extended_locales_enabled
 from store import (
     advisories,
@@ -24,9 +26,9 @@ def _get_connection():
     return database.get_connection()
 
 
-def create_tables():
+def create_tables(connection=None):
     """Create tables and indexes, then run inline idempotent migrations."""
-    with _get_connection() as conn:
+    with _get_connection() if connection is None else nullcontext(connection) as conn:
         with conn.cursor() as cur:
             # Users/Buildings table
             cur.execute("""
@@ -2449,4 +2451,10 @@ def create_tables():
                 ALTER TABLE oauth_grants ADD COLUMN IF NOT EXISTS last_used_at TIMESTAMPTZ;
                 ALTER TABLE oauth_grants ADD COLUMN IF NOT EXISTS downstream_hash TEXT
             """)
+            cur.execute("SELECT current_schema() = 'public' AS is_public")
+            row = cur.fetchone()
+            # Workspace connections may use plain tuple cursors.
+            is_public = row["is_public"] if hasattr(row, "keys") else row[0]
+            if is_public:
+                install_archive_sequence_function(cur)
             logger.info("[DB] Tables and indexes created successfully")

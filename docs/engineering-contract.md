@@ -32,7 +32,9 @@ Domain vocabulary and module seam names live in `CONTEXT.md`.
 `database.py` owns `get_connection`, the schema, and migrations. Cohesive storage
 domains live under `store/`, resolve the connection through
 `database.get_connection`, and are re-exported from `database.py` when existing
-callers use `import database as db`.
+callers use `import database as db`. Increment `SCHEMA_REVISION` in
+`store/schema_migrations.py` when changing schema DDL or migration backfills.
+See the [database role guide](self-host-database.md#update-the-schema-in-a-release).
 
 ### Billing operation transactions
 

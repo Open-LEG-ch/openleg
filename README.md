@@ -171,6 +171,10 @@ docker compose up -d
 docker compose ps
 ```
 
+Set distinct PostgreSQL passwords in `.env` before starting Compose. See the
+[database role setup and upgrade guide](docs/self-host-database.md) for existing
+volumes and custom deployments.
+
 ### Self-host operations
 
 #### PostgreSQL backups and restore drills
@@ -465,6 +469,10 @@ cp .env.example .env
 docker compose up -d
 docker compose ps
 ```
+
+Setzen Sie vor dem Start von Compose unterschiedliche PostgreSQL-Passwörter in
+`.env`. Die [Anleitung zu den Datenbankrollen](docs/self-host-database.md)
+beschreibt das Upgrade bestehender Installationen.
 
 Hinweise zu Sicherungen, Wiederherstellung und Alarmen stehen im
 [Abschnitt zum Eigenbetrieb](#self-host-operations).
