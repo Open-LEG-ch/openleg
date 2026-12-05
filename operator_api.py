@@ -390,33 +390,60 @@ def _safe_fields(*names):
     return lambda row: {key: value for key, value in row.items() if key in allowed}
 
 
-_safe_formation = _safe_fields(
-    "case_id",
-    "community_id",
-    "adapter_key",
-    "contract_version",
-    "state",
-    "next_action",
-    "response_status",
-    "retryable",
-    "failure_code",
-    "created_at",
-    "delivered_at",
-    "acknowledged_at",
+def _iso_dates(safe):
+    """Serialize DATE as YYYY-MM-DD and TIMESTAMPTZ as ISO 8601 with an offset.
+
+    Flask would write HTTP dates. Only the eight read lists use this; webhook
+    and dashboard credential JSON keep their own formats (#1075).
+    """
+
+    def wire(value):
+        if isinstance(value, datetime):
+            # UTC keeps offsets whole: a session time zone can yield historic
+            # offsets with seconds, which RFC 3339 date-time does not allow.
+            aware = value if value.tzinfo else value.replace(tzinfo=UTC)
+            return aware.astimezone(UTC).isoformat()
+        if isinstance(value, date):
+            return value.isoformat()
+        return value
+
+    def item(row):
+        return {key: wire(value) for key, value in safe(row).items()}
+
+    return item
+
+
+_safe_formation = _iso_dates(
+    _safe_fields(
+        "case_id",
+        "community_id",
+        "adapter_key",
+        "contract_version",
+        "state",
+        "next_action",
+        "response_status",
+        "retryable",
+        "failure_code",
+        "created_at",
+        "delivered_at",
+        "acknowledged_at",
+    )
 )
 
-_safe_membership = _safe_fields(
-    "case_id",
-    "mutation_id",
-    "community_id",
-    "mutation_type",
-    "effective_date",
-    "source_agreement_id",
-    "state",
-    "next_action",
-    "response_status",
-    "created_at",
-    "updated_at",
+_safe_membership = _iso_dates(
+    _safe_fields(
+        "case_id",
+        "mutation_id",
+        "community_id",
+        "mutation_type",
+        "effective_date",
+        "source_agreement_id",
+        "state",
+        "next_action",
+        "response_status",
+        "created_at",
+        "updated_at",
+    )
 )
 
 _safe_webhook_delivery = _safe_fields(
@@ -432,58 +459,68 @@ _safe_webhook_delivery = _safe_fields(
     "occurred_at",
 )
 
-_safe_job = _safe_fields(
-    "id",
-    "territory",
-    "started_at",
-    "finished_at",
-    "status",
-    "attempts",
-    "downloaded_files",
-    "imported_files",
-    "imported_readings",
-    "error_code",
+_safe_job = _iso_dates(
+    _safe_fields(
+        "id",
+        "territory",
+        "started_at",
+        "finished_at",
+        "status",
+        "attempts",
+        "downloaded_files",
+        "imported_files",
+        "imported_readings",
+        "error_code",
+    )
 )
-_safe_delivery = _safe_fields(
-    "id",
-    "contract_version",
-    "format_version",
-    "transport",
-    "community_id",
-    "period_start",
-    "period_end",
-    "status",
-    "diagnostics",
-    "record_count",
-    "received_at",
+_safe_delivery = _iso_dates(
+    _safe_fields(
+        "id",
+        "contract_version",
+        "format_version",
+        "transport",
+        "community_id",
+        "period_start",
+        "period_end",
+        "status",
+        "diagnostics",
+        "record_count",
+        "received_at",
+    )
 )
-_safe_period = _safe_fields(
-    "id",
-    "community_id",
-    "period_start",
-    "period_end",
-    "total_production_kwh",
-    "total_allocated_kwh",
-    "total_surplus_kwh",
-    "total_network_discount_chf",
-    "status",
+_safe_period = _iso_dates(
+    _safe_fields(
+        "id",
+        "community_id",
+        "period_start",
+        "period_end",
+        "total_production_kwh",
+        "total_allocated_kwh",
+        "total_surplus_kwh",
+        "total_network_discount_chf",
+        "status",
+    )
 )
-_safe_invoice = _safe_fields(
-    "id", "invoice_number", "gross_chf", "issue_date", "due_date", "lifecycle_state"
+_safe_invoice = _iso_dates(
+    _safe_fields(
+        "id", "invoice_number", "gross_chf", "issue_date", "due_date", "lifecycle_state"
+    )
 )
-_safe_invoice_case = _safe_fields(
-    "id", "invoice_id", "category", "status", "created_at", "updated_at"
+_safe_invoice_case = _iso_dates(
+    _safe_fields("id", "invoice_id", "category", "status", "created_at", "updated_at")
 )
-_safe_payment = _safe_fields(
-    "id",
-    "invoice_id",
-    "entry_reference",
-    "booking_date",
-    "amount",
-    "currency",
-    "payment_reference",
-    "is_reversal",
-    "match_decision",
+_safe_payment = _iso_dates(
+    _safe_fields(
+        "id",
+        "invoice_id",
+        "entry_reference",
+        "booking_date",
+        "amount",
+        "currency",
+        "payment_reference",
+        "is_reversal",
+        "match_decision",
+    )
 )
 
 

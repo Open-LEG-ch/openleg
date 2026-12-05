@@ -33,6 +33,16 @@ Read items expose only the fields listed below. Fields absent from a store row
 are omitted; null values remain null. New store columns are not exposed
 automatically.
 
+Dates and timestamps in these eight lists are ISO 8601: `effective_date`,
+`issue_date`, `due_date` and `booking_date` as `YYYY-MM-DD`, every other date
+field (stored as `TIMESTAMPTZ`) with an offset, for example
+`2026-01-01T00:00:00+00:00`. The OpenAPI document declares `format: date` or
+`format: date-time`. Earlier releases sent HTTP dates such as
+`Thu, 01 Jan 2026 00:00:00 GMT`. `schema_version` stays `operator-api/1`: the
+fields remain strings, and the MCP sidecar accepts both formats since #1075's
+first step, which must reach production before this change. Webhook payloads
+and dashboard credential JSON are unchanged.
+
 | Read resource | Item fields |
 | --- | --- |
 | `GET /formation` (`submissions`) | `case_id`, `community_id`, `adapter_key`, `contract_version`, `state`, `next_action`, `response_status`, `retryable`, `failure_code`, `created_at`, `delivered_at`, `acknowledged_at` |
