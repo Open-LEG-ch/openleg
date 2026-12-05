@@ -4,6 +4,7 @@
 import logging
 import os
 import smtplib
+import ssl
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
@@ -35,12 +36,15 @@ def send_email(to_email, subject, body, html=False, from_email=None, *, private=
         msg["Subject"] = subject
         msg.attach(MIMEText(body, "html" if html else "plain", "utf-8"))
         with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT_SECONDS) as server:
-            server.starttls()
+            server.starttls(context=ssl.create_default_context())
             server.login(SMTP_USER, SMTP_PASSWORD)
             server.send_message(msg)
         logger.info(f"[EMAIL] Sent to {recipient_label}: {subject}")
         return True
     except Exception as e:
-        error = type(e).__name__ if private else str(e)
+        # SMTP replies can echo credentials, addresses or message content.
+        # Log only the exception class and the numeric SMTP status.
+        code = getattr(e, "smtp_code", None)
+        error = type(e).__name__ + (f" ({code})" if isinstance(code, int) else "")
         logger.error(f"[EMAIL] Failed to send to {recipient_label}: {error}")
         return False
