@@ -251,6 +251,56 @@ def test_privilege_check_at_startup(
         )
 
 
+@pytest.mark.parametrize(
+    "grant",
+    [
+        "GRANT TEMPORARY ON DATABASE {database} TO {role}",
+        "GRANT CREATE ON DATABASE {database} TO {role}",
+        "GRANT CREATE ON SCHEMA public TO {role}",
+    ],
+    ids=["database-temp", "database-create", "schema-create"],
+)
+@pytest.mark.parametrize("mode", ["warn", "require"])
+def test_privilege_check_at_startup_with_set_role(
+    split_database, monkeypatch, caplog, grant, mode
+):
+    from app import create_app
+
+    admin_url, _, _, _, runtime = split_database
+    result = migrate()
+    assert result.returncode == 0, result.stderr
+    role = sql.Identifier(f"{runtime}_ddl")
+    database = sql.Identifier(urlsplit(admin_url).path.removeprefix("/"))
+    monkeypatch.setenv("OPENLEG_DB_PRIVILEGE_CHECK", mode)
+    with closing(psycopg2.connect(admin_url)) as admin, admin.cursor() as cur:
+        with admin:
+            cur.execute(sql.SQL("CREATE ROLE {}").format(role))
+            cur.execute(sql.SQL(grant).format(database=database, role=role))
+            cur.execute(
+                sql.SQL("GRANT {} TO {} WITH SET TRUE, INHERIT FALSE").format(
+                    role, sql.Identifier(runtime)
+                )
+            )
+        try:
+            if mode == "require":
+                with pytest.raises(
+                    RuntimeError, match="runtime database role has elevated privileges"
+                ):
+                    create_app(load_environment=False)
+                assert db._connection_pool is None
+            else:
+                app = create_app(load_environment=False)
+                assert app.test_client().get("/livez").status_code == 200
+                assert (
+                    "Security warning: OpenLEG runtime database role has elevated privileges"
+                    in caplog.text
+                )
+        finally:
+            with admin:
+                cur.execute(sql.SQL("DROP OWNED BY {}").format(role))
+                cur.execute(sql.SQL("DROP ROLE {}").format(role))
+
+
 def test_enabled_locales_require_the_owner_to_migrate(split_database, monkeypatch):
     from app import create_app
 

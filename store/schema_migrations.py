@@ -271,15 +271,19 @@ def _check_runtime_privileges(cur, namespace):
                   AND (pg_has_role(c.relowner, 'USAGE') OR pg_has_role(c.relowner, 'SET'))
             ) AS owns_objects,
             has_schema_privilege(%s, 'CREATE') AS schema_create,
-            has_database_privilege(current_database(), 'CREATE') AS database_create,
-            has_database_privilege(current_database(), 'TEMPORARY') AS database_temp
+            EXISTS (
+                SELECT FROM pg_roles
+                WHERE (rolname = current_user OR pg_has_role(session_user, oid, 'SET'))
+                  AND (
+                      has_schema_privilege(oid, %s, 'CREATE')
+                      OR has_database_privilege(oid, current_database(), 'CREATE, TEMPORARY')
+                  )
+            ) AS creation_privileges
         """,
-        (namespace, namespace, namespace),
+        (namespace, namespace, namespace, namespace),
     )
-    superuser, owns_objects, schema_create, database_create, database_temp = (
-        cur.fetchone()
-    )
-    if any((superuser, owns_objects, schema_create, database_create, database_temp)):
+    superuser, owns_objects, schema_create, creation_privileges = cur.fetchone()
+    if any((superuser, owns_objects, creation_privileges)):
         message = (
             "OpenLEG runtime database role has elevated privileges "
             "(superuser, object ownership, schema CREATE or database CREATE/TEMPORARY). "
