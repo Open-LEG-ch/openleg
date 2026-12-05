@@ -1023,7 +1023,7 @@ msgstr ""
 msgid "Adresse eingeben. Wir zeigen Vorschläge und prüfen dann Nachbarschaft und Solarpotenzial."
 msgstr ""
 
-#: security_utils.py:121
+#: security_utils.py:125
 msgid "Adresse enthält ungültige Zeichen"
 msgstr ""
 
@@ -1035,11 +1035,11 @@ msgstr ""
 msgid "Adresse im LEG-Check prüfen"
 msgstr ""
 
-#: security_utils.py:109
+#: security_utils.py:113
 msgid "Adresse ist erforderlich"
 msgstr ""
 
-#: security_utils.py:114
+#: security_utils.py:118
 msgid "Adresse ist zu kurz"
 msgstr ""
 
@@ -1397,7 +1397,7 @@ msgstr ""
 msgid "Anfrage fehlgeschlagen. Prüfen Sie die Angaben und versuchen Sie es erneut."
 msgstr ""
 
-#: security_utils.py:262
+#: security_utils.py:266
 msgid "Anfrage ist zu gross"
 msgstr ""
 
@@ -2857,7 +2857,7 @@ msgstr ""
 msgid "Brauchen die Teilnehmenden eigene Smart Meter?"
 msgstr ""
 
-#: security_utils.py:178
+#: security_utils.py:182
 msgid "Breitengrad ausserhalb des gültigen Bereichs"
 msgstr ""
 
@@ -3102,7 +3102,7 @@ msgstr ""
 msgid "Das Energieprofil konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
 msgstr ""
 
-#: dashboard_routes.py:1231
+#: dashboard_routes.py:1269
 msgid "Das Formular ist abgelaufen. Öffnen Sie die Buchung erneut."
 msgstr ""
 
@@ -3628,7 +3628,7 @@ msgid ""
 " sich je nach LEG, Rechtsform und Netzbetreiber und sind nicht eingerechnet."
 msgstr ""
 
-#: dashboard_routes.py:183
+#: dashboard_routes.py:185
 #, python-format
 msgid ""
 "Der Stand Ihrer Kontaktanfragen hat sich geändert. Öffnen Sie Ihr Dashboard, um die Anfrage zu "
@@ -3875,7 +3875,7 @@ msgstr ""
 msgid "Die Akku-Konfiguration ist unvollständig oder passt nicht zu den abgerechneten Mitgliedern."
 msgstr ""
 
-#: dashboard_routes.py:1401
+#: dashboard_routes.py:1439
 msgid "Die Aktion ist für den aktuellen Rechnungsstatus nicht zulässig."
 msgstr ""
 
@@ -4865,7 +4865,7 @@ msgid ""
 "Quelldokumente."
 msgstr ""
 
-#: dashboard_routes.py:1364
+#: dashboard_routes.py:1402
 msgid ""
 "Dieser Abrechnungsentwurf konnte nicht freigegeben werden. Er ist unvollständig, nicht "
 "vollständig abgeglichen oder wurde zwischenzeitlich verändert. Prüfen Sie die Periode und "
@@ -5132,11 +5132,11 @@ msgstr ""
 msgid "E-Mail-Adresse (zur Kontaktaufnahme und Verifikation)"
 msgstr ""
 
-#: security_utils.py:75
+#: security_utils.py:79
 msgid "E-Mail-Adresse ist erforderlich"
 msgstr ""
 
-#: security_utils.py:79
+#: security_utils.py:83
 msgid "E-Mail-Adresse ist zu lang"
 msgstr ""
 
@@ -5364,7 +5364,7 @@ msgid ""
 "gemeinsamen Netzanschlusspunkt."
 msgstr ""
 
-#: dashboard_routes.py:1346
+#: dashboard_routes.py:1384
 msgid "Ein anderer Vorgang ändert gerade die Berechtigungen. Bitte erneut versuchen."
 msgstr ""
 
@@ -6323,7 +6323,7 @@ msgstr ""
 msgid "Falls ein Profil zu Ihrer E-Mail-Adresse existiert, erhalten Sie einen neuen Zugangslink."
 msgstr ""
 
-#: dashboard_routes.py:386
+#: dashboard_routes.py:424
 msgid "Falls ein Profil zu dieser E-Mail-Adresse existiert, haben wir einen neuen Zugangslink gesendet."
 msgstr ""
 
@@ -7065,11 +7065,11 @@ msgstr ""
 msgid "Gebäude, Nachbarschaft und Netzgebiet abgleichen."
 msgstr ""
 
-#: security_utils.py:197
+#: security_utils.py:201
 msgid "Gebäude-ID ist erforderlich"
 msgstr ""
 
-#: security_utils.py:204
+#: security_utils.py:208
 msgid "Gebäude-ID ist zu lang"
 msgstr ""
 
@@ -8201,7 +8201,7 @@ msgid ""
 "der Vorstand muss den Austritt nicht bewilligen."
 msgstr ""
 
-#: dashboard_routes.py:423
+#: dashboard_routes.py:461
 msgid "Ihr Dashboard-Zugangslink"
 msgstr ""
 
@@ -8346,7 +8346,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: dashboard_routes.py:181
+#: dashboard_routes.py:183
 msgid "Ihre Kontaktanfragen bei OpenLEG"
 msgstr ""
 
@@ -10266,7 +10266,7 @@ msgstr ""
 msgid "Ländlich (< 250)"
 msgstr ""
 
-#: security_utils.py:181
+#: security_utils.py:185
 msgid "Längengrad ausserhalb des gültigen Bereichs"
 msgstr ""
 
@@ -13829,7 +13829,7 @@ msgstr ""
 msgid "Sie dürfen Abrechnungen vorbereiten. Die Administration bleibt einem anderen Konto vorbehalten."
 msgstr ""
 
-#: dashboard_routes.py:1084 dashboard_routes.py:1260
+#: dashboard_routes.py:1122 dashboard_routes.py:1298
 msgid "Sie dürfen in dieser LEG keine Zahlungen zuordnen."
 msgstr ""
 
@@ -14808,7 +14808,7 @@ msgstr ""
 msgid "Titel"
 msgstr ""
 
-#: security_utils.py:220
+#: security_utils.py:224
 msgid "Token ist erforderlich"
 msgstr ""
 
@@ -14994,19 +14994,19 @@ msgstr ""
 msgid "Ungültige Anfrage oder keine Daten verfügbar."
 msgstr ""
 
-#: security_utils.py:87
+#: security_utils.py:91
 msgid "Ungültige E-Mail-Adresse."
 msgstr ""
 
-#: security_utils.py:201
+#: security_utils.py:205
 msgid "Ungültige Gebäude-ID"
 msgstr ""
 
-#: security_utils.py:173
+#: security_utils.py:177
 msgid "Ungültige Koordinaten"
 msgstr ""
 
-#: security_utils.py:147
+#: security_utils.py:151
 msgid "Ungültige Schweizer Telefonnummer"
 msgstr ""
 
@@ -15014,11 +15014,11 @@ msgstr ""
 msgid "Ungültiger oder abgelaufener Login-Link."
 msgstr ""
 
-#: security_utils.py:241
+#: security_utils.py:245
 msgid "Ungültiges Token"
 msgstr ""
 
-#: security_utils.py:227
+#: security_utils.py:231
 msgid "Ungültiges Token-Format"
 msgstr ""
 
@@ -17609,7 +17609,7 @@ msgstr ""
 msgid "Öffnen Sie Ihr Dashboard über den Link aus Ihrer E-Mail."
 msgstr ""
 
-#: dashboard_routes.py:425
+#: dashboard_routes.py:463
 #, python-format
 msgid ""
 "Öffnen Sie Ihr Dashboard über diesen Link:\n"

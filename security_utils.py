@@ -21,16 +21,20 @@ ALLOWED_TAGS: list[str] = []
 ALLOWED_ATTRIBUTES: dict[str, list[str]] = {}
 
 
-def log_security_event(event_type, details, level="INFO"):
-    ip = request.remote_addr
+def log_security_event(
+    event_type, details, level="INFO", *, ip=None, event_logger=None
+):
+    target = event_logger if event_logger is not None else logger
+    if ip is None:
+        ip = request.remote_addr
     ip = str(ip or "").replace("\r", "").replace("\n", "")
     log_message = f"[SECURITY] {event_type} | IP: {ip} | {details}"
     if level == "WARNING":
-        logger.warning(log_message)
+        target.warning(log_message)
     elif level == "ERROR":
-        logger.error(log_message)
+        target.error(log_message)
     else:
-        logger.info(log_message)
+        target.info(log_message)
 
 
 def sanitize_string(text, max_length=500):

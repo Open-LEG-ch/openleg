@@ -86,6 +86,50 @@ def test_event_migration_preserves_repeated_transitions(
         assert [r["event_id"] for r in cur.fetchall()] == ["first", "second"]
 
 
+@pytest.mark.integration
+def test_audit_migrations_preserve_rows_and_support_idempotent_writes(
+    interest_database,
+):
+    db = interest_database
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute("""
+            ALTER TABLE telemetry_audit_events
+            DROP COLUMN event_uuid,
+            DROP CONSTRAINT IF EXISTS telemetry_audit_events_decision_kind_check,
+            DROP CONSTRAINT IF EXISTS telemetry_audit_events_decision_check,
+            ADD CONSTRAINT telemetry_audit_events_decision_check
+                CHECK (decision IN ('allow', 'deny'))
+        """)
+        cur.execute("""
+            INSERT INTO telemetry_audit_events
+                (created_at, event_type, decision, client_address)
+            VALUES (now(), 'TELEMETRY_ACCESS', 'deny', '192.0.2.1')
+        """)
+
+    db.create_tables()
+    db.create_tables()
+
+    with db.get_connection() as conn, conn.cursor() as cur:
+        event_uuid = "fabedb88-0ce5-446e-b10c-98da8e7ad667"
+        for _ in range(2):
+            cur.execute(
+                """
+                INSERT INTO telemetry_audit_events
+                    (created_at, event_type, decision, client_address, event_uuid)
+                VALUES (now(), 'TELEMETRY_AUDIT_DROPPED', 'dropped', '', %s)
+                ON CONFLICT DO NOTHING
+                """,
+                (event_uuid,),
+            )
+        cur.execute(
+            "SELECT decision, event_uuid::text FROM telemetry_audit_events ORDER BY id"
+        )
+        assert cur.fetchall() == [
+            {"decision": "deny", "event_uuid": None},
+            {"decision": "dropped", "event_uuid": event_uuid},
+        ]
+
+
 PRE_MIGRATION_BILLING_PERIODS = """
     CREATE TABLE billing_periods (
         id SERIAL PRIMARY KEY,

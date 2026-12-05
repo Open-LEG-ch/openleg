@@ -180,6 +180,82 @@ They cannot read telemetry or access the broader operator API. All telemetry
 responses, including errors, have `Cache-Control: no-store` and
 `Referrer-Policy: no-referrer`.
 
+PostgreSQL stores telemetry audit records in `telemetry_audit_events`.
+`TELEMETRY_ACCESS` rows cover reads, dashboard views, owner changes and ingestion.
+Each row has a UTC decision time, action, allow or deny decision, reason code,
+actor type and ID, installation and community IDs, and client IP. Collection
+views use null for a scope that spans installations or communities. Denied
+ingestion can name an unauthenticated installation. Community-scoped decisions
+use `[unverified]` until storage verifies the community. Audit rows survive
+installation deletion. They exclude credentials and measurements. The exercise
+controls under `/sandbox/telemetry` use disposable data outside this audit scope.
+
+The worker queues an ingestion allow for the first successful upload in an
+installation's database rate-limit minute. Recording starts when a telemetry
+handler starts processing. HTTPS redirects and HTTP rate-limit rejections
+produce no telemetry audit record.
+
+The Flask-Limiter backend counts API and dashboard decisions together. It
+allows up to 60 allow details and 60 denial details per UTC minute across
+sources. Redis shares both counters across workers. In-memory storage counts
+per worker. The 61st allow records `TELEMETRY_ALLOW_BUDGET_EXHAUSTED`. The 61st
+denial records `TELEMETRY_ACCESS_BUDGET_EXHAUSTED`. Both include the window
+and cap in `budget_details`.
+
+On the first decision of each kind in a new minute, the worker looks up the
+previous counter. If the counter exceeded the cap and is still available, the
+worker records `TELEMETRY_ALLOWS_SUPPRESSED` or `TELEMETRY_DENIALS_SUPPRESSED`.
+The summary includes the suppressed count and the scope (`global` for Redis
+or `worker` for in-memory storage). Window numbers count minutes since the Unix
+epoch.
+
+Each process queues up to 256 decisions. Its background thread opens a dedicated
+connection to `DATABASE_URL` on demand and inserts batches. The connection uses
+a 500 ms PostgreSQL statement timeout. The thread discards a batch after a
+confirmed failure. If it loses the write result, it reconnects and retries the
+same batch with the same event UUIDs so PostgreSQL can skip committed rows.
+Reconnect backoff runs from one second up to 30 seconds. Request threads
+enqueue without waiting for the sink, and the queue stays bounded during retries.
+
+The worker counts drops in memory when the queue is full, the budget window
+has expired, a counter increment fails, or a write definitively fails or is
+skipped during reconnect backoff. Its next successful batch includes one
+`TELEMETRY_AUDIT_DROPPED` row with decision `dropped`. The row's
+`budget_details` contains `count`, `first_dropped_at`, and
+`last_dropped_at` (UTC). The worker clears the reported count when the batch
+commits. Budget suppression has its own markers. An idle worker holds its
+count until it can write a batch. A process exit loses any drops still in memory.
+
+Use an operator database role with read access to inspect recent drops.
+
+```sql
+SELECT created_at,
+       (budget_details->>'count')::bigint AS dropped_events,
+       (budget_details->>'first_dropped_at')::timestamptz AS first_dropped_at,
+       (budget_details->>'last_dropped_at')::timestamptz AS last_dropped_at
+FROM telemetry_audit_events
+WHERE created_at >= now() - interval '1 day'
+  AND event_type = 'TELEMETRY_AUDIT_DROPPED'
+ORDER BY created_at DESC
+LIMIT 100;
+```
+
+Use an operator database role with read access to inspect recent denials.
+
+```sql
+SELECT created_at, action, reason, community_id, installation_id, client_address
+FROM telemetry_audit_events
+WHERE created_at >= now() - interval '1 day'
+  AND event_type = 'TELEMETRY_ACCESS' AND decision = 'deny'
+ORDER BY created_at DESC
+LIMIT 100;
+```
+
+The audit writer needs only `INSERT` on this table. The role that runs telemetry
+retention needs `DELETE` and `SELECT` on `id` and `created_at` for the batch
+predicate. Apply both grants if the same role runs the app and the cron job.
+Keep audit read access restricted to operators who need it.
+
 ## Sample contract
 
 POST JSON, no compression, at most 65,536 bytes and 100 samples:
@@ -329,9 +405,12 @@ before physical cleanup.
 
 Schedule a daily POST to `/api/cron/cleanup-telemetry` with `X-Cron-Secret` on
 each deployment. This is a required rollout step; merely registering the route
-does not install an external scheduler. The response contains deleted counts.
-Profile, membership or community deletion cascades telemetry. Installation
-deletion removes the highwater too; expiry alone preserves it against replay.
+does not install an external scheduler. The job also deletes audit rows older
+than 90 days, committing up to 5,000 audit deletions at a time. The response
+includes `audit_events_deleted` alongside the sample and aggregate counts.
+Profile, membership or community deletion cascades operational telemetry.
+Installation deletion also removes the highwater. Sample expiry preserves it
+against replay.
 Backups follow the deployment's separate backup lifecycle.
 
 Application errors expose fixed codes, with no samples, credential values or

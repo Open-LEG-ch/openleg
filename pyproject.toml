@@ -201,6 +201,7 @@ also_copy = [
     "store",
     "templates",
     "telemetry.py",
+    "telemetry_audit.py",
     "telemetry_routes.py",
     "telemetry_collector.py",
     "tenant.py",
