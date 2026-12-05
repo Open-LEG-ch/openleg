@@ -2515,10 +2515,6 @@ msgstr "Veuillez indiquer votre e-mail."
 msgid "Bitte E-Mail bestätigen"
 msgstr "Veuillez confirmer votre e-mail"
 
-#: interest_intake.py:109
-msgid "Bitte bestätigen Sie Ihre E-Mail-Adresse."
-msgstr "Veuillez confirmer votre adresse e-mail."
-
 #: leg_registry.py:59
 #, python-format
 msgid ""
@@ -4580,10 +4576,6 @@ msgstr ""
 "pourquoi nous en avons besoin et comment demander leur accès, leur rectification ou "
 "leur suppression."
 
-#: utility_portal.py:103
-msgid "Diese E-Mail ist bereits registriert. Bitte einloggen."
-msgstr "Cette adresse e-mail est déjà enregistrée. Veuillez vous connecter."
-
 #: templates/equipment_form.html:88
 msgid ""
 "Diese Felder fehlen im Installateur-Download. Keine Passwörter oder Zugangsschlüssel "
@@ -6108,44 +6100,11 @@ msgstr ""
 "Si votre lien n’est plus valable, nous vous envoyons un nouveau lien d’accès par "
 "e-mail."
 
-#. Draft checked against source; native language and domain review pending.
-#: verein_routes.py:79 verein_routes.py:81 verein_routes.py:105
-msgid ""
-"Falls die Adresse zu einem bestätigten Antrag gehört, wird ein Zugangslink versendet."
-" Bei einem Versandproblem können Sie es erneut versuchen."
-msgstr ""
-"Si cette adresse correspond à une demande confirmée, un lien d'accès sera envoyé. En "
-"cas de problème d'envoi, vous pouvez réessayer."
-
-#: app.py:757
-msgid "Falls ein Eintrag vorhanden ist, erhalten Sie einen Bestätigungslink per E-Mail."
-msgstr "Si une inscription existe, vous recevrez un lien de confirmation par e-mail."
-
 #: templates/dashboard.html:255
 msgid ""
 "Falls ein Profil zu Ihrer E-Mail-Adresse existiert, erhalten Sie einen neuen "
 "Zugangslink."
 msgstr "Si un profil existe pour votre adresse e-mail, vous recevrez un nouveau lien d'accès."
-
-#: dashboard_routes.py:359
-msgid ""
-"Falls ein Profil zu dieser E-Mail-Adresse existiert, haben wir einen neuen "
-"Zugangslink gesendet."
-msgstr ""
-"Si un profil correspond à cette adresse e-mail, nous avons envoyé un nouveau lien "
-"d’accès."
-
-#: municipality.py:191
-msgid ""
-"Falls eine Gemeinde zu dieser E-Mail-Adresse existiert, haben wir einen neuen "
-"Zugangslink gesendet."
-msgstr ""
-"Si une commune est associée à cette adresse e-mail, nous avons envoyé un nouveau lien"
-" d’accès."
-
-#: utility_portal.py:213
-msgid "Falls registriert, erhalten Sie einen Login-Link per E-Mail."
-msgstr "Si cette adresse est enregistrée, vous recevrez un lien de connexion par e-mail."
 
 #: templates/fuer_bewohner.html:119
 msgid "Fallstudie Baden"
@@ -7242,14 +7201,6 @@ msgid ""
 "Gespeichert. Mindestens eine E-Mail konnte nicht gesendet werden. Der Stand ist hier "
 "sichtbar."
 msgstr "Enregistré. Au moins un e-mail n’a pas pu être envoyé. L’état actuel est visible ici."
-
-#: templates/sandbox/onboarding.html:7
-msgid ""
-"Gespeichert. Öffnen Sie den Bestätigungslink im Postfach. Kehren Sie danach zum "
-"Postfach zurück und fordern Sie dort den Zugangslink an."
-msgstr ""
-"Enregistré. Ouvrez le lien de confirmation dans la boîte de réception. Revenez "
-"ensuite dans la boîte de réception pour demander le lien d'accès."
 
 #: templates/sandbox/metering.html:37 templates/sandbox/metering.html:39
 msgid "Gespeicherte Messwerte je Messpunkt"
@@ -9698,10 +9649,6 @@ msgstr "Connexion"
 #: templates/utility/login.html:6
 msgid "Login | OpenLEG Utility Portal"
 msgstr "Connexion | Portail OpenLEG des gestionnaires de réseau"
-
-#: utility_portal.py:219
-msgid "Login-Link per E-Mail gesendet."
-msgstr "Lien de connexion envoyé par e-mail."
 
 #: templates/utility/login.html:42
 msgid "Login-Link senden"
@@ -12162,11 +12109,6 @@ msgstr ""
 "Vérifiez les traites par rapport aux tarifs, au rapprochement GRD et aux documents "
 "sources."
 
-#. Draft translation; native language and domain review pending.
-#: verein_routes.py:277
-msgid "Prüfen Sie Ihr E-Mail-Postfach."
-msgstr "Vérifiez votre boîte aux lettres e-mail."
-
 #: templates/index.html:152
 msgid "Prüfen Sie Ihre Adresse und sehen Sie, ob Nachbarn schon Interesse angemeldet haben."
 msgstr "Vérifiez votre adresse et découvrez si des voisins ont déjà manifesté leur intérêt."
@@ -12756,14 +12698,6 @@ msgstr "Inscription terminée"
 #, python-format
 msgid "Registrierung erfolgreich! Ihre Instanz: %(subdomain)s.openleg.ch"
 msgstr "Inscription réussie ! Votre instance : %(subdomain)s.openleg.ch"
-
-#: utility_portal.py:158
-msgid "Registrierung erfolgreich. Login-Link per E-Mail gesendet."
-msgstr "Inscription réussie. Un lien de connexion a été envoyé par e-mail."
-
-#: templates/utility/login.html:27
-msgid "Registrierung erfolgreich. Prüfen Sie Ihre E-Mail für den Login-Link."
-msgstr "Inscription réussie. Consultez votre e-mail pour obtenir le lien de connexion."
 
 #: municipality.py:97 templates/utility/register.html:150
 msgid "Registrierung fehlgeschlagen."
@@ -21144,3 +21078,30 @@ msgstr "%(approver)s a approuvé les factures."
 #: templates/api_docs.html:82
 msgid "Für das gewählte Jahr fehlen gültige H4-Tarifdaten für die LEG-Berechnung."
 msgstr "Le calcul de la CEL nécessite des données tarifaires H4 valides pour l’année choisie."
+
+#. Draft translation; native language and domain review pending.
+#: app.py:612
+msgid ""
+"Falls wir eine E-Mail an diese Adresse senden können, erhalten Sie einen Bestätigungslink. "
+"Versuchen Sie es später erneut, falls keine E-Mail ankommt."
+msgstr ""
+"Si nous pouvons envoyer un e-mail à cette adresse, vous recevrez un lien de confirmation. Si "
+"vous ne recevez rien, réessayez plus tard."
+
+#. Draft translation; native language and domain review pending.
+#: utility_portal.py:218
+msgid ""
+"Falls ein Konto zu dieser Adresse gehört und wir einen Login-Link senden können, erhalten Sie "
+"eine E-Mail. Fordern Sie den Login-Link später erneut an, falls keine E-Mail ankommt."
+msgstr ""
+"Si un compte est associé à cette adresse et que nous pouvons envoyer un lien de connexion, vous "
+"recevrez un e-mail. Si vous ne recevez rien, redemandez le lien plus tard."
+
+#. Draft translation; native language and domain review pending.
+#: app.py:821 dashboard_routes.py:387 municipality.py:196 verein_routes.py:111
+msgid ""
+"Falls die Adresse berechtigt ist und wir eine E-Mail senden können, erhalten Sie einen Link. "
+"Falls keine E-Mail ankommt, versuchen Sie es in einer Stunde erneut."
+msgstr ""
+"Si cette adresse est éligible et que nous pouvons vous envoyer un e-mail, vous recevrez un lien. "
+"Si vous ne recevez aucun e-mail, réessayez dans une heure."

@@ -178,7 +178,10 @@ def test_unresolved_address_can_be_submitted_for_email_verification(monkeypatch)
     assert response.status_code == 202
     assert response.get_json() == {
         "accepted": True,
-        "message": "Bitte bestätigen Sie Ihre E-Mail-Adresse.",
+        "message": (
+            "Falls wir eine E-Mail an diese Adresse senden können, erhalten Sie einen "
+            "Bestätigungslink. Versuchen Sie es später erneut, falls keine E-Mail ankommt."
+        ),
     }
     stored = saved.call_args.kwargs
     assert stored["bfs_number"] == 2554

@@ -188,6 +188,18 @@
       }
   });
 
+  function showRegistrationSuccess(message) {
+      if (message) {
+          const acknowledgement = get('registration-message');
+          acknowledgement.textContent = message;
+          acknowledgement.classList.remove('hidden');
+      }
+      get('form-error').classList.add('hidden');
+      const success = get('step-success');
+      success.classList.remove('hidden');
+      success.focus();
+  }
+
   // Register
   get('btn-register').addEventListener('click', async function() {
       const email = get('email-input').value;
@@ -220,10 +232,8 @@
               data = {};
           }
           if (res.ok) {
-              get('form-error').classList.add('hidden');
               get('step-register').classList.add('hidden');
-              get('step-success').classList.remove('hidden');
-              get('step-success').focus();
+              showRegistrationSuccess(data.message);
               if (data.referral_link) {
                   get('referral-link').value = data.referral_link;
                   get('referral-link-box').classList.remove('hidden');
@@ -262,9 +272,7 @@
               return;
           }
           get('interest-fallback').classList.add('hidden');
-          get('step-success').classList.remove('hidden');
-              get('step-success').focus();
-          get('form-error').classList.add('hidden');
+          showRegistrationSuccess(data.message);
       } catch (error) {
           get('form-error').textContent = messages.networkRetry;
           get('form-error').classList.remove('hidden');

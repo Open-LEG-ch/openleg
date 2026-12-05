@@ -2404,10 +2404,6 @@ msgstr "Bitte E-Mail angeben."
 msgid "Bitte E-Mail bestätigen"
 msgstr "Bitte E-Mail bestätigen"
 
-#: interest_intake.py:109
-msgid "Bitte bestätigen Sie Ihre E-Mail-Adresse."
-msgstr "Bitte bestätigen Sie Ihre E-Mail-Adresse."
-
 #: leg_registry.py:59
 #, python-format
 msgid ""
@@ -4406,10 +4402,6 @@ msgstr ""
 "Diese Datenschutzerklärung sagt, welche Personendaten %(platform)s nutzt, warum wir "
 "sie brauchen und wie Sie Auskunft, Korrektur oder Löschung verlangen."
 
-#: utility_portal.py:103
-msgid "Diese E-Mail ist bereits registriert. Bitte einloggen."
-msgstr "Diese E-Mail ist bereits registriert. Bitte einloggen."
-
 #: templates/equipment_form.html:88
 msgid ""
 "Diese Felder fehlen im Installateur-Download. Keine Passwörter oder Zugangsschlüssel "
@@ -5872,19 +5864,6 @@ msgstr ""
 "Falls Sie keinen gültigen Link mehr haben, senden wir Ihnen einen neuen Zugang per "
 "E-Mail."
 
-#: verein_routes.py:79 verein_routes.py:81 verein_routes.py:105
-msgid ""
-"Falls die Adresse zu einem bestätigten Antrag gehört, wird ein Zugangslink versendet."
-" Bei einem Versandproblem können Sie es erneut versuchen."
-msgstr ""
-"Falls die Adresse zu einem bestätigten Antrag gehört, wird ein Zugangslink versendet."
-" Bei einem Versandproblem können Sie es erneut versuchen."
-
-#: app.py:757 app.py:760 app.py:785 app.py:787 app.py:797 app.py:799 app.py:801 app.py:802
-#: app.py:805
-msgid "Falls ein Eintrag vorhanden ist, erhalten Sie einen Bestätigungslink per E-Mail."
-msgstr "Falls ein Eintrag vorhanden ist, erhalten Sie einen Bestätigungslink per E-Mail."
-
 #: templates/dashboard.html:255
 msgid ""
 "Falls ein Profil zu Ihrer E-Mail-Adresse existiert, erhalten Sie einen neuen "
@@ -5892,26 +5871,6 @@ msgid ""
 msgstr ""
 "Falls ein Profil zu Ihrer E-Mail-Adresse existiert, erhalten Sie einen neuen "
 "Zugangslink."
-
-#: dashboard_routes.py:359
-msgid ""
-"Falls ein Profil zu dieser E-Mail-Adresse existiert, haben wir einen neuen "
-"Zugangslink gesendet."
-msgstr ""
-"Falls ein Profil zu dieser E-Mail-Adresse existiert, haben wir einen neuen "
-"Zugangslink gesendet."
-
-#: municipality.py:191
-msgid ""
-"Falls eine Gemeinde zu dieser E-Mail-Adresse existiert, haben wir einen neuen "
-"Zugangslink gesendet."
-msgstr ""
-"Falls eine Gemeinde zu dieser E-Mail-Adresse existiert, haben wir einen neuen "
-"Zugangslink gesendet."
-
-#: utility_portal.py:213
-msgid "Falls registriert, erhalten Sie einen Login-Link per E-Mail."
-msgstr "Falls registriert, erhalten Sie einen Login-Link per E-Mail."
 
 #: templates/fuer_bewohner.html:119
 msgid "Fallstudie Baden"
@@ -6964,14 +6923,6 @@ msgid ""
 msgstr ""
 "Gespeichert. Mindestens eine E-Mail konnte nicht gesendet werden. Der Stand ist hier "
 "sichtbar."
-
-#: templates/sandbox/onboarding.html:7
-msgid ""
-"Gespeichert. Öffnen Sie den Bestätigungslink im Postfach. Kehren Sie danach zum "
-"Postfach zurück und fordern Sie dort den Zugangslink an."
-msgstr ""
-"Gespeichert. Öffnen Sie den Bestätigungslink im Postfach. Kehren Sie danach zum "
-"Postfach zurück und fordern Sie dort den Zugangslink an."
 
 #: templates/sandbox/metering.html:37 templates/sandbox/metering.html:39
 msgid "Gespeicherte Messwerte je Messpunkt"
@@ -9366,10 +9317,6 @@ msgstr "Anmelden"
 msgid "Login | OpenLEG Utility Portal"
 msgstr "Anmelden | OpenLEG-Netzbetreiberportal"
 
-#: utility_portal.py:219
-msgid "Login-Link per E-Mail gesendet."
-msgstr "Login-Link per E-Mail gesendet."
-
 #: templates/utility/login.html:42
 msgid "Login-Link senden"
 msgstr "Login-Link senden"
@@ -11747,10 +11694,6 @@ msgstr "Prüfen"
 msgid "Prüfen Sie Entwürfe gegen Tarif, VNB-Abgleich und Quelldokumente."
 msgstr "Prüfen Sie Entwürfe gegen Tarif, VNB-Abgleich und Quelldokumente."
 
-#: verein_routes.py:254 verein_routes.py:271 verein_routes.py:277 verein_routes.py:280
-msgid "Prüfen Sie Ihr E-Mail-Postfach."
-msgstr "Prüfen Sie Ihr E-Mail-Postfach."
-
 #: templates/index.html:152 templates/index.html:155
 msgid "Prüfen Sie Ihre Adresse und sehen Sie, ob Nachbarn schon Interesse angemeldet haben."
 msgstr "Prüfen Sie Ihre Adresse und sehen Sie, ob Nachbarn schon Interesse angemeldet haben."
@@ -12318,14 +12261,6 @@ msgstr "Registrierung abgeschlossen"
 #, python-format
 msgid "Registrierung erfolgreich! Ihre Instanz: %(subdomain)s.openleg.ch"
 msgstr "Registrierung erfolgreich! Ihre Instanz: %(subdomain)s.openleg.ch"
-
-#: utility_portal.py:158
-msgid "Registrierung erfolgreich. Login-Link per E-Mail gesendet."
-msgstr "Registrierung erfolgreich. Login-Link per E-Mail gesendet."
-
-#: templates/utility/login.html:27
-msgid "Registrierung erfolgreich. Prüfen Sie Ihre E-Mail für den Login-Link."
-msgstr "Registrierung erfolgreich. Prüfen Sie Ihre E-Mail für den Login-Link."
 
 #: municipality.py:97 templates/utility/register.html:150
 msgid "Registrierung fehlgeschlagen."
@@ -19972,3 +19907,27 @@ msgstr "%(approver)s hat die Rechnungen freigegeben."
 #: templates/api_docs.html:82
 msgid "Für das gewählte Jahr fehlen gültige H4-Tarifdaten für die LEG-Berechnung."
 msgstr "Für das gewählte Jahr fehlen gültige H4-Tarifdaten für die LEG-Berechnung."
+
+#: app.py:612
+msgid ""
+"Falls wir eine E-Mail an diese Adresse senden können, erhalten Sie einen Bestätigungslink. "
+"Versuchen Sie es später erneut, falls keine E-Mail ankommt."
+msgstr ""
+"Falls wir eine E-Mail an diese Adresse senden können, erhalten Sie einen Bestätigungslink. "
+"Versuchen Sie es später erneut, falls keine E-Mail ankommt."
+
+#: utility_portal.py:218
+msgid ""
+"Falls ein Konto zu dieser Adresse gehört und wir einen Login-Link senden können, erhalten Sie "
+"eine E-Mail. Fordern Sie den Login-Link später erneut an, falls keine E-Mail ankommt."
+msgstr ""
+"Falls ein Konto zu dieser Adresse gehört und wir einen Login-Link senden können, erhalten Sie "
+"eine E-Mail. Fordern Sie den Login-Link später erneut an, falls keine E-Mail ankommt."
+
+#: app.py:821 dashboard_routes.py:387 municipality.py:196 verein_routes.py:111
+msgid ""
+"Falls die Adresse berechtigt ist und wir eine E-Mail senden können, erhalten Sie einen Link. "
+"Falls keine E-Mail ankommt, versuchen Sie es in einer Stunde erneut."
+msgstr ""
+"Falls die Adresse berechtigt ist und wir eine E-Mail senden können, erhalten Sie einen Link. "
+"Falls keine E-Mail ankommt, versuchen Sie es in einer Stunde erneut."

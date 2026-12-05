@@ -37,7 +37,7 @@
         }),
       });
       const data = await response.json();
-      result.textContent = response.ok ? form.dataset.success : (data.error || form.dataset.error);
+      result.textContent = response.ok ? (data.message || '') : (data.error || form.dataset.error);
     } catch (_) {
       result.textContent = form.dataset.error;
     } finally {

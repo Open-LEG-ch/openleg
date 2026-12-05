@@ -3,7 +3,7 @@
 
 import importlib
 import os
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 import pytest
 
@@ -199,6 +199,7 @@ def test_registration_happy_path_contract(
         "buildings",
         "match_found",
         "verification_email_sent",
+        "message",
         "referral_link",
     } | ({"cluster_info"} if matched else set())
     assert payload["match_found"] is matched
@@ -224,7 +225,8 @@ def test_registration_happy_path_contract(
     )
     assert threads[0].target.func is app_module.send_confirmation_email
     assert threads[0].target.keywords == {
-        "presentation": {"platform_name": "OpenLEG", "city_name": "Zürich"}
+        "presentation": {"platform_name": "OpenLEG", "city_name": "Zürich"},
+        "mail_attempt": ANY,
     }
     assert [
         (thread.target, thread.args, thread.daemon, thread.started)

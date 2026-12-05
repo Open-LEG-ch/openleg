@@ -1,14 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Registration validation and orchestration."""
 
+import logging
+import re
 import threading
 import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from typing import Any
 
 from locale_policy import require_recipient_locale
+from security_extensions import RecipientMailAttempt
 from translation_markers import gettext_noop
 
 CONSENT_VERSION = "2026-01-01"
@@ -52,12 +56,25 @@ def coerce_bool(value):
 
 
 def parse_consents(raw_consents):
-    consents = raw_consents or {}
+    consents = {} if raw_consents is None else raw_consents
+    if not isinstance(consents, dict):
+        raise RegistrationError(gettext_noop("Bitte senden Sie ein JSON-Objekt."))
+    version = consents.get("consent_version")
+    if version is None or version == "":
+        version = CONSENT_VERSION
+    if (
+        not isinstance(version, str)
+        or len(version) > 16
+        or re.search(r"[\x00\ud800-\udfff]", version)
+    ):
+        raise RegistrationError(
+            gettext_noop("Der Text ist zu lang oder enthält ungültige Zeichen.")
+        )
     return {
         "share_with_neighbors": coerce_bool(consents.get("share_with_neighbors")),
         "share_with_utility": False,
         "updates_opt_in": coerce_bool(consents.get("updates_opt_in")),
-        "consent_version": consents.get("consent_version") or CONSENT_VERSION,
+        "consent_version": version,
         "consent_timestamp": time.time(),
     }
 
@@ -98,12 +115,6 @@ def register(data, *, city_id, user_type, deps: RegistrationDeps):
     raw_has_solar = data.get("has_solar")
     has_solar = coerce_bool(raw_has_solar) if raw_has_solar is not None else None
 
-    referrer_id = None
-    if referral_code:
-        referrer = db.get_building_by_referral_code(referral_code)
-        if referrer:
-            referrer_id = referrer.get("building_id")
-
     is_valid_email, normalized_email, email_error = security.validate_email_address(
         email
     )
@@ -131,6 +142,13 @@ def register(data, *, city_id, user_type, deps: RegistrationDeps):
         raise RegistrationError(coords_error)
 
     consents = parse_consents(data.get("consents"))
+
+    referrer_id = None
+    if referral_code:
+        referrer = db.get_building_by_referral_code(referral_code)
+        if referrer:
+            referrer_id = referrer.get("building_id")
+
     verification_token = str(uuid.uuid4())
     try:
         saved = db.save_building(
@@ -168,12 +186,19 @@ def register(data, *, city_id, user_type, deps: RegistrationDeps):
 
     verification_url = f"{deps.app_base_url}/confirm/{verification_token}"
 
-    thread = deps.thread
-    thread(
-        target=deps.send_confirmation_email,
-        args=(email, verification_url, building_id, profile.get("address", "")),
-        daemon=True,
-    ).start()
+    attempt = RecipientMailAttempt()
+    if attempt.reserve(email):
+        try:
+            deps.thread(
+                target=partial(deps.send_confirmation_email, mail_attempt=attempt),
+                args=(email, verification_url, building_id, profile.get("address", "")),
+                daemon=True,
+            ).start()
+        except Exception:
+            attempt.release()
+            logging.getLogger(__name__).exception(
+                "Failed to start registration email task"
+            )
     db.track_event("registration", building_id, {"type": user_type, "city_id": city_id})
 
     cluster_info = deps.find_provisional_matches(profile)
@@ -190,6 +215,7 @@ def register(data, *, city_id, user_type, deps: RegistrationDeps):
     payload = {
         "buildings": locations,
         "match_found": bool(cluster_info),
+        # Legacy acceptance flag. It is independent of delivery and the quota.
         "verification_email_sent": True,
         "referral_link": referral_link,
     }

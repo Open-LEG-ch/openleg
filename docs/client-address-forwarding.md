@@ -49,9 +49,50 @@ entirely on the network position above.
 
 ## What does not change
 
-Rate limiting keys on the resolved client address either way. Existing
-rate limits, limiter storage and the process-local fallback when Redis
-is unavailable stay unchanged.
+IP limits use the resolved client address in both modes.
+
+## Public mail requests
+
+The public mail routes share a recipient quota of 3 delivery attempts per
+hour and 8 per day, using fixed windows. This applies across tenants and
+client IPs. The limits cover these POST routes:
+
+- `/unsubscribe`
+- `/dashboard/access/request` and `/gemeinde/access/request`
+- `/utility/login` and `/utility/register`
+- `/api/register_anonymous`, `/api/register_full` and `/api/register_interest`
+- `/verein/mitglied/zugang` and `/verein/beitreten`
+
+The routes still apply their IP limits. Both utility routes also enforce 5
+requests per minute per IP. Access and deletion requests check for a matching
+record before reserving quota, then create links only after a successful
+reservation. Dashboard access and deletion include all requested links in one
+email.
+
+The key is an HMAC-SHA-256 of the validated, lowercased address. Unicode
+addresses use PostgreSQL's `LOWER`, as in account lookups. Plus-tags remain part
+of the address. Verein uses the case-folded address from its application store
+for the key, so variants that match one Verein application share its quota.
+
+Flask-Limiter stores the counters in Redis. Workers sharing Redis must use the
+same `SECRET_KEY`. Rotating `SECRET_KEY` resets the effective counters. If Redis
+is unavailable, each worker's in-memory fallback grants its own 3-per-hour and
+8-per-day budget.
+
+The Lua reservation uses keys that span Redis Cluster slots. OpenLEG deploys
+standalone Redis. A cluster deployment would need a shared hash tag for all
+keys in a reservation.
+
+Capped requests return the usual acknowledgement and log the endpoint without
+the address. Rate-limit response headers describe the IP quota.
+
+### Building registration response
+
+`POST /api/register_anonymous` and `POST /api/register_full` keep the legacy
+`verification_email_sent: true` field on successful responses. It acknowledges
+acceptance of the registration and carries no delivery status. Display the
+localized `message` for confirmation and retry instructions. Both routes are
+outside the versioned public read API in `docs/openapi/public-v1.json`.
 
 ## Evidence scope
 

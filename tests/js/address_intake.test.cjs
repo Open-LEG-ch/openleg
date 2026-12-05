@@ -108,7 +108,7 @@ for (const [name,reply,message] of [
 });
 test('registration preserves locale, referral, roles, nullable solar and independent consents', async () => {
     for (const solar of ['', 'true', 'false']) for(const share of [false,true]) for(const updates of [false,true]) {
-        const {elements:e,roles,requests}=setup([{body:{profile_summary:profile}},{body:{referral_link:'https://example.invalid/?ref=new'}}]);
+        const {elements:e,roles,requests}=setup([{body:{profile_summary:profile}},{body:{message:'Check your inbox or try again later.', referral_link:'https://example.invalid/?ref=new'}}]);
         await e['btn-check'].fire('click');
         e['email-input'].value='person@example.invalid'; e['phone-input'].value='+41 79 000 00 00';
         roles['interest-role']=[{value:'tenant'},{value:'solar_producer'}];
@@ -119,6 +119,8 @@ test('registration preserves locale, referral, roles, nullable solar and indepen
             consents:{share_with_neighbors:share,updates_opt_in:updates},referral_code:'invite-42'}});
         assert.equal(e['step-register'].classList.contains('hidden'),true);
         assert.equal(e['step-success'].classList.contains('hidden'),false);
+        assert.equal(e['registration-message'].textContent, 'Check your inbox or try again later.');
+        assert.equal(e['registration-message'].classList.contains('hidden'), false);
         assert.equal(e['referral-link'].value,'https://example.invalid/?ref=new');
     }
 });
@@ -196,4 +198,14 @@ test('Leaflet initializes with the configured view and linked OpenStreetMap attr
         attribution: '<a href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap</a>'
     }]);
     assert.equal(elements.map.classList.contains('hidden'), false);
+});
+
+test('interest registration shows the server acknowledgement as text', async () => {
+    const message = 'Localized acknowledgement with retry guidance <safe>';
+    const {elements} = setup([{body: {message}}]);
+    elements['interest-email'].value = 'person@example.invalid';
+    await elements['btn-interest'].fire('click');
+    assert.equal(elements['registration-message'].textContent, message);
+    assert.equal(elements['registration-message'].classList.contains('hidden'), false);
+    assert.equal(elements['step-success'].focused, true);
 });

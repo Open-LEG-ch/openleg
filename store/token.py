@@ -112,7 +112,7 @@ def use_token(token: str) -> bool:
         return False
 
 
-def create_coverage_deletion_tokens(email: str) -> list[str]:
+def create_coverage_deletion_tokens(email: str, *, reserve_mail=None) -> list[str]:
     """Bind one hour deletion links to the mailbox's existing coverage records."""
     try:
         with _get_connection() as conn, conn.cursor() as cur:
@@ -125,6 +125,11 @@ def create_coverage_deletion_tokens(email: str) -> list[str]:
                 (email,),
             )
             records = cur.fetchall()
+            if not records or (
+                reserve_mail is not None and not reserve_mail(email, cursor=cur)
+            ):
+                return []
+
             tokens = []
             for record in records:
                 token = str(uuid.uuid4())

@@ -72,3 +72,46 @@ def test_utility_links_store_only_digests_and_reset_the_session(
     assert client.post("/utility/logout", data={"csrf_token": csrf}).status_code == 302
     with client.session_transaction() as state:
         assert "utility_client_id" not in state
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("company_name", "x" * 256),
+        ("contact_name", "x" * 256),
+        ("vnb_name", "x" * 256),
+        ("contact_phone", "x" * 33),
+        ("contact_phone", "invalid"),
+        ("kanton", "ZHH"),
+        ("kanton", "00"),
+        ("population", 2**31),
+        ("population", -(2**31) - 1),
+        ("population", 1.5),
+        ("population", "unknown"),
+        ("contact_name", "Ada\x00Muster"),
+        ("vnb_name", ["Synthetic grid"]),
+        ("company_name", "\ud800"),
+    ],
+)
+def test_invalid_utility_registration_has_the_same_response_for_any_email(
+    app_module, interest_database, monkeypatch, field, value
+):
+    import utility_portal
+
+    known, unknown = "known@example.ch", "unknown@example.ch"
+    assert interest_database.save_utility_client("synthetic-grid", "Grid", known)
+    monkeypatch.setattr(utility_portal, "_send_magic_link", lambda *_: None)
+    client = app_module.web.test_client()
+
+    responses = [
+        client.post(
+            "/utility/register",
+            json={"company_name": "Grid", "contact_email": email, field: value},
+            environ_overrides={"REMOTE_ADDR": "192.0.2.143"},
+        )
+        for email in (known, unknown)
+    ]
+
+    assert responses[0].status_code == responses[1].status_code == 400
+    assert responses[0].data == responses[1].data
+    assert responses[0].json["error"]

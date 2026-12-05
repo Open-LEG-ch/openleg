@@ -165,7 +165,9 @@ def test_access_request_has_same_public_response_for_known_and_unknown_email(
     known = client.post("/dashboard/access/request", data={"email": "known@example.ch"})
 
     assert unknown.status_code == known.status_code == 200
-    generic_message = "Falls ein Profil zu dieser E-Mail-Adresse existiert"
+    generic_message = (
+        "Falls die Adresse berechtigt ist und wir eine E-Mail senden können"
+    )
     assert generic_message in unknown.get_data(as_text=True)
     assert generic_message in known.get_data(as_text=True)
     send.assert_called_once()
@@ -200,8 +202,9 @@ def test_access_request_stays_generic_when_mail_delivery_raises(
     )
 
     assert response.status_code == 200
-    assert "Falls ein Profil zu dieser E-Mail-Adresse existiert" in response.get_data(
-        as_text=True
+    assert (
+        "Falls die Adresse berechtigt ist und wir eine E-Mail senden können"
+        in response.get_data(as_text=True)
     )
 
 

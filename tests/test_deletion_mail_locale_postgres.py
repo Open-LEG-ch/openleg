@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Each deletion email follows its token-bound registration's saved language."""
+"""Each deletion link follows its token-bound registration's saved language."""
 
 import re
 from urllib.parse import urlsplit
@@ -54,17 +54,19 @@ def test_deletion_mail_uses_each_record_language_with_one_shared_mailbox(
     )
     assert response.status_code == 200
     assert "member@example.com" not in response.text
-    assert len(captured) == 2
+    ((recipient, subject, body),) = captured
+    assert recipient.casefold() == "member@example.com"
+    assert "Synthetic private address" not in body
+    assert "suppression" in subject and "Löschung" in subject
+    assert "suppression" in body and "Löschung" in body
+    urls = re.findall(r"http[^\s]+/unsubscribe/[^\s]+", body)
+    assert len(set(urls)) == 2
     links = []
-    for recipient, subject, body in captured:
-        assert recipient.casefold() == "member@example.com"
-        assert "Synthetic private address" not in body
-        link = re.search(r"http[^\s]+/unsubscribe/[^\s]+", body)[0]
+    for link in urls:
         parsed = urlsplit(link)
         token = parsed.path.rsplit("/", 1)[1]
         record = db.get_token(token)
         locale = "fr_CH" if record["coverage_request_id"] else "de_CH"
-        assert ("suppression" if locale == "fr_CH" else "Löschung") in subject
         assert "lang=" + locale.replace("_", "-") in parsed.query
         assert client.get(parsed.path + "?" + parsed.query).status_code == 200
         links.append(parsed)

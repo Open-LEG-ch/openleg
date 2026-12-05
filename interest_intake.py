@@ -20,7 +20,9 @@ class InterestIntakeError(Exception):
         self.message = message
 
 
-def submit(data, *, db, security, base_url, send_email):
+def submit(
+    data, *, db, security, base_url, send_email, reserve_confirmation_email=None
+):
     if not isinstance(data, dict):
         raise InterestIntakeError(gettext_noop("Bitte senden Sie ein JSON-Objekt."))
     try:
@@ -95,16 +97,20 @@ def submit(data, *, db, security, base_url, send_email):
         f"{base_url.rstrip('/')}/interest/confirm/{verification_token}",
         preferred_locale,
     )
-    send_email(
-        email,
-        _("OpenLEG: Interessenmeldung bestätigen", locale=preferred_locale),
-        _(
-            "Bestätigen Sie Ihre Interessenmeldung:\n\n%(verification_url)s\n\nErst danach wird Ihre Anmeldung anonym gezählt. Falls Sie sich nicht angemeldet haben, ignorieren Sie diese E-Mail.",
-            verification_url=verification_url,
-            locale=preferred_locale,
-        ),
-    )
+    if reserve_confirmation_email is None or reserve_confirmation_email(email):
+        send_email(
+            email,
+            _("OpenLEG: Interessenmeldung bestätigen", locale=preferred_locale),
+            _(
+                "Bestätigen Sie Ihre Interessenmeldung:\n\n%(verification_url)s\n\nErst danach wird Ihre Anmeldung anonym gezählt. Falls Sie sich nicht angemeldet haben, ignorieren Sie diese E-Mail.",
+                verification_url=verification_url,
+                locale=preferred_locale,
+            ),
+        )
     return {
         "accepted": True,
-        "message": gettext_noop("Bitte bestätigen Sie Ihre E-Mail-Adresse."),
+        "message": gettext_noop(
+            "Falls wir eine E-Mail an diese Adresse senden können, erhalten Sie einen "
+            "Bestätigungslink. Versuchen Sie es später erneut, falls keine E-Mail ankommt."
+        ),
     }

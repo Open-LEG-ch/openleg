@@ -2876,11 +2876,6 @@ msgid "Bitte E-Mail bestätigen"
 msgstr "Confermare l'e-mail"
 
 #. Draft translation; native language and domain review pending.
-#: interest_intake.py:109
-msgid "Bitte bestätigen Sie Ihre E-Mail-Adresse."
-msgstr "Si prega di confermare il vostro indirizzo e-mail."
-
-#. Draft translation; native language and domain review pending.
 #: leg_registry.py:59
 #, python-format
 msgid ""
@@ -5198,11 +5193,6 @@ msgstr ""
 "perché ne abbiamo bisogno e come richiedete informazioni, correzioni o cancellazione."
 
 #. Draft translation; native language and domain review pending.
-#: utility_portal.py:103
-msgid "Diese E-Mail ist bereits registriert. Bitte einloggen."
-msgstr "Questa e-mail è già registrata. Accedi."
-
-#. Draft translation; native language and domain review pending.
 #: templates/equipment_form.html:88
 msgid ""
 "Diese Felder fehlen im Installateur-Download. Keine Passwörter oder Zugangsschlüssel "
@@ -6936,48 +6926,11 @@ msgid ""
 msgstr "Se non hai più un link valido, ti invieremo un nuovo accesso via e-mail."
 
 #. Draft translation; native language and domain review pending.
-#: verein_routes.py:81
-msgid ""
-"Falls die Adresse zu einem bestätigten Antrag gehört, wird ein Zugangslink versendet."
-" Bei einem Versandproblem können Sie es erneut versuchen."
-msgstr ""
-"Se l' indirizzo è incluso in una richiesta confermata, verrà inviato un link di "
-"accesso. In caso di problemi di spedizione, puoi riprovare."
-
-#. Draft translation; native language and domain review pending.
-#: app.py:760
-msgid "Falls ein Eintrag vorhanden ist, erhalten Sie einen Bestätigungslink per E-Mail."
-msgstr "Se c'è una voce, riceverete un link di conferma via e-mail."
-
-#. Draft translation; native language and domain review pending.
 #: templates/dashboard.html:255
 msgid ""
 "Falls ein Profil zu Ihrer E-Mail-Adresse existiert, erhalten Sie einen neuen "
 "Zugangslink."
 msgstr "Se esiste un profilo per il tuo indirizzo e-mail, riceverai un nuovo link di accesso."
-
-#. Draft translation; native language and domain review pending.
-#: dashboard_routes.py:359
-msgid ""
-"Falls ein Profil zu dieser E-Mail-Adresse existiert, haben wir einen neuen "
-"Zugangslink gesendet."
-msgstr ""
-"Se esiste un profilo per questo indirizzo e-mail, abbiamo inviato un nuovo link di "
-"accesso."
-
-#. Draft translation; native language and domain review pending.
-#: municipality.py:191
-msgid ""
-"Falls eine Gemeinde zu dieser E-Mail-Adresse existiert, haben wir einen neuen "
-"Zugangslink gesendet."
-msgstr ""
-"Se esiste una comunità a questo indirizzo e-mail, abbiamo inviato un nuovo link di "
-"accesso."
-
-#. Draft translation; native language and domain review pending.
-#: utility_portal.py:213
-msgid "Falls registriert, erhalten Sie einen Login-Link per E-Mail."
-msgstr "Se registrato, riceverete un link di login via e-mail."
 
 #. Draft translation; native language and domain review pending.
 #: templates/fuer_bewohner.html:119
@@ -8252,15 +8205,6 @@ msgid ""
 "Gespeichert. Mindestens eine E-Mail konnte nicht gesendet werden. Der Stand ist hier "
 "sichtbar."
 msgstr "Salvato. Impossibile inviare almeno una e-mail. Lo stand è visibile qui."
-
-#. Draft translation; native language and domain review pending.
-#: templates/sandbox/onboarding.html:7
-msgid ""
-"Gespeichert. Öffnen Sie den Bestätigungslink im Postfach. Kehren Sie danach zum "
-"Postfach zurück und fordern Sie dort den Zugangslink an."
-msgstr ""
-"Salvato. Apri il link di conferma nella casella postale. Torna alla casella postale e"
-" chiama il link d' accesso."
 
 #. Draft translation; native language and domain review pending.
 #: templates/sandbox/metering.html:37 templates/sandbox/metering.html:39
@@ -11120,11 +11064,6 @@ msgid "Login | OpenLEG Utility Portal"
 msgstr "Login .. OpenLEG Utility Portal"
 
 #. Draft translation; native language and domain review pending.
-#: utility_portal.py:219
-msgid "Login-Link per E-Mail gesendet."
-msgstr "Login Link inviato via e-mail."
-
-#. Draft translation; native language and domain review pending.
 #: templates/utility/login.html:42
 msgid "Login-Link senden"
 msgstr "Invia link di login"
@@ -13968,11 +13907,6 @@ msgid "Prüfen Sie Entwürfe gegen Tarif, VNB-Abgleich und Quelldokumente."
 msgstr "Controllare i progetti contro la tariffa, VNB-Confronta e documenti sorgente."
 
 #. Draft translation; native language and domain review pending.
-#: verein_routes.py:277
-msgid "Prüfen Sie Ihr E-Mail-Postfach."
-msgstr "Controlla la tua casella postale."
-
-#. Draft translation; native language and domain review pending.
 #: templates/index.html:155
 msgid "Prüfen Sie Ihre Adresse und sehen Sie, ob Nachbarn schon Interesse angemeldet haben."
 msgstr "Controlla il tuo indirizzo e vedi se i vicini hanno già registrato un interesse."
@@ -14656,16 +14590,6 @@ msgstr "Registrazione completata"
 #, python-format
 msgid "Registrierung erfolgreich! Ihre Instanz: %(subdomain)s.openleg.ch"
 msgstr "Registrati con successo! La tua istanza: %(subdomain)s.openleg.ch"
-
-#. Draft translation; native language and domain review pending.
-#: utility_portal.py:158
-msgid "Registrierung erfolgreich. Login-Link per E-Mail gesendet."
-msgstr "Registrazione riuscita. Login Link inviato via e-mail."
-
-#. Draft translation; native language and domain review pending.
-#: templates/utility/login.html:27
-msgid "Registrierung erfolgreich. Prüfen Sie Ihre E-Mail für den Login-Link."
-msgstr "Registrazione riuscita. Controlla la tua e-mail per il link di login."
 
 #. Draft translation; native language and domain review pending.
 #: municipality.py:97 templates/utility/register.html:150
@@ -23779,3 +23703,30 @@ msgstr "%(approver)s ha approvato le fatture."
 #: templates/api_docs.html:82
 msgid "Für das gewählte Jahr fehlen gültige H4-Tarifdaten für die LEG-Berechnung."
 msgstr "Il calcolo della CLE richiede dati tariffari H4 validi per l’anno selezionato."
+
+#. Draft translation; native language and domain review pending.
+#: app.py:612
+msgid ""
+"Falls wir eine E-Mail an diese Adresse senden können, erhalten Sie einen Bestätigungslink. "
+"Versuchen Sie es später erneut, falls keine E-Mail ankommt."
+msgstr ""
+"Se possiamo inviare un’e-mail a questo indirizzo, riceverà un link di conferma. Se non riceve "
+"nulla, riprovi più tardi."
+
+#. Draft translation; native language and domain review pending.
+#: utility_portal.py:218
+msgid ""
+"Falls ein Konto zu dieser Adresse gehört und wir einen Login-Link senden können, erhalten Sie "
+"eine E-Mail. Fordern Sie den Login-Link später erneut an, falls keine E-Mail ankommt."
+msgstr ""
+"Se a questo indirizzo è associato un account e possiamo inviare un link di accesso, riceverà "
+"un’e-mail. Se non riceve nulla, richieda di nuovo il link più tardi."
+
+#. Draft translation; native language and domain review pending.
+#: app.py:821 dashboard_routes.py:387 municipality.py:196 verein_routes.py:111
+msgid ""
+"Falls die Adresse berechtigt ist und wir eine E-Mail senden können, erhalten Sie einen Link. "
+"Falls keine E-Mail ankommt, versuchen Sie es in einer Stunde erneut."
+msgstr ""
+"Se questo indirizzo è idoneo e possiamo inviare un’e-mail, riceverà un link. "
+"Se non riceve alcuna e-mail, riprovi tra un’ora."

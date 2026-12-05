@@ -126,7 +126,7 @@ def test_access_request_does_not_disclose_registered_email(app_module, monkeypat
     known = client.post("/gemeinde/access/request", data={"email": "known@example.ch"})
 
     assert unknown.status_code == known.status_code == 200
-    message = "Falls eine Gemeinde zu dieser E-Mail-Adresse existiert"
+    message = "Falls die Adresse berechtigt ist und wir eine E-Mail senden können"
     assert message in unknown.get_data(as_text=True)
     assert message in known.get_data(as_text=True)
     issue_token.assert_called_once_with(

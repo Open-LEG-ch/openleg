@@ -43,6 +43,7 @@ from admin import require_admin
 from email_localization import gettext, recipient_locale
 from i18n import gettext as _
 from i18n import localized_url, normalize_locale
+from security_extensions import RecipientMailAttempt
 from store import contact_request
 from telemetry import TelemetryError
 
@@ -421,55 +422,72 @@ def register_dashboard_routes(bp, *, send_email, limiter, render_city_template):
     @_rate_limit(limiter, "5 per minute")
     def dashboard_access_request():
         generic_message = _(
-            "Falls ein Profil zu dieser E-Mail-Adresse existiert, haben wir einen "
-            "neuen Zugangslink gesendet."
+            "Falls die Adresse berechtigt ist und wir eine E-Mail senden können, "
+            "erhalten Sie einen Link. Falls keine E-Mail ankommt, versuchen Sie es "
+            "in einer Stunde erneut."
         )
         normalized_email = security_utils.normalize_dashboard_sign_in_email(
             request.form.get("email")
         )
-        if not normalized_email:
-            return render_city_template(
-                "dashboard.html",
-                **_dashboard_public_context(
-                    access_request_sent=True,
-                    access_request_message=generic_message,
-                ),
-            )
+        building_ids = []
+        if normalized_email:
+            building_ids = [
+                (profile.get("building_id") or "").strip()
+                for profile in db.get_building_by_email(normalized_email) or []
+            ]
+            building_ids = [building_id for building_id in building_ids if building_id]
 
-        for profile in db.get_building_by_email(normalized_email) or []:
-            building_id = (profile.get("building_id") or "").strip()
-            if not building_id:
-                continue
-            token = access_token.issue(
-                access_token.DASHBOARD,
-                db,
-                building_id,
-                ttl_seconds=current_app.config["DASHBOARD_ACCESS_TOKEN_TTL_SECONDS"],
+        try:
+            with RecipientMailAttempt() as attempt:
+                if building_ids and attempt.reserve(normalized_email):
+                    links_by_locale = {}
+                    for building_id in building_ids:
+                        token = access_token.issue(
+                            access_token.DASHBOARD,
+                            db,
+                            building_id,
+                            ttl_seconds=current_app.config[
+                                "DASHBOARD_ACCESS_TOKEN_TTL_SECONDS"
+                            ],
+                        )
+                        if not token:
+                            continue
+                        locale = recipient_locale(
+                            db.get_building(building_id), normalized_email
+                        )
+                        url = localized_url(
+                            access_token.access_url(
+                                access_token.DASHBOARD,
+                                current_app.config["APP_BASE_URL"],
+                                token,
+                            ),
+                            locale,
+                        )
+                        links_by_locale.setdefault(locale, []).append(url)
+                    if links_by_locale:
+                        attempt.send(
+                            send_email,
+                            normalized_email,
+                            " / ".join(
+                                gettext("Ihr Dashboard-Zugangslink", locale=locale)
+                                for locale in links_by_locale
+                            ),
+                            "\n\n".join(
+                                gettext(
+                                    "Öffnen Sie Ihr Dashboard über diesen Link:\n\n"
+                                    "%(url)s\n\n"
+                                    "Falls Sie diesen Link nicht angefordert haben, können Sie diese "
+                                    "E-Mail ignorieren.",
+                                    url="\n".join(urls),
+                                    locale=locale,
+                                )
+                                for locale, urls in links_by_locale.items()
+                            ),
+                        )
+        except Exception:
+            current_app.logger.exception(
+                "Failed to prepare or send dashboard access email"
             )
-            if not token:
-                continue
-            locale = recipient_locale(db.get_building(building_id), normalized_email)
-            url = localized_url(
-                access_token.access_url(
-                    access_token.DASHBOARD, current_app.config["APP_BASE_URL"], token
-                ),
-                locale,
-            )
-            try:
-                send_email(
-                    normalized_email,
-                    gettext("Ihr Dashboard-Zugangslink", locale=locale),
-                    gettext(
-                        "Öffnen Sie Ihr Dashboard über diesen Link:\n\n"
-                        "%(url)s\n\n"
-                        "Falls Sie diesen Link nicht angefordert haben, können Sie diese "
-                        "E-Mail ignorieren.",
-                        url=url,
-                        locale=locale,
-                    ),
-                )
-            except Exception:
-                current_app.logger.exception("Failed to send dashboard access email")
         return render_city_template(
             "dashboard.html",
             **_dashboard_public_context(

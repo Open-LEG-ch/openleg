@@ -101,6 +101,7 @@ def test_new_household_uses_offline_defaults_and_normal_confirmation_login(villa
     assert "Musterweg 7" in form.text
     assert "Offline" in form.text
     assert "onboarding.js" in form.text
+    assert 'href="' + prefix + '/sandbox/inbox"' in form.text
     registration_id = re.search(
         r'data-building-id="(sonnwil-new-[a-f0-9]{16})"', form.text
     ).group(1)
@@ -642,9 +643,14 @@ def test_expired_confirmation_and_access_links_require_fresh_captured_mail(villa
     fresh = _mail_link(client, prefix, "/confirm/")
     assert fresh != expired
     assert client.get(fresh).status_code == 200
+
+    # The confirmation retry and access retry each need two deliveries.
+    # Use the seeded resident for the access flow so each fits the shared cap.
+    resident_email = "sonnwil-resident@example.org"
+    resident_building_id = "sonnwil-resident"
     assert (
         client.post(
-            prefix + "/dashboard/access/request", data={"email": payload["email"]}
+            prefix + "/dashboard/access/request", data={"email": resident_email}
         ).status_code
         == 200
     )
@@ -655,13 +661,13 @@ def test_expired_confirmation_and_access_links_require_fresh_captured_mail(villa
     ):
         cursor.execute(
             "UPDATE dashboard_access_tokens SET expires_at = CURRENT_TIMESTAMP - INTERVAL '1 second' WHERE building_id = %s",
-            (payload["profile"]["building_id"],),
+            (resident_building_id,),
         )
     assert client.get(expired_access).location.endswith("access=invalid")
     assert client.get(prefix + "/dashboard/export").status_code == 401
     assert (
         client.post(
-            prefix + "/dashboard/access/request", data={"email": payload["email"]}
+            prefix + "/dashboard/access/request", data={"email": resident_email}
         ).status_code
         == 200
     )
@@ -670,5 +676,5 @@ def test_expired_confirmation_and_access_links_require_fresh_captured_mail(villa
     assert client.get(fresh_access).location == prefix + "/dashboard"
     assert (
         client.get(prefix + "/dashboard/export").json["building_id"]
-        == "sonnwil-expiring"
+        == resident_building_id
     )

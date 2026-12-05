@@ -65,7 +65,11 @@ from oauth_server import init_oauth
 from operator_api import operator_api_bp
 from rangliste import rangliste_bp
 from registration import CONSENT_VERSION, parse_consents  # noqa: F401
-from security_extensions import RATE_LIMIT_RETRY_AFTER_SECONDS, limiter
+from security_extensions import (
+    RATE_LIMIT_RETRY_AFTER_SECONDS,
+    RecipientMailAttempt,
+    limiter,
+)
 from security_utils import log_security_event
 from self_host import self_host_bp
 from site_search_routes import site_search_bp
@@ -229,37 +233,44 @@ def send_activity_notification(activity_type, details):
 
 
 def send_confirmation_email(
-    email, verification_url, building_id=None, address=None, *, presentation=None
+    email,
+    verification_url,
+    building_id=None,
+    address=None,
+    *,
+    presentation=None,
+    mail_attempt=None,
 ):
-    profile = db.get_building(building_id) if building_id else None
-    locale = recipient_locale(profile, email)
-    verification_url = localized_url(verification_url, locale)
-    if presentation is None:
-        try:
-            presentation = getattr(g, "tenant", {})
-        except RuntimeError:
-            presentation = {}
-    name = presentation.get("platform_name", "OpenLEG")
-    city = presentation.get("city_name", "Zürich")
-    subject = gettext(
-        "%(platform_name)s: Interessenmeldung bestätigen",
-        platform_name=name,
-        locale=locale,
-    )
-    message_body = gettext(
-        "Bestätigen Sie Ihre Interessenmeldung für eine Lokale "
-        "Elektrizitätsgemeinschaft (LEG) in %(city_name)s:\n\n"
-        "%(verification_url)s\n\n"
-        "Erst danach wird Ihre Anmeldung anonym gezählt. Wir informieren Sie, "
-        "wenn weitere bestätigte Interessierte aus derselben Gemeinde dazukommen.\n\n"
-        "Falls Sie sich nicht angemeldet haben, ignorieren Sie diese E-Mail.\n\n"
-        "Ihr %(platform_name)s-Team",
-        city_name=city,
-        verification_url=verification_url,
-        platform_name=name,
-        locale=locale,
-    )
-    send_email(email, subject, message_body)
+    with mail_attempt or RecipientMailAttempt() as attempt:
+        profile = db.get_building(building_id) if building_id else None
+        locale = recipient_locale(profile, email)
+        verification_url = localized_url(verification_url, locale)
+        if presentation is None:
+            try:
+                presentation = getattr(g, "tenant", {})
+            except RuntimeError:
+                presentation = {}
+        name = presentation.get("platform_name", "OpenLEG")
+        city = presentation.get("city_name", "Zürich")
+        subject = gettext(
+            "%(platform_name)s: Interessenmeldung bestätigen",
+            platform_name=name,
+            locale=locale,
+        )
+        message_body = gettext(
+            "Bestätigen Sie Ihre Interessenmeldung für eine Lokale "
+            "Elektrizitätsgemeinschaft (LEG) in %(city_name)s:\n\n"
+            "%(verification_url)s\n\n"
+            "Erst danach wird Ihre Anmeldung anonym gezählt. Wir informieren Sie, "
+            "wenn weitere bestätigte Interessierte aus derselben Gemeinde dazukommen.\n\n"
+            "Falls Sie sich nicht angemeldet haben, ignorieren Sie diese E-Mail.\n\n"
+            "Ihr %(platform_name)s-Team",
+            city_name=city,
+            verification_url=verification_url,
+            platform_name=name,
+            locale=locale,
+        )
+        attempt.send(send_email, email, subject, message_body)
 
 
 def run_full_ml_task(new_building_id=None, city_id=None):
@@ -602,6 +613,10 @@ def _registration_response(user_type):
         )
     except registration.RegistrationError as error:
         return jsonify({"error": _(error.message)}), error.status
+    payload["message"] = _(
+        "Falls wir eine E-Mail an diese Adresse senden können, erhalten Sie einen "
+        "Bestätigungslink. Versuchen Sie es später erneut, falls keine E-Mail ankommt."
+    )
     return jsonify(payload)
 
 
@@ -626,13 +641,15 @@ def api_register_interest():
     if not request.json:
         return jsonify({"error": _("Keine Daten empfangen.")}), 400
     try:
-        result = interest_intake.submit(
-            request.json,
-            db=db,
-            security=security_utils,
-            base_url=current_app.config["APP_BASE_URL"],
-            send_email=send_email,
-        )
+        with RecipientMailAttempt() as attempt:
+            result = interest_intake.submit(
+                request.json,
+                db=db,
+                security=security_utils,
+                base_url=current_app.config["APP_BASE_URL"],
+                reserve_confirmation_email=attempt.reserve,
+                send_email=partial(attempt.send, send_email),
+            )
     except interest_intake.InterestIntakeError as error:
         return jsonify({"error": _(error.message)}), 400
     message = result["message"]
@@ -733,6 +750,66 @@ def meter_upload_page():
 
 
 # --- Unsubscribe ---
+def _send_deletion_confirmation(email):
+    matches = [
+        match
+        for match in db.get_building_by_email(email) or []
+        if match.get("building_id")
+    ]
+    try:
+        with RecipientMailAttempt() as attempt:
+            if matches and not attempt.reserve(email):
+                return
+
+            tokens = []
+            for match in matches:
+                token = security_utils.generate_uuid()
+                if db.save_token(
+                    token, match["building_id"], "unsubscribe", ttl_seconds=3600
+                ):
+                    tokens.append(token)
+            tokens.extend(
+                db.create_coverage_deletion_tokens(
+                    email, reserve_mail=None if matches else attempt.reserve
+                )
+            )
+            if not tokens:
+                return
+
+            urls_by_locale = {}
+            base_url = current_app.config["APP_BASE_URL"].rstrip("/")
+            for token in tokens:
+                locale = resolve_locale(db.get_deletion_recipient_locale(token, email))
+                urls_by_locale.setdefault(locale, []).append(
+                    localized_url(f"{base_url}/unsubscribe/{token}", locale)
+                )
+            attempt.send(
+                send_email,
+                email,
+                " / ".join(
+                    gettext("OpenLEG: Löschung bestätigen", locale=locale)
+                    for locale in urls_by_locale
+                ),
+                "\n\n".join(
+                    gettext(
+                        "Bestätigen Sie die Löschung Ihres Adressprofils oder Ihrer offenen "
+                        "Gebietsanfrage bei OpenLEG über "
+                        "diesen Link:\n\n%(unsubscribe_url)s\n\n"
+                        "Jeder Link bezieht sich auf einen einzelnen Eintrag. "
+                        "Der Link ist eine Stunde gültig. Falls Sie die Löschung "
+                        "nicht angefordert haben, ignorieren Sie diese E-Mail.",
+                        unsubscribe_url="\n".join(urls),
+                        locale=locale,
+                    )
+                    for locale, urls in urls_by_locale.items()
+                ),
+            )
+    except Exception:
+        current_app.logger.exception(
+            "Failed to prepare or send profile deletion confirmation"
+        )
+
+
 @main_bp.route("/unsubscribe", methods=["GET", "POST"])
 @limiter.limit("5 per minute")
 def unsubscribe_page():
@@ -749,48 +826,13 @@ def unsubscribe_page():
             status = "error"
             message = _(email_error)
         else:
-            email_value = normalized_email
-            matches = db.get_building_by_email(email_value)
-            tokens = []
-            for match in matches or []:
-                token = security_utils.generate_uuid()
-                if db.save_token(
-                    token, match["building_id"], "unsubscribe", ttl_seconds=3600
-                ):
-                    tokens.append(token)
-            tokens.extend(db.create_coverage_deletion_tokens(email_value))
-            for token in tokens:
-                locale = resolve_locale(
-                    db.get_deletion_recipient_locale(token, email_value)
-                )
-                unsubscribe_url = localized_url(
-                    f"{current_app.config['APP_BASE_URL'].rstrip('/')}/unsubscribe/{token}",
-                    locale,
-                )
-                try:
-                    send_email(
-                        email_value,
-                        gettext("OpenLEG: Löschung bestätigen", locale=locale),
-                        gettext(
-                            "Bestätigen Sie die Löschung Ihres Adressprofils oder Ihrer offenen "
-                            "Gebietsanfrage bei OpenLEG über "
-                            "diesen Link:\n\n%(unsubscribe_url)s\n\n"
-                            "Jeder Link bezieht sich auf einen einzelnen Eintrag. "
-                            "Der Link ist eine Stunde gültig. Falls Sie die Löschung "
-                            "nicht angefordert haben, ignorieren Sie diese E-Mail.",
-                            unsubscribe_url=unsubscribe_url,
-                            locale=locale,
-                        ),
-                    )
-                except Exception:
-                    current_app.logger.exception(
-                        "Failed to send profile deletion confirmation"
-                    )
+            _send_deletion_confirmation(normalized_email)
             email_value = ""
             status = "success"
             message = _(
-                "Falls ein Eintrag vorhanden ist, erhalten Sie einen Bestätigungslink "
-                "per E-Mail."
+                "Falls die Adresse berechtigt ist und wir eine E-Mail senden können, "
+                "erhalten Sie einen Link. Falls keine E-Mail ankommt, versuchen Sie es "
+                "in einer Stunde erneut."
             )
 
     return render_city_template(

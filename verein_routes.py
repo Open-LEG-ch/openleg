@@ -26,7 +26,7 @@ from email_localization import gettext as recipient_gettext
 from i18n import gettext as _
 from i18n import localized_url
 from locale_policy import resolve_locale
-from security_extensions import rate_limit
+from security_extensions import RecipientMailAttempt, rate_limit
 from security_utils import validate_email_address
 from site_release import accepting_applications, require_complete_site
 from verein_facts import facts
@@ -78,32 +78,38 @@ def member_access():
     if not email_utils.EMAIL_ENABLED:
         abort(503)
     try:
-        access = db.request_verein_applicant_access(email)
-        if access:
-            link = localized_url(
-                urljoin(
-                    current_app.config["APP_BASE_URL"],
-                    "/verein/mitglied/zugang/" + access["token"],
-                ),
-                access["locale"],
+        with RecipientMailAttempt(verein_application=True) as attempt:
+            access = db.request_verein_applicant_access(
+                email, reserve_mail=attempt.reserve
             )
-            email_utils.send_email(
-                email,
-                recipient_gettext(
-                    "Verein: persönlicher Zugang", locale=access["locale"]
-                ),
-                recipient_gettext(
-                    "Öffnen Sie Ihren persönlichen Vereinszugang:\n\n%(link)s\n\nDer Link ist eine Stunde gültig und einmal verwendbar.",
-                    link=link,
-                    locale=access["locale"],
-                ),
-                private=True,
-            )
+            if access:
+                link = localized_url(
+                    urljoin(
+                        current_app.config["APP_BASE_URL"],
+                        "/verein/mitglied/zugang/" + access["token"],
+                    ),
+                    access["locale"],
+                )
+                attempt.send(
+                    email_utils.send_email,
+                    email,
+                    recipient_gettext(
+                        "Verein: persönlicher Zugang", locale=access["locale"]
+                    ),
+                    recipient_gettext(
+                        "Öffnen Sie Ihren persönlichen Vereinszugang:\n\n%(link)s\n\nDer Link ist eine Stunde gültig und einmal verwendbar.",
+                        link=link,
+                        locale=access["locale"],
+                    ),
+                    private=True,
+                )
     except db.VereinUnavailable:
         abort(503)
     return jsonify(
         message=_(
-            "Falls die Adresse zu einem bestätigten Antrag gehört, wird ein Zugangslink versendet. Bei einem Versandproblem können Sie es erneut versuchen."
+            "Falls die Adresse berechtigt ist und wir eine E-Mail senden können, "
+            "erhalten Sie einen Link. Falls keine E-Mail ankommt, versuchen Sie es "
+            "in einer Stunde erneut."
         )
     ), 202
 
@@ -245,38 +251,46 @@ def join():
     if not email_utils.EMAIL_ENABLED:
         return jsonify(error=_("Der E-Mail-Versand ist derzeit nicht verfügbar.")), 503
     try:
-        token = db.submit_verein_application(
-            email=email.casefold(),
-            name=name,
-            affiliation=affiliation,
-            locale=str(get_locale()),
-            privacy_version=facts(current_app.config).privacy_version,
-        )
-        if token:
-            link = localized_url(
-                urljoin(
-                    current_app.config["APP_BASE_URL"], "/verein/bestaetigen/" + token
-                )
+        with RecipientMailAttempt(verein_application=True) as attempt:
+            token = db.submit_verein_application(
+                email=email,
+                name=name,
+                affiliation=affiliation,
+                locale=str(get_locale()),
+                privacy_version=facts(current_app.config).privacy_version,
+                reserve_mail=attempt.reserve,
             )
-            sent = email_utils.send_email(
-                email,
-                _("Verein: E-Mail bestätigen"),
-                _(
-                    "Bestätigen Sie Ihre E-Mail für den Mitgliedsantrag:\n\n%(link)s\n\nDie Bestätigung ist noch keine Aufnahme. Der Vorstand prüft den Antrag.",
-                    link=link,
-                ),
-                private=True,
-            )
-            if not sent:
-                return jsonify(
-                    error=_(
-                        "Der Antrag ist gespeichert. Bitte versuchen Sie den E-Mail-Versand erneut."
+            if token:
+                link = localized_url(
+                    urljoin(
+                        current_app.config["APP_BASE_URL"],
+                        "/verein/bestaetigen/" + token,
                     )
-                ), 503
+                )
+                sent = attempt.send(
+                    email_utils.send_email,
+                    email,
+                    _("Verein: E-Mail bestätigen"),
+                    _(
+                        "Bestätigen Sie Ihre E-Mail für den Mitgliedsantrag:\n\n%(link)s\n\nDie Bestätigung ist noch keine Aufnahme. Der Vorstand prüft den Antrag.",
+                        link=link,
+                    ),
+                    private=True,
+                )
+                if not sent:
+                    return jsonify(
+                        error=_(
+                            "Der Antrag ist gespeichert. Bitte versuchen Sie den E-Mail-Versand erneut."
+                        )
+                    ), 503
     except db.VereinUnavailable:
         abort(503)
     return jsonify(
-        status="pending_confirmation", message=_("Prüfen Sie Ihr E-Mail-Postfach.")
+        status="pending_confirmation",
+        message=_(
+            "Falls wir eine E-Mail an diese Adresse senden können, erhalten Sie einen "
+            "Bestätigungslink. Versuchen Sie es später erneut, falls keine E-Mail ankommt."
+        ),
     ), 202
 
 
