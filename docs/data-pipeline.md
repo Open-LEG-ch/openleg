@@ -46,7 +46,7 @@ and failures use safe log messages without response bodies or exception text.
 
 - `public_data.py` fetches ElCom, Energie Reporter, and Sonnendach data.
 - `scripts/load_pv_data.py` loads PV snapshots and the 10 year PV panel.
-- `database.py` owns idempotent table creation and upsert helpers.
+- `database.py` exposes the public data stores and idempotent schema setup.
 - `pv_ranking.py` computes utilization, peer comparisons, progress, and target
   guidance.
 - `api_public.py` exposes selected public read models.
@@ -90,6 +90,57 @@ profiles in the requested canton, and the seed list for Zurich. A failed
 profile write appears in `errors` as `profile_write_failed` and is excluded
 from the refreshed count. Refresh rolls back its tariff writes and marks the
 retained estimate stale while still holding the municipality lock.
+
+## Public data review
+
+Parsed deliveries pass a plausibility check before the app publishes them.
+ElCom compares records by operator and category with the most recent stored year
+at or before the requested year. Normal refresh and ElCom backfill use the same
+gate. Energie Reporter checks the requested canton's published municipalities.
+Sonnendach checks the national delivery. Before a standalone refresh publishes a
+municipality row, it checks the same canton delivery for Energie Reporter and
+the same national delivery for Sonnendach. A first ElCom delivery must have a
+numeric total on every tariff. Range and forecast coverage checks also apply
+on the first load. Change and count checks use the published baseline. A blank
+Energie Reporter measurement in a required field holds the delivery if the
+published measurement had a value.
+
+Set the following environment variables to tune the defaults. The app also
+accepts the same keys in its Flask config. A value must be finite and nonnegative.
+The gate holds a batch when a change or loss **exceeds** its threshold.
+
+| Source | Settings and defaults | Basis |
+| --- | --- | --- |
+| ElCom / LINDAS | `PUBLIC_DATA_ELCOM_CHANGE_PCT=40`, `PUBLIC_DATA_ELCOM_COMPONENT_MIN_RP_KWH=10`, `PUBLIC_DATA_ELCOM_DROP_PCT=30` | Annual prices can move by tens of percent. Compare component and total prices in Rp./kWh. Ignore changes of up to 2 Rp./kWh in the total, municipal fee and levy, and up to 10 Rp./kWh in energy and grid components. The absolute floors avoid flagging small bases and allow swings in one component. Count distinct operator/category rows so duplicates cannot hide a short delivery. The 30% allowance leaves room for operator and product changes. |
+| Energie Reporter | `PUBLIC_DATA_REPORTER_SHARE_POINTS=15`, `PUBLIC_DATA_REPORTER_CHANGE_PCT=50`, `PUBLIC_DATA_REPORTER_DROP_PCT=10` | Solar use, EV and renewable heating shares move gradually. Compare them in percentage points and require values between 0 and 100. Annual electricity consumption and renewable production are in MWh. Installed PV is in kWp. A 50% change warrants review once the absolute change exceeds 100 MWh or 100 kWp, which allows for small municipalities and new installations. Missing more than 10% of published municipality IDs in a canton suggests a partial load. |
+| Sonnendach | `PUBLIC_DATA_SONNENDACH_CHANGE_PCT=25`, `PUBLIC_DATA_SONNENDACH_DROP_PCT=10` | Roof area and annual energy potential are modelled stocks. They generally change with a new model, a boundary change, or building stock. Use absolute floors of 1,000 m², 10,000 kWh/year, 10 kWp and 10 percentage points for the fields a delivery provides. Losing more than 10% of published municipality IDs nationally warrants review. |
+| MeteoSwiss solar forecast | `PUBLIC_DATA_FORECAST_MAX_W_M2=1500`, `PUBLIC_DATA_FORECAST_MIN_HOURS=18`, `PUBLIC_DATA_FORECAST_INCOMPLETE_PCT=10` | Clouds and daylight can legitimately change forecasts from one run to the next. The parser requires nonnegative hourly radiation, and the gate checks the upper range and coverage. 1,500 W/m² gives headroom for high irradiance while catching unit errors. At least 90% of selected postal points need 18 distinct readings in the upcoming 24 hours. Hold if more than 10% of the previously published point IDs disappear. A few missing hours and points are expected. |
+
+A held delivery stays in PostgreSQL with its parsed rows, timestamp, source,
+scope and rule. Public reads keep the last published values. A held ElCom
+refresh marks the retained LEG value-gap estimate stale. A forecast keeps its
+previous Redis generation and its original expiration. Cron responses report
+holds with their IDs. A new hold emits `PUBLIC_DATA_REFRESH_HELD` with source,
+scope, rule and batch ID, and emails `ADMIN_EMAIL` through the configured SMTP
+sender. Identical pending or discarded deliveries stay held even if the baseline
+or thresholds change. A different delivery can still pass the checks and advance
+the baseline. On an identical retry of a pending delivery, the app retries a
+failed email until it succeeds or reaches three total attempts. It records each
+outcome in PostgreSQL and logs failures as `PUBLIC_DATA_ALERT_FAILED`.
+
+In **Ops Dashboard → Öffentliche Datenlieferungen**, download the held rows and
+compare them with the source before deciding. The forms require an admin browser
+session and CSRF token. **Freigeben** publishes the held values if the comparison
+baseline still matches. For forecasts, PostgreSQL records the operator's intent
+before Redis publication. The release needs a current forecast and the Redis
+refresh lease. The next scheduled refresh resumes an interrupted release before
+checking the refresh cooldown. If the forecast expired or the baseline moved
+before publication, the refresh clears the intent. **Verwerfen** clears the held
+rows and preserves the published values. It is unavailable while a forecast
+release intent is unresolved. Both decisions clear the staging payload and record the decision time and
+credential fingerprint. The shared admin credential identifies the credential
+used for review. A partial approval publishes the delivered rows and retains
+older rows for the omitted identifiers.
 
 ## PV Import
 

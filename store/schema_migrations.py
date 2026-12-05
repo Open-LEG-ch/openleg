@@ -115,6 +115,7 @@ _DENIED_TABLE_PRIVILEGES = {
         "oauth_refresh_tokens",
         "operator_api_clients",
         "operator_webhook_deliveries",
+        "public_data_holds",
         "sdat_imports",
         "sdat_ingestion_schedules",
         "sonnendach_municipal",

@@ -314,17 +314,18 @@ class TestTransitionScoreBounds:
 
 
 class TestParseDecimal:
-    def test_a_binding_without_a_value_counts_as_zero(self):
+    def test_a_binding_without_a_value_stays_missing(self):
         from public_data import _parse_decimal
 
-        assert _parse_decimal({"type": "typed"}) == 0.0
+        assert _parse_decimal({"type": "typed"}) is None
 
     def test_a_non_finite_and_unparseable_value_reads_as_none(self):
         from public_data import _parse_decimal
 
         assert _parse_decimal({"value": "abc"}) is None
         assert _parse_decimal(None) is None
-        assert _parse_decimal({"type": "typed"}) == 0.0
+        assert _parse_decimal({"type": "typed"}) is None
+        assert _parse_decimal({"value": "0"}) == 0.0
         assert _parse_decimal({"value": "27.5"}) == 27.5
 
 

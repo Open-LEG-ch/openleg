@@ -14,6 +14,7 @@ from store import (
     equipment,
     metering,
     municipality,
+    public_data,
     telemetry,
     verein,
     verein_finance,
@@ -777,6 +778,8 @@ def _create_base_schema(connection=None):
                     fetched_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             """)
+
+            public_data.create_tables(cur)
 
             # Utility clients (B2B SaaS customers)
             cur.execute("""

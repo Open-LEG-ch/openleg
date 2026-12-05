@@ -65,6 +65,7 @@ history or retention period. Scheduled email delivery reads the current choice.
 | store/battery | Life of the LEG's accounting | Community deletion cascades; no separate deletion flow | Battery configuration and participant cost shares | Billing-period snapshots remain with the accounting record |
 | store/invoice_query | Same horizon as the questioned invoice; policy, not code | Not implemented | - | Questions, messages, PDF evidence and status history remain with the accounting record |
 | store/profile | Life of the deployment | Not implemented | - | Public energy facts are public data |
+| store/public_data | Payload until operator review. Audit records have no timed expiry. | Release or discard | Clears the pending source payload and forecast release intent. | Delivery identity, hold rule, alert state, review decision and reviewer remain for audit and replay checks. |
 | store/email_queue | 90 days past terminal state | `cleanup_finished_emails` (#519) | Terminal rows (`sent`, `failed`, `cancelled`) past `EMAIL_QUEUE_RETENTION_DAYS = 90` | Pending rows in their retry window; addresses already scrubbed on send/cancel |
 | store/utility | Life of the utility account | Not implemented | - | Business contacts |
 | store/referral | Life of the registration | Profile deletion (`referred_id` CASCADE, `referrer_id` SET NULL) | Edges where the deleted building was referred; the referrer edge survives anonymised (`SET NULL`) | Aggregate street counts; `street_stats` is an unused table (deletion candidate) |

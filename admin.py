@@ -25,6 +25,7 @@ from flask import (
     session,
     url_for,
 )
+from redis.exceptions import RedisError
 
 import agentmail_event
 import billing_workspace
@@ -32,6 +33,7 @@ import database as db
 import e66_evidence
 import leg_registry
 import municipality
+import public_data
 import sdat_eic
 import sdat_ingestion
 import vnb_calculated_values
@@ -88,6 +90,9 @@ _ADMIN_BROWSER_ENDPOINTS = frozenset(
         "admin.admin_ops",
         "admin.admin_set_sdat_sender_eics",
         "admin.admin_billing_workspace",
+        "admin.admin_public_data",
+        "admin.admin_public_data_payload",
+        "admin.admin_review_public_data",
         "admin.admin_registry_approve",
         "admin.admin_registry_reject",
         "admin.admin_municipality_claims",
@@ -594,6 +599,50 @@ def admin_ops():
         json.dumps(response, default=str),
         mimetype="application/json",
     )
+
+
+@admin_bp.get("/admin/public-data")
+def admin_public_data():
+    require_admin(session_only=True)
+    return render_template(
+        "admin/public_data.html",
+        batches=db.list_public_data_holds(),
+        csrf_token=session["admin_csrf"],
+    )
+
+
+@admin_bp.get("/admin/public-data/<int:batch_id>/payload")
+def admin_public_data_payload(batch_id):
+    require_admin(session_only=True)
+    payload = db.read_public_data_payload(batch_id)
+    if payload is None:
+        abort(404)
+    response = jsonify(payload)
+    response.headers["Content-Disposition"] = (
+        f'attachment; filename="public-data-{batch_id}.json"'
+    )
+    return response
+
+
+@admin_bp.post("/admin/public-data/<int:batch_id>/<any(release,discard):action>")
+def admin_review_public_data(batch_id, action):
+    require_admin(session_only=True)
+    reviewer = "admin:" + session["admin_auth"][:16]
+    try:
+        outcome = public_data.review_held_batch(batch_id, action, reviewer)
+    except (psycopg2.Error, RedisError, RuntimeError):
+        abort(503, _("Die Aktion ist fehlgeschlagen. Versuchen Sie es erneut."))
+    if outcome == "missing":
+        abort(404)
+    if outcome == "busy":
+        abort(503, _("Die Aktion ist fehlgeschlagen. Versuchen Sie es erneut."))
+    if outcome == "conflict":
+        abort(409, _("Die Lieferung ist nicht mehr aktuell oder bereits geprüft."))
+    log_security_event(
+        "PUBLIC_DATA_REFRESH_REVIEWED",
+        f"batch_id={batch_id} action={action} reviewer={reviewer}",
+    )
+    return redirect("/admin/public-data")
 
 
 @admin_bp.route("/admin/abrechnungen", methods=["GET", "POST"])

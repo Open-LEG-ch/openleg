@@ -17,6 +17,8 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import cache
+import database as db
+import public_data_quality as quality
 import solar_forecast as forecast
 
 logger = logging.getLogger(__name__)
@@ -125,7 +127,7 @@ def _checked(download, url: str, checksum: str, limit: int) -> bytes:
 
 def refresh(
     *, now: datetime | None = None, redis_client=None, download=None
-) -> dict[str, str]:
+) -> dict[str, Any]:
     """One scheduled attempt per 15 minutes; publish a complete generation last."""
     now = now or datetime.now(UTC)
     token = uuid.uuid4().hex
@@ -137,6 +139,11 @@ def refresh(
         if not client.set(LEASE, token, nx=True, ex=120):
             return {"state": "busy"}
         held = True
+        stage = "release reconciliation"
+        outcome = _reconcile_release(client, token, now)
+        if outcome in {"ok", "busy"}:
+            return {"state": "updated" if outcome == "ok" else "busy"}
+        stage = "cache"
         if not client.set(ATTEMPT, "1", nx=True, ex=840):
             return {"state": "cooldown"}
         get = download or _download
@@ -164,16 +171,9 @@ def refresh(
             + "-"
             + metadata["file:checksum"][4:]
         )
-        existing: dict[str, Any] = {}
-        try:
-            cached = client.get(PUBLISHED)
-            if cached is not None and len(cached) <= 2 * 1024 * 1024:
-                existing = json.loads(cached)
-        except (ValueError, TypeError):
-            logger.debug("Replacing malformed forecast cache header")
+        existing = _published_header(client)
         if (
-            isinstance(existing, dict)
-            and existing.get("version") == version
+            existing.get("version") == version
             and existing.get("released_at") == release.released_at.isoformat()
             and isinstance(existing.get("points"), list)
             and 0 < len(existing["points"]) <= 10_000
@@ -201,43 +201,56 @@ def refresh(
             ),
             release.released_at,
         )
-        stage = "publication"
-        pipeline = client.pipeline(transaction=False)
         selected = [point for point in points if point.point_type_id == 2]
-        for index, point in enumerate(selected):
-            values = radiation.get((point.point_type_id, point.point_id), [])
-            pipeline.set(
-                point_key(version, point.point_type_id, point.point_id),
-                json.dumps(
-                    [
-                        [reading.ends_at.isoformat(), str(reading.radiation_w_m2)]
-                        for reading in values
-                    ]
-                ),
-                ex=CACHE_SECONDS,
-            )
-            if (index + 1) % 500 == 0:
-                pipeline.execute()
-        pipeline.execute()
-        header = json.dumps(
-            {
-                "version": version,
-                "released_at": release.released_at.isoformat(),
-                "source_url": release.source_url,
-                "points": [
-                    [
-                        point.point_type_id,
-                        point.point_id,
-                        point.name,
-                        point.latitude,
-                        point.longitude,
-                    ]
-                    for point in selected
-                ],
+        header = {
+            "version": version,
+            "released_at": release.released_at.isoformat(),
+            "source_url": release.source_url,
+            "points": [
+                [
+                    point.point_type_id,
+                    point.point_id,
+                    point.name,
+                    point.latitude,
+                    point.longitude,
+                ]
+                for point in selected
+            ],
+        }
+        stage = "plausibility"
+        if str(existing.get("released_at", "")) > header["released_at"]:
+            return {"state": "unchanged"}
+
+        def held_payload():
+            return {
+                "header": header,
+                "series": list(_point_series(header["points"], radiation)),
             }
-        )
-        published = client.eval(
-            PUBLISH, 2, LEASE, PUBLISHED, token, header, CACHE_SECONDS
+
+        with db.public_data_transaction() as cur:
+            held_batch = quality.held_delivery(
+                cur, "solar_forecast", "CH", held_payload, delivery_id=version
+            )
+            if held_batch is None:
+                rule = _forecast_rule(
+                    header["points"], radiation, existing.get("points"), now
+                )
+                if rule:
+                    held_batch = quality.hold(
+                        cur,
+                        "solar_forecast",
+                        "CH",
+                        rule,
+                        existing.get("version") or "",
+                        held_payload(),
+                    )
+        if held_batch is not None:
+            batch = quality.alert(held_batch)
+            return {"state": "held", "hold": batch}
+
+        stage = "publication"
+        published = _publish(
+            client, token, header, _point_series(header["points"], radiation)
         )
         return {
             "state": "updated"
@@ -257,6 +270,150 @@ def refresh(
                 client.eval(RELEASE, 1, LEASE, token)
             except Exception:
                 logger.debug("Forecast refresh lease cleanup failed")
+
+
+def _published_header(client):
+    raw = client.get(PUBLISHED)
+    if raw is not None and len(raw) <= 2 * 1024 * 1024:
+        try:
+            decoded = json.loads(raw)
+        except (TypeError, ValueError):
+            logger.debug("Replacing malformed forecast cache header")
+        else:
+            if isinstance(decoded, dict):
+                return decoded
+    return {}
+
+
+def _forecast_rule(points, radiation, previous_points, now):
+    max_radiation = quality.limit("FORECAST_MAX_W_M2")
+    min_hours = quality.limit("FORECAST_MIN_HOURS")
+    incomplete_pct = quality.limit("FORECAST_INCOMPLETE_PCT")
+    if not points:
+        return "forecast_coverage"
+    try:
+        previous_ids = {
+            (kind, identifier) for kind, identifier, *_ in previous_points or []
+        }
+    except (TypeError, ValueError):
+        # A malformed legacy cache header supplies no comparison baseline.
+        previous_ids = set()
+    current_ids = {(kind, identifier) for kind, identifier, *_ in points}
+    if len(previous_ids - current_ids) * 100 > len(previous_ids) * incomplete_pct:
+        return "record_count_drop"
+    start = now.replace(minute=0, second=0, microsecond=0)
+    end = start + timedelta(hours=24)
+    incomplete = 0
+    for identity in current_ids:
+        values = radiation.get(identity, [])
+        if any(reading.radiation_w_m2 > max_radiation for reading in values):
+            return "forecast_range"
+        if sum(start < reading.ends_at <= end for reading in values) < min_hours:
+            incomplete += 1
+    if incomplete * 100 > len(points) * incomplete_pct:
+        return "forecast_coverage"
+    return None
+
+
+def _point_series(points, radiation):
+    for kind, identifier, *_ in points:
+        yield [
+            [reading.ends_at.isoformat(), str(reading.radiation_w_m2)]
+            for reading in radiation.get((kind, identifier), [])
+        ]
+
+
+def _publish(client, token, header, series):
+    pipeline = client.pipeline(transaction=False)
+    for index, (point, values) in enumerate(
+        zip(header["points"], series, strict=True), 1
+    ):
+        pipeline.set(
+            point_key(header["version"], point[0], point[1]),
+            json.dumps(values),
+            ex=CACHE_SECONDS,
+        )
+        if index % 500 == 0:
+            pipeline.execute()
+    pipeline.execute()
+    return client.eval(
+        PUBLISH, 2, LEASE, PUBLISHED, token, json.dumps(header), CACHE_SECONDS
+    )
+
+
+def _reconcile_release(client, token, now, *, batch_id=None):
+    with db.public_data_transaction() as cur:
+        intent = db.get_forecast_release_intent(cur)
+        if batch_id is not None and (intent is None or intent["id"] != batch_id):
+            batch = db.get_public_data_hold(cur, batch_id)
+            return "ok" if batch["decision"] == "released" else "conflict"
+        if intent is None:
+            return None
+
+        quality.remember_delivery_id(cur, intent)
+        payload = intent["payload"]
+        header = payload["header"]
+        current_version = _published_header(client).get("version") or ""
+        already_visible = current_version == header["version"]
+        can_publish = (
+            current_version == intent["baseline"]
+            and forecast.release_state(
+                datetime.fromisoformat(header["released_at"]), now
+            )
+            == "current"
+        )
+        # Older intents have no marker and may already have reached Redis.
+        may_have_published = intent["forecast_release_attempted"] is not False
+        if already_visible or not can_publish:
+            if not already_visible and not may_have_published:
+                db.set_forecast_release_intent(cur, intent["id"], None)
+                return "conflict"
+            db.decide_public_data_hold(
+                cur, intent["id"], "released", intent["forecast_release_by"], None
+            )
+            return "ok" if already_visible else "audited"
+
+        db.set_forecast_release_attempt(cur, intent["id"], True, token=token)
+
+    # Commit the marker before writing Redis. Lock this attempt until its
+    # result is recorded so another worker cannot reconcile a known rejection.
+    with db.public_data_transaction() as cur:
+        batch = db.get_public_data_hold(cur, intent["id"], lock=True)
+        if batch["decision"] == "released":
+            return "ok"
+        if batch["forecast_release_token"] != token:
+            return "conflict"
+        published = _publish(client, token, header, payload["series"])
+        if published == 0:
+            db.set_forecast_release_attempt(
+                cur, intent["id"], intent["forecast_release_attempted"]
+            )
+            return "busy"
+        if published == -1 and not may_have_published:
+            db.set_forecast_release_intent(cur, intent["id"], None)
+            return "conflict"
+        db.decide_public_data_hold(
+            cur, intent["id"], "released", intent["forecast_release_by"], None
+        )
+    return "ok" if published == 1 else "audited"
+
+
+def release_held(batch_id):
+    """Finish a durable approval under the refresh lease."""
+    client = cache._get_redis()
+    token = uuid.uuid4().hex
+    if not client.set(LEASE, token, nx=True, ex=120):
+        return "busy"
+    try:
+        outcome = _reconcile_release(
+            client, token, datetime.now(UTC), batch_id=batch_id
+        )
+        return "ok" if outcome == "audited" else outcome
+    finally:
+        try:
+            client.eval(RELEASE, 1, LEASE, token)
+        except Exception:
+            logger.debug("Forecast review lease cleanup failed")
 
 
 def view(

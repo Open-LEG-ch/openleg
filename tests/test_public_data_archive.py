@@ -349,7 +349,9 @@ def test_refresh_persists_reporter_installed_pv_before_potential(
 
     saved = []
     monkeypatch.setattr(
-        database, "municipality_refresh_transaction", lambda _: nullcontext(MagicMock())
+        database,
+        "municipality_refresh_transaction",
+        lambda _, **kwargs: nullcontext(MagicMock()),
     )
     monkeypatch.setattr(requests, "get", get)
     monkeypatch.setattr(public_data, "fetch_elcom_tariffs", lambda *_args: [])

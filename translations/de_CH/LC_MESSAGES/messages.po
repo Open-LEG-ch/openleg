@@ -19978,3 +19978,84 @@ msgstr "Zugangslink erneut senden"
 #: admin.py:610 templates/admin/municipality_claims.html:43
 msgid "Diese Anfrage hat eine ungültige E-Mail-Adresse."
 msgstr "Diese Anfrage hat eine ungültige E-Mail-Adresse."
+
+#: admin.py:593
+msgid "Die Aktion ist fehlgeschlagen. Versuchen Sie es erneut."
+msgstr "Die Aktion ist fehlgeschlagen. Versuchen Sie es erneut."
+
+#: admin.py:597
+msgid "Die Lieferung ist nicht mehr aktuell oder bereits geprüft."
+msgstr "Die Lieferung ist nicht mehr aktuell oder bereits geprüft."
+
+#: public_data_quality.py:215
+#, python-format
+msgid ""
+"Prüfen Sie die zurückgehaltene Lieferung %(batch)s (%(source)s, %(scope)s, %(rule)s) unter /admin"
+"/public-data."
+msgstr ""
+"Prüfen Sie die zurückgehaltene Lieferung %(batch)s (%(source)s, %(scope)s, %(rule)s) unter /admin"
+"/public-data."
+
+#: public_data_quality.py:222
+msgid "Öffentliche Datenlieferung prüfen"
+msgstr "Öffentliche Datenlieferung prüfen"
+
+#: templates/admin/ops.html:15 templates/admin/public_data.html:6 templates/admin/public_data.html:12
+msgid "Öffentliche Datenlieferungen"
+msgstr "Öffentliche Datenlieferungen"
+
+#: templates/admin/public_data.html:17
+msgid "Lieferung"
+msgstr "Lieferung"
+
+#: templates/admin/public_data.html:19
+msgid "Geltungsbereich"
+msgstr "Geltungsbereich"
+
+#: templates/admin/public_data.html:20
+msgid "Regel"
+msgstr "Regel"
+
+#: templates/admin/public_data.html:21
+msgid "Zurückgehalten am"
+msgstr "Zurückgehalten am"
+
+#: templates/admin/public_data.html:22
+msgid "Entscheid"
+msgstr "Entscheid"
+
+#: templates/admin/public_data.html:27
+msgid "Die Anzahl Datensätze ist stark gesunken."
+msgstr "Die Anzahl Datensätze ist stark gesunken."
+
+#: templates/admin/public_data.html:28
+msgid "Ein Wert hat sich stark verändert."
+msgstr "Ein Wert hat sich stark verändert."
+
+#: templates/admin/public_data.html:29
+msgid "Ein Wert liegt ausserhalb des gültigen Bereichs."
+msgstr "Ein Wert liegt ausserhalb des gültigen Bereichs."
+
+#: templates/admin/public_data.html:30
+msgid "Ein Strahlungswert überschreitet den Grenzwert."
+msgstr "Ein Strahlungswert überschreitet den Grenzwert."
+
+#: templates/admin/public_data.html:31
+msgid "Zu viele Prognosepunkte haben zu wenige Stundenwerte."
+msgstr "Zu viele Prognosepunkte haben zu wenige Stundenwerte."
+
+#: templates/admin/public_data.html:38
+msgid "Daten herunterladen"
+msgstr "Daten herunterladen"
+
+#: templates/admin/public_data.html:47
+msgid "Verworfen"
+msgstr "Verworfen"
+
+#: templates/admin/public_data.html:53
+msgid "Verwerfen"
+msgstr "Verwerfen"
+
+#: templates/admin/public_data.html:59
+msgid "Keine zurückgehaltenen Lieferungen."
+msgstr "Keine zurückgehaltenen Lieferungen."

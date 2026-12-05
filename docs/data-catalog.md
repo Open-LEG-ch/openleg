@@ -374,6 +374,15 @@ it.
 - **Consent gate:** none (no personal data). Reads are cached per
   municipality (#527) with refresh-seam invalidation.
 
+## store/public_data
+
+- `public_data_holds` stores flagged ElCom, Energie Reporter, Sonnendach and
+  MeteoSwiss deliveries with their scope, rule, delivery identity, and baseline.
+- Pending holds keep the source payload for operators to download. Release or
+  discard clears the payload and keeps the reviewer, decision, and review time.
+- The table tracks alert attempts and forecast release intents. Only an operator
+  browser session can review a hold. Residents see the published data.
+
 ## store/email_queue
 
 - **Tables:** `scheduled_emails`

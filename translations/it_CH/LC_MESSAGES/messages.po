@@ -23787,3 +23787,101 @@ msgstr "Invia di nuovo il link di accesso"
 #: admin.py:610 templates/admin/municipality_claims.html:43
 msgid "Diese Anfrage hat eine ungültige E-Mail-Adresse."
 msgstr "Questa richiesta contiene un indirizzo e-mail non valido."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:593
+msgid "Die Aktion ist fehlgeschlagen. Versuchen Sie es erneut."
+msgstr "L’operazione non è riuscita. Riprova."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:597
+msgid "Die Lieferung ist nicht mehr aktuell oder bereits geprüft."
+msgstr "Questa consegna è obsoleta o è già stata esaminata."
+
+#. Draft translation; native language and domain review pending.
+#: public_data_quality.py:215
+#, python-format
+msgid ""
+"Prüfen Sie die zurückgehaltene Lieferung %(batch)s (%(source)s, %(scope)s, %(rule)s) unter /admin"
+"/public-data."
+msgstr "Esamina la consegna in sospeso %(batch)s (%(source)s, %(scope)s, %(rule)s) su /admin/public-data."
+
+#. Draft translation; native language and domain review pending.
+#: public_data_quality.py:222
+msgid "Öffentliche Datenlieferung prüfen"
+msgstr "Esamina una consegna di dati pubblici"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/ops.html:15 templates/admin/public_data.html:6 templates/admin/public_data.html:12
+msgid "Öffentliche Datenlieferungen"
+msgstr "Consegne di dati pubblici"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:17
+msgid "Lieferung"
+msgstr "Consegna"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:19
+msgid "Geltungsbereich"
+msgstr "Ambito"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:20
+msgid "Regel"
+msgstr "Regola"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:21
+msgid "Zurückgehalten am"
+msgstr "In sospeso dal"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:22
+msgid "Entscheid"
+msgstr "Decisione"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:27
+msgid "Die Anzahl Datensätze ist stark gesunken."
+msgstr "Il numero di record è diminuito sensibilmente."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:28
+msgid "Ein Wert hat sich stark verändert."
+msgstr "Un valore è cambiato sensibilmente."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:29
+msgid "Ein Wert liegt ausserhalb des gültigen Bereichs."
+msgstr "Un valore è al di fuori dell’intervallo valido."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:30
+msgid "Ein Strahlungswert überschreitet den Grenzwert."
+msgstr "Un valore di radiazione supera il limite."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:31
+msgid "Zu viele Prognosepunkte haben zu wenige Stundenwerte."
+msgstr "Troppi punti di previsione hanno un numero insufficiente di valori orari."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:38
+msgid "Daten herunterladen"
+msgstr "Scarica i dati"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:47
+msgid "Verworfen"
+msgstr "Scartata"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:53
+msgid "Verwerfen"
+msgstr "Scarta"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/public_data.html:59
+msgid "Keine zurückgehaltenen Lieferungen."
+msgstr "Nessuna consegna in sospeso."

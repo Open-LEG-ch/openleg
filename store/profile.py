@@ -28,41 +28,55 @@ def _get_connection():
 
 
 @contextmanager
-def municipality_refresh_transaction(bfs_number: int):
+def municipality_refresh_transaction(bfs_number: int, *, bulk=False):
     """Hold a per-municipality lock until the refresh commits or rolls back."""
     with _get_connection() as conn, conn.cursor() as cur:
-        cur.execute(
-            "SELECT pg_advisory_xact_lock(hashtext('municipality-refresh'), %s)",
-            (bfs_number,),
-        )
+        if bulk:
+            from store.public_data import lock_public_data_bulk
+
+            lock_public_data_bulk(cur)
+        lock_municipality_refresh(cur, bfs_number)
         yield cur
+
+
+def lock_municipality_refresh(cur, bfs_number):
+    cur.execute(
+        "SELECT pg_advisory_xact_lock(hashtext('municipality-refresh'), %s)",
+        (bfs_number,),
+    )
 
 
 # === ElCom Tariff Operations ===
 
 
-def save_elcom_tariffs(tariffs: list[dict]) -> int:
+def save_elcom_tariffs(tariffs: list[dict], *, cur=None) -> int:
     """Bulk upsert ElCom tariffs and advance the versions of affected profiles."""
     if not tariffs:
         return 0
+    if cur is not None:
+        return _save_elcom_tariffs(cur, tariffs)
     try:
-        with _get_connection() as conn, conn.cursor() as cur:
-            saved, _ = _upsert_elcom_tariffs(cur, tariffs, read_back=False)
-            # Readers use updated_at to key tariff context in Redis.
-            cur.execute(
-                """
-                UPDATE municipality_profiles
-                SET updated_at = GREATEST(
-                    clock_timestamp()::timestamp, updated_at + INTERVAL '1 microsecond'
-                )
-                WHERE bfs_number = ANY(%s::integer[])
-                """,
-                ([tariff["bfs_number"] for tariff in tariffs],),
-            )
-        return saved
+        with _get_connection() as conn, conn.cursor() as cursor:
+            return _save_elcom_tariffs(cursor, tariffs)
     except Exception as e:
         logger.error(f"[DB] Error saving ElCom tariffs: {e}")
         return 0
+
+
+def _save_elcom_tariffs(cur, tariffs):
+    saved, _ = _upsert_elcom_tariffs(cur, tariffs, read_back=False)
+    # Readers use updated_at to key tariff context in Redis.
+    cur.execute(
+        """
+        UPDATE municipality_profiles
+        SET updated_at = GREATEST(
+            clock_timestamp()::timestamp, updated_at + INTERVAL '1 microsecond'
+        )
+        WHERE bfs_number = ANY(%s::integer[])
+        """,
+        ([tariff["bfs_number"] for tariff in tariffs],),
+    )
+    return saved
 
 
 def save_elcom_tariffs_with_readback(
@@ -409,37 +423,42 @@ def get_profile_bfs_missing_elcom_tariffs(year: int, limit: int = 50) -> list[in
 # === Sonnendach Municipal Operations ===
 
 
-def save_sonnendach_municipal(data: dict) -> bool:
+def save_sonnendach_municipal(data: dict, *, cur=None) -> bool:
     """Upsert sonnendach municipal solar data."""
+    if cur is not None:
+        return _save_sonnendach_municipal(cur, data)
     try:
-        with _get_connection() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    INSERT INTO sonnendach_municipal (bfs_number, total_roof_area_m2, suitable_roof_area_m2,
-                        potential_kwh_year, potential_kwp, utilization_pct)
-                    VALUES (%s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (bfs_number) DO UPDATE SET
-                        total_roof_area_m2 = EXCLUDED.total_roof_area_m2,
-                        suitable_roof_area_m2 = EXCLUDED.suitable_roof_area_m2,
-                        potential_kwh_year = EXCLUDED.potential_kwh_year,
-                        potential_kwp = EXCLUDED.potential_kwp,
-                        utilization_pct = EXCLUDED.utilization_pct,
-                        fetched_at = CURRENT_TIMESTAMP
-                """,
-                    (
-                        data["bfs_number"],
-                        data.get("total_roof_area_m2"),
-                        data.get("suitable_roof_area_m2"),
-                        data.get("potential_kwh_year"),
-                        data.get("potential_kwp"),
-                        data.get("utilization_pct"),
-                    ),
-                )
-                return True
+        with _get_connection() as conn, conn.cursor() as cursor:
+            return _save_sonnendach_municipal(cursor, data)
     except Exception as e:
         logger.error(f"[DB] Error saving sonnendach data: {e}")
         return False
+
+
+def _save_sonnendach_municipal(cur, data):
+    cur.execute(
+        """
+        INSERT INTO sonnendach_municipal (bfs_number, total_roof_area_m2, suitable_roof_area_m2,
+            potential_kwh_year, potential_kwp, utilization_pct)
+        VALUES (%s, %s, %s, %s, %s, %s)
+        ON CONFLICT (bfs_number) DO UPDATE SET
+            total_roof_area_m2 = EXCLUDED.total_roof_area_m2,
+            suitable_roof_area_m2 = EXCLUDED.suitable_roof_area_m2,
+            potential_kwh_year = EXCLUDED.potential_kwh_year,
+            potential_kwp = EXCLUDED.potential_kwp,
+            utilization_pct = EXCLUDED.utilization_pct,
+            fetched_at = CURRENT_TIMESTAMP
+    """,
+        (
+            data["bfs_number"],
+            data.get("total_roof_area_m2"),
+            data.get("suitable_roof_area_m2"),
+            data.get("potential_kwh_year"),
+            data.get("potential_kwp"),
+            data.get("utilization_pct"),
+        ),
+    )
+    return True
 
 
 def get_sonnendach_municipal(bfs_number: int) -> dict | None:

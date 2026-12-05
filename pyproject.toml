@@ -171,6 +171,7 @@ also_copy = [
     "payment_reconciliation.py",
     "pyproject.toml",
     "public_data.py",
+    "public_data_quality.py",
     "public_mail.py",
     "private_http.py",
     "operator_api.py",

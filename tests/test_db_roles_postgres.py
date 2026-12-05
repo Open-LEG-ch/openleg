@@ -704,3 +704,52 @@ def test_owner_can_reapply_release_schema_and_runtime_can_review_claims(split_da
         ]
         == claim_id
     )
+
+
+@pytest.mark.parametrize(
+    ("action", "decision", "published_total"),
+    [("release", "released", 40), ("discard", "discarded", 25)],
+)
+def test_runtime_can_review_public_data_hold(
+    split_database, monkeypatch, action, decision, published_total
+):
+    import email_utils
+    import public_data
+
+    result = migrate()
+    assert result.returncode == 0, result.stderr
+    assert db.init_db()
+    monkeypatch.setattr(email_utils, "send_email", lambda *args, **kwargs: True)
+
+    bfs, year = 99971, 2026
+    tariff = {
+        "bfs_number": bfs,
+        "year": year,
+        "category": "H4",
+        "total_rp_kwh": 25,
+    }
+    assert public_data.backfill_elcom(bfs, year, [tariff]) == (1, None)
+    tariff["total_rp_kwh"] = 40
+    saved, hold = public_data.backfill_elcom(bfs, year, [tariff])
+    assert saved == 0
+    assert hold["source"] == "elcom"
+    batch_id = hold["id"]
+    assert db.read_public_data_payload(batch_id) == [tariff]
+    assert db.get_elcom_tariffs(bfs, year)[0]["total_rp_kwh"] == 25
+
+    assert public_data.review_held_batch(batch_id, action, "synthetic-operator") == "ok"
+    assert db.get_elcom_tariffs(bfs, year)[0]["total_rp_kwh"] == published_total
+    assert db.read_public_data_payload(batch_id) is None
+    with db.public_data_transaction() as cur:
+        reviewed = db.get_public_data_hold(cur, batch_id, lock=True)
+        assert reviewed["decision"] == decision
+        assert reviewed["reviewed_by"] == "synthetic-operator"
+        assert reviewed["delivery_id"]
+        assert reviewed["alert_sent"]
+        assert reviewed["alert_attempts"] == 1
+
+    with (
+        pytest.raises(errors.InsufficientPrivilege),
+        db.public_data_transaction() as cur,
+    ):
+        cur.execute("DELETE FROM public_data_holds WHERE id = %s", (batch_id,))

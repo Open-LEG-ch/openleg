@@ -19,7 +19,12 @@ def refresh_store_seams(monkeypatch):
     cursor = MagicMock()
     cursor.rowcount = 0
     monkeypatch.setattr(
-        database, "municipality_refresh_transaction", lambda _: nullcontext(cursor)
+        database, "public_data_transaction", lambda: nullcontext(cursor)
+    )
+    monkeypatch.setattr(
+        database,
+        "municipality_refresh_transaction",
+        lambda _, **kwargs: nullcontext(cursor),
     )
     return cursor
 
@@ -38,7 +43,9 @@ def test_refresh_canton_non_zh_does_not_union_zh_seed(monkeypatch):
     monkeypatch.setattr(public_data, "fetch_sonnendach_municipal", list)
     monkeypatch.setattr(public_data, "fetch_elcom_tariffs", lambda _bfs, year=2026: [])
 
-    monkeypatch.setattr(database, "save_sonnendach_municipal", lambda _entry: True)
+    monkeypatch.setattr(
+        database, "save_sonnendach_municipal", lambda _entry, **kwargs: True
+    )
     monkeypatch.setattr(
         database, "save_elcom_tariffs_with_readback", lambda _rows, *, cur=None: (0, [])
     )
@@ -65,7 +72,9 @@ def test_refresh_canton_zh_keeps_seed_list(monkeypatch):
     monkeypatch.setattr(public_data, "fetch_sonnendach_municipal", list)
     monkeypatch.setattr(public_data, "fetch_elcom_tariffs", lambda _bfs, year=2026: [])
 
-    monkeypatch.setattr(database, "save_sonnendach_municipal", lambda _entry: True)
+    monkeypatch.setattr(
+        database, "save_sonnendach_municipal", lambda _entry, **kwargs: True
+    )
     monkeypatch.setattr(
         database, "save_elcom_tariffs_with_readback", lambda _rows, *, cur=None: (0, [])
     )
@@ -170,7 +179,9 @@ def test_refresh_canton_does_not_leak_exception_detail(monkeypatch, caplog):
         raise RuntimeError(secret)
 
     monkeypatch.setattr(public_data, "fetch_elcom_tariffs", _boom)
-    monkeypatch.setattr(database, "save_sonnendach_municipal", lambda _entry: True)
+    monkeypatch.setattr(
+        database, "save_sonnendach_municipal", lambda _entry, **kwargs: True
+    )
     monkeypatch.setattr(
         database, "save_elcom_tariffs_with_readback", lambda _rows, *, cur=None: (0, [])
     )
@@ -234,7 +245,7 @@ def _patch_profile_repository(monkeypatch):
     monkeypatch.setattr(
         database,
         "save_sonnendach_municipal",
-        lambda entry: saved_sonnendach.append(entry) or True,
+        lambda entry, **kwargs: saved_sonnendach.append(entry) or True,
     )
     return saved_profiles, saved_sonnendach
 
@@ -690,6 +701,7 @@ def test_refresh_municipality_pins_the_orchestration_contract(
             "elcom": True,
             "energie_reporter": True,
             "sonnendach": True,
+            "sonnendach_installed_kwp": True,
             "leg_value_gap_stale": False,
         },
         "energy_transition_score": 58.0,
@@ -822,7 +834,9 @@ def test_refresh_canton_records_counts_and_errors_exactly(monkeypatch, caplog):
     monkeypatch.setattr(
         public_data, "fetch_sonnendach_municipal", lambda: [{"bfs_number": 261}]
     )
-    monkeypatch.setattr(database, "save_sonnendach_municipal", lambda _entry: True)
+    monkeypatch.setattr(
+        database, "save_sonnendach_municipal", lambda _entry, **kwargs: True
+    )
 
     def _broken_tariff_fetch(_bfs, year=2026):
         raise RuntimeError("elcom down")
@@ -866,7 +880,9 @@ def test_refresh_canton_default_year_fetches_the_tariff_year(monkeypatch):
         return []
 
     monkeypatch.setattr(public_data, "fetch_elcom_tariffs", _tariff_spy)
-    monkeypatch.setattr(database, "save_sonnendach_municipal", lambda _entry: True)
+    monkeypatch.setattr(
+        database, "save_sonnendach_municipal", lambda _entry, **kwargs: True
+    )
     monkeypatch.setattr(
         database, "save_elcom_tariffs_with_readback", lambda _rows, *, cur=None: (0, [])
     )
@@ -887,7 +903,9 @@ def test_paging_canton_through_none_reports_an_empty_kanton(monkeypatch):
     monkeypatch.setattr(public_data, "fetch_energie_reporter", list)
     monkeypatch.setattr(public_data, "fetch_sonnendach_municipal", list)
     monkeypatch.setattr(public_data, "fetch_elcom_tariffs", lambda _bfs, year=2026: [])
-    monkeypatch.setattr(database, "save_sonnendach_municipal", lambda _entry: True)
+    monkeypatch.setattr(
+        database, "save_sonnendach_municipal", lambda _entry, **kwargs: True
+    )
     monkeypatch.setattr(
         database, "save_elcom_tariffs_with_readback", lambda _rows, *, cur=None: (0, [])
     )
