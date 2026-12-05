@@ -193,6 +193,38 @@ def test_parsing_a_release_needs_less_memory_than_its_csv():
     assert ratio < 0.75
 
 
+def test_shared_readings_stay_bounded_when_every_row_is_a_new_spelling(monkeypatch):
+    # Equal values may repeat in other spellings (5, 05, 5.0, ...). Only the
+    # last one per interval is kept, so sharing must not retain the rest.
+    monkeypatch.setattr(forecast, "MAX_SHARED_READINGS", 1_000)
+    spellings = (
+        "{v}",
+        "0{v}",
+        "00{v}",
+        "{v}.0",
+        "{v}.00",
+        "0{v}.0",
+        "{v}.000",
+        "00{v}.0",
+    )
+    lines = ["point_id;point_type_id;Date;gre000h0"]
+    for point in range(1, 151):
+        for hour in range(1, 29):
+            end = RELEASED_AT + timedelta(hours=hour)
+            lines.extend(
+                f"{point};2;{end:%Y%m%d%H%M};{spelling.format(v=point)}"
+                for spelling in spellings
+            )
+    data = ("\n".join(lines) + "\n").encode("ascii")
+    rows, peak = traced_peak(forecast.parse_radiation, data, RELEASED_AT)
+    assert {
+        key: {str(reading.radiation_w_m2) for reading in readings}
+        for key, readings in rows.items()
+    } == {(2, point): {f"{point}.0"} for point in range(1, 151)}
+    assert all(len(readings) == 28 for readings in rows.values())
+    assert peak / len(data) < 3
+
+
 def test_equal_duplicate_keeps_its_last_spelling_and_leading_zeros_normalise():
     data = (
         b"point_id;point_type_id;Date;gre000h0\n"

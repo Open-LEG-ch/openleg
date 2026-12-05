@@ -304,11 +304,9 @@ def published_state(client):
         name = key.decode().removeprefix(weather.KEY_PREFIX)
         values[name] = client.get(key)
         ttls[name] = client.ttl(key)
-    assert 0 < ttls.pop("attempt") <= 840
-    assert all(
-        weather.CACHE_SECONDS - 5 <= ttl <= weather.CACHE_SECONDS
-        for ttl in ttls.values()
-    )
+    # Literal TTLs, so a changed constant fails here instead of moving the pin.
+    assert 830 <= ttls.pop("attempt") <= 840
+    assert all(14_390 <= ttl <= 14_400 for ttl in ttls.values())
     return values
 
 

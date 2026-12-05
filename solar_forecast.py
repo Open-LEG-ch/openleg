@@ -14,6 +14,10 @@ SWISS_TIME = ZoneInfo("Europe/Zurich")
 SOURCE_PREFIX = "https://data.geo.admin.ch/ch.meteoschweiz.ogd-local-forecasting/"
 MAX_CSV_BYTES = 34 * 1024 * 1024
 MAX_ROWS = 2_000_000
+# A real release has about 2,000 distinct (hour, value) pairs and at most
+# 28 hours x ~1,000 whole W/m2 values; the cap keeps odd input from
+# retaining a reading per row.
+MAX_SHARED_READINGS = 32_768
 MAX_POINT_DISTANCE_KM = 20
 RELEASE_MAX_AGE = timedelta(hours=3)
 
@@ -207,7 +211,8 @@ def parse_radiation(
         reading = shared.get((stamp, row["gre000h0"]))
         if reading is None:
             reading = Radiation(starts_at, ends_at, Decimal(row["gre000h0"]))
-            shared[stamp, row["gre000h0"]] = reading
+            if len(shared) < MAX_SHARED_READINGS:
+                shared[stamp, row["gre000h0"]] = reading
         values = grouped.setdefault(identity, {})
         if ends_at in values and values[ends_at] != reading:
             raise ForecastError("conflicting_forecast_interval")
