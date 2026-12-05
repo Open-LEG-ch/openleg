@@ -21,13 +21,14 @@ from urllib.parse import quote, urlsplit
 
 import psycopg2
 from babel.units import format_unit
-from flask import Flask, Response, abort, redirect, render_template, request, session
+from flask import Response, abort, redirect, render_template, request, session
 from flask_babel import get_locale
 from psycopg2 import sql
 from psycopg2.extensions import make_dsn
 
 import i18n
 from app_config import MAX_UPLOAD_BYTES, TRUTHY, validated_public_site_url
+from private_http import PrivateURLFlask
 from sandbox_lifecycle import POSTGRES_CONTROL_TIMEOUT_SECONDS, ScratchOwner
 from sandbox_seed import ACCOUNTS, SEED_VERSION
 from sandbox_urls import scope_page, scope_url
@@ -426,6 +427,8 @@ class Villages:
                         "-m",
                         "gunicorn",
                         "sandbox_worker:application",
+                        "--config",
+                        "python:gunicorn_config",
                         "--bind",
                         "unix:" + str(socket_path),
                         "--workers",
@@ -737,7 +740,7 @@ def create_gateway(
         max_upload_bytes=max_upload_bytes,
         site_release_enabled=site_release_enabled,
     )
-    web = Flask(__name__)
+    web = PrivateURLFlask(__name__)
     web.config.update(
         SECRET_KEY=secrets.token_urlsafe(48),
         SESSION_COOKIE_NAME="openleg_sandbox",

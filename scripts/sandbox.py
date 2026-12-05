@@ -14,6 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from private_http import protect_request_logs
 from sandbox_lifecycle import ScratchOwner
 from sandbox_runtime import create_gateway, require_private_directory
 
@@ -128,7 +129,8 @@ def run(args, directory):
         ScratchOwner.write(
             record, {"pid": os.getpid(), "start": process_start(os.getpid())}
         )
-        # Access URLs can contain single-use tokens; keep them out of terminal logs.
+        # Parser errors can include credential URLs before Flask handles a request.
+        protect_request_logs("werkzeug")
         logging.getLogger("werkzeug").setLevel(logging.WARNING)
         web.run(
             host="127.0.0.1",

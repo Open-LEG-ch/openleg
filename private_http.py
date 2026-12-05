@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Private-response HTTP policy.
+"""Private-response HTTP policy and inventory of credential-bearing paths.
 
 One module decides which responses are private and stamps both headers
 (`Cache-Control: no-store`, `Referrer-Policy: no-referrer`). The application
@@ -7,16 +7,69 @@ calls `apply_private_response_headers` once per response after the security
 middleware, so route handlers never mark responses one by one.
 """
 
-from flask import request, session
+import logging
+import re
+from bisect import bisect_left
+
+from flask import Flask, request, session
 
 PRIVATE_RESPONSE_HEADERS = {
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer",
 }
 
-# Token-bearing and member-only surfaces are private with or without a session.
-_PRIVATE_PATH_PREFIXES = (
+# Each prefix precedes a bearer credential in a path segment.
+TOKEN_PATH_PREFIXES = (
+    "/confirm/",
+    "/dashboard/access/",
+    "/gemeinde/access/",
+    "/interest/confirm/",
+    "/registry/verify/",
+    "/unsubscribe/",
     "/utility/access/",
+    "/verein/bestaetigen/",
+    "/verein/mitglied/zugang/",
+)
+SENSITIVE_QUERY_PARAMETERS = frozenset(
+    {
+        "access_token",
+        "client_secret",
+        "code",
+        "code_verifier",
+        "id_token",
+        "password",
+        "refresh_token",
+        "secret",
+        "state",
+        "token",
+        "verification_token",
+    }
+)
+
+# Werkzeug can redirect paths with repeated slashes to a credential route.
+_TOKEN_PATH = re.compile(
+    r"(?<!/)(?:"
+    + "|".join(re.escape(prefix).replace("/", "/+") for prefix in TOKEN_PATH_PREFIXES)
+    + ")"
+)
+_QUERY_CREDENTIAL = re.compile(
+    r"(?<![^?&\s\"'])(?:" + "|".join(sorted(SENSITIVE_QUERY_PARAMETERS)) + r")="
+)
+
+# Werkzeug can decode escaped quotes inside the target before logging it.
+# Only quotes at the end of a log field delimit the value.
+_CLOSING_QUOTE = r"""["']\)*(?:\s|$)"""
+_PATH_VALUE = re.compile(rf"(?:(?!{_CLOSING_QUOTE})[^/?#\s\x1b])*", re.ASCII)
+_QUERY_VALUE = re.compile(rf"(?:(?!{_CLOSING_QUOTE})[^&#\s\x1b])*", re.ASCII)
+_PERCENT_ESCAPE = re.compile(r"%([0-9a-fA-F]{2})")
+# These two static POST routes share a token prefix but carry no credential.
+_STATIC_TOKEN_ROUTES = frozenset(
+    {"/dashboard/access/request", "/gemeinde/access/request"}
+)
+
+
+# Token-bearing and member-only surfaces are private with or without a session.
+_PRIVATE_PATH_PREFIXES = TOKEN_PATH_PREFIXES + (
     "/utility/login",
     "/utility/logout",
     "/api/meter-data/upload",
@@ -24,24 +77,17 @@ _PRIVATE_PATH_PREFIXES = (
     "/api/formation/optimize",
     "/api/referral/stats/",
     "/verein/beitreten",
-    "/verein/bestaetigen/",
     "/verein/vorstand",
     "/verein/mitglied",
-    "/confirm/",
-    "/interest/confirm/",
-    "/unsubscribe/",
     "/admin/",
     "/api/operator/",
     "/api/telemetry/",
     "/api/equipment/",
     "/api/admin/advisories/",
-    "/dashboard/access/",
     "/dashboard/invoices",
     "/dashboard/contacts",
     "/dashboard/equipment",
     "/dashboard/telemetry",
-    "/gemeinde/access/",
-    "/registry/verify/",
     "/leg/document/",
     "/leg/community/",
 )
@@ -58,6 +104,104 @@ _DASHBOARD_SESSION_PATHS = frozenset(
 _DASHBOARD_SESSION_PREFIXES = ("/leg/community/",)
 
 _MUNICIPALITY_SESSION_PATHS = frozenset({"/gemeinde/dashboard"})
+
+
+def _decode_log_view(value, offsets):
+    """Decode one layer for matching ASCII URL syntax, retaining source offsets."""
+    pieces = []
+    decoded_offsets = [0]
+    cursor = 0
+    for escape in _PERCENT_ESCAPE.finditer(value):
+        pieces.extend((value[cursor : escape.start()], chr(int(escape[1], 16))))
+        decoded_offsets.extend(offsets[cursor + 1 : escape.start() + 1])
+        decoded_offsets.append(offsets[escape.end()])
+        cursor = escape.end()
+    if not cursor:
+        return value, offsets
+    pieces.append(value[cursor:])
+    decoded_offsets.extend(offsets[cursor + 1 :])
+    return "".join(pieces), decoded_offsets
+
+
+def _credential_end(views, start, delimiter, value_pattern):
+    # Use the first layer containing the delimiter. Decoding the value further
+    # could interpret an escaped slash or ampersand as the end of a credential.
+    for decoded, offsets in views:
+        position = bisect_left(offsets, start)
+        if offsets[position] == start and decoded[position - 1] == delimiter:
+            return offsets[value_pattern.match(decoded, position).end()]
+
+
+def redact_url_credentials(value: str) -> str:
+    """Replace credential values while preserving the surrounding log text."""
+    decoded, offsets = value, range(len(value) + 1)
+    views = []
+    spans = set()
+    for _ in range(8):
+        views.append((decoded, offsets))
+        for prefix, value_pattern in (
+            (_TOKEN_PATH, _PATH_VALUE),
+            (_QUERY_CREDENTIAL, _QUERY_VALUE),
+        ):
+            for match in prefix.finditer(decoded):
+                start = offsets[match.end()]
+                end = _credential_end(views, start, match[0][-1], value_pattern)
+                if (
+                    prefix is _TOKEN_PATH
+                    and re.sub("/+", "/", match[0]) + value[start:end]
+                    in _STATIC_TOKEN_ROUTES
+                ):
+                    continue
+                spans.add((start, end))
+        next_view, offsets = _decode_log_view(decoded, offsets)
+        if next_view == decoded:
+            break
+        decoded = next_view
+    else:
+        # Hide unusually deep encodings rather than log a possible credential.
+        return "[redacted]"
+
+    pieces = []
+    cursor = 0
+    for start, end in sorted(spans):
+        if start >= cursor:
+            pieces.extend((value[cursor:start], "[redacted]"))
+        cursor = max(cursor, end)
+    pieces.append(value[cursor:])
+    return "".join(pieces)
+
+
+class _RequestURLFilter(logging.Filter):
+    _formatter = logging.Formatter()
+
+    def filter(self, record):
+        message = record.getMessage()
+        redacted = redact_url_credentials(message)
+        if redacted != message:
+            record.msg, record.args = redacted, ()
+        if record.exc_info and not record.exc_text:
+            record.exc_text = self._formatter.formatException(record.exc_info)
+        if record.exc_text:
+            record.exc_text = "\n".join(
+                redact_url_credentials(line) for line in record.exc_text.split("\n")
+            )
+            # Handlers can use the sanitized traceback without formatting the
+            # original exception again.
+            record.exc_info = None
+        return True
+
+
+_request_url_filter = _RequestURLFilter()
+
+
+def protect_request_logs(logger_name: str) -> None:
+    logging.getLogger(logger_name).addFilter(_request_url_filter)
+
+
+class PrivateURLFlask(Flask):
+    def log_exception(self, exc_info):
+        self.logger.addFilter(_request_url_filter)
+        super().log_exception(exc_info)
 
 
 def is_private_response(
@@ -78,9 +222,8 @@ def is_private_response(
 def request_is_private():
     """One classification shared by headers and template resource decisions."""
     building_id = session.get("dashboard_building_id")
-    sensitive_parameters = {"token", "access_token", "verification_token", "secret"}
     return (
-        bool(sensitive_parameters.intersection(request.args))
+        bool(SENSITIVE_QUERY_PARAMETERS.intersection(request.args))
         or bool(
             session.get("utility_client_id") and request.path.startswith("/utility/")
         )

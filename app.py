@@ -10,7 +10,6 @@ from urllib.parse import urljoin, urlparse
 from dotenv import load_dotenv
 from flask import (
     Blueprint,
-    Flask,
     Response,
     abort,
     current_app,
@@ -1093,7 +1092,7 @@ def create_app(config=None, *, load_environment=True, check_database=True):
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
         handlers=[logging.StreamHandler()],
     )
-    application = Flask(__name__)
+    application = private_http.PrivateURLFlask(__name__)
     application.config.from_mapping(app_config.build_config(os.environ, config))
     if check_database:
         with application.app_context():
@@ -1217,6 +1216,7 @@ def _dev_port(app_base_url, default=5003):
 
 if __name__ == "__main__":
     application = create_app()
+    private_http.protect_request_logs("werkzeug")
     application.run(
         port=_dev_port(application.config["APP_BASE_URL"]), host="127.0.0.1"
     )
