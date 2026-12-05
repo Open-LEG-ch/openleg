@@ -5,26 +5,7 @@
   <meta name="robots" content="noindex, nofollow">
 {% endblock %}
 
-{% block head_extra %}
-<style>
-  @media print {
-    .no-print { display: none !important; }
-    button { display: none !important; }
-    body { background: #fff; }
-    a { color: inherit; text-decoration: none; }
-    thead { display: table-header-group; break-inside: avoid; }
-    tr { break-inside: avoid; }
-    dt, dd { break-inside: avoid; }
-    .invoice-totals { break-inside: avoid; }
-    article { break-inside: avoid-page; }
-  }
-  .invoice-table { border-collapse: collapse; width: 100%; margin-bottom: 1.5rem; }
-  .invoice-table th, .invoice-table td { border-bottom: 1px solid #ded7c6; padding: 0.5rem; text-align: left; }
-  .invoice-table th.num, .invoice-table td.num { text-align: right; }
-  .invoice-totals { max-width: 20rem; margin-left: auto; }
-  .invoice-totals > div { display: flex; justify-content: space-between; gap: 1rem; }
-</style>
-{% endblock %}
+{% block body_class %}{{ super() }} member-invoice-page{% endblock %}
 
 {% block content %}
 {% set query_categories = {'amount': _('amount'), 'metering': _('metering'), 'payment': _('payment'), 'other': _('other')} %}
@@ -39,7 +20,9 @@
   </div>
 
   <article class="bg-white rounded-xl border border-line p-6" aria-labelledby="invoice-title">
-    {% include 'documents/simulation.html' %}
+    {% if sandbox_mode %}
+    <div class="mb-5 border-[3px] border-[#111] p-3 font-bold">{{ _('SIMULATION SONNWIL - Erfundenes Dokument. Keine rechtsgültige Unterschrift, keine Zahlungsaufforderung und keine Netzbetreiber-Bewilligung.') }}</div>
+    {% endif %}
     <h1 id="invoice-title" class="text-2xl font-bold mb-4">{{ _('Rechnung') }} {{ invoice.invoice_number }}</h1>
     <dl class="grid gap-2 text-sm mb-6">
       <div><dt class="font-semibold text-ink inline">{{ _('Aussteller:') }}</dt> <dd class="inline">{{ invoice.issuer_name }}</dd></div>

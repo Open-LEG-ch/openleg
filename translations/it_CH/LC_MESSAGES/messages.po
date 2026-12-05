@@ -6095,12 +6095,6 @@ msgstr ""
 "rete consentiti dalla legge. Per un progetto attraverso più comuni o aree VNB è "
 "necessario un LEGslocale separato."
 
-#. Draft checked against source; native language and domain review pending.
-#: templates/assets/release/og-image.svg:1 templates/assets/release/og-image.svg:7
-#: templates/release/home.html:4
-msgid "Eine LEG gründen und betreiben."
-msgstr "Costituire e gestire una LEG."
-
 #. Draft translation; native language and domain review pending.
 #: templates/index.html:10
 msgid ""
@@ -23764,3 +23758,13 @@ msgid ""
 msgstr ""
 "Questa richiesta non contiene dati verificabili e non può essere confermata. La mutazione dei "
 "membri è già registrata."
+
+#. Draft checked against source; native language and domain review pending.
+#: templates/assets/release/og-image.svg:1
+msgid ""
+"Eine LEG\n"
+"gründen und\n"
+"betreiben."
+msgstr ""
+"Costituire e\n"
+"gestire una LEG."

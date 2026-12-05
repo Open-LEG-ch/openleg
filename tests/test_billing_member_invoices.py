@@ -1359,7 +1359,7 @@ def test_member_invoice_detail_template_offers_a_real_pdf_download_link():
 
 def test_member_invoice_detail_template_supports_print_without_hiding_content():
     text = _read_template("member_invoice_detail.html")
-    assert "@media print" in text, "the page must define print-specific behaviour"
+    assert "member-invoice-page" in text, "the page must use its print stylesheet rules"
     assert "window.print()" in text or 'media="print"' in text, (
         "there must be a discoverable, keyboard-reachable print trigger"
     )
@@ -1368,17 +1368,22 @@ def test_member_invoice_detail_template_supports_print_without_hiding_content():
     assert "{% for item in invoice" in text or "{% for item in credit_items" in text
 
 
+def _invoice_print_rules():
+    css = (Path(__file__).resolve().parents[1] / "static/css/tailwind.css").read_text()
+    return css.split("@media print {\n  body.member-invoice-page {", 1)[1].split(
+        "\n}\n", 1
+    )[0]
+
+
 def test_member_invoice_detail_print_hides_every_screen_only_control():
     """The printed page must carry no interactive-only furniture (#522)."""
-    text = _read_template("member_invoice_detail.html")
-    print_block = text.split("@media print", 1)[1]
-    assert ".no-print { display: none" in print_block or ".no-print{" in (
-        print_block.replace(" ", "")
-    ), "the on-screen action bar must be hidden in print"
-    assert re.search(r"button\s*{[^}]*display:\s*none", print_block), (
-        "every button is on-screen-only on this page, so print must hide buttons "
-        "outright, not rely on each button carrying a class"
-    )
+    print_block = _invoice_print_rules()
+    hidden = {
+        selector.strip()
+        for selectors in re.findall(r"([^\n{}]+)\{\s*display:\s*none\b", print_block)
+        for selector in selectors.split(",")
+    }
+    assert {".no-print", "button"} <= hidden
     assert "attr(href)" not in print_block, (
         "print must not inject raw link URLs into the page; browsers add "
         "addresses as headers or footers on their own"
@@ -1387,8 +1392,7 @@ def test_member_invoice_detail_print_hides_every_screen_only_control():
 
 def test_member_invoice_detail_print_keeps_line_items_and_totals_unbroken():
     """Line items and the totals must not split across a page boundary (#522)."""
-    text = _read_template("member_invoice_detail.html")
-    print_block = text.split("@media print", 1)[1]
+    print_block = _invoice_print_rules()
     for selector in ("thead", "tr", "dt", "dd", ".invoice-totals"):
         rule = re.search(
             rf"(?:^|[,;{{}}\n])\s*{re.escape(selector)}\s*[,{{]",

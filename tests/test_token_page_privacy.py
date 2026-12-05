@@ -55,7 +55,11 @@ def test_sensitive_success_and_error_responses_are_private(
     assert response.status_code in (200, 404)
     assert response.headers["Cache-Control"] == "no-store"
     assert response.headers["Referrer-Policy"] == "no-referrer"
-    assert "https:" not in response.headers["Content-Security-Policy"]
+    csp = response.headers["Content-Security-Policy"]
+    assert "https:" not in csp
+    assert ["style-src", "'self'"] in [
+        directive.split() for directive in csp.split(";")
+    ]
     assert "stats.openleg.ch" not in response.text
     assert "fonts.googleapis.com" not in response.text
     assert "fonts.gstatic.com" not in response.text

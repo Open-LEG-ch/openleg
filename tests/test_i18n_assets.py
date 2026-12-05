@@ -83,3 +83,23 @@ def test_release_social_card_uses_roof_wordmark(locale_dir):
         assert (203, 129, 92) in rgb.crop((140, 89, 198, 93)).get_flattened_data()
         colours = set(rgb.get_flattened_data())
         assert colours.isdisjoint({(238, 141, 124), (245, 212, 202), (255, 208, 194)})
+
+
+@pytest.mark.parametrize(
+    ("locale_dir", "lines"),
+    [
+        ("", ["Eine LEG", "gründen und", "betreiben."]),
+        ("en", ["Set up and run a", "LEG."]),
+        ("fr-CH", ["Créer et", "exploiter une", "LEG."]),
+        ("it-CH", ["Costituire e", "gestire una LEG."]),
+    ],
+)
+def test_release_social_card_headline_uses_native_svg_text(locale_dir, lines):
+    path = ROOT / "static/images/release" / locale_dir / "og-image.svg"
+    svg = ET.parse(path).getroot()
+    namespaces = {"svg": "http://www.w3.org/2000/svg"}
+    headline = svg.find("svg:text[@font-size='70']", namespaces)
+
+    assert headline is not None
+    assert [line.text for line in headline.findall("svg:tspan", namespaces)] == lines
+    assert svg.attrib["aria-label"] == " ".join(lines)

@@ -1173,7 +1173,7 @@ def create_app(config=None, *, load_environment=True, check_database=True):
                 "https://www.googletagmanager.com",
                 "https://stats.openleg.ch",
             ],
-            "style-src": ["'self'", "'unsafe-inline'"],
+            "style-src": ["'self'"],
             "img-src": [
                 "'self'",
                 "data:",

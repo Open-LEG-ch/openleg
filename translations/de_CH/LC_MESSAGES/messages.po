@@ -5174,11 +5174,6 @@ msgstr ""
 "Verteilnetzbetreibers. Sie darf nur die gesetzlich zulässigen Netzebenen nutzen. Für "
 "ein Vorhaben über mehrere Gemeinden oder VNB-Gebiete braucht es separate lokale LEGs."
 
-#: templates/assets/release/og-image.svg:1 templates/assets/release/og-image.svg:7
-#: templates/release/home.html:4
-msgid "Eine LEG gründen und betreiben."
-msgstr "Eine LEG gründen und betreiben."
-
 #: templates/index.html:10
 msgid ""
 "Eine LEG gründen und betreiben. Lernen Sie die Aufgaben kennen, prüfen Sie Ihre "
@@ -19958,3 +19953,13 @@ msgid ""
 msgstr ""
 "Diese Anfrage enthält keine Angaben, die Sie prüfen können, und kann nicht bestätigt werden. Die "
 "Mitgliedermutation ist bereits erfasst."
+
+#: templates/assets/release/og-image.svg:1
+msgid ""
+"Eine LEG\n"
+"gründen und\n"
+"betreiben."
+msgstr ""
+"Eine LEG\n"
+"gründen und\n"
+"betreiben."

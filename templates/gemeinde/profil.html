@@ -90,7 +90,7 @@
       {% set fill_pct = [solar_score|float, 100]|min %}
       <div class="border-b border-slate-200 pb-5">
         <p class="text-xs text-ink-muted uppercase tracking-wide">{{ _("Solarnutzung") }}</p>
-        <div class="flex items-center gap-3 mt-1"><span class="font-mono tabular-nums text-3xl font-bold">{{ "%.0f"|format(solar_score|float) }}%</span><span class="ol-fillbar-track w-16 shrink-0" aria-hidden="true"><span class="ol-fillbar" style="width: {{ '%.1f'|format(fill_pct) }}%" data-score-over-100="{{ 'true' if solar_over_100 else 'false' }}"></span></span></div>
+        <div class="flex items-center gap-3 mt-1"><span class="font-mono tabular-nums text-3xl font-bold">{{ "%.0f"|format(solar_score|float) }}%</span><span class="ol-fillbar-track w-16 shrink-0" aria-hidden="true"><svg class="ol-fillbar" width="{{ '%.1f'|format(fill_pct) }}%" data-score-over-100="{{ 'true' if solar_over_100 else 'false' }}"></svg></span></div>
         {% if solar_over_100 %}<p class="text-[10px] text-ink-muted mt-1">{{ _("Schätzung übertroffen") }}</p>{% endif %}
         <a href="#data-provenance" data-source-marker="solar-score" class="font-mono text-xs text-ink-muted hover:text-brand">{{ _("Berechnet aus BFE Anlagenregister und Sonnendach") }}</a>
       </div>

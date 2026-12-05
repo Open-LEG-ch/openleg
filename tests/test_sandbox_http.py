@@ -70,6 +70,26 @@ def _enter(client):
 
 
 @pytest.mark.integration
+def test_gateway_and_product_worker_use_same_origin_styles(village):
+    from sandbox_runtime import UnixConnection
+
+    client = village.test_client()
+    gateway_response = _enter(client)
+    identifier = client.village_prefix.rsplit("/", 1)[1]
+    workspace = village.extensions["villages"].workspaces[identifier]
+    with UnixConnection(workspace["socket"]) as connection:
+        connection.request("GET", "/login")
+        worker_response = connection.getresponse()
+        assert worker_response.status == 200
+        worker_csp = worker_response.getheader("Content-Security-Policy")
+
+    for csp in (gateway_response.headers["Content-Security-Policy"], worker_csp):
+        assert ["style-src", "'self'"] in [
+            directive.split() for directive in csp.split(";")
+        ]
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize(
     ("delay", "budget", "expected_status"),
     [(31, None, 200), (0.2, 0.1, 503)],

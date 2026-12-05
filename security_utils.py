@@ -283,12 +283,7 @@ CSP_POLICY = {
         "https://unpkg.com",
         "'unsafe-inline'",  # Required for Tailwind and Leaflet
     ],
-    "style-src": [
-        "'self'",
-        "https://unpkg.com",
-        "https://fonts.googleapis.com",
-        "'unsafe-inline'",  # Required for Tailwind
-    ],
+    "style-src": ["'self'"],
     "img-src": [
         "'self'",
         "data:",

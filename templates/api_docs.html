@@ -12,28 +12,16 @@
 ) }}
 {% endblock %}
 
-{% block body_class %}bg-white text-gray-800{% endblock %}
-
-{% block head_extra %}
-
-<style>
-    body { margin: 0; padding: 0; }
-    .topbar { display: none; }
-    .api-copy-example { padding: 12px; background: #0f172a; color: #ffffff; white-space: pre; overflow-x: auto; }
-    @media (max-width: 639px) {
-        .api-copy-example { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: visible; }
-    }
-</style>
-{% endblock %}
+{% block body_class %}api-docs bg-white text-gray-800{% endblock %}
 
 {% block content %}
 <div>
-    <section style="padding: 20px; border-bottom: 1px solid #e5e7eb; background: #f8fafc;">
-        <h2 style="margin: 0 0 8px; font-size: 20px;">{{ _("Copy-paste Beispiele") }}</h2>
-        <p style="margin: 0 0 12px; color: #475569;">{{ _("Direkt im Terminal ausführen:") }}</p>
-        <pre class="api-copy-example" style="margin: 0 0 10px;"><code>curl -s "https://openleg.ch/api/v1/municipalities?kanton=all&amp;order_by=name" | jq .</code></pre>
-        <pre class="api-copy-example" style="margin: 0 0 10px;"><code>curl -s "https://openleg.ch/api/v1/municipalities/261/tariffs?year=2026" | jq .</code></pre>
-        <pre class="api-copy-example" style="margin: 0;"><code>curl -s "https://openleg.ch/api/v1/municipalities/261/leg-potential?year=2026&amp;participants=10" | jq .</code></pre>
+    <section class="border-b border-[#e5e7eb] bg-[#f8fafc] p-5">
+        <h2 class="mb-2 text-[20px]">{{ _("Copy-paste Beispiele") }}</h2>
+        <p class="mb-3 text-[#475569]">{{ _("Direkt im Terminal ausführen:") }}</p>
+        <pre class="api-copy-example"><code>curl -s "https://openleg.ch/api/v1/municipalities?kanton=all&amp;order_by=name" | jq .</code></pre>
+        <pre class="api-copy-example"><code>curl -s "https://openleg.ch/api/v1/municipalities/261/tariffs?year=2026" | jq .</code></pre>
+        <pre class="api-copy-example"><code>curl -s "https://openleg.ch/api/v1/municipalities/261/leg-potential?year=2026&amp;participants=10" | jq .</code></pre>
     </section>
     <div id="swagger-ui"></div>
 </div>

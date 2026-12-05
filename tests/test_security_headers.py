@@ -6,7 +6,7 @@ flag loosens. Intentional exceptions carry their reason here:
 
 - Scripts use per-response nonces. The only external scripts are GA4 from
   ``www.googletagmanager.com`` and cookieless Matomo from ``stats.openleg.ch``,
-  each enabled by deployment configuration. Templates still use inline styles.
+  each enabled by deployment configuration. Styles load from this origin.
 - ``img-src`` allows local assets, data images such as payment QR codes, and
   ``tile.openstreetmap.org`` for the address map in ``address_intake.js``.
   GA4 measurement images can use ``www.googletagmanager.com``,
@@ -29,6 +29,7 @@ import pytest
 from flask import render_template
 
 import tenant
+from tests.test_csp_styles import inline_style_violations
 
 
 def _make_app(**overrides):
@@ -250,6 +251,10 @@ def _rendered_assets(client, path, allowed_scripts=()):
     )
     offenders = [f"{path}:{line}: {url}" for line, url in parser.external_assets]
     assert not offenders, "\n".join(offenders)
+    style_violations = inline_style_violations(response.text)
+    assert not style_violations, "\n".join(
+        f"{path}:{item}" for item in style_violations
+    )
     return parser.analytics_scripts
 
 

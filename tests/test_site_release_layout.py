@@ -57,14 +57,90 @@ def release_page():
                     response = client.get(url.path, query_string=url.query)
                     request.fulfill(
                         status=response.status_code,
-                        body=response.text,
-                        content_type="text/html",
+                        body=response.get_data(),
+                        headers={
+                            name: value
+                            for name, value in response.headers.items()
+                            if name.lower()
+                            in {"content-type", "content-security-policy"}
+                        },
                     )
 
                 page.route("**/*", route)
                 yield page
             finally:
                 browser.close()
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_address_map_and_municipality_chart_render_under_csp(
+    release_page, monkeypatch, width
+):
+    import database
+
+    monkeypatch.setattr(
+        database,
+        "get_municipality_profile",
+        lambda bfs: {
+            "bfs_number": bfs,
+            "name": "Dietikon",
+            "kanton": "ZH",
+            "solar_potential_pct": 42.5,
+        },
+    )
+    monkeypatch.setattr(database, "get_elcom_tariffs", lambda *_args, **_kwargs: [])
+    monkeypatch.setattr(
+        database,
+        "get_sonnendach_municipal",
+        lambda _bfs: {
+            "utilization_pct": 25,
+            "suitable_roof_area_m2": 500,
+            "total_roof_area_m2": 1000,
+        },
+    )
+    monkeypatch.setattr(
+        database,
+        "read_public_registry",
+        lambda **_kwargs: {"entries": [], "has_next": False},
+    )
+    monkeypatch.setattr(database, "get_interest_count", lambda *_args, **_kwargs: 0)
+
+    page = release_page
+    page.set_viewport_size({"width": width, "height": 900})
+    page.add_init_script(
+        """window.blockedStyles = [];
+        document.addEventListener('securitypolicyviolation', event => {
+            if (event.effectiveDirective.startsWith('style-src')) {
+                window.blockedStyles.push(event.effectiveDirective);
+            }
+        });"""
+    )
+    tile = (
+        Path(__file__).resolve().parents[1]
+        / "static/vendor/leaflet-1.9.4/images/layers.png"
+    )
+    page.route(
+        "https://tile.openstreetmap.org/**", lambda route: route.fulfill(path=tile)
+    )
+    response = page.goto("http://qa.test/")
+    assert response.status == 200
+    assert "style-src 'self'" in response.headers["content-security-policy"].split("; ")
+    image = page.locator("#map .leaflet-tile-loaded").first
+    image.wait_for()
+    assert image.evaluate("el => getComputedStyle(el).width") == "256px"
+    assert page.locator("#map .leaflet-control-zoom-in").is_visible()
+    assert page.locator("#map").bounding_box()["width"] <= width
+    assert page.evaluate("window.blockedStyles") == []
+
+    assert page.goto("http://qa.test/gemeinde/profil/261").status == 200
+    page.wait_for_function(
+        """() => Chart.getChart('solarChart')?.getDatasetMeta(0).data[0]?.outerRadius > 0"""
+    )
+    assert page.locator("#solarChart").bounding_box()["width"] <= width
+    fill = page.locator(".ol-fillbar").bounding_box()["width"]
+    track = page.locator(".ol-fillbar-track").bounding_box()["width"]
+    assert fill == pytest.approx(track * 0.425, abs=0.1)
+    assert page.evaluate("window.blockedStyles") == []
 
 
 @pytest.mark.parametrize("locale", ["de-CH", "it-CH"])
@@ -85,7 +161,7 @@ def test_progress_ranking_rows_are_readable_on_phones(
         for bfs, name, canton, score, delta in (
             (2016, "Fétigny", "FR", 28.9, 15.23),
             (85, "Dänikon", "ZH", 17.3, 12.1),
-            (2325, "Châtel-Saint-Denis", "FR", 20.5, 3.62),
+            (2325, "Châtel-Saint-Denis", "FR", 20.5, -3.62),
         )
     ]
     monkeypatch.setattr(ranking, "get_pv_movers", lambda: rows)
@@ -98,6 +174,14 @@ def test_progress_ranking_rows_are_readable_on_phones(
     page.evaluate("document.fonts.ready")
     names = page.locator('main a[href^="/gemeinde/profil/"]')
     assert names.all_text_contents() == [row["name"] for row in rows]
+    up = page.locator('.ol-deltabar[data-direction="up"]').first.bounding_box()
+    down = page.locator('.ol-deltabar[data-direction="down"]').bounding_box()
+    baseline = page.locator(".ol-baseline").first.bounding_box()["x"]
+    assert up["x"] == baseline
+    assert down["x"] + down["width"] == pytest.approx(baseline, abs=0.1)
+    assert up["width"] == pytest.approx(
+        page.locator(".ol-deltabar-track").first.bounding_box()["width"] / 2, abs=0.1
+    )
     for width in (320, 375, 390):
         page.set_viewport_size({"width": width, "height": 900})
         assert page.evaluate("document.documentElement.scrollWidth") == width
@@ -185,11 +269,14 @@ def test_release_product_readiness_text_is_white(release_page):
         )
         == "rgb(255, 255, 255)"
     )
+    track = panel.get_by_role("progressbar")
+    fill = track.locator("svg")
     assert (
-        panel.locator("[role='progressbar'] > span").evaluate(
-            "el => getComputedStyle(el).backgroundColor"
-        )
+        fill.evaluate("el => getComputedStyle(el).backgroundColor")
         == "rgb(238, 141, 124)"
+    )
+    assert fill.bounding_box()["width"] == pytest.approx(
+        track.bounding_box()["width"] * 0.75, abs=0.1
     )
     assert (
         panel.locator("#readiness-title").evaluate("el => getComputedStyle(el).color")

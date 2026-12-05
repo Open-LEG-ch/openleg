@@ -175,7 +175,7 @@ msgid_plural "%(num)s Nachbarn sind über Ihren Link beigetreten."
 msgstr[0] ""
 msgstr[1] ""
 
-#: templates/leg_billing_policy.html:130 templates/member_invoice_detail.html:52
+#: templates/leg_billing_policy.html:130 templates/member_invoice_detail.html:35
 #, python-format
 msgid "%(num)s Tag"
 msgid_plural "%(num)s Tage"
@@ -479,7 +479,7 @@ msgid ""
 "Quellcode gemäss Lizenz zugänglich machen."
 msgstr ""
 
-#: templates/leg_kalkulator.html:116
+#: templates/leg_kalkulator.html:89
 msgid "1'000 kWh"
 msgstr ""
 
@@ -523,15 +523,15 @@ msgstr ""
 msgid "1. Verantwortliche Stelle"
 msgstr ""
 
-#: templates/leg_kalkulator.html:195
+#: templates/leg_kalkulator.html:168
 msgid "10-Jahres-Einsparung"
 msgstr ""
 
-#: templates/api_docs.html:103
+#: templates/api_docs.html:91
 msgid "10-year financial projection"
 msgstr ""
 
-#: templates/leg_kalkulator.html:117
+#: templates/leg_kalkulator.html:90
 msgid "15'000 kWh"
 msgstr ""
 
@@ -760,7 +760,7 @@ msgstr ""
 msgid "Abgaben"
 msgstr ""
 
-#: templates/leg_kalkulator.html:225
+#: templates/leg_kalkulator.html:198
 msgid "Abgaben & Gebühren"
 msgstr ""
 
@@ -908,7 +908,7 @@ msgid "Abrechnungs-Richtlinie"
 msgstr ""
 
 #: member_invoices.py:40 member_invoices.py:703 templates/admin/abrechnungen.html:121
-#: templates/leg_billing_policy.html:111 templates/member_invoice_detail.html:88
+#: templates/leg_billing_policy.html:111 templates/member_invoice_detail.html:71
 msgid "Abrechnungsentgelt"
 msgstr ""
 
@@ -916,7 +916,7 @@ msgstr ""
 msgid "Abrechnungsentgelt (Rp./kWh)"
 msgstr ""
 
-#: templates/member_invoice_detail.html:91
+#: templates/member_invoice_detail.html:74
 msgid "Abrechnungsentgelt dieser Rechnung"
 msgstr ""
 
@@ -973,23 +973,23 @@ msgstr ""
 msgid "Active"
 msgstr ""
 
-#: templates/api_docs.html:64
+#: templates/api_docs.html:52
 msgid "Address"
 msgstr ""
 
-#: templates/api_docs.html:107
+#: templates/api_docs.html:95
 msgid "Address autocomplete"
 msgstr ""
 
-#: templates/api_docs.html:110
+#: templates/api_docs.html:98
 msgid "Address energy profile"
 msgstr ""
 
-#: templates/api_docs.html:65
+#: templates/api_docs.html:53
 msgid "Address lookup and energy profiles"
 msgstr ""
 
-#: templates/api_docs.html:109
+#: templates/api_docs.html:97
 msgid "Address suggestions"
 msgstr ""
 
@@ -1185,7 +1185,7 @@ msgstr ""
 msgid "Aktueller Snapshot:"
 msgstr ""
 
-#: templates/api_docs.html:84
+#: templates/api_docs.html:72
 msgid "All tariffs"
 msgstr ""
 
@@ -1317,7 +1317,7 @@ msgid ""
 "und Abrechnung beantwortet."
 msgstr ""
 
-#: templates/member_invoice_detail.html:36
+#: templates/member_invoice_detail.html:17
 msgid "Als PDF herunterladen"
 msgstr ""
 
@@ -1366,7 +1366,7 @@ msgstr ""
 msgid "Anbietergebühr"
 msgstr ""
 
-#: templates/member_invoice_detail.html:224
+#: templates/member_invoice_detail.html:207
 msgid "Anderes"
 msgstr ""
 
@@ -1380,7 +1380,7 @@ msgstr ""
 msgid "Anfangseinlage"
 msgstr ""
 
-#: templates/api_docs.html:116 templates/sandbox/operator.html:30
+#: templates/api_docs.html:104 templates/sandbox/operator.html:30
 msgid "Anfrage ausführen"
 msgstr ""
 
@@ -1388,7 +1388,7 @@ msgstr ""
 msgid "Anfrage bestätigen"
 msgstr ""
 
-#: templates/api_docs.html:122
+#: templates/api_docs.html:110
 msgid "Anfrage fehlgeschlagen. Prüfen Sie die Angaben und versuchen Sie es erneut."
 msgstr ""
 
@@ -1404,7 +1404,7 @@ msgstr ""
 msgid "Anfrage prüfen"
 msgstr ""
 
-#: templates/api_docs.html:120
+#: templates/api_docs.html:108
 msgid "Anfrage wird ausgeführt…"
 msgstr ""
 
@@ -1416,11 +1416,11 @@ msgstr ""
 msgid "Anfrage zurückziehen"
 msgstr ""
 
-#: templates/api_docs.html:115
+#: templates/api_docs.html:103
 msgid "Anfrageinhalt (JSON)"
 msgstr ""
 
-#: templates/api_docs.html:47
+#: templates/api_docs.html:35
 msgid "Anfragelimit erreicht."
 msgstr ""
 
@@ -1523,7 +1523,7 @@ msgid ""
 "%(value_0f_format_value_gap_grid_reduction_pct)s%% tiefere Netzgebühren auf NE7."
 msgstr ""
 
-#: templates/leg_kalkulator.html:270
+#: templates/leg_kalkulator.html:243
 msgid "Annahmen:"
 msgstr ""
 
@@ -1547,7 +1547,7 @@ msgstr ""
 msgid "Anteil"
 msgstr ""
 
-#: templates/member_invoice_detail.html:118
+#: templates/member_invoice_detail.html:101
 msgid "Anteil am Quartierakku dieser Rechnung"
 msgstr ""
 
@@ -1560,7 +1560,7 @@ msgstr ""
 msgid "Anteil in %"
 msgstr ""
 
-#: templates/leg_kalkulator.html:131
+#: templates/leg_kalkulator.html:104
 msgid "Anteil lokal verbrauchbar:"
 msgstr ""
 
@@ -1576,8 +1576,8 @@ msgstr ""
 msgid "Anträge und Mitglieder filtern"
 msgstr ""
 
-#: templates/api_docs.html:117 templates/leg_invoice_detail.html:125
-#: templates/leg_workspace/members.html:47 templates/member_invoice_detail.html:213
+#: templates/api_docs.html:105 templates/leg_invoice_detail.html:125
+#: templates/leg_workspace/members.html:47 templates/member_invoice_detail.html:196
 #: templates/sandbox/questions.html:27
 msgid "Antwort"
 msgstr ""
@@ -1598,7 +1598,7 @@ msgstr ""
 msgid "Antwort:"
 msgstr ""
 
-#: templates/api_docs.html:118 templates/member_invoice_detail.html:215
+#: templates/api_docs.html:106 templates/member_invoice_detail.html:198
 msgid "Antworten"
 msgstr ""
 
@@ -1650,18 +1650,18 @@ msgstr ""
 msgid "Art. 19e bis 19h StromVV"
 msgstr ""
 
-#: templates/fuer_bewohner.html:121 templates/leg_kalkulator.html:279
+#: templates/fuer_bewohner.html:121 templates/leg_kalkulator.html:252
 msgid "Art. 19h StromVV"
 msgstr ""
 
-#: templates/leg_kalkulator.html:267
+#: templates/leg_kalkulator.html:240
 msgid ""
 "Art. 19h StromVV gewährt für innerhalb der LEG produzierten und verbrauchten Strom\n"
 "          einen gesetzlichen Rabatt auf das Netznutzungsentgelt: 40% ohne "
 "Spannungstransformation, 20% mit Spannungstransformation."
 msgstr ""
 
-#: templates/leg_kalkulator.html:160
+#: templates/leg_kalkulator.html:133
 msgid ""
 "Art. 19h StromVV gewährt für innerhalb der LEG produzierten und verbrauchten Strom einen Rabatt "
 "von 40%\n"
@@ -1669,7 +1669,7 @@ msgid ""
 "Spannungstransformation."
 msgstr ""
 
-#: templates/leg_kalkulator.html:288
+#: templates/leg_kalkulator.html:261
 msgid ""
 "Art. 19h StromVV gewährt für innerhalb der LEG produzierten und verbrauchten Strom einen "
 "gesetzlichen Rabatt\n"
@@ -1774,7 +1774,7 @@ msgstr ""
 msgid "Aus Messwerten berechnet"
 msgstr ""
 
-#: templates/member_invoice_detail.html:196
+#: templates/member_invoice_detail.html:179
 msgid "Aus dem Speicher"
 msgstr ""
 
@@ -1837,7 +1837,7 @@ msgstr ""
 msgid "Ausgetretene Mitglieder"
 msgstr ""
 
-#: templates/leg_kalkulator.html:90
+#: templates/leg_kalkulator.html:63
 msgid "Ausgewählt:"
 msgstr ""
 
@@ -1866,7 +1866,7 @@ msgstr ""
 msgid "Ausstehend"
 msgstr ""
 
-#: templates/documents/member_invoice.html:15 templates/member_invoice_detail.html:45
+#: templates/documents/member_invoice.html:15 templates/member_invoice_detail.html:28
 msgid "Aussteller:"
 msgstr ""
 
@@ -1908,7 +1908,7 @@ msgstr ""
 msgid "Automatisch verbucht"
 msgstr ""
 
-#: templates/api_docs.html:106
+#: templates/api_docs.html:94
 msgid "Available templates"
 msgstr ""
 
@@ -1964,7 +1964,7 @@ msgstr ""
 msgid "BFS Regionalporträts für Bevölkerung, Fläche und Dichte"
 msgstr ""
 
-#: templates/api_docs.html:70
+#: templates/api_docs.html:58
 msgid "BFS municipality number"
 msgstr ""
 
@@ -1976,7 +1976,7 @@ msgstr ""
 msgid "BFS-Nummer und E-Mail erforderlich."
 msgstr ""
 
-#: templates/leg_kalkulator.html:365
+#: templates/leg_kalkulator.html:338
 msgid "BFS: "
 msgstr ""
 
@@ -2341,7 +2341,7 @@ msgstr ""
 msgid "Bern"
 msgstr ""
 
-#: templates/leg_kalkulator.html:304
+#: templates/leg_kalkulator.html:277
 msgid "Berücksichtigt der Rechner Investitionskosten?"
 msgstr ""
 
@@ -2548,15 +2548,15 @@ msgid "Beteiligte klären"
 msgstr ""
 
 #: templates/admin/abrechnungen.html:134 templates/leg_invoice_detail.html:23
-#: templates/leg_invoices.html:34 templates/member_invoice_detail.html:224
+#: templates/leg_invoices.html:34 templates/member_invoice_detail.html:207
 #: templates/release/donations.html:6
 msgid "Betrag"
 msgstr ""
 
 #: member_invoices.py:708 templates/documents/member_invoice.html:23
 #: templates/documents/member_invoice.html:32 templates/leg_workspace/attention.html:35
-#: templates/member_invoice_detail.html:68 templates/member_invoice_detail.html:97
-#: templates/member_invoice_detail.html:124 templates/member_invoice_detail.html:152
+#: templates/member_invoice_detail.html:51 templates/member_invoice_detail.html:80
+#: templates/member_invoice_detail.html:107 templates/member_invoice_detail.html:135
 msgid "Betrag (CHF)"
 msgstr ""
 
@@ -2714,7 +2714,7 @@ msgstr ""
 msgid "Bitte geben Sie Ihre Gemeinde an."
 msgstr ""
 
-#: templates/api_docs.html:129
+#: templates/api_docs.html:117
 msgid "Bitte geben Sie die BFS-Gemeindenummer an."
 msgstr ""
 
@@ -2722,7 +2722,7 @@ msgstr ""
 msgid "Bitte geben Sie ein gültiges Datum ein."
 msgstr ""
 
-#: templates/api_docs.html:134
+#: templates/api_docs.html:122
 msgid "Bitte geben Sie eine Adresse an."
 msgstr ""
 
@@ -2758,7 +2758,7 @@ msgstr ""
 msgid "Bitte geben Sie einen gültigen Jahresverbrauch ein."
 msgstr ""
 
-#: templates/api_docs.html:119
+#: templates/api_docs.html:107
 msgid "Bitte geben Sie gültiges JSON ein."
 msgstr ""
 
@@ -2872,7 +2872,7 @@ msgstr ""
 msgid "Buchungen mit privaten Quellen und bereinigten öffentlichen Angaben"
 msgstr ""
 
-#: templates/api_docs.html:111
+#: templates/api_docs.html:99
 msgid "Building energy profile"
 msgstr ""
 
@@ -2931,7 +2931,7 @@ msgstr ""
 msgid "Cache und kurzfristige technische Zustände."
 msgstr ""
 
-#: templates/api_docs.html:99
+#: templates/api_docs.html:87
 msgid "Calculate LEG value gap"
 msgstr ""
 
@@ -2939,7 +2939,7 @@ msgstr ""
 msgid "Cancelled"
 msgstr ""
 
-#: templates/api_docs.html:67
+#: templates/api_docs.html:55
 msgid "Canton code (e.g. ZH) or all"
 msgstr ""
 
@@ -2963,11 +2963,11 @@ msgstr ""
 msgid "Cloud optional"
 msgstr ""
 
-#: templates/api_docs.html:102
+#: templates/api_docs.html:90
 msgid "Cluster assignments"
 msgstr ""
 
-#: templates/api_docs.html:101
+#: templates/api_docs.html:89
 msgid "Cluster buildings for LEG"
 msgstr ""
 
@@ -3001,7 +3001,7 @@ msgstr ""
 msgid "Container-Image"
 msgstr ""
 
-#: templates/api_docs.html:32
+#: templates/api_docs.html:20
 msgid "Copy-paste Beispiele"
 msgstr ""
 
@@ -3159,13 +3159,13 @@ msgstr ""
 msgid "Das bestätigte Startdatum liegt noch in der Zukunft."
 msgstr ""
 
-#: templates/leg_kalkulator.html:148
+#: templates/leg_kalkulator.html:121
 msgid ""
 "Das hängt davon ab, wann die Solaranlage produziert und wann Sie Strom brauchen. Typisch sind 40 "
 "bis 80%."
 msgstr ""
 
-#: templates/leg_kalkulator.html:300
+#: templates/leg_kalkulator.html:273
 msgid ""
 "Das ist der Anteil der Solarproduktion, den Ihre LEG direkt verbraucht, statt ihn ins Netz "
 "einzuspeisen.\n"
@@ -3322,7 +3322,7 @@ msgid "Datenschutzstufen:"
 msgstr ""
 
 #: templates/gemeinde/pilotgemeinde.html:45 templates/gemeinde/profil.html:136
-#: templates/leg_kalkulator.html:279 templates/leg_verzeichnis/detail.html:57
+#: templates/leg_kalkulator.html:252 templates/leg_verzeichnis/detail.html:57
 #: templates/leg_verzeichnis/leg_check.html:67
 msgid "Datenstand"
 msgstr ""
@@ -3410,7 +3410,7 @@ msgstr ""
 msgid "Den Verein unterstützen"
 msgstr ""
 
-#: templates/api_docs.html:96
+#: templates/api_docs.html:84
 msgid "Density band in inhabitants per km²: low < 250, mid < 1000, high < 3000, very_high from 3000"
 msgstr ""
 
@@ -3601,7 +3601,7 @@ msgid ""
 "veröffentlicht. Prüfen Sie alle betroffenen Quartale gemeinsam."
 msgstr ""
 
-#: templates/leg_kalkulator.html:270
+#: templates/leg_kalkulator.html:243
 msgid ""
 "Der Rechner geht davon aus, dass der lokale Solarstrom zum gleichen Preis wie EVU-Strom "
 "verrechnet wird. \n"
@@ -3609,7 +3609,7 @@ msgid ""
 "          In der Praxis kann der LEG-Preis auch günstiger sein."
 msgstr ""
 
-#: templates/leg_kalkulator.html:294
+#: templates/leg_kalkulator.html:267
 msgid ""
 "Der Rechner nutzt offizielle ElCom-Tarifdaten und nachvollziehbare Annahmen. Die tatsächliche "
 "Einsparung kann abweichen,\n"
@@ -3617,7 +3617,7 @@ msgid ""
 "Betrachten Sie das Ergebnis als Richtwert."
 msgstr ""
 
-#: templates/leg_kalkulator.html:306
+#: templates/leg_kalkulator.html:279
 msgid ""
 "Der Rechner zeigt nur mögliche laufende Einsparungen. Einmalige und laufende Kosten unterscheiden"
 " sich je nach LEG, Rechtsform und Netzbetreiber und sind nicht eingerechnet."
@@ -3748,7 +3748,7 @@ msgid ""
 "Netzbetreiber genehmigt sie (20 Prozentpunkte)."
 msgstr ""
 
-#: templates/gemeinde/rangliste_fortschritte.html:109
+#: templates/gemeinde/rangliste_fortschritte.html:105
 msgid ""
 "Der Wert zählt nur Anlagen mit Inbetriebnahme seit 2016 und liegt deshalb unter dem Wert in der "
 "Rangliste. Der Fortschritt zeigt die Veränderung in Prozentpunkten vom Ende des Vorjahres bis zum"
@@ -3862,7 +3862,7 @@ msgstr ""
 msgid "Die Abrechnungsperiode ist ungültig."
 msgstr ""
 
-#: templates/api_docs.html:135
+#: templates/api_docs.html:123
 msgid "Die Adresse konnte nicht analysiert werden."
 msgstr ""
 
@@ -4078,7 +4078,7 @@ msgid ""
 "der gemäss separater Vollmacht bestimmt wird."
 msgstr ""
 
-#: templates/api_docs.html:133
+#: templates/api_docs.html:121
 msgid "Die Gruppenbildung ist fehlgeschlagen."
 msgstr ""
 
@@ -4458,7 +4458,7 @@ msgstr ""
 msgid "Die Sprache bleibt bis zur nächsten Auswahl erhalten."
 msgstr ""
 
-#: templates/api_docs.html:128
+#: templates/api_docs.html:116
 msgid "Die Suchanfrage muss mindestens 2 Zeichen enthalten."
 msgstr ""
 
@@ -4689,7 +4689,7 @@ msgid ""
 "innerhalb von %(platform)s und geben sie nicht an Dritte weiter."
 msgstr ""
 
-#: templates/leg_kalkulator.html:273
+#: templates/leg_kalkulator.html:246
 msgid ""
 "Dies ist eine Schätzung. Die tatsächlichen Einsparungen hängen von vielen Faktoren ab \n"
 "          (Verbrauchsprofil, Produktionsprofil, LEG-Grösse, Verteilschlüssel)."
@@ -4903,7 +4903,7 @@ msgid ""
 "Sie die Empfängerangaben vor der Freigabe in Ihrer Bank-App."
 msgstr ""
 
-#: templates/leg_kalkulator.html:261
+#: templates/leg_kalkulator.html:234
 msgid "Dieser Rechner schätzt Ihre mögliche Einsparung durch eine Lokale Elektrizitätsgemeinschaft (LEG)."
 msgstr ""
 
@@ -4979,7 +4979,7 @@ msgid ""
 "prüfen. Ein Reset oder das Ablaufen des Quelldorfs entfernt beide Kopien."
 msgstr ""
 
-#: templates/admin/abrechnungen.html:106 templates/leg_kalkulator.html:208
+#: templates/admin/abrechnungen.html:106 templates/leg_kalkulator.html:181
 msgid "Differenz"
 msgstr ""
 
@@ -4987,7 +4987,7 @@ msgstr ""
 msgid "Dimension"
 msgstr ""
 
-#: templates/api_docs.html:33
+#: templates/api_docs.html:21
 msgid "Direkt im Terminal ausführen:"
 msgstr ""
 
@@ -5075,7 +5075,7 @@ msgid ""
 "beträgt ein Jahr. Über spätere Amtszeiten entscheiden die Mitglieder."
 msgstr ""
 
-#: templates/member_invoice_detail.html:37
+#: templates/member_invoice_detail.html:18
 msgid "Drucken"
 msgstr ""
 
@@ -5363,7 +5363,7 @@ msgstr ""
 msgid "Ein anderer Vorgang ändert gerade die Berechtigungen. Bitte erneut versuchen."
 msgstr ""
 
-#: templates/leg_kalkulator.html:494
+#: templates/leg_kalkulator.html:467
 msgid ""
 "Ein fairer interner Preis liegt zwischen der Einspeisevergütung und Ihrem Gesamtstrompreis. Vom "
 "Gesamtstrompreis bleibt die Abrechnungsgebühr des Netzbetreibers abzuziehen. Diese Gebühr "
@@ -5464,6 +5464,13 @@ msgstr ""
 msgid "Eine Gründung vorbereiten"
 msgstr ""
 
+#: templates/assets/release/og-image.svg:1
+msgid ""
+"Eine LEG\n"
+"gründen und\n"
+"betreiben."
+msgstr ""
+
 #: templates/release/homepage.html:106
 msgid "Eine LEG beginnt mit einem Gespräch."
 msgstr ""
@@ -5473,10 +5480,6 @@ msgid ""
 "Eine LEG bleibt innerhalb derselben politischen Gemeinde und im Netzgebiet desselben "
 "Verteilnetzbetreibers. Sie darf nur die gesetzlich zulässigen Netzebenen nutzen. Für ein Vorhaben"
 " über mehrere Gemeinden oder VNB-Gebiete braucht es separate lokale LEGs."
-msgstr ""
-
-#: templates/assets/release/og-image.svg:1 templates/assets/release/og-image.svg:7
-msgid "Eine LEG gründen und betreiben."
 msgstr ""
 
 #: templates/index.html:10
@@ -5807,7 +5810,7 @@ msgstr ""
 msgid "ElCom"
 msgstr ""
 
-#: templates/fuer_bewohner.html:121 templates/leg_kalkulator.html:279
+#: templates/fuer_bewohner.html:121 templates/leg_kalkulator.html:252
 msgid "ElCom / LINDAS"
 msgstr ""
 
@@ -5825,7 +5828,7 @@ msgid ""
 "nötig."
 msgstr ""
 
-#: templates/api_docs.html:73
+#: templates/api_docs.html:61
 msgid "ElCom tariffs"
 msgstr ""
 
@@ -5883,7 +5886,7 @@ msgstr ""
 msgid "EnergieSchweiz"
 msgstr ""
 
-#: templates/leg_kalkulator.html:213
+#: templates/leg_kalkulator.html:186
 msgid "Energiekosten"
 msgstr ""
 
@@ -5925,7 +5928,7 @@ msgstr ""
 msgid "Energiewende-Score"
 msgstr ""
 
-#: templates/api_docs.html:78
+#: templates/api_docs.html:66
 msgid "Energy transition score breakdown"
 msgstr ""
 
@@ -6047,7 +6050,7 @@ msgstr ""
 msgid "Erfolgreich"
 msgstr ""
 
-#: templates/api_docs.html:48
+#: templates/api_docs.html:36
 msgid "Erfolgreiche Antwort"
 msgstr ""
 
@@ -6168,7 +6171,7 @@ msgstr ""
 msgid "Ersparnis berechnen"
 msgstr ""
 
-#: templates/member_invoice_detail.html:184
+#: templates/member_invoice_detail.html:167
 msgid "Ersparnis durch reduziertes Netzentgelt:"
 msgstr ""
 
@@ -6368,7 +6371,7 @@ msgstr ""
 msgid "Fehlende Viertelstunde"
 msgstr ""
 
-#: templates/leg_kalkulator.html:507
+#: templates/leg_kalkulator.html:480
 msgid "Fehler bei der Berechnung. Bitte versuchen Sie es erneut."
 msgstr ""
 
@@ -6429,7 +6432,7 @@ msgid ""
 "Solardächer zeigen die Idee der gemeinsamen Stromnutzung."
 msgstr ""
 
-#: templates/api_docs.html:104
+#: templates/api_docs.html:92
 msgid "Financial projections"
 msgstr ""
 
@@ -6527,7 +6530,7 @@ msgstr ""
 msgid "Frage"
 msgstr ""
 
-#: templates/member_invoice_detail.html:230
+#: templates/member_invoice_detail.html:213
 msgid "Frage senden"
 msgstr ""
 
@@ -6554,7 +6557,7 @@ msgstr ""
 msgid "Fragen zu Betrieb, Finanzierung oder Self-Hosting?"
 msgstr ""
 
-#: templates/member_invoice_detail.html:202
+#: templates/member_invoice_detail.html:185
 msgid "Fragen zu dieser Rechnung"
 msgstr ""
 
@@ -6699,7 +6702,7 @@ msgstr ""
 msgid "Fällig am"
 msgstr ""
 
-#: templates/documents/member_invoice.html:18 templates/member_invoice_detail.html:48
+#: templates/documents/member_invoice.html:18 templates/member_invoice_detail.html:31
 msgid "Fällig am:"
 msgstr ""
 
@@ -6944,7 +6947,7 @@ msgstr ""
 msgid "Für einen festen Checkout, den Sie vor Installation und Updates selbst prüfen."
 msgstr ""
 
-#: templates/api_docs.html:132
+#: templates/api_docs.html:120
 msgid "Für jedes Gebäude sind Breiten- und Längengrad erforderlich."
 msgstr ""
 
@@ -6989,7 +6992,7 @@ msgstr ""
 msgid "Geben Sie Ihrer neuen LEG einen Namen und wählen Sie ein Verteilmodell."
 msgstr ""
 
-#: templates/leg_kalkulator.html:85
+#: templates/leg_kalkulator.html:58
 msgid "Geben Sie den Namen Ihrer Gemeinde ein."
 msgstr ""
 
@@ -7134,7 +7137,7 @@ msgstr ""
 msgid "Gemeinde anmelden | OpenLEG"
 msgstr ""
 
-#: templates/leg_kalkulator.html:74
+#: templates/leg_kalkulator.html:47
 msgid "Gemeinde auswählen"
 msgstr ""
 
@@ -7143,7 +7146,7 @@ msgstr ""
 msgid "Gemeinde im Kanton %(kanton)s"
 msgstr ""
 
-#: municipality.py:185 templates/api_docs.html:125
+#: municipality.py:185 templates/api_docs.html:113
 msgid "Gemeinde nicht gefunden."
 msgstr ""
 
@@ -7307,7 +7310,7 @@ msgstr ""
 msgid "Gemessen"
 msgstr ""
 
-#: templates/member_invoice_detail.html:180
+#: templates/member_invoice_detail.html:163
 msgid "Gemessene Werte der Periode"
 msgstr ""
 
@@ -7451,7 +7454,7 @@ msgstr ""
 msgid "Gerätezugang |"
 msgstr ""
 
-#: templates/documents/member_invoice.html:43 templates/member_invoice_detail.html:174
+#: templates/documents/member_invoice.html:43 templates/member_invoice_detail.html:157
 msgid "Gesamtbetrag"
 msgstr ""
 
@@ -7563,7 +7566,7 @@ msgstr ""
 msgid "Gesprächssprache"
 msgstr ""
 
-#: templates/api_docs.html:69
+#: templates/api_docs.html:57
 msgid "Get municipality profile"
 msgstr ""
 
@@ -7650,7 +7653,7 @@ msgstr ""
 msgid "Grosse Gemeinden"
 msgstr ""
 
-#: templates/member_invoice_detail.html:222
+#: templates/member_invoice_detail.html:205
 msgid "Grund"
 msgstr ""
 
@@ -7670,7 +7673,7 @@ msgstr ""
 msgid "Grund:"
 msgstr ""
 
-#: templates/leg_kalkulator.html:264
+#: templates/leg_kalkulator.html:237
 msgid "Grundlage:"
 msgstr ""
 
@@ -7824,11 +7827,11 @@ msgstr ""
 msgid "Gutschriften"
 msgstr ""
 
-#: templates/documents/member_invoice.html:31 templates/member_invoice_detail.html:141
+#: templates/documents/member_invoice.html:31 templates/member_invoice_detail.html:124
 msgid "Gutschriften und Ausgleich"
 msgstr ""
 
-#: templates/member_invoice_detail.html:146
+#: templates/member_invoice_detail.html:129
 msgid "Gutschriften und Rundungsausgleich dieser Rechnung"
 msgstr ""
 
@@ -8040,7 +8043,7 @@ msgstr ""
 msgid "Hinweis nicht verfügbar"
 msgstr ""
 
-#: templates/leg_kalkulator.html:273
+#: templates/leg_kalkulator.html:246
 msgid "Hinweis:"
 msgstr ""
 
@@ -8056,7 +8059,7 @@ msgstr ""
 msgid "Hinweisstatus geändert"
 msgstr ""
 
-#: templates/how-it-works.html:107 templates/leg_kalkulator.html:283
+#: templates/how-it-works.html:107 templates/leg_kalkulator.html:256
 #: templates/release/how_it_works.html:58
 msgid "Häufige Fragen"
 msgstr ""
@@ -8233,11 +8236,11 @@ msgstr ""
 msgid "Ihr Recht"
 msgstr ""
 
-#: templates/leg_kalkulator.html:181
+#: templates/leg_kalkulator.html:154
 msgid "Ihr Sparpotenzial"
 msgstr ""
 
-#: templates/leg_kalkulator.html:100
+#: templates/leg_kalkulator.html:73
 msgid "Ihr Stromverbrauch"
 msgstr ""
 
@@ -8319,7 +8322,7 @@ msgstr ""
 msgid "Ihre Daten, Ihre Kontrolle"
 msgstr ""
 
-#: templates/leg_kalkulator.html:72
+#: templates/leg_kalkulator.html:45
 msgid "Ihre Gemeinde"
 msgstr ""
 
@@ -8425,7 +8428,7 @@ msgstr ""
 msgid "Ihre Verantwortlichen prüfen, wer die LEG vertritt, wer mitmacht und ob die Unterlagen stimmen."
 msgstr ""
 
-#: templates/leg_kalkulator.html:486
+#: templates/leg_kalkulator.html:459
 msgid "Ihre laufende Einsparung"
 msgstr ""
 
@@ -8563,7 +8566,7 @@ msgstr ""
 msgid "In diesem Quartal gab es keine Buchungen."
 msgstr ""
 
-#: templates/member_invoice_detail.html:194
+#: templates/member_invoice_detail.html:177
 msgid "In dieser Abrechnungsperiode deckte der gemeinsame Speicher einen Teil Ihres lokalen Verbrauchs."
 msgstr ""
 
@@ -8740,7 +8743,7 @@ msgstr ""
 msgid "Interner Preis in Rp./kWh, zwischen 0 und 1000, höchstens 4 Nachkommastellen."
 msgstr ""
 
-#: templates/documents/member_invoice.html:19 templates/member_invoice_detail.html:50
+#: templates/documents/member_invoice.html:19 templates/member_invoice_detail.html:33
 #: templates/sandbox/billing.html:13
 msgid "Interner Preis:"
 msgstr ""
@@ -8769,7 +8772,7 @@ msgstr ""
 msgid "Ist OpenLEG an einen bestimmten Netzbetreiber gebunden?"
 msgstr ""
 
-#: templates/leg_kalkulator.html:292
+#: templates/leg_kalkulator.html:265
 msgid "Ist die Berechnung genau?"
 msgstr ""
 
@@ -8891,7 +8894,7 @@ msgstr ""
 msgid "Jura"
 msgstr ""
 
-#: templates/leg_kalkulator.html:187
+#: templates/leg_kalkulator.html:160
 msgid "Jährliche Einsparung"
 msgstr ""
 
@@ -8899,7 +8902,7 @@ msgstr ""
 msgid "Jährlicher Stromverbrauch in kWh"
 msgstr ""
 
-#: templates/leg_kalkulator.html:103
+#: templates/leg_kalkulator.html:76
 msgid "Jährlicher Verbrauch:"
 msgstr ""
 
@@ -8981,11 +8984,11 @@ msgstr ""
 msgid "Kein Geschäftsmodell"
 msgstr ""
 
-#: templates/api_docs.html:130
+#: templates/api_docs.html:118
 msgid "Kein H4-Tarif gefunden."
 msgstr ""
 
-#: templates/api_docs.html:127
+#: templates/api_docs.html:115
 msgid "Kein H4-Tarif gefunden. Aktualisieren Sie zuerst die Daten."
 msgstr ""
 
@@ -9133,7 +9136,7 @@ msgstr ""
 msgid "Keine Gemeinde für \"%(q)s\" gefunden."
 msgstr ""
 
-#: templates/leg_kalkulator.html:377
+#: templates/leg_kalkulator.html:350
 msgid "Keine Gemeinde gefunden"
 msgstr ""
 
@@ -9149,7 +9152,7 @@ msgstr ""
 msgid "Keine Gutschriften"
 msgstr ""
 
-#: templates/member_invoice_detail.html:168
+#: templates/member_invoice_detail.html:151
 msgid "Keine Gutschriften."
 msgstr ""
 
@@ -9213,7 +9216,7 @@ msgstr ""
 msgid "Keine Snapshots"
 msgstr ""
 
-#: templates/api_docs.html:126
+#: templates/api_docs.html:114
 msgid "Keine Solardaten gefunden."
 msgstr ""
 
@@ -9225,7 +9228,7 @@ msgstr ""
 msgid "Keine Summe: Weniger als drei Profile liefern geeignete Werte."
 msgstr ""
 
-#: templates/leg_kalkulator.html:425
+#: templates/leg_kalkulator.html:398
 msgid "Keine Tarifdaten für diese Gemeinde verfügbar."
 msgstr ""
 
@@ -9242,7 +9245,7 @@ msgstr ""
 msgid "Keine Verbrauchskosten"
 msgstr ""
 
-#: templates/member_invoice_detail.html:84
+#: templates/member_invoice_detail.html:67
 msgid "Keine Verbrauchskosten."
 msgstr ""
 
@@ -9350,7 +9353,7 @@ msgstr ""
 msgid "Kennzahlen"
 msgstr ""
 
-#: templates/api_docs.html:49
+#: templates/api_docs.html:37
 msgid "Kennzahlen der Startseite"
 msgstr ""
 
@@ -9494,7 +9497,7 @@ msgstr ""
 msgid "Korrektur verknüpfen"
 msgstr ""
 
-#: templates/member_invoice_detail.html:54
+#: templates/member_invoice_detail.html:37
 msgid "Korrektur zu:"
 msgstr ""
 
@@ -9522,7 +9525,7 @@ msgstr ""
 msgid "Korrigiert"
 msgstr ""
 
-#: templates/member_invoice_detail.html:55
+#: templates/member_invoice_detail.html:38
 msgid "Korrigiert durch:"
 msgstr ""
 
@@ -9586,7 +9589,7 @@ msgstr ""
 msgid "Kostenlose LEG-Infrastruktur"
 msgstr ""
 
-#: templates/leg_kalkulator.html:201
+#: templates/leg_kalkulator.html:174
 msgid "Kostenvergleich (pro Jahr)"
 msgstr ""
 
@@ -9629,7 +9632,7 @@ msgid ""
 "Schweiz"
 msgstr ""
 
-#: templates/api_docs.html:62
+#: templates/api_docs.html:50
 msgid "LEG Toolkit"
 msgstr ""
 
@@ -9657,7 +9660,7 @@ msgstr ""
 msgid "LEG beim Netzbetreiber anmelden"
 msgstr ""
 
-#: templates/api_docs.html:105
+#: templates/api_docs.html:93
 msgid "LEG contract templates"
 msgstr ""
 
@@ -9673,7 +9676,7 @@ msgstr ""
 msgid "LEG ermöglichen."
 msgstr ""
 
-#: templates/api_docs.html:63
+#: templates/api_docs.html:51
 msgid "LEG formation tools: value-gap, clustering, financial model"
 msgstr ""
 
@@ -9699,7 +9702,7 @@ msgstr ""
 msgid "LEG gründen und betreiben"
 msgstr ""
 
-#: templates/leg_kalkulator.html:248
+#: templates/leg_kalkulator.html:221
 msgid "LEG gründen →"
 msgstr ""
 
@@ -9740,7 +9743,7 @@ msgstr ""
 msgid "LEG und Sprache wechseln"
 msgstr ""
 
-#: templates/api_docs.html:80
+#: templates/api_docs.html:68
 msgid "LEG value-gap analysis"
 msgstr ""
 
@@ -9832,7 +9835,7 @@ msgstr ""
 msgid "LEG-Interessenmeldungen"
 msgstr ""
 
-#: templates/leg_kalkulator.html:25 templates/leg_kalkulator.html:61
+#: templates/leg_kalkulator.html:25 templates/leg_kalkulator.html:34
 msgid "LEG-Kalkulator"
 msgstr ""
 
@@ -9853,7 +9856,7 @@ msgstr ""
 msgid "LEG-Preis"
 msgstr ""
 
-#: templates/leg_kalkulator.html:267
+#: templates/leg_kalkulator.html:240
 msgid "LEG-Rabatt:"
 msgstr ""
 
@@ -9877,7 +9880,7 @@ msgstr ""
 msgid "LEG-Verwaltung"
 msgstr ""
 
-#: templates/admin/ops.html:36 templates/api_docs.html:50 templates/fuer_gemeinden.html:107
+#: templates/admin/ops.html:36 templates/api_docs.html:38 templates/fuer_gemeinden.html:107
 #: templates/gemeinde/profil.html:132 templates/leg_verzeichnis/detail.html:57
 #: templates/leg_verzeichnis/leg_check.html:66 templates/release/navigation.html:8
 msgid "LEG-Verzeichnis"
@@ -9887,7 +9890,7 @@ msgstr ""
 msgid "LEG-Verzeichnis: Lokale Elektrizitätsgemeinschaften in der Schweiz | OpenLEG"
 msgstr ""
 
-#: templates/api_docs.html:51
+#: templates/api_docs.html:39
 msgid "LEG-Verzeichniseintrag"
 msgstr ""
 
@@ -10117,11 +10120,11 @@ msgstr ""
 msgid "Link teilen, Interessierte sammeln"
 msgstr ""
 
-#: templates/api_docs.html:66
+#: templates/api_docs.html:54
 msgid "List all municipalities"
 msgstr ""
 
-#: templates/api_docs.html:68
+#: templates/api_docs.html:56
 msgid "List of municipality profiles"
 msgstr ""
 
@@ -10162,7 +10165,7 @@ msgstr ""
 msgid "Login-Link senden"
 msgstr ""
 
-#: templates/member_invoice_detail.html:183
+#: templates/member_invoice_detail.html:166
 msgid "Lokal gedeckt:"
 msgstr ""
 
@@ -10222,7 +10225,7 @@ msgid ""
 "zugreifen kann."
 msgstr ""
 
-#: templates/leg_kalkulator.html:128
+#: templates/leg_kalkulator.html:101
 msgid "Lokale Solarproduktion"
 msgstr ""
 
@@ -10310,11 +10313,11 @@ msgstr ""
 msgid "Manuelles Paket vorbereiten"
 msgstr ""
 
-#: templates/api_docs.html:89
+#: templates/api_docs.html:77
 msgid "Max number of results"
 msgstr ""
 
-#: templates/leg_kalkulator.html:498
+#: templates/leg_kalkulator.html:471
 msgid "Mehr zur Abrechnungsrichtlinie"
 msgstr ""
 
@@ -10331,7 +10334,7 @@ msgid "Mehrfaktor-Anmeldung"
 msgstr ""
 
 #: templates/documents/member_invoice.html:36 templates/documents/member_invoice.html:42
-#: templates/leg_billing_policy.html:66 templates/member_invoice_detail.html:173
+#: templates/leg_billing_policy.html:66 templates/member_invoice_detail.html:156
 #: templates/sandbox/billing.html:13
 msgid "Mehrwertsteuer"
 msgstr ""
@@ -10340,7 +10343,7 @@ msgstr ""
 msgid "Mehrwertsteuer ausweisen"
 msgstr ""
 
-#: templates/member_invoice_detail.html:49
+#: templates/member_invoice_detail.html:32
 msgid "Mehrwertsteuer:"
 msgstr ""
 
@@ -10469,9 +10472,9 @@ msgid "Menge"
 msgstr ""
 
 #: member_invoices.py:706 templates/documents/member_invoice.html:23
-#: templates/documents/member_invoice.html:32 templates/member_invoice_detail.html:66
-#: templates/member_invoice_detail.html:95 templates/member_invoice_detail.html:122
-#: templates/member_invoice_detail.html:150
+#: templates/documents/member_invoice.html:32 templates/member_invoice_detail.html:49
+#: templates/member_invoice_detail.html:78 templates/member_invoice_detail.html:105
+#: templates/member_invoice_detail.html:133
 msgid "Menge (kWh)"
 msgstr ""
 
@@ -10492,7 +10495,7 @@ msgstr ""
 msgid "Menü"
 msgstr ""
 
-#: community_access.py:63 dashboard.py:476 templates/member_invoice_detail.html:224
+#: community_access.py:63 dashboard.py:476 templates/member_invoice_detail.html:207
 #: templates/release/how_it_works.html:47 templates/release/knowledge.html:14
 msgid "Messdaten"
 msgstr ""
@@ -10627,7 +10630,7 @@ msgstr ""
 msgid "Mieter/in"
 msgstr ""
 
-#: templates/api_docs.html:131
+#: templates/api_docs.html:119
 msgid "Mindestens 2 Gebäude sind erforderlich."
 msgstr ""
 
@@ -10635,7 +10638,7 @@ msgstr ""
 msgid "Mit Beispieldaten ausprobieren"
 msgstr ""
 
-#: templates/leg_kalkulator.html:489
+#: templates/leg_kalkulator.html:462
 #, python-format
 msgid ""
 "Mit CHF %(annual)s pro Jahr auf den Netzkosten sparen Sie über 10 Jahre CHF %(total)s. Gründungs-"
@@ -10650,7 +10653,7 @@ msgstr ""
 msgid "Mit Ihrer Aufgabe beginnen"
 msgstr ""
 
-#: templates/leg_kalkulator.html:207
+#: templates/leg_kalkulator.html:180
 msgid "Mit LEG"
 msgstr ""
 
@@ -10666,7 +10669,7 @@ msgid ""
 "die Abrechnung vor. Die Software ist kostenlos."
 msgstr ""
 
-#: templates/leg_kalkulator.html:157
+#: templates/leg_kalkulator.html:130
 msgid "Mit Spannungstransformation"
 msgstr ""
 
@@ -10894,15 +10897,15 @@ msgstr ""
 msgid "Monate"
 msgstr ""
 
-#: templates/api_docs.html:60
+#: templates/api_docs.html:48
 msgid "Municipalities"
 msgstr ""
 
-#: templates/api_docs.html:61
+#: templates/api_docs.html:49
 msgid "Municipality energy profiles and data"
 msgstr ""
 
-#: templates/api_docs.html:71
+#: templates/api_docs.html:59
 msgid "Municipality profile"
 msgstr ""
 
@@ -11006,7 +11009,7 @@ msgstr ""
 msgid "Nachher"
 msgstr ""
 
-#: templates/member_invoice_detail.html:226
+#: templates/member_invoice_detail.html:209
 msgid "Nachricht"
 msgstr ""
 
@@ -11090,7 +11093,7 @@ msgid ""
 "Regulierte Messtarife können weiterhin anfallen."
 msgstr ""
 
-#: templates/documents/member_invoice.html:41 templates/member_invoice_detail.html:172
+#: templates/documents/member_invoice.html:41 templates/member_invoice_detail.html:155
 msgid "Nettobetrag"
 msgstr ""
 
@@ -11208,11 +11211,11 @@ msgstr ""
 msgid "Netzentgelt in Rp./kWh, zwischen 0 und 1000, höchstens 4 Nachkommastellen."
 msgstr ""
 
-#: templates/member_invoice_detail.html:185
+#: templates/member_invoice_detail.html:168
 msgid "Netzentgelt-Tarif:"
 msgstr ""
 
-#: member_invoices.py:744 templates/member_invoice_detail.html:51 templates/sandbox/billing.html:13
+#: member_invoices.py:744 templates/member_invoice_detail.html:34 templates/sandbox/billing.html:13
 msgid "Netzentgelt:"
 msgstr ""
 
@@ -11228,7 +11231,7 @@ msgstr ""
 msgid "Netzgebühren"
 msgstr ""
 
-#: templates/gemeinde/pilotgemeinde.html:22 templates/leg_kalkulator.html:219
+#: templates/gemeinde/pilotgemeinde.html:22 templates/leg_kalkulator.html:192
 #: templates/release/knowledge.html:15
 msgid "Netznutzung"
 msgstr ""
@@ -11241,7 +11244,7 @@ msgstr ""
 msgid "Netznutzung:"
 msgstr ""
 
-#: templates/leg_kalkulator.html:153
+#: templates/leg_kalkulator.html:126
 msgid "Netznutzungsrabatt"
 msgstr ""
 
@@ -11254,7 +11257,7 @@ msgstr ""
 msgid "Netzwerkfehler."
 msgstr ""
 
-#: templates/api_docs.html:121 templates/partials/address_intake.html:123
+#: templates/api_docs.html:109 templates/partials/address_intake.html:123
 #: templates/utility/register.html:154
 msgid "Netzwerkfehler. Bitte erneut versuchen."
 msgstr ""
@@ -11391,11 +11394,11 @@ msgstr ""
 msgid "Nidwalden"
 msgstr ""
 
-#: templates/api_docs.html:82
+#: templates/api_docs.html:70
 msgid "No H4 tariff"
 msgstr ""
 
-#: templates/admin/ops.html:208 templates/api_docs.html:77
+#: templates/admin/ops.html:208 templates/api_docs.html:65
 msgid "No data"
 msgstr ""
 
@@ -11448,7 +11451,7 @@ msgstr ""
 msgid "Noch keine Empfänger erfasst."
 msgstr ""
 
-#: templates/gemeinde/rangliste_fortschritte.html:113
+#: templates/gemeinde/rangliste_fortschritte.html:109
 msgid "Noch keine Fortschrittsdaten in dieser Liga. Filter zurücksetzen oder später erneut prüfen."
 msgstr ""
 
@@ -11572,7 +11575,7 @@ msgstr ""
 msgid "Noch unbezahlte Verpflichtungen"
 msgstr ""
 
-#: templates/api_docs.html:72
+#: templates/api_docs.html:60
 msgid "Not found"
 msgstr ""
 
@@ -11832,7 +11835,7 @@ msgid ""
 "-Mail-Adresse. Es wird keine Nachricht versendet."
 msgstr ""
 
-#: templates/leg_kalkulator.html:206
+#: templates/leg_kalkulator.html:179
 msgid "Ohne LEG"
 msgstr ""
 
@@ -11840,7 +11843,7 @@ msgstr ""
 msgid "Ohne Mehrwertsteuer muss der Satz 0 sein."
 msgstr ""
 
-#: templates/leg_kalkulator.html:156
+#: templates/leg_kalkulator.html:129
 msgid "Ohne Spannungstransformation"
 msgstr ""
 
@@ -11878,11 +11881,11 @@ msgstr ""
 msgid "Open-source Infrastruktur für Schweizer LEG"
 msgstr ""
 
-#: templates/api_docs.html:52
+#: templates/api_docs.html:40
 msgid "OpenAPI-Vertrag"
 msgstr ""
 
-#: templates/api_docs.html:58 templates/fuer_bewohner.html:23 templates/how-it-works.html:23
+#: templates/api_docs.html:46 templates/fuer_bewohner.html:23 templates/how-it-works.html:23
 #: templates/index.html:25 templates/index.html:36 templates/leg_kalkulator.html:24
 #: templates/pricing.html:23
 msgid "OpenLEG"
@@ -11902,7 +11905,7 @@ msgstr ""
 msgid "OpenLEG Annahme"
 msgstr ""
 
-#: templates/leg_kalkulator.html:279
+#: templates/leg_kalkulator.html:252
 msgid "OpenLEG Berechnung"
 msgstr ""
 
@@ -11922,7 +11925,7 @@ msgstr ""
 msgid "OpenLEG Modellrechnung"
 msgstr ""
 
-#: templates/api_docs.html:57
+#: templates/api_docs.html:45
 msgid "OpenLEG Public API"
 msgstr ""
 
@@ -12247,7 +12250,7 @@ msgstr ""
 msgid "PDF-Anhang"
 msgstr ""
 
-#: templates/member_invoice_detail.html:228
+#: templates/member_invoice_detail.html:211
 msgid "PDF-Beleg, optional, höchstens 2 MB"
 msgstr ""
 
@@ -12260,7 +12263,7 @@ msgstr ""
 msgid "PLZ"
 msgstr ""
 
-#: templates/api_docs.html:108
+#: templates/api_docs.html:96
 msgid "PLZ range e.g. 8000-8999"
 msgstr ""
 
@@ -12299,7 +12302,7 @@ msgstr ""
 msgid "Panel-Jahr"
 msgstr ""
 
-#: templates/api_docs.html:113
+#: templates/api_docs.html:101
 msgid "Parameter"
 msgstr ""
 
@@ -12308,7 +12311,7 @@ msgstr ""
 msgid "Parse-Fehler mit Delimiter '%(delimiter)s'."
 msgstr ""
 
-#: templates/api_docs.html:91
+#: templates/api_docs.html:79
 msgid "Part of the municipality name"
 msgstr ""
 
@@ -12328,7 +12331,7 @@ msgstr ""
 msgid "Periode"
 msgstr ""
 
-#: templates/documents/member_invoice.html:16 templates/member_invoice_detail.html:46
+#: templates/documents/member_invoice.html:16 templates/member_invoice_detail.html:29
 msgid "Periode:"
 msgstr ""
 
@@ -12382,15 +12385,15 @@ msgstr ""
 msgid "Plattform"
 msgstr ""
 
-#: templates/api_docs.html:95
+#: templates/api_docs.html:83
 msgid "Population band: small < 5000, medium < 20000, large < 100000, xl from 100000"
 msgstr ""
 
 #: member_invoices.py:705 templates/admin/abrechnungen.html:129
 #: templates/documents/member_invoice.html:23 templates/documents/member_invoice.html:32
-#: templates/leg_kalkulator.html:205 templates/member_invoice_detail.html:65
-#: templates/member_invoice_detail.html:94 templates/member_invoice_detail.html:121
-#: templates/member_invoice_detail.html:149
+#: templates/leg_kalkulator.html:178 templates/member_invoice_detail.html:48
+#: templates/member_invoice_detail.html:77 templates/member_invoice_detail.html:104
+#: templates/member_invoice_detail.html:132
 msgid "Position"
 msgstr ""
 
@@ -12424,9 +12427,9 @@ msgid "Preis"
 msgstr ""
 
 #: member_invoices.py:707 templates/documents/member_invoice.html:23
-#: templates/documents/member_invoice.html:32 templates/member_invoice_detail.html:67
-#: templates/member_invoice_detail.html:96 templates/member_invoice_detail.html:123
-#: templates/member_invoice_detail.html:151
+#: templates/documents/member_invoice.html:32 templates/member_invoice_detail.html:50
+#: templates/member_invoice_detail.html:79 templates/member_invoice_detail.html:106
+#: templates/member_invoice_detail.html:134
 msgid "Preis (Rp./kWh)"
 msgstr ""
 
@@ -12550,7 +12553,7 @@ msgid ""
 "Dorf. Sie brauchen keine persönlichen Angaben."
 msgstr ""
 
-#: templates/api_docs.html:59
+#: templates/api_docs.html:47
 msgid "Production"
 msgstr ""
 
@@ -12889,7 +12892,7 @@ msgid "Quartierakku speichern"
 msgstr ""
 
 #: member_invoices.py:41 member_invoices.py:704 templates/admin/abrechnungen.html:122
-#: templates/member_invoice_detail.html:115
+#: templates/member_invoice_detail.html:98
 msgid "Quartierakku-Anteil"
 msgstr ""
 
@@ -12952,7 +12955,7 @@ msgstr ""
 msgid "Quelle prüfen und importieren"
 msgstr ""
 
-#: templates/leg_kalkulator.html:121
+#: templates/leg_kalkulator.html:94
 msgid "Quelle und Annahmen"
 msgstr ""
 
@@ -12991,7 +12994,7 @@ msgstr ""
 msgid "Quelle: ElCom / LINDAS, Angaben in Rp/kWh"
 msgstr ""
 
-#: templates/leg_kalkulator.html:276
+#: templates/leg_kalkulator.html:249
 msgid "Quelle: ElCom und StromVV"
 msgstr ""
 
@@ -13053,7 +13056,7 @@ msgstr ""
 msgid "Quellvertrag"
 msgstr ""
 
-#: templates/api_docs.html:98
+#: templates/api_docs.html:86
 msgid "Query too short"
 msgstr ""
 
@@ -13093,19 +13096,19 @@ msgstr ""
 msgid "Rangliste ansehen"
 msgstr ""
 
-#: templates/api_docs.html:86
+#: templates/api_docs.html:74
 msgid "Ranked list"
 msgstr ""
 
-#: templates/api_docs.html:85
+#: templates/api_docs.html:73
 msgid "Ranked municipalities"
 msgstr ""
 
-#: templates/api_docs.html:94
+#: templates/api_docs.html:82
 msgid "Ranking metric"
 msgstr ""
 
-#: templates/member_invoice_detail.html:178
+#: templates/member_invoice_detail.html:161
 msgid "Realisierte Ersparnis"
 msgstr ""
 
@@ -13120,7 +13123,7 @@ msgstr ""
 #: templates/documents/member_invoice.html:14 templates/leg_payments.html:36
 #: templates/leg_payments.html:48 templates/leg_workspace/payment_entry.html:21
 #: templates/leg_workspace/payment_entry.html:38 templates/member_invoice_detail.html:4
-#: templates/member_invoice_detail.html:43 templates/sandbox/payments.html:61
+#: templates/member_invoice_detail.html:26 templates/sandbox/payments.html:61
 #: templates/sandbox/questions.html:20
 msgid "Rechnung"
 msgstr ""
@@ -13176,7 +13179,7 @@ msgstr ""
 msgid "Rechnungsanfragen lesen"
 msgstr ""
 
-#: templates/documents/member_invoice.html:17 templates/member_invoice_detail.html:47
+#: templates/documents/member_invoice.html:17 templates/member_invoice_detail.html:30
 msgid "Rechnungsdatum:"
 msgstr ""
 
@@ -13262,7 +13265,7 @@ msgstr ""
 msgid "Rechtsstand"
 msgstr ""
 
-#: templates/leg_kalkulator.html:191
+#: templates/leg_kalkulator.html:164
 msgid "Reduktion der Netzkosten"
 msgstr ""
 
@@ -13377,7 +13380,7 @@ msgstr ""
 msgid "Richtwert aus Verbrauchsprofil und LEG-Annahmen."
 msgstr ""
 
-#: templates/leg_kalkulator.html:120
+#: templates/leg_kalkulator.html:93
 msgid "Richtwerte Schweiz: 1 Person ca. 1'500 kWh, 2 Personen ca. 2'500 kWh, 4 Personen ca. 4'500 kWh."
 msgstr ""
 
@@ -13415,11 +13418,11 @@ msgstr ""
 
 #: i18n.py:143 member_invoices.py:745 templates/admin/abrechnungen.html:135
 #: templates/admin/abrechnungen.html:138 templates/documents/member_invoice.html:19
-#: templates/member_invoice_detail.html:50 templates/member_invoice_detail.html:51
+#: templates/member_invoice_detail.html:33 templates/member_invoice_detail.html:34
 msgid "Rp./kWh"
 msgstr ""
 
-#: templates/member_invoice_detail.html:185
+#: templates/member_invoice_detail.html:168
 msgid "Rp./kWh,"
 msgstr ""
 
@@ -13471,7 +13474,7 @@ msgstr ""
 msgid "SIMULATION SONNWIL"
 msgstr ""
 
-#: templates/documents/simulation.html:1
+#: templates/documents/simulation.html:1 templates/member_invoice_detail.html:24
 msgid ""
 "SIMULATION SONNWIL - Erfundenes Dokument. Keine rechtsgültige Unterschrift, keine "
 "Zahlungsaufforderung und keine Netzbetreiber-Bewilligung."
@@ -13539,7 +13542,7 @@ msgid ""
 "digitales Display (keine Drehscheibe)."
 msgstr ""
 
-#: templates/api_docs.html:114
+#: templates/api_docs.html:102
 msgid "Schema"
 msgstr ""
 
@@ -13605,7 +13608,7 @@ msgid ""
 "Tarifdaten."
 msgstr ""
 
-#: templates/leg_kalkulator.html:63
+#: templates/leg_kalkulator.html:36
 msgid ""
 "Schätzen Sie in 2 Minuten, wie viel eine Lokale Elektrizitätsgemeinschaft (LEG) bei Ihren "
 "Netzkosten bringen kann."
@@ -13625,19 +13628,19 @@ msgstr ""
 msgid "Score"
 msgstr ""
 
-#: templates/api_docs.html:79
+#: templates/api_docs.html:67
 msgid "Score with component breakdown"
 msgstr ""
 
-#: templates/api_docs.html:87
+#: templates/api_docs.html:75
 msgid "Search municipalities"
 msgstr ""
 
-#: templates/api_docs.html:88
+#: templates/api_docs.html:76
 msgid "Search query (min 2 chars)"
 msgstr ""
 
-#: templates/api_docs.html:97
+#: templates/api_docs.html:85
 msgid "Search results"
 msgstr ""
 
@@ -14007,7 +14010,7 @@ msgstr ""
 msgid "So finanziert sich OpenLEG"
 msgstr ""
 
-#: templates/leg_kalkulator.html:258
+#: templates/leg_kalkulator.html:231
 msgid "So funktioniert der Rechner"
 msgstr ""
 
@@ -14130,7 +14133,7 @@ msgstr ""
 msgid "Software, Wissen und Austausch pflegen"
 msgstr ""
 
-#: templates/api_docs.html:76
+#: templates/api_docs.html:64
 msgid "Solar potential data"
 msgstr ""
 
@@ -14193,7 +14196,7 @@ msgstr ""
 msgid "Solarnutzung:"
 msgstr ""
 
-#: templates/api_docs.html:53 templates/gemeinde/rangliste.html:18 templates/index.html:329
+#: templates/api_docs.html:41 templates/gemeinde/rangliste.html:18 templates/index.html:329
 msgid "Solarnutzungs-Rangliste"
 msgstr ""
 
@@ -14229,7 +14232,7 @@ msgstr ""
 msgid "Solothurn"
 msgstr ""
 
-#: templates/api_docs.html:75
+#: templates/api_docs.html:63
 msgid "Sonnendach solar data"
 msgstr ""
 
@@ -14243,7 +14246,7 @@ msgstr ""
 msgid "Sonnwil ausprobieren"
 msgstr ""
 
-#: templates/api_docs.html:90
+#: templates/api_docs.html:78
 msgid "Sort order: name, population, energy_transition_score or leg_value_gap_chf"
 msgstr ""
 
@@ -14255,7 +14258,7 @@ msgstr ""
 msgid "Source"
 msgstr ""
 
-#: templates/leg_kalkulator.html:173
+#: templates/leg_kalkulator.html:146
 msgid "Sparpotenzial berechnen"
 msgstr ""
 
@@ -14394,7 +14397,7 @@ msgid "Status wird geprüft"
 msgstr ""
 
 #: templates/leg_billing.html:21 templates/leg_dashboard.html:40
-#: templates/leg_workspace/formation.html:74 templates/member_invoice_detail.html:53
+#: templates/leg_workspace/formation.html:74 templates/member_invoice_detail.html:36
 msgid "Status:"
 msgstr ""
 
@@ -14454,7 +14457,7 @@ msgstr ""
 msgid "Strom"
 msgstr ""
 
-#: templates/member_invoice_detail.html:193
+#: templates/member_invoice_detail.html:176
 msgid "Strom aus dem Quartierakku"
 msgstr ""
 
@@ -14643,19 +14646,19 @@ msgstr ""
 msgid "Tarife, Verbrauch und lokale Produktion prüfen."
 msgstr ""
 
-#: templates/api_docs.html:74
+#: templates/api_docs.html:62
 msgid "Tariff records"
 msgstr ""
 
-#: templates/api_docs.html:93
+#: templates/api_docs.html:81
 msgid "Tariff year"
 msgstr ""
 
-#: templates/api_docs.html:92
+#: templates/api_docs.html:80
 msgid "Tariff year; omit for all years"
 msgstr ""
 
-#: templates/api_docs.html:83
+#: templates/api_docs.html:71
 msgid "Tariffs across municipalities"
 msgstr ""
 
@@ -14805,7 +14808,7 @@ msgid "Token ist erforderlich"
 msgstr ""
 
 #: templates/documents/member_invoice.html:39 templates/gemeinde/profil.html:75
-#: templates/leg_kalkulator.html:231 templates/leg_workspace/attention.html:52
+#: templates/leg_kalkulator.html:204 templates/leg_workspace/attention.html:52
 msgid "Total"
 msgstr ""
 
@@ -14982,7 +14985,7 @@ msgstr ""
 msgid "Ungültige Anfrage"
 msgstr ""
 
-#: templates/api_docs.html:54
+#: templates/api_docs.html:42
 msgid "Ungültige Anfrage oder keine Daten verfügbar."
 msgstr ""
 
@@ -15112,11 +15115,11 @@ msgstr ""
 msgid "VNB-Plausibilität"
 msgstr ""
 
-#: templates/api_docs.html:100
+#: templates/api_docs.html:88
 msgid "Value-gap analysis"
 msgstr ""
 
-#: templates/api_docs.html:81
+#: templates/api_docs.html:69
 msgid "Value-gap calculation"
 msgstr ""
 
@@ -15185,7 +15188,7 @@ msgstr ""
 msgid "Verbrauch und Solaranlage ansehen"
 msgstr ""
 
-#: templates/member_invoice_detail.html:182
+#: templates/member_invoice_detail.html:165
 msgid "Verbrauch:"
 msgstr ""
 
@@ -15198,11 +15201,11 @@ msgid "Verbrauchsdaten hinterlegt"
 msgstr ""
 
 #: member_invoices.py:37 templates/documents/member_invoice.html:22
-#: templates/member_invoice_detail.html:58
+#: templates/member_invoice_detail.html:41
 msgid "Verbrauchskosten"
 msgstr ""
 
-#: templates/member_invoice_detail.html:62
+#: templates/member_invoice_detail.html:45
 msgid "Verbrauchskosten dieser Rechnung"
 msgstr ""
 
@@ -15320,7 +15323,7 @@ msgstr ""
 msgid "Verkleinern"
 msgstr ""
 
-#: templates/leg_invoice_detail.html:118 templates/member_invoice_detail.html:208
+#: templates/leg_invoice_detail.html:118 templates/member_invoice_detail.html:191
 msgid "Verknüpft mit Korrektur:"
 msgstr ""
 
@@ -15459,11 +15462,11 @@ msgstr ""
 msgid "Verwenden Sie nichtnegative CHF-Beträge mit Punkt und höchstens zwei Nachkommastellen."
 msgstr ""
 
-#: templates/api_docs.html:124
+#: templates/api_docs.html:112
 msgid "Verzeichniseintrag nicht gefunden."
 msgstr ""
 
-#: templates/api_docs.html:55
+#: templates/api_docs.html:43
 msgid "Veränderung der Solarnutzung"
 msgstr ""
 
@@ -15775,7 +15778,7 @@ msgstr ""
 msgid "Warum offen?"
 msgstr ""
 
-#: templates/leg_kalkulator.html:286
+#: templates/leg_kalkulator.html:259
 msgid "Warum spare ich mit einer LEG Geld?"
 msgstr ""
 
@@ -15799,7 +15802,7 @@ msgstr ""
 msgid "Was Sie vorher klären"
 msgstr ""
 
-#: templates/leg_kalkulator.html:298
+#: templates/leg_kalkulator.html:271
 msgid "Was bedeutet \"lokal verbrauchbar\"?"
 msgstr ""
 
@@ -16076,7 +16079,7 @@ msgstr ""
 msgid "Wert"
 msgstr ""
 
-#: templates/member_invoice_detail.html:197
+#: templates/member_invoice_detail.html:180
 msgid "Wert zum internen Preis"
 msgstr ""
 
@@ -16249,7 +16252,7 @@ msgid ""
 "verkaufen sie nicht."
 msgstr ""
 
-#: templates/leg_kalkulator.html:264
+#: templates/leg_kalkulator.html:237
 msgid ""
 "Wir nutzen offizielle Tarifdaten von ElCom (Eidgenössische Elektrizitätskommission)\n"
 "          für Ihre Gemeinde. Die Berechnung berücksichtigt Energiekosten, Netznutzungsgebühren "
@@ -16496,7 +16499,7 @@ msgstr ""
 msgid "Zahlteil für E-Banking und Mobile Banking"
 msgstr ""
 
-#: templates/member_invoice_detail.html:224
+#: templates/member_invoice_detail.html:207
 msgid "Zahlung"
 msgstr ""
 
@@ -16568,7 +16571,7 @@ msgstr ""
 msgid "Zahlungsfrist in ganzen Tagen, zwischen %(minimum)s und %(maximum)s."
 msgstr ""
 
-#: templates/documents/member_invoice.html:20 templates/member_invoice_detail.html:52
+#: templates/documents/member_invoice.html:20 templates/member_invoice_detail.html:35
 #: templates/sandbox/billing.html:13
 msgid "Zahlungsfrist:"
 msgstr ""
@@ -16837,7 +16840,7 @@ msgstr ""
 msgid "Zurück zu den Rechnungen"
 msgstr ""
 
-#: templates/member_invoice_detail.html:34
+#: templates/member_invoice_detail.html:15
 msgid "Zurück zu meinen Rechnungen"
 msgstr ""
 
@@ -16959,7 +16962,7 @@ msgstr ""
 msgid "abhängig von Ihrer Prüfung"
 msgstr ""
 
-#: templates/leg_invoice_detail.html:36 templates/member_invoice_detail.html:31
+#: templates/leg_invoice_detail.html:36 templates/member_invoice_detail.html:12
 msgid "acknowledged"
 msgstr ""
 
@@ -16968,11 +16971,11 @@ msgstr ""
 msgid "aktiv"
 msgstr ""
 
-#: templates/leg_kalkulator.html:279
+#: templates/leg_kalkulator.html:252
 msgid "aktuelle API-Daten"
 msgstr ""
 
-#: templates/leg_invoice_detail.html:35 templates/member_invoice_detail.html:30
+#: templates/leg_invoice_detail.html:35 templates/member_invoice_detail.html:11
 msgid "amount"
 msgstr ""
 
@@ -17106,7 +17109,7 @@ msgstr ""
 msgid "kW"
 msgstr ""
 
-#: templates/member_invoice_detail.html:183
+#: templates/member_invoice_detail.html:166
 msgid "kWh ("
 msgstr ""
 
@@ -17146,7 +17149,7 @@ msgstr ""
 msgid "meiste ungenutzte Dächer"
 msgstr ""
 
-#: templates/leg_invoice_detail.html:35 templates/member_invoice_detail.html:30
+#: templates/leg_invoice_detail.html:35 templates/member_invoice_detail.html:11
 msgid "metering"
 msgstr ""
 
@@ -17220,7 +17223,7 @@ msgstr ""
 msgid "ohne eigenen technischen Betrieb."
 msgstr ""
 
-#: templates/leg_invoice_detail.html:36 templates/member_invoice_detail.html:31
+#: templates/leg_invoice_detail.html:36 templates/member_invoice_detail.html:12
 msgid "open"
 msgstr ""
 
@@ -17232,7 +17235,7 @@ msgstr ""
 msgid "optional, höchstens 2 MB"
 msgstr ""
 
-#: templates/leg_invoice_detail.html:35 templates/member_invoice_detail.html:30
+#: templates/leg_invoice_detail.html:35 templates/member_invoice_detail.html:11
 msgid "other"
 msgstr ""
 
@@ -17241,7 +17244,7 @@ msgstr ""
 msgid "pausiert"
 msgstr ""
 
-#: templates/leg_invoice_detail.html:35 templates/member_invoice_detail.html:30
+#: templates/leg_invoice_detail.html:35 templates/member_invoice_detail.html:11
 msgid "payment"
 msgstr ""
 
@@ -17265,7 +17268,7 @@ msgstr ""
 msgid "pro Haushalt und Jahr"
 msgstr ""
 
-#: templates/leg_invoice_detail.html:36 templates/member_invoice_detail.html:31
+#: templates/leg_invoice_detail.html:36 templates/member_invoice_detail.html:12
 msgid "resolved"
 msgstr ""
 
@@ -17377,7 +17380,7 @@ msgstr ""
 msgid "z.B. 50000"
 msgstr ""
 
-#: templates/leg_kalkulator.html:78
+#: templates/leg_kalkulator.html:51
 msgid "z.B. Baden, Zürich, Bern"
 msgstr ""
 
@@ -17436,7 +17439,7 @@ msgstr ""
 msgid "· %(format_b_population_int_replace)s Einwohner"
 msgstr ""
 
-#: templates/leg_invoice_detail.html:116 templates/member_invoice_detail.html:205
+#: templates/leg_invoice_detail.html:116 templates/member_invoice_detail.html:188
 msgid "· Antwort bis"
 msgstr ""
 
@@ -17497,7 +17500,7 @@ msgstr ""
 msgid "Ältere offene Rechnungen"
 msgstr ""
 
-#: templates/leg_kalkulator.html:93
+#: templates/leg_kalkulator.html:66
 msgid "Ändern"
 msgstr ""
 
@@ -17553,7 +17556,7 @@ msgstr ""
 msgid "Öffentliche Energie- und Solardaten zeigen, wo Ihre Gemeinde steht."
 msgstr ""
 
-#: templates/api_docs.html:56
+#: templates/api_docs.html:44
 msgid "Öffentliche Schweizer Energiedaten und LEG-Werkzeuge. Ohne Anmeldung; Anfragen sind limitiert."
 msgstr ""
 

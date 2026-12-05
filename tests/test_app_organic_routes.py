@@ -74,7 +74,7 @@ def test_security_policy_allows_google_analytics_region_collect(full_app_module)
 @pytest.mark.parametrize(
     "directive,sources",
     [
-        ("style-src", {"'self'", "'unsafe-inline'"}),
+        ("style-src", {"'self'"}),
         ("font-src", {"'self'", "data:"}),
     ],
 )

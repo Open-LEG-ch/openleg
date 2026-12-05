@@ -5381,12 +5381,6 @@ msgstr ""
 " impliquant plusieurs communes ou zones GRD."
 
 #. Draft checked against source; native language and domain review pending.
-#: templates/assets/release/og-image.svg:1 templates/assets/release/og-image.svg:7
-#: templates/release/home.html:4
-msgid "Eine LEG gründen und betreiben."
-msgstr "Créer et exploiter une LEG."
-
-#. Draft checked against source; native language and domain review pending.
 #: templates/index.html:10
 msgid ""
 "Eine LEG gründen und betreiben. Lernen Sie die Aufgaben kennen, prüfen Sie Ihre "
@@ -21128,3 +21122,14 @@ msgid ""
 msgstr ""
 "Cette demande ne contient aucune information que vous pouvez vérifier et ne peut pas être "
 "confirmée. La mutation de membre est déjà enregistrée."
+
+#. Draft checked against source; native language and domain review pending.
+#: templates/assets/release/og-image.svg:1
+msgid ""
+"Eine LEG\n"
+"gründen und\n"
+"betreiben."
+msgstr ""
+"Créer et\n"
+"exploiter une\n"
+"LEG."
