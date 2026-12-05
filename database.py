@@ -46,6 +46,7 @@ _init_lock = threading.RLock()
 
 def init_db():
     """Initialize database connection pool and create tables if needed."""
+    global _connection_pool, _pool_pid
     read_only = release_mode.read_only_enabled()
 
     if not HAS_POSTGRES:
@@ -57,39 +58,34 @@ def init_db():
         return False
 
     with _init_lock:
-        return _init_pool(read_only)
+        previous_pool, previous_pid = _connection_pool, _pool_pid
+        new_pool = None
+        ready = False
+        try:
+            new_pool = pool.ThreadedConnectionPool(
+                DB_POOL_MIN, DB_POOL_MAX, DATABASE_URL, cursor_factory=RealDictCursor
+            )
+            _connection_pool = new_pool
+            _pool_pid = os.getpid()
+            logger.info(
+                f"[DB] Connection pool created (min={DB_POOL_MIN}, max={DB_POOL_MAX})"
+            )
 
-
-def _init_pool(read_only):
-    global _connection_pool, _pool_pid
-    previous_pool, previous_pid = _connection_pool, _pool_pid
-    new_pool = None
-    ready = False
-    try:
-        new_pool = pool.ThreadedConnectionPool(
-            DB_POOL_MIN, DB_POOL_MAX, DATABASE_URL, cursor_factory=RealDictCursor
-        )
-        _connection_pool = new_pool
-        _pool_pid = os.getpid()
-        logger.info(
-            f"[DB] Connection pool created (min={DB_POOL_MIN}, max={DB_POOL_MAX})"
-        )
-
-        with get_connection() as conn:
-            prepare_runtime(conn, read_only=read_only)
-        ready = True
-        if previous_pool is not None and previous_pid == _pool_pid:
-            previous_pool.closeall()
-        return True
-    except DatabaseStartupError:
-        raise
-    except Exception as e:
-        logger.error(f"[DB] Failed to initialize database: {e}")
-        return False
-    finally:
-        if not ready and new_pool is not None:
-            new_pool.closeall()
-            _connection_pool, _pool_pid = previous_pool, previous_pid
+            with get_connection() as conn:
+                prepare_runtime(conn, read_only=read_only)
+            ready = True
+            if previous_pool is not None and previous_pid == _pool_pid:
+                previous_pool.closeall()
+            return True
+        except DatabaseStartupError:
+            raise
+        except Exception as e:
+            logger.error(f"[DB] Failed to initialize database: {e}")
+            return False
+        finally:
+            if not ready and new_pool is not None:
+                new_pool.closeall()
+                _connection_pool, _pool_pid = previous_pool, previous_pid
 
 
 @contextmanager
