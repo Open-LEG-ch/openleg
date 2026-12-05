@@ -411,7 +411,7 @@ def test_migration_requeues_legacy_email_and_retires_old_login(registration):
 
 
 def test_one_inbox_can_request_links_for_each_approved_municipality(registration):
-    web, _, sender = registration
+    web, db, sender = registration
     client = web.test_client()
     operator, csrf = _operator(web)
     for bfs in (261, 262):
@@ -424,8 +424,16 @@ def test_one_inbox_can_request_links_for_each_approved_municipality(registration
     unknown = _request_link(client, UNKNOWN)
     assert response.status_code == unknown.status_code == 200
     assert _page_without_nonce(response) == _page_without_nonce(unknown)
-    assert process_mail(client) == {"sent": 0, "failed": 0, "total": 2}
-    assert process_mail(client) == {"sent": 2, "failed": 0, "total": 2}
+    assert process_mail(client) == {"sent": 1, "failed": 0, "total": 2}
+    assert [call.args[0] for call in sender.call_args_list] == [FIRST]
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT public_payload FROM scheduled_emails WHERE status = 'pending'"
+        )
+        assert [row["public_payload"]["municipality_id"] for row in cur.fetchall()] == [
+            db.get_municipality(bfs_number=262)["id"]
+        ]
+    assert process_mail(client) == {"sent": 1, "failed": 0, "total": 1}
     assert [call.args[0] for call in sender.call_args_list] == [FIRST, FIRST]
     dashboards = []
     for call in sender.call_args_list:

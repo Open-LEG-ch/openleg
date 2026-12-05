@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 # Increment when changing schema DDL or a migration backfill, including in
 # create_tables helpers. A revision is recorded in the same transaction as DDL.
-SCHEMA_REVISION = 2
+SCHEMA_REVISION = 3
 REVISION_TABLE = "openleg_schema_revision"
 MIGRATION_REQUIRED = (
     "OpenLEG database schema is missing or behind. "
@@ -27,7 +27,11 @@ MIGRATION_REQUIRED = (
 # with writes, archive export/restore, and the privileges that locks require.
 _DENIED_TABLE_PRIVILEGES = {
     "SELECT, INSERT, UPDATE, DELETE": ("street_stats", "webhooks"),
-    "INSERT, UPDATE, DELETE": (REVISION_TABLE, "verified_interest"),
+    "INSERT, UPDATE, DELETE": (
+        REVISION_TABLE,
+        "eligible_metering_point_readings",
+        "verified_interest",
+    ),
     "SELECT, UPDATE, DELETE": (
         "analytics_events",
         "contact_request_events",
@@ -52,6 +56,8 @@ _DENIED_TABLE_PRIVILEGES = {
         "operator_events",
         "ops_snapshots",
         "referrals",
+        "sdat_e66_rejections",
+        "sdat_e66_sender_changes",
         "sdat_ingestion_runs",
         "verein_dues_receipts",
         "verein_events",
@@ -64,6 +70,7 @@ _DENIED_TABLE_PRIVILEGES = {
         "oauth_codes",
         "operator_api_usage",
         "sdat_veracity_flags",
+        "telemetry_audit_events",
         "telemetry_samples",
         "telemetry_shares",
         "verein_applicant_access",
@@ -100,6 +107,7 @@ _DENIED_TABLE_PRIVILEGES = {
         "metering_point_readings",
         "metering_points",
         "municipalities",
+        "municipality_claims",
         "municipality_access_tokens",
         "municipality_profiles",
         "municipality_pv_panel",

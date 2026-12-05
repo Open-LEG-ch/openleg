@@ -216,6 +216,7 @@ html:not([data-site-release]) {
 
   .ol-logo--inverse .ol-word { color: #f5f2ea; }
   .ol-logo--inverse .ol-leg { color: #f0b968; }
+  .ol-logo--inverse .ol-caret { background: #e8a13a; }
 
   @media (prefers-reduced-motion: reduce) {
     .ol-logo .ol-caret { animation: none; }
@@ -230,7 +231,7 @@ html:not([data-site-release]) {
 .api-docs .api-copy-example {
   margin: 0 0 10px;
   padding: 12px;
-  background: #0f172a;
+  background: var(--color-brand-dark);
   color: #ffffff;
   white-space: pre;
   overflow-x: auto;
@@ -259,14 +260,14 @@ input.range-slider {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #4f46e5;
+  background: var(--color-brand);
   cursor: pointer;
 }
 .range-slider::-moz-range-thumb {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #4f46e5;
+  background: var(--color-brand);
   cursor: pointer;
   border: none;
 }

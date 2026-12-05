@@ -18,6 +18,7 @@ import pytest
 from psycopg2 import sql
 from psycopg2.extensions import make_dsn
 
+from sandbox_metering_fixtures import RECEIVER_EIC
 from sandbox_seed import SEED_VERSION
 
 
@@ -524,6 +525,7 @@ def test_worker_requires_explicit_mode_even_with_an_otherwise_valid_workspace(
         "REDIS_URL": "memory://",
         "DB_POOL_MIN": "1",
         "DB_POOL_MAX": "2",
+        "SDAT_E66_RECEIVER_EIC": RECEIVER_EIC,
     }
     enabled = subprocess.run(
         [

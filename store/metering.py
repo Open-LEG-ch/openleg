@@ -97,8 +97,9 @@ _READING_UPSERT_SQL = f"""
         -- document moved (overlapping deliveries), not a corrected reading.
         -- Postgres 16 has no RETURNING OLD; _READING_LOCK_SQL keeps that
         -- snapshot current. A row it cannot see counts as a correction, the
-        -- conservative side.
-        EXISTS (
+        -- conservative side. An explicit precedence refresh counts as a
+        -- correction because it deliberately reapplies the scoped reading.
+        NOT {{refresh_precedence}} AND EXISTS (
             SELECT 1 FROM metering_point_readings AS previous
             WHERE previous.metering_point_id
                       = metering_point_readings.metering_point_id

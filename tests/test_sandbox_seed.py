@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+import sandbox_seed
 from sandbox_seed import PERSONAS, SEED_VERSION, seed_village
 from tests import test_sandbox_http
 
@@ -27,14 +28,20 @@ def test_existing_fixture_without_complete_original_proof_requires_reset(
     assert fixture.read_bytes() == before
 
 
-def test_existing_fixture_keeps_original_proof_without_reading_current_rows(tmp_path):
+def test_existing_fixture_keeps_original_proof_without_reading_current_rows(
+    tmp_path, monkeypatch
+):
     proofs = {identifier: "original-" + identifier for identifier, *_ in PERSONAS}
     fixture = tmp_path / "fixture.json"
     fixture.write_text(
         json.dumps({"version": SEED_VERSION, "household_identities": proofs})
     )
     before = fixture.read_bytes()
-    assert seed_village(object(), tmp_path) == proofs
+    db = object()
+    seed_tenant = MagicMock()
+    monkeypatch.setattr(sandbox_seed, "_seed_tenant", seed_tenant)
+    assert seed_village(db, tmp_path) == proofs
+    seed_tenant.assert_called_once_with(db)
     assert fixture.read_bytes() == before
 
 

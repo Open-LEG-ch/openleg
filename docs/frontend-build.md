@@ -43,7 +43,7 @@ the matching tarball member and update `static/vendor/SHA256SUMS`. Run
 | npm package | Tarball members | Destination |
 | --- | --- | --- |
 | `leaflet@1.9.4` | `package/dist/leaflet.js`, `package/dist/leaflet.css`, `package/dist/images/*.png`, `package/LICENSE` | `static/vendor/leaflet-1.9.4/` |
-| `chart.js@4.6.2` | `package/dist/chart.umd.min.js`, `package/LICENSE.md` as `LICENSE` | `static/vendor/chart.js-4.6.2/` |
+| `chart.js@4.6.2` | `package/dist/chart.umd.min.js`, package/LICENSE.md as `LICENSE` | `static/vendor/chart.js-4.6.2/` |
 | `@kurkle/color@0.6.6` | `package/LICENSE` as `LICENSE-kurkle-color` | `static/vendor/chart.js-4.6.2/` |
 | `@fontsource/jetbrains-mono@5.3.0` | `package/files/jetbrains-mono-latin-{400,500,700}-normal.woff2`, `package/LICENSE` | `static/vendor/jetbrains-mono-5.3.0/` |
 

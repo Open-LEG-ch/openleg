@@ -4,6 +4,8 @@
 import logging
 from contextlib import nullcontext
 
+from psycopg2.extras import RealDictCursor
+
 from community_archive import install_archive_sequence_function
 from locale_policy import extended_locales_enabled
 from store import (
@@ -54,7 +56,7 @@ def _has_columns(cur, table, *columns):
 
 def _create_base_schema(connection=None):
     with _get_connection() if connection is None else nullcontext(connection) as conn:
-        with conn.cursor() as cur:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
             # Imports take the shared gate before any table locks. Base DDL
             # also touches buildings and communities, so take our gate first.
             _lock_sdat_schema(cur)
@@ -2685,10 +2687,7 @@ def _create_base_schema(connection=None):
                 ALTER TABLE oauth_grants ADD COLUMN IF NOT EXISTS downstream_hash TEXT
             """)
             cur.execute("SELECT current_schema() = 'public' AS is_public")
-            row = cur.fetchone()
-            # Workspace connections may use plain tuple cursors.
-            is_public = row["is_public"] if hasattr(row, "keys") else row[0]
-            if is_public:
+            if cur.fetchone()["is_public"]:
                 install_archive_sequence_function(cur)
             logger.info("[DB] Tables and indexes created successfully")
 
@@ -2701,7 +2700,7 @@ def create_tables(connection=None):
         # The migration runner owns the transaction and records the release
         # revision and grants only after the schema and backfills succeed.
         _create_base_schema(connection)
-        with connection.cursor() as cur:
+        with connection.cursor(cursor_factory=RealDictCursor) as cur:
             _apply_metering_reading_provenance(connection, cur, phased=False)
         return
 
@@ -2739,7 +2738,7 @@ def _has_current_reading_provenance_view(cur):
 def _migrate_metering_reading_provenance():
     # Serialize this migration across commits. Release the importer gate before
     # the concurrent index build so PostgreSQL can wait out existing snapshots.
-    with _get_connection() as conn, conn.cursor() as cur:
+    with _get_connection() as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
         _set_schema_lock_timeout(cur)
         cur.execute("SELECT pg_advisory_lock(hashtext('metering-reading-provenance'))")
         try:

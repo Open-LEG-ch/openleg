@@ -205,7 +205,7 @@ def test_a_concurrent_import_cannot_pass_a_correction_off_as_a_source_change():
         pytest.skip("needs a live database")
 
     with _temporary_database() as url, _pool_against(url):
-        _setup_schema()
+        database.create_tables()
         database.save_metering_point_readings([_reading(1)], source_document_id="DOC-1")
 
         first = psycopg2.connect(url, cursor_factory=psycopg2.extras.RealDictCursor)
@@ -267,7 +267,7 @@ def test_a_reading_write_waiting_on_a_new_point_holds_no_reading_lock():
 
     new_point = "CH000000000000000000000000000002"
     with _temporary_database() as url, _pool_against(url):
-        _setup_schema()
+        database.create_tables()
         database.save_metering_point_readings([_reading(1)], source_document_id="DOC-1")
 
         register = psycopg2.connect(url)

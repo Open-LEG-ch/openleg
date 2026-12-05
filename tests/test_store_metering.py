@@ -197,9 +197,14 @@ def test_readings_upsert_registers_points_before_readings(monkeypatch):
 
     metering.save_metering_point_readings([_row()])
 
-    assert cur.executed == [(metering._READING_LOCK_SQL, ([POINT],))], (
+    (lock, lookup) = cur.executed
+    assert lock == (metering._READING_LOCK_SQL, ([POINT],)), (
         "a reading write must lock its metering points until commit"
     )
+    lookup_sql, lookup_params = lookup
+    assert "admin.city_id AS territory" in lookup_sql
+    assert "mp.metering_point_id = ANY(%s)" in lookup_sql
+    assert lookup_params == ([POINT],)
     assert len(calls) == 2, "expected a point stub insert then the readings insert"
     assert "INSERT INTO metering_points" in calls[0]["sql"]
     assert "ON CONFLICT (metering_point_id) DO NOTHING" in calls[0]["sql"]

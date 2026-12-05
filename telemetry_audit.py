@@ -190,7 +190,7 @@ class _AuditWorker:
             )
             _wait_for_connection(self.connection, timeout=2)
         # Async psycopg2 connections use autocommit. The batch is one INSERT.
-        # Omitting the conflict target keeps the writer's INSERT-only privileges.
+        # Omitting the conflict target keeps the writer independent of read access.
         with self.connection.cursor() as cur:
             execute_values(
                 cur,

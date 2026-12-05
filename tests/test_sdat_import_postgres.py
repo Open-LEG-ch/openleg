@@ -863,11 +863,15 @@ def test_reading_precedence_uses_write_time_in_an_older_transaction(
         cur.execute(
             "SELECT 1"
         )  # Start this transaction before the operator correction.
-        assert db.save_metering_point_readings([row], "OPERATOR-2")["corrected"] == 1
+        operator = db.save_metering_point_readings([row], "OPERATOR-2")
+        assert (operator["source_only"], operator["corrected"]) == (1, 0)
         counts = db.save_metering_point_readings(
             [row], "SCOPED-2", source_territory="dietikon", connection=older
         )
-        assert counts["corrected" if scoped_write == "update" else "new"] == 1
+        if scoped_write == "update":
+            assert (counts["source_only"], counts["corrected"]) == (1, 0)
+        else:
+            assert counts["new"] == 1
 
     period = (datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC))
     assert [

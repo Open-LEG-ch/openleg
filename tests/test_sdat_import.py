@@ -126,7 +126,10 @@ def test_a_corrected_reading_reaches_every_adapter(
     baseline = tmp_path / "baseline"
     baseline.mkdir()
     delivery(baseline)
-    sdat_import.import_paths([str(baseline)])
+    if adapter == "scheduler":
+        sdat_ingestion._default_import(str(baseline), territory="dietikon")
+    else:
+        sdat_import.import_paths([str(baseline)])
     correction = tmp_path / "correction"
     correction.mkdir()
     delivery(correction, document_id="TESTDOC-2", corrected=True)

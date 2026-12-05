@@ -458,7 +458,8 @@ def test_dual_control_operation_rejects_shared_sign_in_address(
 def test_dual_control_rejects_sessions_from_one_mailbox(
     rounded_delivery, monkeypatch, stored_address, login_address
 ):
-    import app
+    import email_utils
+    from tests.mail_queue_helpers import process_mail
 
     client, db, _, _ = rounded_delivery
     cid = _enable_dual_control_with_second_admin(rounded_delivery)
@@ -466,20 +467,23 @@ def test_dual_control_rejects_sessions_from_one_mailbox(
     _give_admins_one_mailbox(
         db, stored_address=stored_address, login_address=login_address
     )
-    send = Mock()
-    monkeypatch.setattr(app, "send_email", send)
+    send = Mock(return_value=True)
+    monkeypatch.setattr(email_utils, "send_email", send)
     assert (
         client.post(
             "/dashboard/access/request", data={"email": f" {login_address.upper()} "}
         ).status_code
         == 200
     )
-    assert send.call_count == 2
+    send.assert_not_called()
+    assert process_mail(client) == {"sent": 1, "failed": 0, "total": 1}
+    send.assert_called_once()
+    recipient, _, body = send.call_args.args
+    assert recipient == login_address
+    links = re.findall(r"/dashboard/access/[A-Za-z0-9_-]+", body)
+    assert len(links) == 2
     sessions = {}
-    for call in send.call_args_list:
-        recipient, _, body = call.args
-        assert recipient == login_address
-        link = re.search(r"/dashboard/access/[A-Za-z0-9_-]+", body).group()
+    for link in links:
         session_client = client.application.test_client()
         assert session_client.get(link).status_code == 302
         with session_client.session_transaction() as state:

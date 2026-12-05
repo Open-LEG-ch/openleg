@@ -114,7 +114,7 @@ class MemoryLedger(ImportStorageStub):
         *,
         source_territory=None,
         refresh_precedence=False,
-        connection,
+        connection=None,
     ):
         self.saved.append(source_document_id)
         result = {
@@ -127,12 +127,12 @@ class MemoryLedger(ImportStorageStub):
         for row in rows:
             key = (row["metering_point_id"], row["direction"], row["measured_at"])
             values = tuple(row[name] for name in _VALUES)
-            previous = self.readings.get(key)
-            self.readings[key] = (values, source_document_id)
+            scope_key = (*key, source_territory)
+            previous = self.readings.get(scope_key)
+            self.readings[scope_key] = (values, source_document_id)
             if previous is None:
                 result["new"] += 1
-            elif previous[0] != values:
-            elif refresh_precedence or previous != values:
+            elif refresh_precedence or previous[0] != values:
                 result["corrected"] += 1
                 result["samples"].append(key)
             elif previous[1] != source_document_id:

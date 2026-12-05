@@ -99,11 +99,19 @@ def _municipality(item, attempt):
     if not matches:
         return "cancelled"
     if len(matches) > 1:
-        # Each approved municipality gets an independent SMTP claim and retry.
-        email_queue.split_municipality_mail(item["id"], [row["id"] for row in matches])
-        return "cancelled"
+        # Only one delivery occupies the public queue slot at a time.
+        municipality_id = matches[0]["id"]
+        email_queue.scope_municipality_mail(
+            item["id"],
+            {
+                **payload,
+                "municipality_id": municipality_id,
+                "remaining_municipality_ids": [row["id"] for row in matches[1:]],
+            },
+        )
     municipality = matches[0]
-    email = municipality_claim_delivery_address(municipality["admin_email"])
+    approved_email = municipality["admin_email"]
+    email = municipality_claim_delivery_address(approved_email)
     if not email:
         return "cancelled"
     if not attempt.reserve(email):
@@ -111,7 +119,9 @@ def _municipality(item, attempt):
             return "deferred"
         return "cancelled"
     admin_id = municipality.get("admin_building_id")
-    locale = recipient_locale(db.get_building(admin_id) if admin_id else None, email)
+    locale = recipient_locale(
+        db.get_building(admin_id) if admin_id else None, approved_email
+    )
     url = _access_url(access_token.MUNICIPALITY, municipality["id"], 900, locale)
     message = (
         gettext("Ihr Gemeinde-Dashboard-Zugangslink", locale=locale),

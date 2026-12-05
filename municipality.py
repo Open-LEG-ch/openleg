@@ -23,11 +23,13 @@ from flask import (
 
 import access_token
 import database as db
+import email_utils
 import municipality_profile
 import public_mail
 import pv_data
 import security_utils
 from cantons import SWISS_CANTONS
+from email_localization import gettext, recipient_locale
 from i18n import gettext as _
 from i18n import localized_url, ngettext, normalize_locale, select_locale
 from ranking import Ranking

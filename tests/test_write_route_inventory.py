@@ -85,6 +85,7 @@ def worker_app(tmp_path, monkeypatch):
     import database
     import sandbox_network
     import sandbox_seed
+    from sandbox_metering_fixtures import SENDER_EIC, TERRITORY
 
     # The WSGI module starts the worker on import. Execute it once in a scratch
     # directory without installing the process-wide network filter in pytest.
@@ -96,6 +97,11 @@ def worker_app(tmp_path, monkeypatch):
         startup.setenv("OPENLEG_SANDBOX_MAX_UPLOAD_BYTES", "2097152")
         startup.setattr(sandbox_network, "deny_internet", Mock())
         startup.setattr(database, "init_db", Mock(return_value=True))
+        startup.setattr(
+            database,
+            "list_sdat_sender_eics",
+            Mock(return_value=[{"territory": TERRITORY, "sender_eics": [SENDER_EIC]}]),
+        )
         startup.setattr(database, "is_db_available", Mock(return_value=True))
         startup.setattr(sandbox_seed, "seed_village", Mock(return_value={}))
         return runpy.run_path(str(ROOT / "sandbox_worker.py"))["application"]

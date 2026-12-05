@@ -741,7 +741,8 @@ def test_new_live_document_releases_restored_binding_after_meter_move(
 
         replacement = delivery(tmp_path, "replacement.xml", document_id="OPERATOR-NEW")
         live = sdat_import.import_paths([str(replacement)], compress=False)
-        assert live.readings.corrected == FIXTURE_READINGS
+        assert live.readings.corrected == 1
+        assert live.readings.source_only == FIXTURE_READINGS - 1
         readings = db.get_period_readings(new_leg, *period)
         assert len(readings) == FIXTURE_READINGS
         assert {row["source_document_id"] for row in readings} == {"OPERATOR-NEW"}

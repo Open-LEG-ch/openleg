@@ -79,7 +79,7 @@ class _FakeConnection:
     def __init__(self, cursor):
         self._cursor = cursor
 
-    def cursor(self):
+    def cursor(self, *, cursor_factory):
         return self._cursor
 
     def commit(self):

@@ -263,47 +263,10 @@ def schedule_public_email(purpose, email, payload, *, source):
         )
 
 
-def split_municipality_mail(email_id, municipality_ids):
-    """Replace one lookup with independent deliveries in the same transaction."""
+def scope_municipality_mail(email_id, payload):
+    """Persist the current municipality before attempting delivery."""
     with _get_connection() as conn, conn.cursor() as cur:
-        cur.execute(
-            """
-            SELECT email, template_key, created_at, retry_count, public_payload, public_source
-            FROM scheduled_emails
-            WHERE id = %s AND status = 'pending' AND NOT public_dispatch_claimed
-            FOR UPDATE
-            """,
-            (email_id,),
-        )
-        job = cur.fetchone()
-        if job is None:
-            return
-        cur.execute(
-            """
-            INSERT INTO scheduled_emails
-                (email, template_key, created_at, retry_count, public_payload, public_source, send_at)
-            SELECT %s, %s, %s, %s, %s || jsonb_build_object('municipality_id', id), %s,
-                   statement_timestamp()
-            FROM unnest(%s::integer[]) AS ids(id) ORDER BY id
-            """,
-            (
-                job["email"],
-                job["template_key"],
-                job["created_at"],
-                job["retry_count"],
-                Json(job["public_payload"]),
-                job["public_source"],
-                municipality_ids,
-            ),
-        )
-        cur.execute(
-            """
-            UPDATE scheduled_emails
-            SET status = 'cancelled', email = '', public_payload = NULL, public_source = NULL
-            WHERE id = %s
-            """,
-            (email_id,),
-        )
+        prepare_public_email(cur, email_id, "municipality_access", payload)
 
 
 def _ready_public_emails(limit):
@@ -320,11 +283,7 @@ def _ready_public_emails(limit):
                        COUNT(*) OVER matching AS match_count
                 FROM scheduled_emails
                 WHERE status = 'pending' AND NOT public_dispatch_claimed
-                  AND public_payload ? 'locale'
-                  AND (public_payload - 'locale' = '{}'::jsonb OR (
-                      template_key = 'municipality_access'
-                      AND public_payload - 'locale' - 'municipality_id' = '{}'::jsonb
-                  ))
+                  AND public_payload ? 'locale' AND public_payload - 'locale' = '{}'::jsonb
                 WINDOW matching AS (PARTITION BY template_key, LOWER(email), public_payload),
                        lookup AS (
                            matching
@@ -452,6 +411,26 @@ def finish_public_email(email_id, outcome):
                 """,
                 (outcome, email_id, outcome),
             )
+        # Reuse the finished delivery's slot. The next municipality has an
+        # independent SMTP handoff and retry count and shares the intake expiry.
+        cur.execute(
+            """
+            INSERT INTO scheduled_emails
+                (email, template_key, created_at, public_payload, public_source, send_at)
+            SELECT email, template_key, created_at,
+                   public_payload || jsonb_build_object(
+                       'municipality_id', public_payload->'remaining_municipality_ids'->0,
+                       'remaining_municipality_ids', (public_payload->'remaining_municipality_ids') - 0
+                   ),
+                   public_source, statement_timestamp()
+            FROM scheduled_emails
+            WHERE id = %s AND status <> 'pending'
+              AND template_key = 'municipality_access'
+              AND jsonb_array_length(public_payload->'remaining_municipality_ids') > 0
+              AND created_at > statement_timestamp() - make_interval(hours => %s)
+            """,
+            (email_id, PUBLIC_EMAIL_MAX_AGE_HOURS),
+        )
         cur.execute(
             """
             UPDATE scheduled_emails

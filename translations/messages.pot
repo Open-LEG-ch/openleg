@@ -166,7 +166,7 @@ msgid_plural "%(num)s Gemeinden in dieser Liga"
 msgstr[0] ""
 msgstr[1] ""
 
-#: municipality.py:415
+#: municipality.py:417
 #, python-format
 msgid "%(num)s Interessierte"
 msgid_plural "%(num)s Interessierte"
@@ -215,7 +215,7 @@ msgid_plural "%(num)s Treffer. Wählen Sie mit den Pfeiltasten."
 msgstr[0] ""
 msgstr[1] ""
 
-#: municipality.py:411
+#: municipality.py:413
 #, python-format
 msgid "%(num)s bestätigte Interessierte"
 msgid_plural "%(num)s bestätigte Interessierte"
@@ -253,7 +253,7 @@ msgstr[1] ""
 msgid "%(platform_name)s · LEG für %(city_name)s"
 msgstr ""
 
-#: public_mail.py:255
+#: public_mail.py:265
 #, python-format
 msgid "%(platform_name)s: Interessenmeldung bestätigen"
 msgstr ""
@@ -660,11 +660,11 @@ msgstr ""
 msgid "9. Kontakt"
 msgstr ""
 
-#: municipality.py:407
+#: municipality.py:409
 msgid "< 3 Interessierte"
 msgstr ""
 
-#: municipality.py:407
+#: municipality.py:409
 msgid "< 3 bestätigte Interessierte"
 msgstr ""
 
@@ -1139,7 +1139,7 @@ msgstr ""
 msgid "Aktionen"
 msgstr ""
 
-#: formation_wizard.py:57 municipality.py:109 municipality.py:324 verein_routes.py:47
+#: formation_wizard.py:57 municipality.py:111 municipality.py:326 verein_routes.py:47
 msgid "Aktiv"
 msgstr ""
 
@@ -1239,7 +1239,7 @@ msgstr ""
 msgid "Alle Grössen"
 msgstr ""
 
-#: municipality.py:481 rangliste.py:52 templates/leg_verzeichnis/liste.html:13
+#: municipality.py:483 rangliste.py:52 templates/leg_verzeichnis/liste.html:13
 msgid "Alle Kantone"
 msgstr ""
 
@@ -1987,7 +1987,7 @@ msgstr ""
 msgid "BFS-Nummer"
 msgstr ""
 
-#: municipality.py:61
+#: municipality.py:63
 msgid "BFS-Nummer und E-Mail erforderlich."
 msgstr ""
 
@@ -2423,7 +2423,7 @@ msgstr ""
 msgid "Bestätigen"
 msgstr ""
 
-#: public_mail.py:420
+#: public_mail.py:430
 #, python-format
 msgid ""
 "Bestätigen Sie Ihre E-Mail für den Mitgliedsantrag:\n"
@@ -2433,7 +2433,7 @@ msgid ""
 "Die Bestätigung ist noch keine Aufnahme. Der Vorstand prüft den Antrag."
 msgstr ""
 
-#: public_mail.py:260
+#: public_mail.py:270
 #, python-format
 msgid ""
 "Bestätigen Sie Ihre Interessenmeldung für eine Lokale Elektrizitätsgemeinschaft (LEG) in "
@@ -2449,7 +2449,7 @@ msgid ""
 "Ihr %(platform_name)s-Team"
 msgstr ""
 
-#: public_mail.py:301
+#: public_mail.py:311
 #, python-format
 msgid ""
 "Bestätigen Sie Ihre Interessenmeldung:\n"
@@ -2464,7 +2464,7 @@ msgstr ""
 msgid "Bestätigen Sie den vollständigen Konten- und Anbieterumfang ohne fehlende Fremdwährungsbestände."
 msgstr ""
 
-#: public_mail.py:349
+#: public_mail.py:359
 #, python-format
 msgid ""
 "Bestätigen Sie die Löschung Ihres Adressprofils oder Ihrer offenen Gebietsanfrage bei OpenLEG "
@@ -3789,7 +3789,7 @@ msgstr ""
 msgid "Der Zahlungseintrag enthält keinen gültigen Betrag."
 msgstr ""
 
-#: municipality.py:196
+#: municipality.py:198
 msgid "Der Zugangslink ist ungültig oder bereits verwendet."
 msgstr ""
 
@@ -5284,7 +5284,7 @@ msgstr ""
 msgid "Eigentümer-Dashboard"
 msgstr ""
 
-#: municipality.py:139 municipality.py:336 templates/partials/address_intake.html:52
+#: municipality.py:141 municipality.py:338 templates/partials/address_intake.html:52
 #: templates/partials/address_intake.html:80
 msgid "Eigentümer/in"
 msgstr ""
@@ -6323,7 +6323,7 @@ msgstr ""
 msgid "Falls Sie keinen gültigen Link mehr haben, senden wir Ihnen einen neuen Zugang per E-Mail."
 msgstr ""
 
-#: app.py:723 dashboard_routes.py:425 municipality.py:211 verein_routes.py:82
+#: app.py:723 dashboard_routes.py:425 municipality.py:213 verein_routes.py:82
 msgid ""
 "Falls die Adresse berechtigt ist und wir eine E-Mail senden können, erhalten Sie einen Link. "
 "Falls keine E-Mail ankommt, versuchen Sie es in einer Stunde erneut."
@@ -6339,7 +6339,7 @@ msgstr ""
 msgid "Falls ein Profil zu Ihrer E-Mail-Adresse existiert, erhalten Sie einen neuen Zugangslink."
 msgstr ""
 
-#: municipality.py:100
+#: municipality.py:102
 msgid "Falls wir Ihre Anfrage freigeben, senden wir Ihnen einen Zugangslink per E-Mail."
 msgstr ""
 
@@ -7235,7 +7235,7 @@ msgstr ""
 msgid "Gemeinde-Dashboard öffnen"
 msgstr ""
 
-#: municipality.py:143 templates/partials/address_intake.html:56
+#: municipality.py:145 templates/partials/address_intake.html:56
 #: templates/partials/address_intake.html:80
 msgid "Gemeinde/Organisation"
 msgstr ""
@@ -7817,7 +7817,7 @@ msgstr ""
 msgid "Gründungsstand lesen"
 msgstr ""
 
-#: public_mail.py:139
+#: public_mail.py:149
 #, python-format
 msgid ""
 "Guten Tag,\n"
@@ -8228,7 +8228,7 @@ msgstr ""
 msgid "Ihr Dashboard-Zugangslink"
 msgstr ""
 
-#: municipality.py:249 public_mail.py:117
+#: municipality.py:251 public_mail.py:127
 msgid "Ihr Gemeinde-Dashboard-Zugangslink"
 msgstr ""
 
@@ -8578,7 +8578,7 @@ msgid ""
 "die mögliche Ersparnis."
 msgstr ""
 
-#: municipality.py:107 municipality.py:156
+#: municipality.py:109 municipality.py:158
 msgid "In Prüfung"
 msgstr ""
 
@@ -10268,7 +10268,7 @@ msgstr ""
 msgid "Lokale Stromgemeinschaften seit dem 1. Januar erlaubt."
 msgstr ""
 
-#: municipality.py:142 templates/partials/address_intake.html:55
+#: municipality.py:144 templates/partials/address_intake.html:55
 #: templates/partials/address_intake.html:80
 msgid "Lokales Unternehmen"
 msgstr ""
@@ -10653,7 +10653,7 @@ msgstr ""
 msgid "Methodik und Datenquellen"
 msgstr ""
 
-#: municipality.py:140 municipality.py:337 templates/partials/address_intake.html:53
+#: municipality.py:142 municipality.py:339 templates/partials/address_intake.html:53
 #: templates/partials/address_intake.html:80
 msgid "Mieter/in"
 msgstr ""
@@ -11396,7 +11396,7 @@ msgstr ""
 msgid "Nicht unterstützte Genauigkeit"
 msgstr ""
 
-#: municipality.py:402 templates/admin/ops.html:46 templates/admin/ops.html:50
+#: municipality.py:404 templates/admin/ops.html:46 templates/admin/ops.html:50
 #: templates/gemeinde/pilotgemeinde.html:40 templates/gemeinde/pilotgemeinde.html:46
 #: templates/gemeinde/profil.html:105 templates/gemeinde/profil.html:119
 msgid "Nicht verfügbar"
@@ -12230,15 +12230,15 @@ msgstr ""
 msgid "OpenLEG. Kein eigener technischer Betrieb."
 msgstr ""
 
-#: public_mail.py:137
+#: public_mail.py:147
 msgid "OpenLEG: Ihr Login-Link"
 msgstr ""
 
-#: public_mail.py:299
+#: public_mail.py:309
 msgid "OpenLEG: Interessenmeldung bestätigen"
 msgstr ""
 
-#: public_mail.py:345
+#: public_mail.py:355
 msgid "OpenLEG: Löschung bestätigen"
 msgstr ""
 
@@ -13340,7 +13340,7 @@ msgid ""
 "weiterleiten kann. Kostenlos."
 msgstr ""
 
-#: municipality.py:108
+#: municipality.py:110
 msgid "Registriert"
 msgstr ""
 
@@ -13356,7 +13356,7 @@ msgstr ""
 msgid "Registrierung abgeschlossen"
 msgstr ""
 
-#: municipality.py:93 templates/utility/register.html:150
+#: municipality.py:95 templates/utility/register.html:150
 msgid "Registrierung fehlgeschlagen."
 msgstr ""
 
@@ -14237,7 +14237,7 @@ msgstr ""
 msgid "Solarstrom im Quartier teilen. Eine LEG gründen."
 msgstr ""
 
-#: municipality.py:141 templates/partials/address_intake.html:54
+#: municipality.py:143 templates/partials/address_intake.html:54
 #: templates/partials/address_intake.html:80
 msgid "Solarstromproduzent/in"
 msgstr ""
@@ -14923,7 +14923,7 @@ msgstr ""
 msgid "Unbekannt"
 msgstr ""
 
-#: municipality.py:69
+#: municipality.py:71
 msgid "Unbekannte BFS-Nummer."
 msgstr ""
 
@@ -15245,7 +15245,7 @@ msgstr ""
 msgid "Verein und Unabhängigkeitsregeln"
 msgstr ""
 
-#: public_mail.py:418
+#: public_mail.py:428
 msgid "Verein: E-Mail bestätigen"
 msgstr ""
 
@@ -15253,7 +15253,7 @@ msgstr ""
 msgid "Verein: Mitgliedschaft und Jahresbeitrag"
 msgstr ""
 
-#: public_mail.py:374
+#: public_mail.py:384
 msgid "Verein: persönlicher Zugang"
 msgstr ""
 
@@ -15339,7 +15339,7 @@ msgstr ""
 msgid "Vergrössern"
 msgstr ""
 
-#: municipality.py:110
+#: municipality.py:112
 msgid "Verifiziert"
 msgstr ""
 
@@ -17642,7 +17642,7 @@ msgid ""
 "Falls Sie diesen Link nicht angefordert haben, können Sie diese E-Mail ignorieren."
 msgstr ""
 
-#: municipality.py:251 public_mail.py:119
+#: municipality.py:253 public_mail.py:129
 #, python-format
 msgid ""
 "Öffnen Sie Ihr Gemeinde-Dashboard über diesen Link:\n"
@@ -17652,7 +17652,7 @@ msgid ""
 "Falls Sie diesen Link nicht angefordert haben, können Sie diese E-Mail ignorieren."
 msgstr ""
 
-#: public_mail.py:376
+#: public_mail.py:386
 #, python-format
 msgid ""
 "Öffnen Sie Ihren persönlichen Vereinszugang:\n"
