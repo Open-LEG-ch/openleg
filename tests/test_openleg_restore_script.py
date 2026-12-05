@@ -30,10 +30,12 @@ def test_restore_runs_the_migration_job_after_loading_the_dump(tmp_path):
     )
 
     lines = calls.read_text().splitlines()
-    restore = next(
-        i for i, line in enumerate(lines) if " exec -T postgres psql " in line
+    psql = [i for i, line in enumerate(lines) if " exec -T postgres psql " in line]
+    revoke = next(
+        i for i in psql if "REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC" in lines[i]
     )
+    restore = next(i for i in psql if "REVOKE" not in lines[i])
     migrate = next(
         i for i, line in enumerate(lines) if line.endswith(" run --rm migrate")
     )
-    assert restore < migrate
+    assert revoke < restore < migrate

@@ -87,8 +87,12 @@ case "${1:-}" in
       echo "Error: restore requires an existing .sql file." >&2
       exit 1
     fi
+    # Restored functions must never be executable by PUBLIC, even if the
+    # migration below fails; the dump itself carries no grants.
+    $COMPOSE exec -T postgres psql -w -v ON_ERROR_STOP=1 -U openleg_owner -d openleg \
+      -c "ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC" < /dev/null
     $COMPOSE exec -T postgres psql -w -v ON_ERROR_STOP=1 -U openleg_owner -d openleg < "$2"
-    # The dump carries no grants; reapply them before the app uses the data.
+    # Reapply runtime grants before the app uses the data.
     $COMPOSE run --rm migrate
     ;;
   stop)

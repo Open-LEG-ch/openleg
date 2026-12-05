@@ -20,5 +20,8 @@ ALTER DATABASE :"db" OWNER TO openleg_owner;
 REVOKE CONNECT, CREATE, TEMPORARY ON DATABASE :"db" FROM PUBLIC;
 GRANT CONNECT ON DATABASE :"db" TO openleg_app, openleg_backup;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+-- Functions the owner creates later, including restored ones, are not
+-- executable by PUBLIC; migrations grant the runtime role what it needs.
+ALTER DEFAULT PRIVILEGES FOR ROLE openleg_owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 COMMIT;
 SQL

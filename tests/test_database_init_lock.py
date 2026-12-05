@@ -39,16 +39,28 @@ def _install(monkeypatch, prepare):
 
 
 def test_concurrent_first_use_creates_one_pool(monkeypatch):
-    _install(monkeypatch, lambda conn, read_only: time.sleep(0.2))
+    second_started = threading.Event()
+
+    def prepare(conn, read_only):
+        # Hold the first initialisation open until the second caller has
+        # started, then give it time to reach the initialisation path.
+        assert second_started.wait(2)
+        time.sleep(0.1)
+
+    _install(monkeypatch, prepare)
     results = []
-    threads = [
-        threading.Thread(target=lambda: results.append(database.is_db_available()))
-        for _ in range(2)
-    ]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
+    first = threading.Thread(target=lambda: results.append(database.is_db_available()))
+    first.start()
+
+    def second_call():
+        second_started.set()
+        results.append(database.is_db_available())
+
+    second = threading.Thread(target=second_call)
+    second.start()
+    for thread in (first, second):
+        thread.join(5)
+        assert not thread.is_alive()
 
     assert results == [True, True]
     assert len(_FakePool.created) == 1
@@ -57,22 +69,26 @@ def test_concurrent_first_use_creates_one_pool(monkeypatch):
 
 
 def test_failed_init_cannot_clear_a_pool_installed_meanwhile(monkeypatch):
-    started = threading.Event()
+    first_inside = threading.Event()
+    second_started = threading.Event()
     calls = []
 
     def prepare(conn, read_only):
         calls.append(threading.current_thread().name)
         if len(calls) == 1:
-            started.set()
-            time.sleep(0.2)
+            first_inside.set()
+            assert second_started.wait(2)
+            time.sleep(0.1)
             raise RuntimeError("first start fails")
 
     _install(monkeypatch, prepare)
     failing = threading.Thread(target=database.init_db, name="failing")
     failing.start()
-    started.wait(1)
+    assert first_inside.wait(2)
+    second_started.set()
     assert database.init_db() is True
-    failing.join()
+    failing.join(5)
+    assert not failing.is_alive()
 
     assert database._connection_pool is _FakePool.created[-1]
     assert not database._connection_pool.closed
