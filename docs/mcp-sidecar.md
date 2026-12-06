@@ -155,9 +155,11 @@ listed. In OAuth mode, anonymous `tools/call` requests for operator tools and
 metadata and the scopes the request needs. A tool call asks for that tool's
 capability, the one `tools/list` shows in `_meta["x-openleg-capability"]`. A
 summary read asks for `billing.read`, `cases.read` and `formation.read`, the
-three reads behind its sections. A batch asks for the union. An unknown tool
-name or an invalid token asks for every capability, so signing in again does
-not shrink a grant. Initialization, server discovery, tool listing,
+three reads behind its sections. A batch asks for the union. The tool name
+alone decides; arguments do not. A missing or unknown tool name, or an invalid
+token, asks for every capability, so a host that signs in again can request
+all of them. The consent screen still leaves write capabilities unticked.
+Initialization, server discovery, tool listing,
 resource and resource-template listing and public tool calls work without
 Authorization. An anonymous resource listing is empty.
 The same checks apply to 2025-era and 2026-07-28 clients. An invalid Authorization header
