@@ -106,6 +106,7 @@ oauth	oauth.authorize	/oauth/authorize	GET HEAD OPTIONS POST	session_csrf	Confir
 oauth	oauth.introspect	/oauth/introspect	OPTIONS POST	token	Bearer introspection secret for the resource server.
 oauth	oauth.token	/oauth/token	OPTIONS POST	token	Authorization code with PKCE or refresh token bound to the client.
 default,oauth,worker	operator_api.agent_confirmation_page	/leg/community/<community_id>/operator-api/confirmations/<request_id>	GET HEAD OPTIONS POST	session_csrf	Dashboard session and operator _require_csrf check.
+default,oauth,worker	operator_api.reject_agent_request	/leg/community/<community_id>/operator-api/confirmations/<request_id>/reject	OPTIONS POST	session_csrf	Dashboard session and operator _require_csrf check.
 default,oauth,worker	operator_api.confirm_payment_match	/api/operator/v1/communities/<community_id>/payments/matches/<int:entry_id>/confirm	OPTIONS POST	token	Capability-scoped bearer credential checked by require_operator.
 default,oauth,worker	operator_api.create_credential	/leg/community/<community_id>/operator-api/credentials	OPTIONS POST	session_csrf	Dashboard session and operator _require_csrf check.
 default,oauth,worker	operator_api.respond_invoice_case	/api/operator/v1/communities/<community_id>/billing/cases/<int:case_id>/responses	OPTIONS POST	token	Capability-scoped bearer credential checked by require_operator.

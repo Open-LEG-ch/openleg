@@ -146,6 +146,10 @@ HTTP 202 mit `state: awaiting_confirmation`, `request_id`,
 `payload_fingerprint` und `confirmation_url`. Erst eine Administration der LEG
 bestätigt die Anfrage im Dashboard. Bis dahin entstehen keine VNB-Vorgänge,
 Pakete oder Zustellungen. Unbestätigte Anfragen laufen nach 72 Stunden ab.
+Die Administration kann eine Anfrage im Dashboard auch ablehnen. Eine
+abgelaufene oder abgelehnte Anfrage bleibt an ihre Identität gebunden: Dieselbe
+Anfrage liefert wieder `expired` oder `rejected`, und eine korrigierte oder
+erneute Mitgliedermutation braucht eine neue `mutation_id`.
 Vorschauen mit `dry_run=true` sind auch für Agenten erlaubt und schreiben keine
 Geschäftsdaten. Ungültige oder wiederholte `dry_run`-Werte sowie `dry_run` im
 JSON-Body erhalten zuerst HTTP 400 mit `invalid_request`.

@@ -244,8 +244,10 @@ def preview_operations():
     confirmation = (
         "A new agent submission returns awaiting_confirmation with request_id, "
         "confirmation_url and payload_fingerprint; nothing reaches the VNB until a "
-        "LEG admin confirms in the dashboard. A replay can return confirmed or "
-        "expired. Other credentials get state, case_id and event_id."
+        "LEG admin confirms in the dashboard. A replay can return confirmed, "
+        "expired or rejected; after expired or rejected, send a membership change "
+        "again under a new mutation_id. Other credentials get state, case_id and "
+        "event_id."
     )
     # Each VNB write has a preview tool and a submit tool with its own text.
     names = {
@@ -370,8 +372,8 @@ the same change.
 A new agent submission through submit_formation or submit_membership_mutation \
 does not reach the VNB. It returns awaiting_confirmation and a \
 confirmation_url, and a LEG admin must confirm it in the OpenLEG dashboard. \
-Tell the user. Check the returned state: a replay can return confirmed or \
-expired. \
+Tell the user. Check the returned state: a replay can return confirmed, \
+expired or rejected. \
 respond_invoice_case and confirm_payment_match take effect at once unless \
 dry_run is true.
 

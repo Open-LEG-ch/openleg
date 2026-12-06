@@ -20059,3 +20059,19 @@ msgstr "Verwerfen"
 #: templates/admin/public_data.html:59
 msgid "Keine zurückgehaltenen Lieferungen."
 msgstr "Keine zurückgehaltenen Lieferungen."
+
+#: templates/agent_confirmation.html:49
+msgid "Diese Anfrage wurde abgelehnt."
+msgstr "Diese Anfrage wurde abgelehnt."
+
+#: templates/agent_confirmation.html:49 templates/agent_confirmation.html:50
+msgid "Für eine neue Anfrage braucht der Agent eine neue Mutations-ID."
+msgstr "Für eine neue Anfrage braucht der Agent eine neue Mutations-ID."
+
+#: templates/agent_confirmation.html:50
+msgid "Diese Anfrage ist abgelaufen."
+msgstr "Diese Anfrage ist abgelaufen."
+
+#: templates/agent_confirmation.html:60
+msgid "Anfrage ablehnen"
+msgstr "Anfrage ablehnen"

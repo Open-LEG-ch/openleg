@@ -366,11 +366,13 @@ Service and human credentials retain direct submission behaviour.
 Malformed, repeated, or body-supplied `dry_run` options still return 400.
 
 Confirmation requests have separate durable states: `awaiting_confirmation`,
-`confirmed`, and `expired`. They bind the community, originating credential,
+`confirmed`, `expired`, and `rejected`. They bind the community, originating credential,
 canonical payload, adapter and fingerprint. Formation identity is the fingerprint;
 membership identity is `mutation_id`. Neither route uses `Idempotency-Key`.
 A different membership payload or originating credential for the same identity
-returns 409. Replays do not extend the 72-hour lifetime. An agent's exact replay
+returns 409. Replays do not extend the 72-hour lifetime. An expired or rejected
+request keeps its identity: replaying the same payload returns that state, and
+a corrected or renewed membership change needs a new `mutation_id`. An agent's exact replay
 of a membership mutation already recorded outside this flow sends nothing new,
 so it creates no confirmation request and returns the recorded `state`,
 `case_id` and `event_id`, read without any write. If the replayed mutation came
@@ -402,6 +404,19 @@ Changed intent returns 409; a revoked credential returns 403. A request under
 another community is 404. Concurrent confirmations serialize on the request;
 a completed confirmation returns its stored result without a domain call.
 The case and events retain the initiating agent and add `confirming_building_id`.
+
+`POST /leg/community/{community_id}/operator-api/confirmations/{request_id}/reject`
+lets the same administrator, with the same session, CSRF and authority checks,
+turn a pending request down. The page offers it next to "Anfrage bestätigen".
+It records `rejected_by` and `rejected_at`, emits one
+`formation.confirmation.rejected` or `membership.confirmation.rejected` event
+with the request ID and state (its actor adds `rejecting_building_id`), and
+never calls the domain. It shares the request lock with confirmation and
+expiry, so exactly one of them settles a request: confirming a rejected request
+returns 409 with state `rejected`, and rejecting a confirmed or expired one
+returns 409 with that state. A repeated rejection returns 200 without a second
+event. For a membership request, the expired and rejected pages tell the admin
+that the agent needs a new `mutation_id`.
 
 `POST /api/cron/expire-agent-confirmations` requires `X-Cron-Secret` and expires
 unconfirmed requests after 72 hours. It emits one `formation.confirmation.expired`

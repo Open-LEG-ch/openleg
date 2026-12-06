@@ -5,10 +5,34 @@ import uuid
 from contextlib import contextmanager
 from dataclasses import asdict
 
+import psycopg2.errors
 from psycopg2.extras import Json
 
 import operator_actor
 from store.vnb_exchange import VnbSubmissionConflict
+
+
+@contextmanager
+def _storable_command():
+    """A command JSONB cannot hold (a NUL character, NaN) matches no request.
+
+    It could never have been stored, so it gets the same 409 as any other
+    command that differs from the one bound to its identity.
+    """
+    try:
+        yield
+    except (
+        psycopg2.errors.UntranslatableCharacter,
+        psycopg2.errors.InvalidTextRepresentation,
+    ) as exc:
+        raise VnbSubmissionConflict("Command cannot be stored") from exc
+
+
+# PostgreSQL compares the stored command with the new one as JSONB. That keeps
+# true and 1 apart, and compares numbers by value, as JSONB stored them (1e20
+# comes back as 100000000000000000000).
+_SELECT_MATCHING = """SELECT *, command = %s::jsonb AS same_command
+    FROM agent_confirmation_requests"""
 
 
 def create_request(kind, command, client, preview):
@@ -21,7 +45,7 @@ def create_request(kind, command, client, preview):
         key: getattr(preview, key)
         for key in ("intended_action", "payload_fingerprint", "recipient")
     }
-    with db.get_connection() as conn, conn.cursor() as cur:
+    with _storable_command(), db.get_connection() as conn, conn.cursor() as cur:
         cur.execute(
             """INSERT INTO agent_confirmation_requests
             (request_id,community_id,client_id,kind,identity,command,canonical_payload,
@@ -43,19 +67,25 @@ def create_request(kind, command, client, preview):
             ),
         )
         cur.execute(
-            """SELECT * FROM agent_confirmation_requests
-            WHERE community_id=%s AND kind=%s AND identity=%s""",
-            (command.community_id, kind, identity),
+            _SELECT_MATCHING + " WHERE community_id=%s AND kind=%s AND identity=%s",
+            (Json(asdict(command)), command.community_id, kind, identity),
         )
-        return _bound(dict(cur.fetchone()), command, client, preview)
+        return _bound(dict(cur.fetchone()), client, preview)
 
 
-def _bound(row, command, client, preview):
-    """Only the originating credential may replay the exact same intent."""
+def _bound(row, client, preview=None):
+    """Only the originating credential may replay the exact same intent.
+
+    A settled request passes no preview: its decision stands whatever today's
+    facts would preview.
+    """
     if (
-        row["client_id"] != client["id"]
-        or row["command"] != asdict(command)
-        or row["payload_fingerprint"] != preview.payload_fingerprint
+        row.pop("same_command") is not True
+        or row["client_id"] != client["id"]
+        or (
+            preview is not None
+            and row["payload_fingerprint"] != preview.payload_fingerprint
+        )
     ):
         raise VnbSubmissionConflict("Pending identity already bound")
     return row
@@ -65,14 +95,34 @@ def find_mutation_request(command, client, preview):
     """An existing membership request for this mutation ID, checked, or None."""
     import database as db
 
-    with db.get_connection() as conn, conn.cursor() as cur:
+    with _storable_command(), db.get_connection() as conn, conn.cursor() as cur:
         cur.execute(
-            """SELECT * FROM agent_confirmation_requests
-            WHERE community_id=%s AND kind='membership' AND identity=%s""",
-            (command.community_id, command.mutation_id),
+            _SELECT_MATCHING
+            + " WHERE community_id=%s AND kind='membership' AND identity=%s",
+            (Json(asdict(command)), command.community_id, command.mutation_id),
         )
         row = cur.fetchone()
-        return _bound(dict(row), command, client, preview) if row else None
+        return _bound(dict(row), client, preview) if row else None
+
+
+def find_settled_mutation_request(command, client):
+    """A rejected or expired membership request for this mutation ID, or None.
+
+    Its decision stands, so an exact replay gets it back even when today's
+    membership facts would preview differently. Only the originating
+    credential may replay, and only the same command.
+    """
+    import database as db
+
+    with _storable_command(), db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            _SELECT_MATCHING
+            + """ WHERE community_id=%s AND kind='membership' AND identity=%s
+              AND state IN ('rejected','expired')""",
+            (Json(asdict(command)), command.community_id, command.mutation_id),
+        )
+        row = cur.fetchone()
+    return _bound(dict(row), client) if row else None
 
 
 def list_open_requests(community_id):
@@ -134,37 +184,81 @@ def expire_requests():
         return len(rows)
 
 
+def _locked_for_admin(cur, community_id, request_id, building_id):
+    """Lock the request, then hold the deciding administrator's membership."""
+    import community_access
+
+    cur.execute(
+        "SELECT * FROM agent_confirmation_requests WHERE community_id=%s AND request_id=%s FOR UPDATE",
+        (community_id, request_id),
+    )
+    row = cur.fetchone()
+    if row is None:
+        raise LookupError
+    cur.execute(
+        "SELECT * FROM community_members WHERE community_id=%s AND building_id=%s FOR SHARE",
+        (community_id, building_id),
+    )
+    member = cur.fetchone()
+    if (
+        not member
+        or member["status"] != "confirmed"
+        or not community_access.is_administrator(member)
+    ):
+        raise PermissionError
+    return row
+
+
+def _past_deadline(cur, request_id):
+    cur.execute(
+        "SELECT expires_at<=clock_timestamp() AS expired FROM agent_confirmation_requests WHERE request_id=%s",
+        (request_id,),
+    )
+    return cur.fetchone()["expired"]
+
+
+def reject(community_id, request_id, building_id):
+    """Reject a pending request as an administrator and return its state.
+
+    Shares the request lock with confirmation and expiry, so exactly one of
+    them settles a request. A settled request keeps its state.
+    """
+    import database as db
+    from store.operator_api import enqueue_event
+
+    with db.get_connection() as conn, conn.cursor() as cur:
+        row = _locked_for_admin(cur, community_id, request_id, building_id)
+        if row["state"] == "awaiting_confirmation":
+            if _past_deadline(cur, request_id):
+                _expire(cur, row)
+            else:
+                cur.execute(
+                    """UPDATE agent_confirmation_requests
+                       SET state='rejected', rejected_by=%s, rejected_at=clock_timestamp()
+                       WHERE request_id=%s""",
+                    (building_id, request_id),
+                )
+                enqueue_event(
+                    cur,
+                    row["kind"] + ".confirmation.rejected",
+                    request_id,
+                    community_id,
+                    {"request_id": request_id, "state": "rejected"},
+                    actor={**row["actor"], "rejecting_building_id": building_id},
+                )
+                row["state"] = "rejected"
+        return {"state": row["state"]}
+
+
 @contextmanager
 def confirmation(community_id, request_id, building_id):
     """Serialize confirmation and expiry; hold authorization rows through execution."""
-    import community_access
     import database as db
 
     with db.get_connection() as conn, conn.cursor() as cur:
-        cur.execute(
-            "SELECT * FROM agent_confirmation_requests WHERE community_id=%s AND request_id=%s FOR UPDATE",
-            (community_id, request_id),
-        )
-        row = cur.fetchone()
-        if row is None:
-            raise LookupError
-        cur.execute(
-            "SELECT * FROM community_members WHERE community_id=%s AND building_id=%s FOR SHARE",
-            (community_id, building_id),
-        )
-        member = cur.fetchone()
-        if (
-            not member
-            or member["status"] != "confirmed"
-            or not community_access.is_administrator(member)
-        ):
-            raise PermissionError
+        row = _locked_for_admin(cur, community_id, request_id, building_id)
         if row["state"] == "awaiting_confirmation":
-            cur.execute(
-                "SELECT expires_at<=clock_timestamp() AS expired FROM agent_confirmation_requests WHERE request_id=%s",
-                (request_id,),
-            )
-            if cur.fetchone()["expired"]:
+            if _past_deadline(cur, request_id):
                 _expire(cur, row)
             else:
                 cur.execute(

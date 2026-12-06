@@ -151,7 +151,9 @@ def test_membership_page_renders_every_manifest_fact(operator_http):
     # Nothing about the participant beyond the manifest reaches the page.
     assert "contract@example.invalid" not in text
     assert "Fictional 1" not in text
-    assert page.forms == 1
+    # Confirm and, since #1065, reject; both post back with the CSRF token.
+    assert page.forms == 2
+    assert text.count('name="csrf_token"') == 2
 
 
 @pytest.mark.parametrize("mutation_type", ["exit"])

@@ -215,6 +215,14 @@ def _submit_vnb(kind, command, *, dry_run=False):
     )
     if dry_run or g.operator_client.get("actor_kind") != "agent":
         return submit(command, **({"dry_run": True} if dry_run else {}))
+    row = (
+        db.find_settled_agent_mutation_request(command, g.operator_client)
+        if kind == "membership"
+        else None
+    )
+    if row is not None:
+        # A decided request answers before today's facts are previewed.
+        return _pending_response(command, row)
     preview = submit(command, dry_run=True)
     if preview.canonical_payload is not None:
         row = db.create_agent_confirmation_request(
@@ -231,6 +239,10 @@ def _submit_vnb(kind, command, *, dry_run=False):
             # Recorded outside this flow: nothing new would reach the VNB, so
             # no request is created; the agent reads the recorded outcome.
             return vnb_exchange.recorded_mutation_outcome(command)
+    return _pending_response(command, row)
+
+
+def _pending_response(command, row):
     return {
         "state": row["state"],
         "request_id": row["request_id"],
@@ -1238,17 +1250,9 @@ def agent_confirmation_page(community_id, request_id):
         if request.method == "GET":
             return render_template("agent_confirmation_signin.html"), 403
         return _error("Confirmation denied", 403)
-    row = db.get_agent_confirmation_request(community_id, request_id)
-    if not row:
-        return _error("Not found", 404)
-    # The viewer's own row only, whatever their neighbour-sharing consent.
-    member = db.fetch_community_viewer_membership(community_id, building_id)
-    if not member or member.get("status") != "confirmed":
-        # Invited, rejected and departed households are outside the LEG here,
-        # as on the dashboard: they learn nothing about its requests.
-        return _error("Not found", 404)
-    if not _is_confirmed_admin(member):
-        return _error("Confirmation denied", 403)
+    row, denied = _confirmation_gate(community_id, request_id, building_id)
+    if denied:
+        return denied
     if request.method == "GET":
         return render_template(
             "agent_confirmation.html",
@@ -1283,5 +1287,57 @@ def agent_confirmation_page(community_id, request_id):
             code=303,
         )
     return jsonify(schema_version=API_SCHEMA_VERSION, **result), (
-        409 if result["state"] == "expired" else 200
+        409 if result["state"] in ("expired", "rejected") else 200
+    )
+
+
+def _confirmation_gate(community_id, request_id, building_id):
+    """Return the request for a signed-in confirmed admin, or the denial."""
+    row = db.get_agent_confirmation_request(community_id, request_id)
+    if not row:
+        return None, _error("Not found", 404)
+    # The viewer's own row only, whatever their neighbour-sharing consent.
+    member = db.fetch_community_viewer_membership(community_id, building_id)
+    if not member or member.get("status") != "confirmed":
+        # Invited, rejected and departed households are outside the LEG here,
+        # as on the dashboard: they learn nothing about its requests.
+        return None, _error("Not found", 404)
+    if not _is_confirmed_admin(member):
+        return None, _error("Confirmation denied", 403)
+    return row, None
+
+
+@operator_api_bp.post(
+    "/leg/community/<community_id>/operator-api/confirmations/<request_id>/reject"
+)
+@_retryable_submission_errors
+def reject_agent_request(community_id, request_id):
+    """Let an administrator turn down a pending agent request (#1065)."""
+    building_id = session.get("dashboard_building_id")
+    if not building_id:
+        return _error("Confirmation denied", 403)
+    row, denied = _confirmation_gate(community_id, request_id, building_id)
+    if denied:
+        return denied
+    if not _require_csrf():
+        return _error("Confirmation denied", 403)
+    try:
+        result = db.reject_agent_confirmation_request(
+            community_id, request_id, building_id
+        )
+    except LookupError:
+        return _error("Not found", 404)
+    except PermissionError:
+        return _error("Confirmation denied", 403)
+    if request.form and result["state"] == "rejected":
+        return redirect(
+            url_for(
+                "operator_api.agent_confirmation_page",
+                community_id=row["community_id"],
+                request_id=row["request_id"],
+            ),
+            code=303,
+        )
+    return jsonify(schema_version=API_SCHEMA_VERSION, **result), (
+        200 if result["state"] == "rejected" else 409
     )

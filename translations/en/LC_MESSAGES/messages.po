@@ -23621,3 +23621,23 @@ msgstr "Discard"
 #: templates/admin/public_data.html:59
 msgid "Keine zurückgehaltenen Lieferungen."
 msgstr "No held deliveries."
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:49
+msgid "Diese Anfrage wurde abgelehnt."
+msgstr "This request was rejected."
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:49 templates/agent_confirmation.html:50
+msgid "Für eine neue Anfrage braucht der Agent eine neue Mutations-ID."
+msgstr "For a new request, the agent needs a new mutation ID."
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:50
+msgid "Diese Anfrage ist abgelaufen."
+msgstr "This request has expired."
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:60
+msgid "Anfrage ablehnen"
+msgstr "Reject request"
