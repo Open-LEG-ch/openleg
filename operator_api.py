@@ -215,6 +215,14 @@ def _submit_vnb(kind, command, *, dry_run=False):
     )
     if dry_run or g.operator_client.get("actor_kind") != "agent":
         return submit(command, **({"dry_run": True} if dry_run else {}))
+    row = (
+        db.find_settled_agent_mutation_request(command, g.operator_client)
+        if kind == "membership"
+        else None
+    )
+    if row is not None:
+        # A decided request answers before today's facts are previewed.
+        return _pending_response(command, row)
     preview = submit(command, dry_run=True)
     if preview.canonical_payload is not None:
         row = db.create_agent_confirmation_request(
@@ -231,6 +239,10 @@ def _submit_vnb(kind, command, *, dry_run=False):
             # Recorded outside this flow: nothing new would reach the VNB, so
             # no request is created; the agent reads the recorded outcome.
             return vnb_exchange.recorded_mutation_outcome(command)
+    return _pending_response(command, row)
+
+
+def _pending_response(command, row):
     return {
         "state": row["state"],
         "request_id": row["request_id"],

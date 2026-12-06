@@ -105,6 +105,58 @@ def test_the_agent_learns_of_the_rejection_by_replaying(operator_http, suffix, p
     )
 
 
+@pytest.mark.parametrize("state", ["rejected", "expired"])
+def test_a_settled_membership_replay_survives_changed_facts(operator_http, state):
+    http = operator_http
+    prepare(http)
+    pending = http.request("POST", "/membership-mutations", json=MEMBERSHIP).json
+    if state == "rejected":
+        http.client.post(pending["confirmation_url"] + "/reject", headers=CSRF)
+    else:
+        with http.db.get_connection() as conn, conn.cursor() as cur:
+            cur.execute("UPDATE agent_confirmation_requests SET state='expired'")
+    with http.db.get_connection() as conn, conn.cursor() as cur:
+        # The participant's facts move on; today's preview has a new fingerprint.
+        cur.execute(
+            """UPDATE community_members SET access_roles='["documents"]'
+               WHERE building_id='contract-admin'"""
+        )
+    preview = http.request(
+        "POST",
+        "/membership-mutations",
+        json=MEMBERSHIP,
+        query_string={"dry_run": "true"},
+    )
+    assert preview.json["payload_fingerprint"] != pending["payload_fingerprint"]
+
+    replay = http.request("POST", "/membership-mutations", json=MEMBERSHIP)
+
+    assert replay.status_code == 202
+    assert replay.json["state"] == state
+    assert replay.json["request_id"] == pending["request_id"]
+    assert replay.json["payload_fingerprint"] == pending["payload_fingerprint"]
+    corrected = {**MEMBERSHIP, "after": {"role": "admin"}}
+    assert (
+        http.request("POST", "/membership-mutations", json=corrected).status_code == 409
+    )
+    other, credential = http.credential_headers(["membership.mutate"])
+    with http.db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE operator_api_clients SET actor_kind='agent' WHERE id=%s",
+            (credential["id"],),
+        )
+    assert (
+        http.request(
+            "POST", "/membership-mutations", json=MEMBERSHIP, headers=other
+        ).status_code
+        == 409
+    )
+    with http.db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT count(*) AS n FROM agent_confirmation_requests")
+        assert cur.fetchone()["n"] == 1
+    assert _business_rows(http) == 0
+
+
 def test_a_rejected_mutation_id_stays_bound(operator_http):
     http = operator_http
     prepare(http)
