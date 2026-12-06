@@ -5,6 +5,13 @@ from flask import Flask
 from operator_api import CAPABILITIES
 
 
+def challenge_scope(challenge):
+    import re
+
+    (scope,) = re.findall(r'scope="([^"]*)"', challenge)
+    return scope.split()
+
+
 def test_metadata():
     from oauth_server import oauth_bp
 
@@ -378,7 +385,7 @@ def test_oauth_anonymous_public_and_protected_requests(monkeypatch):
                             "clientInfo": {"name": "test", "version": "1"},
                         }
                     assert (await client.post("/mcp", json=payload)).status_code == 200
-                challenge = None
+                challenges = []
                 protected = [
                     call("list_billing_periods"),
                     {
@@ -399,7 +406,11 @@ def test_oauth_anonymous_public_and_protected_requests(monkeypatch):
                     assert response.status_code == 401
                     assert "resource_metadata=" in response.headers["www-authenticate"]
                     assert "scope=" in response.headers["www-authenticate"]
-                    challenge = response.headers["www-authenticate"]
+                    challenges.append(response.headers["www-authenticate"])
+                # A bad token gets the challenge for a call with no known tool:
+                # every capability, so re-authorization keeps the whole grant.
+                challenge = challenges[0]
+                assert challenge_scope(challenge) == sorted(CAPABILITIES)
                 for authorization in ("", "Bearer olk_static", "Bearer ola_invalid"):
                     response = await client.post(
                         "/mcp",
@@ -423,6 +434,108 @@ def test_oauth_anonymous_public_and_protected_requests(monkeypatch):
                     headers={"Content-Type": "application/json"},
                 )
                 assert response.status_code != 401
+
+        asyncio.run(check())
+
+
+def test_oauth_challenge_asks_only_for_what_the_request_needs(monkeypatch):
+    import asyncio
+
+    import httpx
+    from flask import Flask, jsonify
+
+    from mcp_sidecar.server import create_app
+    from tests.test_mcp_sidecar import session
+    from tests.test_mcp_sidecar_postgres import operator_server
+
+    upstream = Flask(__name__)
+
+    @upstream.post("/oauth/introspect")
+    def introspect():
+        return jsonify(active=False)
+
+    monkeypatch.setenv("OPENLEG_MCP_ENABLED", "true")
+    monkeypatch.setenv("OPENLEG_OAUTH_ISSUER", "https://auth.example")
+    monkeypatch.setenv("OPENLEG_MCP_RESOURCE", "https://mcp.example/mcp")
+    monkeypatch.setenv("OPENLEG_OAUTH_INTROSPECTION_SECRET", "s" * 64)
+    with operator_server(upstream) as origin:
+        monkeypatch.setenv("OPENLEG_OPERATOR_ORIGIN", origin)
+        app = create_app()
+
+        async def check():
+            async with app.router.lifespan_context(app):
+                async with session(app) as anonymous:
+                    tools = (await anonymous.list_tools()).tools
+                needed = {
+                    tool.name: tool.meta["x-openleg-capability"]
+                    for tool in tools
+                    if tool.meta and "x-openleg-capability" in tool.meta
+                }
+                assert needed["list_billing_periods"] == "billing.read"
+                assert needed["submit_formation"] == "formation.mutate"
+                assert needed["respond_invoice_case"] == "cases.mutate"
+                assert needed["confirm_payment_match"] == "payments.mutate"
+                assert set(needed.values()) <= CAPABILITIES
+
+                async with httpx.AsyncClient(
+                    transport=httpx.ASGITransport(app),
+                    base_url="http://localhost",
+                    headers={"Accept": "application/json, text/event-stream"},
+                ) as client:
+
+                    def call(name, request_id=1):
+                        return {
+                            "jsonrpc": "2.0",
+                            "id": request_id,
+                            "method": "tools/call",
+                            "params": {"name": name, "arguments": {}},
+                        }
+
+                    async def scope(payload):
+                        response = await client.post("/mcp", json=payload)
+                        assert response.status_code == 401, payload
+                        challenge = response.headers["www-authenticate"]
+                        assert challenge.startswith(
+                            'Bearer resource_metadata="https://mcp.example/'
+                            '.well-known/oauth-protected-resource", scope="'
+                        )
+                        return challenge_scope(challenge)
+
+                    for name, capability in needed.items():
+                        assert await scope(call(name)) == [capability], name
+                    summary = {
+                        "jsonrpc": "2.0",
+                        "id": 9,
+                        "method": "resources/read",
+                        "params": {"uri": "openleg://communities/leg/summary"},
+                    }
+                    # The summary's formation, open-case and billing sections.
+                    assert await scope(summary) == [
+                        "billing.read",
+                        "cases.read",
+                        "formation.read",
+                    ]
+                    assert await scope(
+                        [
+                            call("search_municipalities"),
+                            call("list_billing_periods", 2),
+                            call("confirm_payment_match", 3),
+                            call("list_payment_matches", 4),
+                        ]
+                    ) == ["billing.read", "payments.mutate", "payments.read"]
+                    assert await scope([summary, call("submit_formation", 2)]) == [
+                        "billing.read",
+                        "cases.read",
+                        "formation.mutate",
+                        "formation.read",
+                    ]
+                    # Nothing names a known tool: the challenge cannot narrow.
+                    for payload in (
+                        call("no_such_tool"),
+                        [call("list_billing_periods"), call("no_such_tool", 2)],
+                        {"jsonrpc": "2.0", "id": 1, "method": "tools/call"},
+                    ):
+                        assert await scope(payload) == sorted(CAPABILITIES), payload
 
         asyncio.run(check())
 
@@ -473,6 +586,11 @@ def test_oauth_all_operator_capabilities_and_body_replay(monkeypatch):
                 app.router.lifespan_context(app),
                 session(app, {"Authorization": "Bearer ola_access"}) as sdk,
             ):
+                needed = {
+                    tool.name: tool.meta["x-openleg-capability"]
+                    for tool in (await sdk.list_tools()).tools
+                    if tool.meta and "x-openleg-capability" in tool.meta
+                }
                 tools = {name: {} for name in operations()}
                 tools.update(
                     {
@@ -505,6 +623,7 @@ def test_oauth_all_operator_capabilities_and_body_replay(monkeypatch):
                         },
                     }
                 )
+                assert set(tools) == set(needed)
                 for name, arguments in tools.items():
                     result = await sdk.call_tool(
                         name, {"community_id": "leg", **arguments}
@@ -515,6 +634,7 @@ def test_oauth_all_operator_capabilities_and_body_replay(monkeypatch):
                         "code": "capability_denied",
                         "field": None,
                         "retryable": False,
+                        "capability": needed[name],
                     }
                     result = await sdk.call_tool(
                         name, {"community_id": "other", **arguments}

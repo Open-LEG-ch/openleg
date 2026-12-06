@@ -152,7 +152,12 @@ Public calls never forward the caller's Authorization header. They return the
 public API response unchanged, including decimal strings. Operator tools remain
 listed. In OAuth mode, anonymous `tools/call` requests for operator tools and
 `resources/read` requests return HTTP 401 with `WWW-Authenticate` discovery
-metadata and scopes. Initialization, server discovery, tool listing,
+metadata and the scopes the request needs. A tool call asks for that tool's
+capability, the one `tools/list` shows in `_meta["x-openleg-capability"]`. A
+summary read asks for `billing.read`, `cases.read` and `formation.read`, the
+three reads behind its sections. A batch asks for the union. An unknown tool
+name or an invalid token asks for every capability, so signing in again does
+not shrink a grant. Initialization, server discovery, tool listing,
 resource and resource-template listing and public tool calls work without
 Authorization. An anonymous resource listing is empty.
 The same checks apply to 2025-era and 2026-07-28 clients. An invalid Authorization header
@@ -160,7 +165,10 @@ returns the same 401 even for public calls. The endpoint inspects single and
 batch JSON-RPC requests and replays their exact bytes to the SDK; bodies over
 1 MiB return 413. Malformed JSON is handled by the SDK. Each operator tool
 checks the token's community and its own required capability before calling
-upstream with the separate downstream credential. In OAuth mode `community_id`
+upstream with the separate downstream credential. A missing capability returns
+the tool error `forbidden` with structured content
+`{"code": "capability_denied", "field": null, "retryable": false, "capability": "billing.read"}`,
+which names the capability to request. In OAuth mode `community_id`
 is optional on operator tools and defaults to the token's community; any other
 community returns `not_found`. In dev-static mode it stays required, because
 only the app knows a static credential's community.
@@ -313,8 +321,11 @@ Metadaten: App `/.well-known/oauth-authorization-server`
 `/.well-known/oauth-protected-resource` und
 `/.well-known/oauth-protected-resource/mcp`
 ([RFC 9728](https://www.rfc-editor.org/rfc/rfc9728.html)).
-401-Antworten nennen die Capabilities im `scope` des `WWW-Authenticate`-Headers.
-Die Ressourcenmetadaten nennen sie in `scopes_supported`.
+401-Antworten nennen im `scope` des `WWW-Authenticate`-Headers die
+Capabilities, die die Anfrage braucht: beim Tool-Aufruf die des Tools, bei der
+Zusammenfassung `billing.read`, `cases.read` und `formation.read`, bei einem
+ungültigen Token oder unbekannten Tool alle. Die Ressourcenmetadaten nennen
+alle in `scopes_supported`.
 Die Ressourcenbindung folgt
 [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707.html).
 

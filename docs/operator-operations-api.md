@@ -327,6 +327,8 @@ Tool failures expose `code`, `field` (null when absent), and `retryable` in
 `structuredContent`. Only contract-declared codes and known field names pass
 through; upstream error text is discarded. HTTP 503 remains a retryable tool
 failure; a failed HTTP connection is a JSON-RPC internal error (-32603).
+In OAuth mode, `capability_denied` also carries `capability`, the capability
+the token lacks.
 
 Missing, malformed, or rejected bearer credentials produce a JSON-RPC
 authorization error (-32011, application-defined; chosen to avoid codes MCP SDKs already use, such as -32001 for a request timeout), with the stable reason in
