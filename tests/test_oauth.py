@@ -408,7 +408,7 @@ def test_oauth_anonymous_public_and_protected_requests(monkeypatch):
                     assert "scope=" in response.headers["www-authenticate"]
                     challenges.append(response.headers["www-authenticate"])
                 # A bad token gets the challenge for a call with no known tool:
-                # every capability, so re-authorization keeps the whole grant.
+                # every capability, so signing in again can request them all.
                 challenge = challenges[0]
                 assert challenge_scope(challenge) == sorted(CAPABILITIES)
                 for authorization in ("", "Bearer olk_static", "Bearer ola_invalid"):
