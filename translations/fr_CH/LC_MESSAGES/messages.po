@@ -21269,3 +21269,23 @@ msgstr "Écarter"
 #: templates/admin/public_data.html:59
 msgid "Keine zurückgehaltenen Lieferungen."
 msgstr "Aucune livraison en attente."
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:49
+msgid "Diese Anfrage wurde abgelehnt."
+msgstr "Cette demande a été refusée."
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:49 templates/agent_confirmation.html:50
+msgid "Für eine neue Anfrage braucht der Agent eine neue Mutations-ID."
+msgstr "Pour une nouvelle demande, l’agent a besoin d’un nouvel identifiant de mutation."
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:50
+msgid "Diese Anfrage ist abgelaufen."
+msgstr "Cette demande a expiré."
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:60
+msgid "Anfrage ablehnen"
+msgstr "Refuser la demande"

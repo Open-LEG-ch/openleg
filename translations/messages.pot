@@ -1390,11 +1390,15 @@ msgstr ""
 msgid "Anfangseinlage"
 msgstr ""
 
+#: templates/agent_confirmation.html:60
+msgid "Anfrage ablehnen"
+msgstr ""
+
 #: templates/api_docs.html:105 templates/sandbox/operator.html:30
 msgid "Anfrage ausführen"
 msgstr ""
 
-#: templates/agent_confirmation.html:53
+#: templates/agent_confirmation.html:56
 msgid "Anfrage bestätigen"
 msgstr ""
 
@@ -4722,7 +4726,7 @@ msgid ""
 "          (Verbrauchsprofil, Produktionsprofil, LEG-Grösse, Verteilschlüssel)."
 msgstr ""
 
-#: templates/agent_confirmation.html:49
+#: templates/agent_confirmation.html:51
 msgid ""
 "Diese Anfrage enthält keine Angaben, die Sie prüfen können, und kann nicht bestätigt werden. Die "
 "Mitgliedermutation ist bereits erfasst."
@@ -4732,7 +4736,11 @@ msgstr ""
 msgid "Diese Anfrage hat eine ungültige E-Mail-Adresse."
 msgstr ""
 
-#: templates/agent_confirmation.html:48
+#: templates/agent_confirmation.html:50
+msgid "Diese Anfrage ist abgelaufen."
+msgstr ""
+
+#: templates/agent_confirmation.html:50
 msgid "Diese Anfrage ist abgelaufen. Erstellen Sie eine neue Vorschau."
 msgstr ""
 
@@ -4740,6 +4748,10 @@ msgstr ""
 msgid ""
 "Diese Anfrage konnte nicht ausgeführt werden. Prüfen Sie Ihre Angaben und Ihren Zugang oder "
 "versuchen Sie es später erneut."
+msgstr ""
+
+#: templates/agent_confirmation.html:49
+msgid "Diese Anfrage wurde abgelehnt."
 msgstr ""
 
 #: templates/agent_confirmation.html:47
@@ -6992,6 +7004,10 @@ msgid ""
 "Für eine lokale Stromgemeinschaft (LEG) brauchen Sie einen Smart Meter, also einen digitalen "
 "Stromzähler. Ihr Netzbetreiber (%(utility_name)s) muss ihn innert 3 Monaten einbauen, das ist Ihr"
 " Recht nach Art. 17e StromVG."
+msgstr ""
+
+#: templates/agent_confirmation.html:49 templates/agent_confirmation.html:50
+msgid "Für eine neue Anfrage braucht der Agent eine neue Mutations-ID."
 msgstr ""
 
 #: templates/partials/install_console.html:39
