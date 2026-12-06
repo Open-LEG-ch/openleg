@@ -157,6 +157,31 @@ def test_a_settled_membership_replay_survives_changed_facts(operator_http, state
     assert _business_rows(http) == 0
 
 
+@pytest.mark.parametrize("state", ["rejected", "expired"])
+def test_a_settled_replay_compares_json_types(operator_http, state):
+    http = operator_http
+    prepare(http)
+    original = {**MEMBERSHIP, "after": {"access_roles": [True]}}
+    pending = http.request("POST", "/membership-mutations", json=original)
+    assert pending.status_code == 202
+    pending = pending.json
+    if state == "rejected":
+        http.client.post(pending["confirmation_url"] + "/reject", headers=CSRF)
+    else:
+        with http.db.get_connection() as conn, conn.cursor() as cur:
+            cur.execute("UPDATE agent_confirmation_requests SET state='expired'")
+
+    # 1 == True in Python, but it is another JSON payload.
+    retyped = {**MEMBERSHIP, "after": {"access_roles": [1]}}
+    assert (
+        http.request("POST", "/membership-mutations", json=retyped).status_code == 409
+    )
+    assert (
+        http.request("POST", "/membership-mutations", json=original).json["state"]
+        == state
+    )
+
+
 def test_a_rejected_mutation_id_stays_bound(operator_http):
     http = operator_http
     prepare(http)
