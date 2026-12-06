@@ -203,6 +203,33 @@ def test_a_command_postgres_renormalizes_still_replays(operator_http):
     )
 
 
+@pytest.mark.parametrize("value", ["\u0000", float("nan")], ids=["nul", "nan"])
+@pytest.mark.parametrize("state", ["new", "awaiting_confirmation", "rejected"])
+def test_a_command_jsonb_cannot_hold_is_a_conflict(operator_http, value, state):
+    http = operator_http
+    prepare(http)
+    if state != "new":
+        pending = http.request("POST", "/membership-mutations", json=MEMBERSHIP).json
+        if state == "rejected":
+            http.client.post(pending["confirmation_url"] + "/reject", headers=CSRF)
+    before = _count(http, "SELECT count(*) AS n FROM agent_confirmation_requests")
+
+    response = http.request(
+        "POST",
+        "/membership-mutations",
+        json={**MEMBERSHIP, "after": {"access_roles": [value]}},
+    )
+
+    assert response.status_code == 409
+    assert response.json["code"] == "conflict"
+    assert (
+        _count(http, "SELECT count(*) AS n FROM agent_confirmation_requests") == before
+    )
+    if state != "new":
+        replay = http.request("POST", "/membership-mutations", json=MEMBERSHIP)
+        assert replay.json["state"] == state
+
+
 def test_a_rejected_mutation_id_stays_bound(operator_http):
     http = operator_http
     prepare(http)
