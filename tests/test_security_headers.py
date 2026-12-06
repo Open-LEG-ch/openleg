@@ -433,12 +433,23 @@ class TestHeadersOnEverySurface:
         ("https://0x7f.0.0.1:8765/callback?registered=yes", "'self'"),
         # A percent-encoded host also navigates to its normalized form.
         ("https://%6Cocalhost:8765/callback?registered=yes", "'self'"),
+        # A loopback URI registered without a port, used on the host's port.
+        ("http://127.0.0.1:8765/callback", "'self' http://127.0.0.1:8765"),
+        ("http://localhost:6299/callback", "'self' http://localhost:6299"),
+        ("http://[::1]:8765/callback", "'self'"),
     ],
 )
 def test_oauth_consent_allows_only_its_registered_callback(
     monkeypatch, callback, form_action
 ):
     import oauth_server
+
+    parts = urlsplit(callback)
+    registered = (
+        callback
+        if parts.query
+        else parts._replace(netloc=parts.netloc.rsplit(":", 1)[0]).geturl()
+    )
 
     application = _make_app(
         OAUTH_ISSUER="https://auth.example",
@@ -448,7 +459,7 @@ def test_oauth_consent_allows_only_its_registered_callback(
         OAUTH_CLIENTS={
             "client": {
                 "name": "Test client",
-                "redirect_uris": [callback, "https://other.example/callback"],
+                "redirect_uris": [registered, "https://other.example/callback"],
             }
         },
     )
@@ -503,7 +514,7 @@ def test_oauth_consent_allows_only_its_registered_callback(
         else:
             assert result.status_code == 302
             location = result.location
-        assert location.startswith(callback + "&")
+        assert location.startswith(callback + ("&" if parts.query else "?"))
         query = parse_qs(urlsplit(location).query)
         assert query["state"] == ["test-state"]
         if decision == "approve":

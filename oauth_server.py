@@ -97,6 +97,39 @@ def allow_consent_callback(response):
     return response
 
 
+# Exact registered spellings whose port a local host may choose.
+_LOOPBACK_NETLOCS = frozenset({"localhost", "127.0.0.1", "[::1]"})
+
+
+def registered_redirect(client, requested):
+    """Return the client's redirect URI that the request names, or None.
+
+    A registered URI matches itself exactly. An http loopback URI registered
+    without a port also matches the same URI with any port from 1 to 65535
+    (RFC 8252 section 7.3), so a local host can listen on a free port. The
+    port must be plain digits without a leading zero, so the result is the
+    registered text with only that port added.
+    """
+    if not isinstance(requested, str):
+        return None
+    for uri in client["redirect_uris"]:
+        if requested == uri:
+            return uri
+        netloc = urlsplit(uri).netloc
+        origin = "http://" + netloc
+        if netloc not in _LOOPBACK_NETLOCS or not uri.startswith(origin):
+            continue
+        match = re.fullmatch(
+            re.escape(origin + ":")
+            + "([1-9][0-9]{0,4})"
+            + re.escape(uri[len(origin) :]),
+            requested,
+        )
+        if match and int(match[1]) <= 65535:
+            return requested
+    return None
+
+
 def _callback_origin(parsed):
     return iri_to_uri(validated_public_site_url(f"{parsed.scheme}://{parsed.netloc}"))
 
@@ -176,11 +209,10 @@ def authorize():
     if any(len(p.getlist(k)) != 1 for k in p if k != "capabilities"):
         return invalid()
     client = current_app.config.get("OAUTH_CLIENTS", {}).get(p.get("client_id"))
-    if not client or p.get("redirect_uri") not in client["redirect_uris"]:
+    # Redirect only to a registered URI, with at most a loopback port added.
+    uri = registered_redirect(client, p.get("redirect_uri")) if client else None
+    if uri is None:
         return invalid()
-    # Redirect only to the registered URI that the request matched exactly.
-    registered = client["redirect_uris"]
-    uri = registered[registered.index(p["redirect_uri"])]
     callback_source = _callback_csp_source(uri)
 
     def callback(**query):
@@ -318,7 +350,7 @@ def token():
     client = current_app.config.get("OAUTH_CLIENTS", {}).get(p.get("client_id"))
     if (
         not client
-        or p.get("redirect_uri") not in client["redirect_uris"]
+        or registered_redirect(client, p.get("redirect_uri")) is None
         or not re.fullmatch(r"[A-Za-z0-9._~-]{43,128}", p.get("code_verifier", ""))
     ):
         return invalid("invalid_grant")
