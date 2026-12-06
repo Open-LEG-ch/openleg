@@ -574,6 +574,35 @@ def test_header_type_confirms_e31_only_from_the_first_child_of_its_root():
     assert _header_type(wrong_root) is None
 
 
+def test_header_type_reads_the_first_instance_document_like_the_full_parser():
+    first_is_e31 = _sample().replace(
+        "<rsm:InstanceDocument>",
+        "<rsm:InstanceDocument><rsm:DocumentType><rsm:ebIXCode>E31</rsm:ebIXCode>"
+        "</rsm:DocumentType></rsm:InstanceDocument><rsm:InstanceDocument>",
+        1,
+    )
+    assert sdat_e66.parse_e66_xml(first_is_e31)[1] != []
+    assert _header_type(first_is_e31) is None
+
+
+def test_header_type_memory_stays_flat_before_the_header(tmp_path):
+    # Sol review of #1092: a large unknown file must not be held in memory.
+    import gzip
+    import tracemalloc
+
+    path = tmp_path / "wide.xml.gz"
+    with gzip.open(path, "wt", encoding="utf-8") as handle:
+        handle.write("<r><w>" + "<a><b/></a>" * 100_000 + "</w></r>")
+    tracemalloc.start()
+    try:
+        with gzip.open(path, "rt", encoding="utf-8", newline="") as handle:
+            assert sdat_e66.header_document_type(handle) is None
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 4_000_000, f"{peak} bytes"
+
+
 def test_header_type_is_none_for_anything_else():
     for text in (
         "",

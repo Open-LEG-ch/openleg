@@ -426,8 +426,10 @@ def _import_file(
     e31_confirmed = is_e31 and sdat_e66.has_e31_header(head)
     if not is_e66 and not e31_confirmed:
         # The substring checks see only the first characters, and a comment
-        # can push the real header past them or fake a marker. Before a file
-        # is skipped or packed, its parsed header decides (#1092).
+        # can push a real E66 header past them. Before such a file is skipped
+        # or packed as E31, its parsed header gets a say (#1092). Only an E66
+        # is recovered this way; packing an E31 still needs the bounded
+        # header check above.
         try:
             document_type = _header_document_type(path)
         except UnicodeDecodeError:
@@ -436,8 +438,8 @@ def _import_file(
             document_type = None
         except _READ_ERRORS as exc:
             return outcome(FAILED, Diagnostic(UNREADABLE, str(exc)))
-        is_e66 = document_type == "E66"
-        is_e31 = e31_confirmed = document_type == "E31"
+        if document_type == "E66":
+            is_e66, is_e31 = True, False
     # Only a confirmed E31 header can bypass the scoped digest lookup.
     content = None
     try:

@@ -467,6 +467,23 @@ def test_an_unknown_file_that_is_not_utf8_is_left_alone(
     assert path.exists()
 
 
+def test_a_late_e31_header_does_not_pack_a_broken_file(importer, tmp_path, monkeypatch):
+    # Sol review of #1092: only the bounded head check may make a file
+    # eligible for packing as E31. A late header in a broken file must not.
+    use_storage(monkeypatch, _FakeDb())
+    broken = E31_DOCUMENT.replace(
+        "?>\n", "?>\n<!--" + " " * 20480 + "-->\n", 1
+    ).removesuffix("</rsm:AggregatedMeteredData_13>")
+    path = tmp_path / "aggregate.xml"
+    path.write_text(broken, encoding="utf-8")
+
+    report = sdat_import.import_paths([str(tmp_path)])
+
+    assert [file.status for file in report.files] == [sdat_import.SKIPPED]
+    assert path.exists()
+    assert not (tmp_path / "aggregate.xml.gz").exists()
+
+
 def test_an_e31_marker_in_a_comment_does_not_pack_away_an_e66(
     importer, tmp_path, monkeypatch
 ):
