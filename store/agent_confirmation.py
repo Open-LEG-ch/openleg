@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Durable identities for agent requests; no domain submission on insertion."""
 
+import json
 import uuid
 from contextlib import contextmanager
 from dataclasses import asdict
@@ -50,11 +51,18 @@ def create_request(kind, command, client, preview):
         return _bound(dict(cur.fetchone()), command, client, preview)
 
 
+def _same_command(row, command):
+    """JSON equality: Python's 1 == True would let a retyped payload match."""
+    return json.dumps(row["command"], sort_keys=True) == json.dumps(
+        asdict(command), sort_keys=True
+    )
+
+
 def _bound(row, command, client, preview):
     """Only the originating credential may replay the exact same intent."""
     if (
         row["client_id"] != client["id"]
-        or row["command"] != asdict(command)
+        or not _same_command(row, command)
         or row["payload_fingerprint"] != preview.payload_fingerprint
     ):
         raise VnbSubmissionConflict("Pending identity already bound")
@@ -94,7 +102,7 @@ def find_settled_mutation_request(command, client):
         row = cur.fetchone()
     if row is None:
         return None
-    if row["client_id"] != client["id"] or row["command"] != asdict(command):
+    if row["client_id"] != client["id"] or not _same_command(row, command):
         raise VnbSubmissionConflict("Pending identity already bound")
     return dict(row)
 
