@@ -30,8 +30,15 @@ jobs:
     steps:
       - name: Verify release ref
         run: |
-          if [[ "${GITHUB_REF}" != "refs/tags/${RELEASE_TAG}" ]]; then
-            printf '::error::Run this workflow on the requested release tag.\n'
+          # The tag names the wheel, the Sigstore bundle and the Release asset.
+          if [[ ! "${RELEASE_TAG}" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            printf '::error::Release tag %q is not v<major>.<minor>.<patch>, for example v0.2.0.\n' "${RELEASE_TAG}"
+            exit 1
+          fi
+          expected="refs/tags/${RELEASE_TAG}"
+          if [[ "${GITHUB_REF}" != "${expected}" ]]; then
+            printf '::error::This run uses ref %s, but release tag %s needs ref %s. Run the workflow on that tag.\n' \
+              "${GITHUB_REF}" "${RELEASE_TAG}" "${expected}"
             exit 1
           fi
 

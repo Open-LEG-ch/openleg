@@ -444,6 +444,46 @@ def test_ctl_release_requires_the_workflow_to_run_at_the_release_tag(ref, exit_c
         check=False,
     )
     assert result.returncode == exit_code, result.stdout
+    if exit_code:
+        # #1095: say which ref ran and which one was expected.
+        assert ref in result.stdout
+        assert "refs/tags/v1.2.3" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("tag", "exit_code"),
+    [
+        ("v0.2.0", 0),
+        ("v10.20.30", 0),
+        ("0.2.0", 1),
+        ("v0.2", 1),
+        ("v0.2.0.1", 1),
+        ("v0.2.0-rc1", 1),
+        ("v0.2.0/x", 1),
+        ("v01.2.3", 1),
+        ("v0.2.0 ", 1),
+        ("v0.2.0\nv0.2.0", 1),
+        ("", 1),
+    ],
+)
+def test_ctl_release_rejects_a_tag_that_is_not_a_plain_version(tag, exit_code):
+    # #1095: the tag names the wheel, the bundle and the Release. A tag of any
+    # other shape fails here, before the build, and says why.
+    workflow = yaml.safe_load((WORKFLOWS_DIR / "release-ctl.yml").read_text())
+    steps = workflow["jobs"]["build"]["steps"]
+    assert steps[0].get("name") == "Verify release ref"
+    result = subprocess.run(
+        ["bash", "-e", "-c", steps[0]["run"]],
+        env={**os.environ, "GITHUB_REF": f"refs/tags/{tag}", "RELEASE_TAG": tag},
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == exit_code, result.stdout
+    if exit_code:
+        assert "::error::" in result.stdout
+        assert "v<major>.<minor>.<patch>" in result.stdout
 
 
 def test_ctl_release_installs_hashed_locks_from_the_tag():
@@ -540,7 +580,16 @@ def test_ctl_release_uploads_the_bundle_with_the_checked_distributions(tmp_path)
     assert build_steps.index(copy) < build_steps.index(artifact)
     assert artifact["with"]["path"] == "dist/"
     assert copy["env"]["BUNDLE_PATH"] == "${{ steps.attest.outputs.bundle-path }}"
-    upload = next(step for step in jobs["attach"]["steps"] if "run" in step)
+    (upload,) = (
+        step
+        for step in jobs["attach"]["steps"]
+        if step.get("name") == "Attach assets to the existing Release"
+    )
+    assert [
+        step
+        for step in jobs["attach"]["steps"]
+        if "gh release upload" in step.get("run", "")
+    ] == [upload]
 
     dist = tmp_path / "dist"
     dist.mkdir()
@@ -586,6 +635,19 @@ def test_ctl_release_uploads_the_bundle_with_the_checked_distributions(tmp_path)
         "SHA256SUMS",
         bundle_name,
     ]
+
+
+def test_ctl_verification_snippets_run_on_their_own(tmp_path):
+    # #1095: readers copy one block at a time. Each block that uses
+    # ${version} sets it first, and the blocks parse as shell.
+    doc = (PROJECT_ROOT / "docs" / "openleg-ctl.md").read_text(encoding="utf-8")
+    blocks = re.findall(r"```sh\n(.*?)```", doc, flags=re.DOTALL)
+    using_version = [block for block in blocks if "${version}" in block]
+    assert len(using_version) >= 3
+    for block in using_version:
+        first_use = block.index("${version}")
+        assert re.search(r"^version=\S+$", block[:first_use], flags=re.MULTILINE), block
+        subprocess.run(["bash", "-n", "-c", block], check=True, timeout=10)
 
 
 def test_scorecard_publishes_from_the_default_branch():
