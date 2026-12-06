@@ -251,7 +251,9 @@ ausschliesslich S256. Registrieren Sie öffentliche Clients vorab; dynamische
 Clientregistrierung gehört nicht zu diesem Ticket. Redirect-URIs müssen exakt
 übereinstimmen. HTTPS ist Pflicht ausser für lokale Loopback-Adressen. Eine
 HTTP-URI auf `localhost`, `127.0.0.1` oder `[::1]`, die ohne Port registriert
-ist, passt auf jeden Port von 1 bis 65535 (RFC 8252, Abschnitt 7.3). Pfad und
+ist, passt auf jeden Port von 1 bis 65535. RFC 8252, Abschnitt 7.3, verlangt
+das für die IP-Literale. Abschnitt 8.3 rät von `localhost` ab; OpenLEG
+akzeptiert es, weil Claude Code es verwendet. Pfad und
 Query bleiben exakt. Der Code bleibt an die URI mit dem verwendeten Port
 gebunden.
 
@@ -414,8 +416,9 @@ public client covers them. Register its callbacks without a port:
 ```
 
 An `http` URI on `localhost`, `127.0.0.1` or `[::1]` that is registered
-without a port matches the same URI on any port from 1 to 65535 (RFC 8252
-section 7.3). The port must be plain digits without a leading zero. Path and
+without a port matches the same URI on any port from 1 to 65535. RFC 8252
+section 7.3 asks this for the IP literals. Section 8.3 discourages
+`localhost`; OpenLEG accepts it because Claude Code uses it. The port must be plain digits without a leading zero. Path and
 query still match exactly, and the code stays bound to the URI with the port
 the host used. A URI registered with a port, and every `https` URI, still
 matches exactly. PKCE S256 is required as for every client. In Claude Code:
