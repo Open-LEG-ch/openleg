@@ -5,10 +5,28 @@ import uuid
 from contextlib import contextmanager
 from dataclasses import asdict
 
+import psycopg2.errors
 from psycopg2.extras import Json
 
 import operator_actor
 from store.vnb_exchange import VnbSubmissionConflict
+
+
+@contextmanager
+def _storable_command():
+    """A command JSONB cannot hold (a NUL character, NaN) matches no request.
+
+    It could never have been stored, so it gets the same 409 as any other
+    command that differs from the one bound to its identity.
+    """
+    try:
+        yield
+    except (
+        psycopg2.errors.UntranslatableCharacter,
+        psycopg2.errors.InvalidTextRepresentation,
+    ) as exc:
+        raise VnbSubmissionConflict("Command cannot be stored") from exc
+
 
 # PostgreSQL compares the stored command with the new one as JSONB. That keeps
 # true and 1 apart, and compares numbers by value, as JSONB stored them (1e20
@@ -27,7 +45,7 @@ def create_request(kind, command, client, preview):
         key: getattr(preview, key)
         for key in ("intended_action", "payload_fingerprint", "recipient")
     }
-    with db.get_connection() as conn, conn.cursor() as cur:
+    with _storable_command(), db.get_connection() as conn, conn.cursor() as cur:
         cur.execute(
             """INSERT INTO agent_confirmation_requests
             (request_id,community_id,client_id,kind,identity,command,canonical_payload,
@@ -77,7 +95,7 @@ def find_mutation_request(command, client, preview):
     """An existing membership request for this mutation ID, checked, or None."""
     import database as db
 
-    with db.get_connection() as conn, conn.cursor() as cur:
+    with _storable_command(), db.get_connection() as conn, conn.cursor() as cur:
         cur.execute(
             _SELECT_MATCHING
             + " WHERE community_id=%s AND kind='membership' AND identity=%s",
@@ -96,7 +114,7 @@ def find_settled_mutation_request(command, client):
     """
     import database as db
 
-    with db.get_connection() as conn, conn.cursor() as cur:
+    with _storable_command(), db.get_connection() as conn, conn.cursor() as cur:
         cur.execute(
             _SELECT_MATCHING
             + """ WHERE community_id=%s AND kind='membership' AND identity=%s
