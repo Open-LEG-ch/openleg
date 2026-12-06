@@ -537,10 +537,41 @@ def test_header_type_ignores_markup_xml_ignores():
     assert _header_type(e31) == "E31"
 
 
-def test_header_type_needs_root_and_code_to_agree():
-    assert _header_type(E31_SAMPLE.replace(">E31<", ">E66<")) is None
-    root_swapped = _sample().replace("ValidatedMeteredData_", "AggregatedMeteredData_")
-    assert _header_type(root_swapped) is None
+def _block_before_header(text):
+    block_start = text.index("<rsm:MeteringData>")
+    block_end = text.index("</rsm:MeteringData>") + len("</rsm:MeteringData>")
+    header = text.index("<rsm:ValidatedMeteredData_HeaderInformation>")
+    return (
+        text[:header]
+        + text[block_start:block_end]
+        + text[header:block_start]
+        + text[block_end:]
+    )
+
+
+def test_header_type_reads_e66_wherever_the_full_parser_does():
+    # parse_e66_xml takes the first HeaderInformation child of any root.
+    variants = (
+        _sample().replace("ValidatedMeteredData_", "AggregatedMeteredData_"),
+        _block_before_header(_sample()),
+    )
+    for text in variants:
+        document, errors = sdat_e66.parse_e66_xml(text)
+        assert errors == [] and document["document_id"] == "TESTDOC-1"
+        assert _header_type(text) == "E66"
+
+
+def test_header_type_confirms_e31_only_from_the_first_child_of_its_root():
+    late = E31_SAMPLE.replace(
+        "<rsm:AggregatedMeteredData_HeaderInformation>",
+        "<rsm:MeteringData/><rsm:AggregatedMeteredData_HeaderInformation>",
+    )
+    assert _header_type(late) is None
+    assert sdat_e66.has_e31_header(late) is False
+    wrong_root = E31_SAMPLE.replace(
+        "AggregatedMeteredData_13", "ValidatedMeteredData_16"
+    )
+    assert _header_type(wrong_root) is None
 
 
 def test_header_type_is_none_for_anything_else():

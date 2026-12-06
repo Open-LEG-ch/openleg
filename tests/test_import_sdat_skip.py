@@ -391,6 +391,38 @@ def test_an_e66_whose_header_starts_late_is_still_imported(
     assert fake.saved == [DOCUMENT_ID], "a valid delivery must not be skipped"
 
 
+@pytest.mark.parametrize("packed", [False, True])
+def test_an_e66_with_a_block_before_its_header_is_still_imported(
+    importer, tmp_path, monkeypatch, packed
+):
+    # Sol review of #1092: the full parser takes the first HeaderInformation
+    # child wherever it sits, so the importer's type check must too.
+    fake = _FakeDb()
+    use_storage(monkeypatch, fake)
+    content = _fixture_bytes().decode().replace("ebIX E66 sample", "ebIX sample", 1)
+    block_start = content.index("<rsm:MeteringData>")
+    block_end = content.index("</rsm:MeteringData>") + len("</rsm:MeteringData>")
+    header = content.index("<rsm:ValidatedMeteredData_HeaderInformation>")
+    moved = (
+        content[:header]
+        + content[block_start:block_end]
+        + content[header:block_start]
+        + content[block_end:]
+    ).replace("?>\n", "?>\n<!--" + " " * 20480 + "-->\n", 1)
+    assert "E66" not in moved[:4096]
+    data = moved.encode()
+    if packed:
+        with gzip.open(tmp_path / "moved.xml.gz", "wb") as handle:
+            handle.write(data)
+    else:
+        (tmp_path / "moved.xml").write_bytes(data)
+
+    exit_code = importer.main([str(tmp_path)])
+
+    assert exit_code == 0
+    assert fake.saved == [DOCUMENT_ID]
+
+
 def test_an_e31_marker_in_a_comment_does_not_pack_away_an_e66(
     importer, tmp_path, monkeypatch
 ):

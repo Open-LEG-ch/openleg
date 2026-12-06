@@ -163,42 +163,53 @@ def has_e31_header(prefix: str) -> bool:
     return header_document_type(StringIO(prefix)) == "E31"
 
 
-_ROOT_TYPES = {"ValidatedMeteredData_": "E66", "AggregatedMeteredData_": "E31"}
-
-
 def header_document_type(source) -> str | None:
-    """Read "E66" or "E31" from the root and its header, or return ``None``.
+    """Read "E66" or "E31" from the parsed header, or return ``None``.
 
-    ``source`` is a text or binary file object. Parsing stops at the end of the
-    header, so the cost grows with the header, not the file. Comments, CDATA
-    and processing instructions before or inside the header cannot change the
-    answer, unlike the substring checks above (#1092).
+    ``source`` is a text or binary file object. E66 follows ``parse_e66_xml``:
+    the first direct child of the root whose name ends in "HeaderInformation"
+    decides, whatever the root is called. E31 stays strict, because it lets
+    the importer pack a file away unread: an AggregatedMeteredData_ root whose
+    first child is that header. Parsing stops once the header ends. Comments,
+    CDATA and processing instructions cannot change the answer, unlike the
+    substring checks above (#1092).
     """
     try:
-        events = _safe_xml_iterparse(source, events=("start", "end"))
-        _, root = next(events)
-        root_name = _local_name(root.tag)
-        expected = next(
-            (
-                code
-                for prefix, code in _ROOT_TYPES.items()
-                if root_name.startswith(prefix)
-            ),
-            None,
-        )
-        if expected is None:
+        depth = 0
+        root_name = ""
+        header = None
+        header_is_first_child = False
+        seen_child = False
+        for event, element in _safe_xml_iterparse(source, events=("start", "end")):
+            if event == "start":
+                depth += 1
+                if depth == 1:
+                    root_name = _local_name(element.tag)
+                elif depth == 2:
+                    if header is None and _local_name(element.tag).endswith(
+                        "HeaderInformation"
+                    ):
+                        header = element
+                        header_is_first_child = not seen_child
+                    seen_child = True
+                continue
+            depth -= 1
+            if depth != 1:
+                continue
+            if element is not header:
+                element.clear()  # A block before the header; nothing to keep.
+                continue
+            code = _text(header, "InstanceDocument", "DocumentType", "ebIXCode")
+            if code == "E66":
+                return "E66"
+            if (
+                code == "E31"
+                and header_is_first_child
+                and root_name.startswith("AggregatedMeteredData_")
+            ):
+                return "E31"
             return None
-
-        event, header = next(events)
-        if event != "start" or not _local_name(header.tag).endswith(
-            "HeaderInformation"
-        ):
-            return None
-        for event, element in events:
-            if event == "end" and element is header:
-                code = _text(header, "InstanceDocument", "DocumentType", "ebIXCode")
-                return expected if code == expected else None
-    except (ET.ParseError, DefusedXmlException, StopIteration, LookupError, ValueError):
+    except (ET.ParseError, DefusedXmlException, LookupError, ValueError):
         # An unknown or multi-byte encoding in the XML declaration raises
         # LookupError or ValueError; neither file is a delivery we read.
         pass
