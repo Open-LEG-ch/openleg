@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Durable identities for agent requests; no domain submission on insertion."""
 
-import json
 import uuid
 from contextlib import contextmanager
 from dataclasses import asdict
@@ -10,6 +9,12 @@ from psycopg2.extras import Json
 
 import operator_actor
 from store.vnb_exchange import VnbSubmissionConflict
+
+# PostgreSQL compares the stored command with the new one as JSONB. That keeps
+# true and 1 apart, and compares numbers by value, as JSONB stored them (1e20
+# comes back as 100000000000000000000).
+_SELECT_MATCHING = """SELECT *, command = %s::jsonb AS same_command
+    FROM agent_confirmation_requests"""
 
 
 def create_request(kind, command, client, preview):
@@ -44,26 +49,25 @@ def create_request(kind, command, client, preview):
             ),
         )
         cur.execute(
-            """SELECT * FROM agent_confirmation_requests
-            WHERE community_id=%s AND kind=%s AND identity=%s""",
-            (command.community_id, kind, identity),
+            _SELECT_MATCHING + " WHERE community_id=%s AND kind=%s AND identity=%s",
+            (Json(asdict(command)), command.community_id, kind, identity),
         )
-        return _bound(dict(cur.fetchone()), command, client, preview)
+        return _bound(dict(cur.fetchone()), client, preview)
 
 
-def _same_command(row, command):
-    """JSON equality: Python's 1 == True would let a retyped payload match."""
-    return json.dumps(row["command"], sort_keys=True) == json.dumps(
-        asdict(command), sort_keys=True
-    )
+def _bound(row, client, preview=None):
+    """Only the originating credential may replay the exact same intent.
 
-
-def _bound(row, command, client, preview):
-    """Only the originating credential may replay the exact same intent."""
+    A settled request passes no preview: its decision stands whatever today's
+    facts would preview.
+    """
     if (
-        row["client_id"] != client["id"]
-        or not _same_command(row, command)
-        or row["payload_fingerprint"] != preview.payload_fingerprint
+        row.pop("same_command") is not True
+        or row["client_id"] != client["id"]
+        or (
+            preview is not None
+            and row["payload_fingerprint"] != preview.payload_fingerprint
+        )
     ):
         raise VnbSubmissionConflict("Pending identity already bound")
     return row
@@ -75,12 +79,12 @@ def find_mutation_request(command, client, preview):
 
     with db.get_connection() as conn, conn.cursor() as cur:
         cur.execute(
-            """SELECT * FROM agent_confirmation_requests
-            WHERE community_id=%s AND kind='membership' AND identity=%s""",
-            (command.community_id, command.mutation_id),
+            _SELECT_MATCHING
+            + " WHERE community_id=%s AND kind='membership' AND identity=%s",
+            (Json(asdict(command)), command.community_id, command.mutation_id),
         )
         row = cur.fetchone()
-        return _bound(dict(row), command, client, preview) if row else None
+        return _bound(dict(row), client, preview) if row else None
 
 
 def find_settled_mutation_request(command, client):
@@ -94,17 +98,13 @@ def find_settled_mutation_request(command, client):
 
     with db.get_connection() as conn, conn.cursor() as cur:
         cur.execute(
-            """SELECT * FROM agent_confirmation_requests
-            WHERE community_id=%s AND kind='membership' AND identity=%s
+            _SELECT_MATCHING
+            + """ WHERE community_id=%s AND kind='membership' AND identity=%s
               AND state IN ('rejected','expired')""",
-            (command.community_id, command.mutation_id),
+            (Json(asdict(command)), command.community_id, command.mutation_id),
         )
         row = cur.fetchone()
-    if row is None:
-        return None
-    if row["client_id"] != client["id"] or not _same_command(row, command):
-        raise VnbSubmissionConflict("Pending identity already bound")
-    return dict(row)
+    return _bound(dict(row), client) if row else None
 
 
 def list_open_requests(community_id):

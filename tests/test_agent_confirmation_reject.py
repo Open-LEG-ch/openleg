@@ -182,6 +182,27 @@ def test_a_settled_replay_compares_json_types(operator_http, state):
     )
 
 
+def test_a_command_postgres_renormalizes_still_replays(operator_http):
+    http = operator_http
+    prepare(http)
+    # JSONB stores 1e20 as 100000000000000000000.
+    original = {**MEMBERSHIP, "after": {"access_roles": [1e20]}}
+    pending = http.request("POST", "/membership-mutations", json=original)
+    assert pending.status_code == 202, pending.json
+    pending = pending.json
+    assert http.request("POST", "/membership-mutations", json=original).json == pending
+    http.client.post(pending["confirmation_url"] + "/reject", headers=CSRF)
+
+    replay = http.request("POST", "/membership-mutations", json=original)
+
+    assert replay.status_code == 202
+    assert replay.json["state"] == "rejected"
+    retyped = {**MEMBERSHIP, "after": {"access_roles": [True]}}
+    assert (
+        http.request("POST", "/membership-mutations", json=retyped).status_code == 409
+    )
+
+
 def test_a_rejected_mutation_id_stays_bound(operator_http):
     http = operator_http
     prepare(http)
