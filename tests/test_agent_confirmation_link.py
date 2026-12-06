@@ -156,13 +156,6 @@ def test_signed_in_denials_are_unchanged(workspace):  # noqa: F811
         {},
         verified=True,
     )
-    with db.get_connection() as conn, conn.cursor() as cur:
-        # The route finds members through the consent-gated member list.
-        cur.execute(
-            "UPDATE consents SET share_with_neighbors=TRUE WHERE building_id IN (%s,%s)",
-            (PARTICIPANT, AUDITOR),
-        )
-        assert cur.rowcount == 2
     _set_session(workspace, ADMIN, "csrf")
     assert workspace.get(url).status_code == 200
     assert workspace.get(url.replace(request_id, str(uuid.uuid4()))).status_code == 404
@@ -173,6 +166,39 @@ def test_signed_in_denials_are_unchanged(workspace):  # noqa: F811
     assert workspace.get(url).status_code == 403
     _set_session(workspace, AUDITOR, "csrf")
     assert workspace.get(url).status_code == 403
+
+
+@pytest.mark.parametrize("sharing", [False, True])
+def test_member_gets_403_whatever_their_sharing_consent(workspace, sharing):  # noqa: F811
+    # Neighbour-sharing consent decides what others see, not whether the
+    # viewer belongs to the LEG (#1089).
+    url = _pending()
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE consents SET share_with_neighbors=%s WHERE building_id IN (%s,%s)",
+            (sharing, PARTICIPANT, AUDITOR),
+        )
+        assert cur.rowcount == 2
+    for viewer in (PARTICIPANT, AUDITOR):
+        _set_session(workspace, viewer, "csrf")
+        assert workspace.get(url).status_code == 403
+        denied = workspace.post(url, data={"csrf_token": "csrf"})
+        assert denied.status_code == 403
+        assert denied.get_json()["error"] == "Confirmation denied"
+
+
+def test_outsider_post_is_not_found(workspace):  # noqa: F811
+    url = _pending()
+    assert db.save_building(
+        "stranger",
+        "stranger@example.invalid",
+        {"address": "Fremdweg 1", "lat": 47.2, "lon": 8.2},
+        {},
+        verified=True,
+    )
+    _set_session(workspace, "stranger", "csrf")
+    response = workspace.post(url, data={"csrf_token": "csrf"})
+    assert response.status_code == 404
 
 
 def test_admin_overview_lists_open_agent_requests(workspace):  # noqa: F811

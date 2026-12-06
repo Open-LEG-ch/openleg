@@ -729,9 +729,12 @@ def confirm_payment_match(community_id, entry_id):
     )
 
 
-def _admin_for(community_id: str, building_id: str | None) -> bool:
+def _own_membership(community_id: str, building_id: str | None) -> dict | None:
+    """Return the viewer's own member row, whatever their sharing consent."""
+    if not building_id:
+        return None
     status = formation_wizard.get_community_status(community_id, building_id)
-    member = next(
+    return next(
         (
             row
             for row in (status or {}).get("members", [])
@@ -739,11 +742,18 @@ def _admin_for(community_id: str, building_id: str | None) -> bool:
         ),
         None,
     )
+
+
+def _is_confirmed_admin(member: dict | None) -> bool:
     return bool(
         member
         and community_access.is_administrator(member)
         and member.get("status") == "confirmed"
     )
+
+
+def _admin_for(community_id: str, building_id: str | None) -> bool:
+    return _is_confirmed_admin(_own_membership(community_id, building_id))
 
 
 def _creator_authority(community_id: str, building_id: str | None) -> bool | None:
@@ -1237,13 +1247,10 @@ def agent_confirmation_page(community_id, request_id):
     row = db.get_agent_confirmation_request(community_id, request_id)
     if not row:
         return _error("Not found", 404)
-    if not _admin_for(community_id, building_id):
-        community = db.fetch_community_with_members(community_id)
-        if not any(
-            member.get("building_id") == building_id
-            for member in (community or {}).get("members", [])
-        ):
-            return _error("Not found", 404)
+    member = _own_membership(community_id, building_id)
+    if not member:
+        return _error("Not found", 404)
+    if not _is_confirmed_admin(member):
         return _error("Confirmation denied", 403)
     if request.method == "GET":
         return render_template(
