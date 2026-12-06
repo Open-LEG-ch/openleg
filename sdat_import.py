@@ -34,8 +34,9 @@ import sdat_e66
 
 GZ_SUFFIX = ".gz"
 
-# Enough for the document type and DocumentID: in the sample the ID starts at
-# character 1369. Generous so a long header still fits; cheap next to a parse.
+# Enough for the document type and the E31 header. Generous so a long header
+# still fits; cheap next to a parse. The ledger key, the DocumentID, comes only
+# from the full parse (#1092).
 HEAD_LIMIT = 16384
 
 # File outcomes.

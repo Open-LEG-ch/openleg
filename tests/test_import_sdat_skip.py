@@ -322,6 +322,40 @@ def test_a_comment_in_the_header_cannot_supply_a_known_document_id(
     assert fake.saved == [DOCUMENT_ID]
 
 
+# #1092: markup that XML ignores sits before the real DocumentID. Only the
+# parsed ID may reach the ledger, whether or not the hidden ID is known.
+HIDDEN_DOCUMENT_IDS = {
+    "comment": "<!-- <rsm:DocumentID>{id}</rsm:DocumentID> -->",
+    "cdata": "<![CDATA[<rsm:DocumentID>{id}</rsm:DocumentID>]]>",
+    "processing-instruction": "<?note <rsm:DocumentID>{id}</rsm:DocumentID>?>",
+}
+
+
+@pytest.mark.parametrize("ledger_knows_hidden_id", [True, False])
+@pytest.mark.parametrize(
+    "markup", HIDDEN_DOCUMENT_IDS.values(), ids=HIDDEN_DOCUMENT_IDS.keys()
+)
+def test_a_hidden_document_id_never_becomes_the_ledger_key(
+    importer, tmp_path, monkeypatch, markup, ledger_knows_hidden_id
+):
+    fake = _FakeDb(document_ids=["OLD-1"] if ledger_knows_hidden_id else [])
+    use_storage(monkeypatch, fake)
+    content = _fixture_bytes().decode()
+    hidden = content.replace(
+        "<rsm:InstanceDocument>",
+        "<rsm:InstanceDocument>\n      " + markup.format(id="OLD-1"),
+        1,
+    )
+    assert hidden != content
+    (tmp_path / "hidden.xml").write_text(hidden, encoding="utf-8")
+
+    exit_code = importer.main([str(tmp_path)])
+
+    assert exit_code == 0
+    assert fake.locked == [DOCUMENT_ID]
+    assert fake.saved == [DOCUMENT_ID], "the delivery's readings must be stored"
+
+
 def test_an_empty_ledger_processes_everything(importer, tmp_path, monkeypatch):
     # An empty ledger that was read successfully means "import", not "skip
     # everything".
