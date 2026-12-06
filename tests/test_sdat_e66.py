@@ -8,6 +8,7 @@ observation sequence, and reports data problems as warnings rather than
 refusing the file.
 """
 
+import io
 import os
 import random
 import re
@@ -502,6 +503,64 @@ def test_unknown_xml_is_neither_e66_nor_e31():
 def test_empty_input_is_not_an_e31():
     assert sdat_e66.is_e31_document("") is False
     assert sdat_e66.is_e31_document(None) is False
+
+
+# ==== Header type from the parsed header (#1092) ====
+
+
+def _header_type(text):
+    return sdat_e66.header_document_type(io.BytesIO(text.encode("utf-8")))
+
+
+def test_header_type_reads_e66_and_e31():
+    assert _header_type(_sample()) == "E66"
+    assert _header_type(E31_SAMPLE) == "E31"
+
+
+def test_header_type_ignores_markup_xml_ignores():
+    # Padding pushes the real code past the substring checks, and the decoys
+    # name the other type. Only the parsed header counts.
+    padding = " " * 8192
+    decoys = (
+        f"<!-- AggregatedMeteredData_13 E31 {padding} -->",
+        f"<?note AggregatedMeteredData_13 E31 {padding}?>",
+    )
+    sample = _sample().replace("ebIX E66 sample", "ebIX sample", 1)
+    for decoy in decoys:
+        e66 = sample.replace(
+            "<rsm:InstanceDocument>", decoy + "<rsm:InstanceDocument>", 1
+        )
+        assert sdat_e66.is_e66_document(e66) is False
+        assert _header_type(e66) == "E66"
+    cdata = "<![CDATA[ E66 ]]>"
+    e31 = E31_SAMPLE.replace("<rsm:InstanceDocument>", cdata + "<rsm:InstanceDocument>")
+    assert _header_type(e31) == "E31"
+
+
+def test_header_type_needs_root_and_code_to_agree():
+    assert _header_type(E31_SAMPLE.replace(">E31<", ">E66<")) is None
+    root_swapped = _sample().replace("ValidatedMeteredData_", "AggregatedMeteredData_")
+    assert _header_type(root_swapped) is None
+
+
+def test_header_type_is_none_for_anything_else():
+    for text in (
+        "",
+        "not xml",
+        "<?xml version='1.0'?><something-else/>",
+        _sample()[:600],
+        "<rsm:ValidatedMeteredData_16 xmlns:rsm='x'><rsm:Other/></rsm:ValidatedMeteredData_16>",
+        '<?xml version="1.0" encoding="no-such-codec"?><a/>',
+        '<?xml version="1.0" encoding="shift_jis"?><a/>',
+    ):
+        assert _header_type(text) is None
+
+
+def test_header_type_stops_at_the_end_of_the_header():
+    # Everything after the header may be broken; the type is already known.
+    head_end = _sample().index("</rsm:ValidatedMeteredData_HeaderInformation>")
+    cut = _sample()[: head_end + 60] + "<<<broken"
+    assert _header_type(cut) == "E66"
 
 
 # ==== Cheap identity ====

@@ -160,26 +160,49 @@ def is_e31_document(xml_content) -> bool:
 
 def has_e31_header(prefix: str) -> bool:
     """Confirm E31 from the root and its first child in a bounded XML prefix."""
+    return header_document_type(StringIO(prefix)) == "E31"
+
+
+_ROOT_TYPES = {"ValidatedMeteredData_": "E66", "AggregatedMeteredData_": "E31"}
+
+
+def header_document_type(source) -> str | None:
+    """Read "E66" or "E31" from the root and its header, or return ``None``.
+
+    ``source`` is a text or binary file object. Parsing stops at the end of the
+    header, so the cost grows with the header, not the file. Comments, CDATA
+    and processing instructions before or inside the header cannot change the
+    answer, unlike the substring checks above (#1092).
+    """
     try:
-        events = _safe_xml_iterparse(StringIO(prefix), events=("start", "end"))
+        events = _safe_xml_iterparse(source, events=("start", "end"))
         _, root = next(events)
-        if not _local_name(root.tag).startswith("AggregatedMeteredData_"):
-            return False
+        root_name = _local_name(root.tag)
+        expected = next(
+            (
+                code
+                for prefix, code in _ROOT_TYPES.items()
+                if root_name.startswith(prefix)
+            ),
+            None,
+        )
+        if expected is None:
+            return None
 
         event, header = next(events)
         if event != "start" or not _local_name(header.tag).endswith(
             "HeaderInformation"
         ):
-            return False
+            return None
         for event, element in events:
             if event == "end" and element is header:
-                return (
-                    _text(header, "InstanceDocument", "DocumentType", "ebIXCode")
-                    == "E31"
-                )
-    except (ET.ParseError, DefusedXmlException, StopIteration):
+                code = _text(header, "InstanceDocument", "DocumentType", "ebIXCode")
+                return expected if code == expected else None
+    except (ET.ParseError, DefusedXmlException, StopIteration, LookupError, ValueError):
+        # An unknown or multi-byte encoding in the XML declaration raises
+        # LookupError or ValueError; neither file is a delivery we read.
         pass
-    return False
+    return None
 
 
 # Die Lieferung wird durch die DocumentID im InstanceDocument identifiziert.

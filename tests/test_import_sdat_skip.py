@@ -356,6 +356,56 @@ def test_a_hidden_document_id_never_becomes_the_ledger_key(
     assert fake.saved == [DOCUMENT_ID], "the delivery's readings must be stored"
 
 
+def _pushed_past_the_type_scan(prefix=""):
+    # The type scan reads 4096 characters. A long comment inside the header
+    # pushes the E66 code beyond them; XML ignores the comment.
+    content = _fixture_bytes().decode().replace("ebIX E66 sample", "ebIX sample", 1)
+    padded = content.replace(
+        "<rsm:InstanceDocument>",
+        "<rsm:InstanceDocument>\n      <!-- <rsm:DocumentID>OLD-1</rsm:DocumentID>"
+        + " " * 4096
+        + "-->",
+        1,
+    )
+    assert padded != content and "E66" not in padded[:4096]
+    return padded.replace("?>\n", "?>\n" + prefix, 1)
+
+
+@pytest.mark.parametrize("ledger_knows_hidden_id", [True, False])
+@pytest.mark.parametrize("packed", [False, True])
+def test_an_e66_whose_header_starts_late_is_still_imported(
+    importer, tmp_path, monkeypatch, ledger_knows_hidden_id, packed
+):
+    fake = _FakeDb(document_ids=["OLD-1"] if ledger_knows_hidden_id else [])
+    use_storage(monkeypatch, fake)
+    content = _pushed_past_the_type_scan().encode()
+    if packed:
+        with gzip.open(tmp_path / "late.xml.gz", "wb") as handle:
+            handle.write(content)
+    else:
+        (tmp_path / "late.xml").write_bytes(content)
+
+    exit_code = importer.main([str(tmp_path)])
+
+    assert exit_code == 0
+    assert fake.saved == [DOCUMENT_ID], "a valid delivery must not be skipped"
+
+
+def test_an_e31_marker_in_a_comment_does_not_pack_away_an_e66(
+    importer, tmp_path, monkeypatch
+):
+    fake = _FakeDb()
+    use_storage(monkeypatch, fake)
+    decoy = "<!-- AggregatedMeteredData_13 E31 -->\n"
+    source = tmp_path / "decoy.xml"
+    source.write_text(_pushed_past_the_type_scan(decoy), encoding="utf-8")
+
+    exit_code = importer.main([str(tmp_path)])
+
+    assert exit_code == 0
+    assert fake.saved == [DOCUMENT_ID]
+
+
 def test_an_empty_ledger_processes_everything(importer, tmp_path, monkeypatch):
     # An empty ledger that was read successfully means "import", not "skip
     # everything".
