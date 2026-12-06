@@ -134,37 +134,81 @@ def expire_requests():
         return len(rows)
 
 
+def _locked_for_admin(cur, community_id, request_id, building_id):
+    """Lock the request, then hold the deciding administrator's membership."""
+    import community_access
+
+    cur.execute(
+        "SELECT * FROM agent_confirmation_requests WHERE community_id=%s AND request_id=%s FOR UPDATE",
+        (community_id, request_id),
+    )
+    row = cur.fetchone()
+    if row is None:
+        raise LookupError
+    cur.execute(
+        "SELECT * FROM community_members WHERE community_id=%s AND building_id=%s FOR SHARE",
+        (community_id, building_id),
+    )
+    member = cur.fetchone()
+    if (
+        not member
+        or member["status"] != "confirmed"
+        or not community_access.is_administrator(member)
+    ):
+        raise PermissionError
+    return row
+
+
+def _past_deadline(cur, request_id):
+    cur.execute(
+        "SELECT expires_at<=clock_timestamp() AS expired FROM agent_confirmation_requests WHERE request_id=%s",
+        (request_id,),
+    )
+    return cur.fetchone()["expired"]
+
+
+def reject(community_id, request_id, building_id):
+    """Reject a pending request as an administrator and return its state.
+
+    Shares the request lock with confirmation and expiry, so exactly one of
+    them settles a request. A settled request keeps its state.
+    """
+    import database as db
+    from store.operator_api import enqueue_event
+
+    with db.get_connection() as conn, conn.cursor() as cur:
+        row = _locked_for_admin(cur, community_id, request_id, building_id)
+        if row["state"] == "awaiting_confirmation":
+            if _past_deadline(cur, request_id):
+                _expire(cur, row)
+            else:
+                cur.execute(
+                    """UPDATE agent_confirmation_requests
+                       SET state='rejected', rejected_by=%s, rejected_at=clock_timestamp()
+                       WHERE request_id=%s""",
+                    (building_id, request_id),
+                )
+                enqueue_event(
+                    cur,
+                    row["kind"] + ".confirmation.rejected",
+                    request_id,
+                    community_id,
+                    {"request_id": request_id, "state": "rejected"},
+                    actor={**row["actor"], "rejecting_building_id": building_id},
+                )
+                row["state"] = "rejected"
+        return {"state": row["state"]}
+
+
 @contextmanager
 def confirmation(community_id, request_id, building_id):
     """Serialize confirmation and expiry; hold authorization rows through execution."""
-    import community_access
     import database as db
 
     with db.get_connection() as conn, conn.cursor() as cur:
-        cur.execute(
-            "SELECT * FROM agent_confirmation_requests WHERE community_id=%s AND request_id=%s FOR UPDATE",
-            (community_id, request_id),
-        )
-        row = cur.fetchone()
-        if row is None:
-            raise LookupError
-        cur.execute(
-            "SELECT * FROM community_members WHERE community_id=%s AND building_id=%s FOR SHARE",
-            (community_id, building_id),
-        )
-        member = cur.fetchone()
-        if (
-            not member
-            or member["status"] != "confirmed"
-            or not community_access.is_administrator(member)
-        ):
-            raise PermissionError
+        row = _locked_for_admin(cur, community_id, request_id, building_id)
         if row["state"] == "awaiting_confirmation":
-            cur.execute(
-                "SELECT expires_at<=clock_timestamp() AS expired FROM agent_confirmation_requests WHERE request_id=%s",
-                (request_id,),
-            )
-            if cur.fetchone()["expired"]:
+            if _past_deadline(cur, request_id):
                 _expire(cur, row)
             else:
                 cur.execute(

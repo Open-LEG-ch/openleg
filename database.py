@@ -555,6 +555,7 @@ list_open_agent_confirmation_requests = _agent_confirmation.list_open_requests
 find_agent_mutation_confirmation = _agent_confirmation.find_mutation_request
 agent_confirmation = _agent_confirmation.confirmation
 expire_agent_confirmation_requests = _agent_confirmation.expire_requests
+reject_agent_confirmation_request = _agent_confirmation.reject
 
 from store.equipment import (  # noqa: F401
     create_equipment,

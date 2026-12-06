@@ -491,7 +491,9 @@ does not expose a metering-sync MCP tool.
 Agent requests for formation submissions and membership mutations return
 `awaiting_confirmation`. No VNB case, package or delivery exists before a human
 administrator confirms in the dashboard. Confirmation checks current authority
-and payload again; stale requests expire after 72 hours. A preview makes no
+and payload again; stale requests expire after 72 hours, and an administrator
+can reject a request instead. A replay then returns `expired` or `rejected`;
+a membership change has to be sent again under a new `mutation_id`. A preview makes no
 business writes. Invoice-case responses and exact payment confirmations use
 their listed tools and capability checks.
 
