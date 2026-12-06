@@ -896,7 +896,7 @@ msgstr ""
 msgid "Abrechnungen %(year)s"
 msgstr ""
 
-#: oauth_server.py:398
+#: oauth_server.py:430
 msgid "Abrechnungen lesen"
 msgstr ""
 
@@ -7818,11 +7818,11 @@ msgstr ""
 msgid "Gründungsanmeldung"
 msgstr ""
 
-#: oauth_server.py:393
+#: oauth_server.py:425
 msgid "Gründungsanmeldungen einreichen"
 msgstr ""
 
-#: oauth_server.py:392
+#: oauth_server.py:424
 msgid "Gründungsanmeldungen lesen"
 msgstr ""
 
@@ -10605,11 +10605,11 @@ msgstr ""
 msgid "Messdaten, Tarifversionen, Rechnungsprüfung und die Voraussetzungen für den Betrieb."
 msgstr ""
 
-#: oauth_server.py:396
+#: oauth_server.py:428
 msgid "Messdatenläufe lesen"
 msgstr ""
 
-#: oauth_server.py:397
+#: oauth_server.py:429
 msgid "Messdatenläufe wiederholen"
 msgstr ""
 
@@ -10841,11 +10841,11 @@ msgstr ""
 msgid "Mitgliedermutation"
 msgstr ""
 
-#: oauth_server.py:395
+#: oauth_server.py:427
 msgid "Mitgliedermutationen einreichen"
 msgstr ""
 
-#: oauth_server.py:394
+#: oauth_server.py:426
 msgid "Mitgliedermutationen lesen"
 msgstr ""
 
@@ -13250,11 +13250,11 @@ msgstr ""
 msgid "Rechnungen öffnen"
 msgstr ""
 
-#: oauth_server.py:400
+#: oauth_server.py:432
 msgid "Rechnungsanfragen beantworten"
 msgstr ""
 
-#: oauth_server.py:399
+#: oauth_server.py:431
 msgid "Rechnungsanfragen lesen"
 msgstr ""
 
@@ -16609,11 +16609,11 @@ msgstr ""
 msgid "Zahlungsabgleich prüfen"
 msgstr ""
 
-#: oauth_server.py:402
+#: oauth_server.py:434
 msgid "Zahlungsabgleiche bestätigen"
 msgstr ""
 
-#: oauth_server.py:401
+#: oauth_server.py:433
 msgid "Zahlungsabgleiche lesen"
 msgstr ""
 
