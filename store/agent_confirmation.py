@@ -75,6 +75,30 @@ def find_mutation_request(command, client, preview):
         return _bound(dict(row), command, client, preview) if row else None
 
 
+def find_settled_mutation_request(command, client):
+    """A rejected or expired membership request for this mutation ID, or None.
+
+    Its decision stands, so an exact replay gets it back even when today's
+    membership facts would preview differently. Only the originating
+    credential may replay, and only the same command.
+    """
+    import database as db
+
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """SELECT * FROM agent_confirmation_requests
+            WHERE community_id=%s AND kind='membership' AND identity=%s
+              AND state IN ('rejected','expired')""",
+            (command.community_id, command.mutation_id),
+        )
+        row = cur.fetchone()
+    if row is None:
+        return None
+    if row["client_id"] != client["id"] or row["command"] != asdict(command):
+        raise VnbSubmissionConflict("Pending identity already bound")
+    return dict(row)
+
+
 def list_open_requests(community_id):
     """Requests an admin can still confirm, oldest first, without their facts."""
     import database as db
