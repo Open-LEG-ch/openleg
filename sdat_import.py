@@ -368,9 +368,13 @@ def _read_head(path: str, limit: int = HEAD_LIMIT) -> str:
 
 
 def _header_document_type(path: str) -> str | None:
-    """Parse only as far as the header ends; see ``sdat_e66.header_document_type``."""
+    """Parse only as far as the header ends; see ``sdat_e66.header_document_type``.
+
+    Decodes exactly like ``_read_text``, so the answer matches the full parse,
+    which ignores the encoding the XML declaration names.
+    """
     opener = gzip.open if path.lower().endswith(GZ_SUFFIX) else open
-    with opener(path, "rb") as handle:
+    with opener(path, "rt", encoding="utf-8", newline="") as handle:
         return sdat_e66.header_document_type(handle)
 
 
@@ -426,6 +430,10 @@ def _import_file(
         # is skipped or packed, its parsed header decides (#1092).
         try:
             document_type = _header_document_type(path)
+        except UnicodeDecodeError:
+            # Not UTF-8 before the header ends: the full parse cannot read
+            # it either, and an unknown file stays as it was.
+            document_type = None
         except _READ_ERRORS as exc:
             return outcome(FAILED, Diagnostic(UNREADABLE, str(exc)))
         is_e66 = document_type == "E66"

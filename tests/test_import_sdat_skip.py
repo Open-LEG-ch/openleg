@@ -423,6 +423,50 @@ def test_an_e66_with_a_block_before_its_header_is_still_imported(
     assert fake.saved == [DOCUMENT_ID]
 
 
+@pytest.mark.parametrize("packed", [False, True])
+def test_a_declared_encoding_does_not_change_the_type_check(
+    importer, tmp_path, monkeypatch, packed
+):
+    # Sol review of #1092: the full parse reads UTF-8 text and ignores the
+    # declared encoding, so the type check must decode the same way.
+    fake = _FakeDb()
+    use_storage(monkeypatch, fake)
+    content = (
+        _fixture_bytes()
+        .decode()
+        .replace("ebIX E66 sample", "ebIX sample", 1)
+        .replace(
+            'encoding="utf-8"?>\n',
+            'encoding="Shift_JIS"?>\n<!--' + " " * 20480 + "-->\n",
+            1,
+        )
+    )
+    assert "Shift_JIS" in content and "E66" not in content[:4096]
+    if packed:
+        with gzip.open(tmp_path / "declared.xml.gz", "wb") as handle:
+            handle.write(content.encode())
+    else:
+        (tmp_path / "declared.xml").write_bytes(content.encode())
+
+    exit_code = importer.main([str(tmp_path)])
+
+    assert exit_code == 0
+    assert fake.saved == [DOCUMENT_ID]
+
+
+def test_an_unknown_file_that_is_not_utf8_is_left_alone(
+    importer, tmp_path, monkeypatch
+):
+    use_storage(monkeypatch, _FakeDb())
+    path = tmp_path / "latin.xml"
+    path.write_bytes(b"<?xml version='1.0'?><x>" + b" " * 20000 + b"\xe9</x>")
+
+    report = sdat_import.import_paths([str(tmp_path)])
+
+    assert [file.status for file in report.files] == [sdat_import.SKIPPED]
+    assert path.exists()
+
+
 def test_an_e31_marker_in_a_comment_does_not_pack_away_an_e66(
     importer, tmp_path, monkeypatch
 ):
