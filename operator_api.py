@@ -1248,7 +1248,9 @@ def agent_confirmation_page(community_id, request_id):
     if not row:
         return _error("Not found", 404)
     member = _own_membership(community_id, building_id)
-    if not member:
+    if not member or member.get("status") != "confirmed":
+        # Invited, rejected and departed households are outside the LEG here,
+        # as on the dashboard: they learn nothing about its requests.
         return _error("Not found", 404)
     if not _is_confirmed_admin(member):
         return _error("Confirmation denied", 403)

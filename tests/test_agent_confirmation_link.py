@@ -201,6 +201,23 @@ def test_outsider_post_is_not_found(workspace):  # noqa: F811
     assert response.status_code == 404
 
 
+@pytest.mark.parametrize("status", ["invited", "rejected", "left"])
+def test_a_household_not_confirmed_in_the_leg_gets_404(workspace, status):  # noqa: F811
+    url = _pending()
+    missing = url.rsplit("/", 1)[0] + "/" + str(uuid.uuid4())
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE community_members SET status=%s WHERE community_id=%s AND building_id=%s",
+            (status, COMMUNITY, PARTICIPANT),
+        )
+        assert cur.rowcount == 1
+    _set_session(workspace, PARTICIPANT, "csrf")
+    # An existing and a missing request look the same from outside.
+    for target in (url, missing):
+        assert workspace.get(target).status_code == 404
+        assert workspace.post(target, data={"csrf_token": "csrf"}).status_code == 404
+
+
 def test_admin_overview_lists_open_agent_requests(workspace):  # noqa: F811
     open_url = _pending()
     expired_url = _pending(expired=True)
