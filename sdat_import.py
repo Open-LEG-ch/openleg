@@ -34,8 +34,10 @@ import sdat_e66
 
 GZ_SUFFIX = ".gz"
 
-# Enough for the document type and DocumentID: in the sample the ID starts at
-# character 1369. Generous so a long header still fits; cheap next to a parse.
+# Enough for the document type and the E31 header in an ordinary delivery.
+# Generous so a long header still fits; cheap next to a parse. When the head is
+# inconclusive, the parsed header decides; the ledger key, the DocumentID,
+# comes only from the full parse (#1092).
 HEAD_LIMIT = 16384
 
 # File outcomes.
@@ -365,6 +367,17 @@ def _read_head(path: str, limit: int = HEAD_LIMIT) -> str:
         return handle.read(limit)
 
 
+def _header_document_type(path: str) -> str | None:
+    """Parse only as far as the header ends; see ``sdat_e66.header_document_type``.
+
+    Decodes exactly like ``_read_text``, so the answer matches the full parse,
+    which ignores the encoding the XML declaration names.
+    """
+    opener = gzip.open if path.lower().endswith(GZ_SUFFIX) else open
+    with opener(path, "rt", encoding="utf-8", newline="") as handle:
+        return sdat_e66.header_document_type(handle)
+
+
 def _compress(path: str, options: _Options) -> tuple[Diagnostic, ...]:
     """Pack after import. A failure costs disk space, not data."""
     if options.dry_run or not options.compress:
@@ -410,15 +423,27 @@ def _import_file(
     is_e66 = sdat_e66.is_e66_document(head)
     verified_admissions = import_index.get("verified_admissions", {})
     is_e31 = sdat_e66.is_e31_document(head)
-    # A long XML prolog can hide the E66 root or contain an E31 marker.
+    e31_confirmed = is_e31 and sdat_e66.has_e31_header(head)
+    if not is_e66 and not e31_confirmed:
+        # The substring checks see only the first characters, and a comment
+        # can push a real E66 header past them. Before such a file is skipped
+        # or packed as E31, its parsed header gets a say (#1092). Only an E66
+        # is recovered this way; packing an E31 still needs the bounded
+        # header check above.
+        try:
+            document_type = _header_document_type(path)
+        except UnicodeDecodeError:
+            # Not UTF-8 before the header ends: the full parse cannot read
+            # it either, and an unknown file stays as it was.
+            document_type = None
+        except _READ_ERRORS as exc:
+            return outcome(FAILED, Diagnostic(UNREADABLE, str(exc)))
+        if document_type == "E66":
+            is_e66, is_e31 = True, False
     # Only a confirmed E31 header can bypass the scoped digest lookup.
     content = None
     try:
-        if is_e66 or (
-            options.territory
-            and verified_admissions
-            and not (is_e31 and sdat_e66.has_e31_header(head))
-        ):
+        if is_e66 or (options.territory and verified_admissions and not e31_confirmed):
             content = _read_text(path)
     except _READ_ERRORS as exc:
         if is_e66:

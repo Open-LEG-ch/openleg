@@ -160,26 +160,115 @@ def is_e31_document(xml_content) -> bool:
 
 def has_e31_header(prefix: str) -> bool:
     """Confirm E31 from the root and its first child in a bounded XML prefix."""
-    try:
-        events = _safe_xml_iterparse(StringIO(prefix), events=("start", "end"))
-        _, root = next(events)
-        if not _local_name(root.tag).startswith("AggregatedMeteredData_"):
-            return False
+    return header_document_type(StringIO(prefix)) == "E31"
 
-        event, header = next(events)
-        if event != "start" or not _local_name(header.tag).endswith(
-            "HeaderInformation"
-        ):
+
+_HEADER_TYPE_PATH = ("InstanceDocument", "DocumentType", "ebIXCode")
+
+
+def _earlier_sibling_named(parent, element, name) -> bool:
+    for sibling in parent:
+        if sibling is element:
             return False
-        for event, element in events:
-            if event == "end" and element is header:
-                return (
-                    _text(header, "InstanceDocument", "DocumentType", "ebIXCode")
-                    == "E31"
-                )
-    except (ET.ParseError, DefusedXmlException, StopIteration):
-        pass
+        if _local_name(sibling.tag) == name:
+            return True
     return False
+
+
+class _CappedReader:
+    """Report end of input once more than ``limit`` UTF-8 bytes were read."""
+
+    def __init__(self, source, limit):
+        self._source = source
+        self._left = limit
+
+    def read(self, size=-1):
+        if self._left < 0:
+            return ""
+        chunk = self._source.read(size)
+        self._left -= (
+            len(chunk.encode("utf-8")) if isinstance(chunk, str) else len(chunk)
+        )
+        return "" if self._left < 0 else chunk
+
+
+def header_document_type(source) -> str | None:
+    """Read "E66" or "E31" from the parsed header, or return ``None``.
+
+    ``source`` is a text or binary file object. E66 follows ``parse_e66_xml``:
+    the first direct child of the root whose name ends in "HeaderInformation"
+    decides, whatever the root is called. E31 stays strict: an
+    AggregatedMeteredData_ root whose first child is that header. Comments,
+    CDATA and processing instructions cannot change the answer, unlike the
+    substring checks above (#1092).
+
+    Parsing stops once the header ends. Every finished element that cannot
+    hold the ebIXCode is dropped as it ends, so memory stays flat however
+    large or deep the content before the header is. Text is buffered until
+    its element ends, so the scan also stops at ``MAX_E66_BYTES``, the size
+    ``parse_e66_xml`` refuses anyway.
+    """
+    try:
+        stack = []
+        root_name = ""
+        header = None
+        header_is_first_child = False
+        seen_child = False
+        capped = _CappedReader(source, MAX_E66_BYTES)
+        for event, element in _safe_xml_iterparse(capped, events=("start", "end")):
+            if event == "start":
+                if not stack:
+                    root_name = _local_name(element.tag)
+                elif len(stack) == 1:
+                    if header is None and _local_name(element.tag).endswith(
+                        "HeaderInformation"
+                    ):
+                        header = element
+                        header_is_first_child = not seen_child
+                    seen_child = True
+                stack.append(element)
+                continue
+            stack.pop()
+            if not stack:
+                return None  # The root ended without a header.
+            if element is header:
+                code = _text(header, *_HEADER_TYPE_PATH)
+                if code == "E66":
+                    return "E66"
+                if (
+                    code == "E31"
+                    and header_is_first_child
+                    and root_name.startswith("AggregatedMeteredData_")
+                ):
+                    return "E31"
+                return None
+            parent = stack[-1]
+            # Inside the header keep only the first element on the path to
+            # the ebIXCode at each level, which is what _text reads.
+            level = len(stack) - 2
+            if (
+                header is not None
+                and len(stack) >= 2
+                and stack[1] is header
+                and level < len(_HEADER_TYPE_PATH)
+                and _local_name(element.tag) == _HEADER_TYPE_PATH[level]
+                and not _earlier_sibling_named(
+                    parent, element, _HEADER_TYPE_PATH[level]
+                )
+            ):
+                continue
+            # Events trail the parser by a chunk, so later siblings may exist
+            # already. Earlier ones were dropped, bar at most one kept path
+            # element, so this element sits at the front.
+            for index, child in enumerate(parent):
+                if child is element:
+                    del parent[index]
+                    break
+    except (ET.ParseError, DefusedXmlException, LookupError, ValueError):
+        # An unknown or multi-byte encoding in the XML declaration raises
+        # LookupError or ValueError; neither file is a delivery we read.
+        pass
+    return None
 
 
 # Die Lieferung wird durch die DocumentID im InstanceDocument identifiziert.

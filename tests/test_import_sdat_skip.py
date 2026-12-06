@@ -322,6 +322,183 @@ def test_a_comment_in_the_header_cannot_supply_a_known_document_id(
     assert fake.saved == [DOCUMENT_ID]
 
 
+# #1092: markup that XML ignores sits before the real DocumentID. Only the
+# parsed ID may reach the ledger, whether or not the hidden ID is known.
+HIDDEN_DOCUMENT_IDS = {
+    "comment": "<!-- <rsm:DocumentID>{id}</rsm:DocumentID> -->",
+    "cdata": "<![CDATA[<rsm:DocumentID>{id}</rsm:DocumentID>]]>",
+    "processing-instruction": "<?note <rsm:DocumentID>{id}</rsm:DocumentID>?>",
+}
+
+
+@pytest.mark.parametrize("ledger_knows_hidden_id", [True, False])
+@pytest.mark.parametrize(
+    "markup", HIDDEN_DOCUMENT_IDS.values(), ids=HIDDEN_DOCUMENT_IDS.keys()
+)
+def test_a_hidden_document_id_never_becomes_the_ledger_key(
+    importer, tmp_path, monkeypatch, markup, ledger_knows_hidden_id
+):
+    fake = _FakeDb(document_ids=["OLD-1"] if ledger_knows_hidden_id else [])
+    use_storage(monkeypatch, fake)
+    content = _fixture_bytes().decode()
+    hidden = content.replace(
+        "<rsm:InstanceDocument>",
+        "<rsm:InstanceDocument>\n      " + markup.format(id="OLD-1"),
+        1,
+    )
+    assert hidden != content
+    (tmp_path / "hidden.xml").write_text(hidden, encoding="utf-8")
+
+    exit_code = importer.main([str(tmp_path)])
+
+    assert exit_code == 0
+    assert fake.locked == [DOCUMENT_ID]
+    assert fake.saved == [DOCUMENT_ID], "the delivery's readings must be stored"
+
+
+def _pushed_past_the_type_scan(prefix=""):
+    # The type scan reads 4096 characters. A long comment inside the header
+    # pushes the E66 code beyond them; XML ignores the comment.
+    content = _fixture_bytes().decode().replace("ebIX E66 sample", "ebIX sample", 1)
+    padded = content.replace(
+        "<rsm:InstanceDocument>",
+        "<rsm:InstanceDocument>\n      <!-- <rsm:DocumentID>OLD-1</rsm:DocumentID>"
+        + " " * 4096
+        + "-->",
+        1,
+    )
+    assert padded != content and "E66" not in padded[:4096]
+    return padded.replace("?>\n", "?>\n" + prefix, 1)
+
+
+@pytest.mark.parametrize("ledger_knows_hidden_id", [True, False])
+@pytest.mark.parametrize("packed", [False, True])
+def test_an_e66_whose_header_starts_late_is_still_imported(
+    importer, tmp_path, monkeypatch, ledger_knows_hidden_id, packed
+):
+    fake = _FakeDb(document_ids=["OLD-1"] if ledger_knows_hidden_id else [])
+    use_storage(monkeypatch, fake)
+    content = _pushed_past_the_type_scan().encode()
+    if packed:
+        with gzip.open(tmp_path / "late.xml.gz", "wb") as handle:
+            handle.write(content)
+    else:
+        (tmp_path / "late.xml").write_bytes(content)
+
+    exit_code = importer.main([str(tmp_path)])
+
+    assert exit_code == 0
+    assert fake.saved == [DOCUMENT_ID], "a valid delivery must not be skipped"
+
+
+@pytest.mark.parametrize("packed", [False, True])
+def test_an_e66_with_a_block_before_its_header_is_still_imported(
+    importer, tmp_path, monkeypatch, packed
+):
+    # Sol review of #1092: the full parser takes the first HeaderInformation
+    # child wherever it sits, so the importer's type check must too.
+    fake = _FakeDb()
+    use_storage(monkeypatch, fake)
+    content = _fixture_bytes().decode().replace("ebIX E66 sample", "ebIX sample", 1)
+    block_start = content.index("<rsm:MeteringData>")
+    block_end = content.index("</rsm:MeteringData>") + len("</rsm:MeteringData>")
+    header = content.index("<rsm:ValidatedMeteredData_HeaderInformation>")
+    moved = (
+        content[:header]
+        + content[block_start:block_end]
+        + content[header:block_start]
+        + content[block_end:]
+    ).replace("?>\n", "?>\n<!--" + " " * 20480 + "-->\n", 1)
+    assert "E66" not in moved[:4096]
+    data = moved.encode()
+    if packed:
+        with gzip.open(tmp_path / "moved.xml.gz", "wb") as handle:
+            handle.write(data)
+    else:
+        (tmp_path / "moved.xml").write_bytes(data)
+
+    exit_code = importer.main([str(tmp_path)])
+
+    assert exit_code == 0
+    assert fake.saved == [DOCUMENT_ID]
+
+
+@pytest.mark.parametrize("packed", [False, True])
+def test_a_declared_encoding_does_not_change_the_type_check(
+    importer, tmp_path, monkeypatch, packed
+):
+    # Sol review of #1092: the full parse reads UTF-8 text and ignores the
+    # declared encoding, so the type check must decode the same way.
+    fake = _FakeDb()
+    use_storage(monkeypatch, fake)
+    content = (
+        _fixture_bytes()
+        .decode()
+        .replace("ebIX E66 sample", "ebIX sample", 1)
+        .replace(
+            'encoding="utf-8"?>\n',
+            'encoding="Shift_JIS"?>\n<!--' + " " * 20480 + "-->\n",
+            1,
+        )
+    )
+    assert "Shift_JIS" in content and "E66" not in content[:4096]
+    if packed:
+        with gzip.open(tmp_path / "declared.xml.gz", "wb") as handle:
+            handle.write(content.encode())
+    else:
+        (tmp_path / "declared.xml").write_bytes(content.encode())
+
+    exit_code = importer.main([str(tmp_path)])
+
+    assert exit_code == 0
+    assert fake.saved == [DOCUMENT_ID]
+
+
+def test_an_unknown_file_that_is_not_utf8_is_left_alone(
+    importer, tmp_path, monkeypatch
+):
+    use_storage(monkeypatch, _FakeDb())
+    path = tmp_path / "latin.xml"
+    path.write_bytes(b"<?xml version='1.0'?><x>" + b" " * 20000 + b"\xe9</x>")
+
+    report = sdat_import.import_paths([str(tmp_path)])
+
+    assert [file.status for file in report.files] == [sdat_import.SKIPPED]
+    assert path.exists()
+
+
+def test_a_late_e31_header_does_not_pack_a_broken_file(importer, tmp_path, monkeypatch):
+    # Sol review of #1092: only the bounded head check may make a file
+    # eligible for packing as E31. A late header in a broken file must not.
+    use_storage(monkeypatch, _FakeDb())
+    broken = E31_DOCUMENT.replace(
+        "?>\n", "?>\n<!--" + " " * 20480 + "-->\n", 1
+    ).removesuffix("</rsm:AggregatedMeteredData_13>")
+    path = tmp_path / "aggregate.xml"
+    path.write_text(broken, encoding="utf-8")
+
+    report = sdat_import.import_paths([str(tmp_path)])
+
+    assert [file.status for file in report.files] == [sdat_import.SKIPPED]
+    assert path.exists()
+    assert not (tmp_path / "aggregate.xml.gz").exists()
+
+
+def test_an_e31_marker_in_a_comment_does_not_pack_away_an_e66(
+    importer, tmp_path, monkeypatch
+):
+    fake = _FakeDb()
+    use_storage(monkeypatch, fake)
+    decoy = "<!-- AggregatedMeteredData_13 E31 -->\n"
+    source = tmp_path / "decoy.xml"
+    source.write_text(_pushed_past_the_type_scan(decoy), encoding="utf-8")
+
+    exit_code = importer.main([str(tmp_path)])
+
+    assert exit_code == 0
+    assert fake.saved == [DOCUMENT_ID]
+
+
 def test_an_empty_ledger_processes_everything(importer, tmp_path, monkeypatch):
     # An empty ledger that was read successfully means "import", not "skip
     # everything".

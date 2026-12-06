@@ -158,6 +158,37 @@ def test_scheduled_import_accepts_same_territory_and_records_claimed_provenance(
         )
 
 
+def test_a_commented_out_known_document_id_does_not_skip_the_delivery(
+    interest_database, tmp_path
+):
+    # #1092: the ledger already holds OLD-1, and a comment names it before the
+    # real DocumentID. The delivery is still read and recorded as TESTDOC-1.
+    db = interest_database
+    (tmp_path / "first").mkdir()
+    (tmp_path / "second").mkdir()
+    earlier = delivery(tmp_path / "first", document_id="OLD-1")
+    assert sdat_import.import_paths([str(earlier)], territory="dietikon").succeeded
+    assert db.get_sdat_import("OLD-1") is not None
+    source = delivery(tmp_path / "second", corrected=True)
+    content = source.read_text(encoding="utf-8")
+    source.write_text(
+        content.replace(
+            "<rsm:InstanceDocument>",
+            "<rsm:InstanceDocument>\n      "
+            "<!-- <rsm:DocumentID>OLD-1</rsm:DocumentID> -->",
+            1,
+        ),
+        encoding="utf-8",
+    )
+
+    report = sdat_import.import_paths([str(source)], territory="dietikon")
+
+    assert [file.status for file in report.files] == [sdat_import.IMPORTED]
+    assert report.files[0].document.document_id == DOCUMENT_ID
+    assert report.readings.corrected == 1
+    assert db.get_sdat_import(DOCUMENT_ID)["row_count"] == FIXTURE_READINGS
+
+
 @pytest.mark.parametrize("force", [False, True])
 def test_operator_cli_can_mix_mapped_territories(
     interest_database, monkeypatch, tmp_path, force
