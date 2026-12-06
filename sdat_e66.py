@@ -175,6 +175,23 @@ def _earlier_sibling_named(parent, element, name) -> bool:
     return False
 
 
+class _CappedReader:
+    """Report end of input once more than ``limit`` UTF-8 bytes were read."""
+
+    def __init__(self, source, limit):
+        self._source = source
+        self._left = limit
+
+    def read(self, size=-1):
+        if self._left < 0:
+            return ""
+        chunk = self._source.read(size)
+        self._left -= (
+            len(chunk.encode("utf-8")) if isinstance(chunk, str) else len(chunk)
+        )
+        return "" if self._left < 0 else chunk
+
+
 def header_document_type(source) -> str | None:
     """Read "E66" or "E31" from the parsed header, or return ``None``.
 
@@ -187,7 +204,9 @@ def header_document_type(source) -> str | None:
 
     Parsing stops once the header ends. Every finished element that cannot
     hold the ebIXCode is dropped as it ends, so memory stays flat however
-    large or deep the content before the header is.
+    large or deep the content before the header is. Text is buffered until
+    its element ends, so the scan also stops at ``MAX_E66_BYTES``, the size
+    ``parse_e66_xml`` refuses anyway.
     """
     try:
         stack = []
@@ -195,7 +214,8 @@ def header_document_type(source) -> str | None:
         header = None
         header_is_first_child = False
         seen_child = False
-        for event, element in _safe_xml_iterparse(source, events=("start", "end")):
+        capped = _CappedReader(source, MAX_E66_BYTES)
+        for event, element in _safe_xml_iterparse(capped, events=("start", "end")):
             if event == "start":
                 if not stack:
                     root_name = _local_name(element.tag)

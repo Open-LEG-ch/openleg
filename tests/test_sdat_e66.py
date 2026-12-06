@@ -603,6 +603,28 @@ def test_header_type_memory_stays_flat_before_the_header(tmp_path):
     assert peak < 4_000_000, f"{peak} bytes"
 
 
+def test_header_type_stops_at_the_size_limit(tmp_path, monkeypatch):
+    # Sol review of #1092: one large text node is buffered until it ends, so
+    # the scan must stop at the size the full parser refuses anyway.
+    import gzip
+    import tracemalloc
+
+    monkeypatch.setattr(sdat_e66, "MAX_E66_BYTES", 1_000_000)
+    path = tmp_path / "text.xml.gz"
+    with gzip.open(path, "wt", encoding="utf-8") as handle:
+        handle.write("<r><metadata>" + "x" * 8_000_000 + "</metadata></r>")
+    tracemalloc.start()
+    try:
+        with gzip.open(path, "rt", encoding="utf-8", newline="") as handle:
+            assert sdat_e66.header_document_type(handle) is None
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 4_000_000, f"{peak} bytes"
+    # Within the limit, a real header is still found.
+    assert _header_type(_sample()) == "E66"
+
+
 def test_header_type_is_none_for_anything_else():
     for text in (
         "",
