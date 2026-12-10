@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Token format and authorization order of the scoped utility intake routes."""
 
+import hashlib
 import logging
 from datetime import UTC, datetime
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 import psycopg2
 import pytest
@@ -92,24 +93,118 @@ def test_valid_credential_reaches_the_shared_handler_and_is_audited(client, capl
     token, _, _ = utility_intake.new_token()
     credential = _credential(token)
     caplog.set_level(logging.DEBUG)
+    order = Mock()
+    order.receive_e66.return_value = ({"status": "accepted"}, 201)
     with (
         patch("database.get_utility_intake_credential", return_value=credential),
-        patch("database.record_utility_intake") as record,
-        patch(
-            "calculated_values_intake.receive_e66",
-            return_value=({"status": "accepted"}, 201),
-        ) as receive,
+        patch("database.record_utility_intake", order.record),
+        patch("calculated_values_intake.receive_e66", order.receive_e66),
     ):
         response = _post(client, token)
     assert response.status_code == 201
-    receive.assert_called_once_with("dietikon")
-    args = record.call_args.args
-    assert args[0] is credential
-    assert args[1:3] == ("metering:e66", 201)
-    assert len(args[3]) == 64
+    digest = hashlib.sha256(b"<xml/>").hexdigest()
+    assert order.mock_calls == [
+        call.record(credential, "metering:e66", "received", None, digest),
+        call.receive_e66("dietikon"),
+        call.record(credential, "metering:e66", "completed", 201, digest),
+    ]
     assert credential["key_id"] in caplog.text
     assert token not in caplog.text
     assert utility_intake.parse_token(token)[1] not in caplog.text
+
+
+def test_unrecorded_receipt_fails_closed_before_processing(client):
+    token, _, _ = utility_intake.new_token()
+    with (
+        patch(
+            "database.get_utility_intake_credential", return_value=_credential(token)
+        ),
+        patch(
+            "database.record_utility_intake",
+            side_effect=psycopg2.OperationalError("down"),
+        ),
+        patch("calculated_values_intake.receive_e66") as receive,
+    ):
+        response = _post(client, token)
+    assert response.status_code == 503
+    assert response.get_json() == {"error": "calculated_values_unavailable"}
+    receive.assert_not_called()
+
+
+def test_failed_outcome_audit_logs_only_key_and_error_type(client, caplog):
+    token, _, _ = utility_intake.new_token()
+    credential = _credential(token)
+    with (
+        patch("database.get_utility_intake_credential", return_value=credential),
+        patch(
+            "database.record_utility_intake",
+            side_effect=[None, psycopg2.OperationalError("synthetic-detail")],
+        ),
+        patch(
+            "calculated_values_intake.receive_e66",
+            return_value=({"status": "accepted"}, 201),
+        ),
+    ):
+        response = _post(client, token)
+    assert response.status_code == 201
+    assert credential["key_id"] in caplog.text
+    assert "OperationalError" in caplog.text
+    assert "synthetic-detail" not in caplog.text
+
+
+def test_storage_error_in_json_intake_is_sanitized(client, caplog):
+    token, _, _ = utility_intake.new_token()
+    with (
+        patch(
+            "database.get_utility_intake_credential", return_value=_credential(token)
+        ),
+        patch("database.record_utility_intake") as record,
+        patch(
+            "vnb_calculated_values.accept_delivery",
+            side_effect=psycopg2.IntegrityError("Failing row contains synthetic-value"),
+        ),
+    ):
+        response = client.post(
+            "/api/utility/v1/territories/dietikon/calculated-values",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"delivery": {"records": []}},
+        )
+    assert response.status_code == 503
+    assert response.get_json() == {"error": "calculated_values_unavailable"}
+    assert "synthetic-value" not in caplog.text
+    assert record.call_args.args[2:4] == ("completed", 503)
+
+
+def test_oversized_body_with_valid_credential_is_audited(client):
+    client.application.config["MAX_CONTENT_LENGTH"] = 16
+    token, _, _ = utility_intake.new_token()
+    credential = _credential(token)
+    with (
+        patch("database.get_utility_intake_credential", return_value=credential),
+        patch("database.record_utility_intake") as record,
+        patch("calculated_values_intake.receive_e66") as receive,
+    ):
+        response = client.post(
+            "/api/utility/v1/territories/dietikon/e66",
+            headers={"Authorization": f"Bearer {token}"},
+            data=b"<xml>" + b"x" * 64 + b"</xml>",
+            content_type="application/xml",
+        )
+    assert response.status_code == 413
+    receive.assert_not_called()
+    record.assert_called_once_with(credential, "metering:e66", "refused", 413, None)
+
+
+def test_oversized_body_without_credential_is_not_audited(client):
+    client.application.config["MAX_CONTENT_LENGTH"] = 16
+    with patch("database.record_utility_intake") as record:
+        response = client.post(
+            "/api/utility/v1/territories/dietikon/e66",
+            data=b"<xml>" + b"x" * 64 + b"</xml>",
+            content_type="application/xml",
+        )
+    assert response.status_code in {401, 413}
+    record.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -164,7 +259,7 @@ def test_scope_checks_run_before_the_handler(
         record.assert_not_called()
     else:
         assert "WWW-Authenticate" not in response.headers
-        assert record.call_args.args[2] == 403
+        assert record.call_args.args[2:4] == ("refused", 403)
 
 
 def test_unknown_key_is_unauthenticated_without_logging_the_secret(client, caplog):
@@ -188,7 +283,34 @@ def test_database_outage_is_reported_as_unavailable(client):
 
 def test_intake_routes_are_rate_limited(client):
     token, _, _ = utility_intake.new_token()
-    with patch("database.get_utility_intake_credential", return_value=None):
+    with (
+        patch("database.get_utility_intake_credential", return_value=None),
+        patch("database.record_utility_intake") as record,
+    ):
         statuses = [_post(client, token).status_code for _ in range(121)]
     assert statuses[:120] == [401] * 120
     assert statuses[120] == 429
+    record.assert_not_called()
+
+
+def test_rate_limited_valid_credential_is_audited(client):
+    token, _, _ = utility_intake.new_token()
+    credential = _credential(token)
+    with (
+        patch("database.get_utility_intake_credential", return_value=credential),
+        patch("database.record_utility_intake") as record,
+        patch(
+            "calculated_values_intake.receive_e66",
+            return_value=({"status": "accepted"}, 201),
+        ) as receive,
+    ):
+        statuses = [_post(client, token).status_code for _ in range(121)]
+    assert statuses[120] == 429
+    assert receive.call_count == 120
+    assert record.call_args == call(
+        credential,
+        "metering:e66",
+        "refused",
+        429,
+        hashlib.sha256(b"<xml/>").hexdigest(),
+    )

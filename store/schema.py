@@ -822,6 +822,9 @@ def _create_base_schema(connection=None):
             # Netzbetreiber metering intake: one credential per utility client
             # and territory, with explicit capabilities. Only a secret digest
             # is stored; the key ID is public and identifies the credential.
+            # The append-only event table records 'received' before a delivery
+            # is processed, then 'completed' with its status; 'refused' covers
+            # attempts that never reach processing (digest NULL if unreadable).
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS utility_intake_credentials (
                     id BIGSERIAL PRIMARY KEY,
@@ -859,9 +862,14 @@ def _create_base_schema(connection=None):
                     capability TEXT NOT NULL CHECK (
                         capability IN ('metering:e66', 'metering:calculated_values')
                     ),
-                    outcome_status SMALLINT NOT NULL CHECK (outcome_status BETWEEN 100 AND 599),
-                    evidence_sha256 CHAR(64) NOT NULL,
-                    recorded_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+                    event VARCHAR(16) NOT NULL CHECK (
+                        event IN ('received', 'completed', 'refused')
+                    ),
+                    outcome_status SMALLINT CHECK (outcome_status BETWEEN 100 AND 599),
+                    evidence_sha256 CHAR(64),
+                    recorded_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+                    CHECK ((event = 'received') = (outcome_status IS NULL)),
+                    CHECK (event = 'refused' OR evidence_sha256 IS NOT NULL)
                 )
             """)
             cur.execute(

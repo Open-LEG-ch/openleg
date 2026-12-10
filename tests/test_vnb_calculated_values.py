@@ -19,9 +19,16 @@ class Repository:
         self.territory = territory
         self.saved = {}
 
-    def get_calculated_values_community(self, community_id):
+    def get_calculated_values_community(self, community_id, territory=None):
+        self.community_lookups = [*getattr(self, "community_lookups", []), territory]
         if community_id != "leg-1":
             return None
+        if territory is not None and territory != self.territory:
+            return {
+                "community_id": community_id,
+                "territory": self.territory,
+                "expected_series": [],
+            }
         return {
             "community_id": community_id,
             "territory": self.territory,
@@ -260,7 +267,7 @@ def test_a_different_delivery_cannot_overlap_an_accepted_period():
 
 def test_delivery_must_cover_every_declared_community_series():
     repo = Repository()
-    repo.get_calculated_values_community = lambda _community_id: {
+    repo.get_calculated_values_community = lambda _community_id, **_: {
         "community_id": "leg-1",
         "territory": "dietikon",
         "expected_series": [
@@ -311,6 +318,44 @@ def test_invalid_deliveries_are_retained_with_safe_diagnostics(mutate, code):
     assert result["diagnostics"][0]["code"] == code
     assert "secret" not in repr(result)
     assert len(repo.saved) == 1
+
+
+def test_foreign_community_is_refused_without_linking_the_delivery_to_it():
+    repo = Repository(territory="winterthur")
+    result = exchange.accept_delivery(
+        delivery(), transport="file", evidence=b"raw", repository=repo
+    )
+    assert repo.community_lookups == ["dietikon"]
+    assert result["status"] in {"rejected", "partially_invalid"}
+    assert result["diagnostics"][0] == {"code": "tenant_mismatch"}
+    assert result["community_id"] is None
+    [saved] = repo.saved.values()
+    assert saved["community_id"] is None
+
+
+@pytest.mark.parametrize("field", ["contract_version", "format_version"])
+def test_missing_required_fields_are_refused_without_persisting(field):
+    payload = delivery()
+    del payload[field]
+    repo = Repository()
+    result = exchange.accept_delivery(
+        payload, transport="file", evidence=b"raw", repository=repo
+    )
+    assert result["status"] == "rejected"
+    assert result["diagnostics"]
+    assert repo.saved == {}
+
+
+def test_missing_transport_is_refused_without_persisting():
+    repo = Repository()
+    result = exchange.accept_delivery(
+        delivery(), transport=None, evidence=b"raw", repository=repo
+    )
+    assert result == {
+        "status": "rejected",
+        "diagnostics": [{"code": "unsupported_transport"}],
+    }
+    assert repo.saved == {}
 
 
 def test_billing_reference_uses_only_validated_delivery():

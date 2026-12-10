@@ -166,16 +166,24 @@ def rotate(
 
 
 def record_intake(
-    credential: dict, capability: str, outcome_status: int, evidence_sha256: str
+    credential: dict,
+    capability: str,
+    event: str,
+    outcome_status: int | None,
+    evidence_sha256: str | None,
 ) -> None:
-    """Append an intake attempt and mark the credential as used."""
+    """Append one intake audit row and mark the credential as used.
+
+    ``received`` is written before processing and has no status; ``completed``
+    and ``refused`` carry the HTTP status returned to the client.
+    """
     with _get_connection() as conn, conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO utility_intake_events
                 (credential_id, key_id, client_id, territory, capability,
-                 outcome_status, evidence_sha256)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
+                 event, outcome_status, evidence_sha256)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 credential["id"],
@@ -183,6 +191,7 @@ def record_intake(
                 credential["client_id"],
                 credential["territory"],
                 capability,
+                event,
                 outcome_status,
                 evidence_sha256,
             ),
@@ -199,7 +208,7 @@ def list_intake_events(credential_id: int) -> list[dict]:
         cur.execute(
             """
             SELECT id, credential_id, key_id, client_id, territory, capability,
-                outcome_status, evidence_sha256, recorded_at
+                event, outcome_status, evidence_sha256, recorded_at
             FROM utility_intake_events WHERE credential_id = %s ORDER BY id DESC
             """,
             (credential_id,),

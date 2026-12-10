@@ -687,12 +687,13 @@ def test_runtime_can_issue_rotate_and_audit_utility_intake(split_database):
         actor="utility:grid",
     )
     assert replacement["rotated_from"] == credential["id"]
-    db.record_utility_intake(replacement, "metering:e66", 201, "c" * 64)
+    db.record_utility_intake(replacement, "metering:e66", "received", None, "c" * 64)
+    db.record_utility_intake(replacement, "metering:e66", "completed", 201, "c" * 64)
     assert db.revoke_utility_intake_credential("2" * 16, revoked_by="test")
     assert [
         event["outcome_status"]
         for event in db.list_utility_intake_events(replacement["id"])
-    ] == [201]
+    ] == [201, None]
 
     for statement in (
         "DELETE FROM utility_intake_credentials",

@@ -88,14 +88,16 @@ def test_scoped_client_submits_e66_in_its_territory(scoped, caplog):
     assert response.headers["Cache-Control"] == "no-store"
     assert "Set-Cookie" not in response.headers
     assert db.get_metering_point_reading_stats()["total_readings"] == 1
-    [event] = _events(db, credential)
-    assert event["key_id"] == credential["key_id"]
-    assert event["client_id"] == "grid"
-    assert event["territory"] == "dietikon"
-    assert event["capability"] == "metering:e66"
-    assert event["outcome_status"] == 201
-    assert event["evidence_sha256"] == hashlib.sha256(source).hexdigest()
-    assert event["recorded_at"] is not None
+    completed, received = _events(db, credential)
+    for event in (completed, received):
+        assert event["key_id"] == credential["key_id"]
+        assert event["client_id"] == "grid"
+        assert event["territory"] == "dietikon"
+        assert event["capability"] == "metering:e66"
+        assert event["evidence_sha256"] == hashlib.sha256(source).hexdigest()
+        assert event["recorded_at"] is not None
+    assert (received["event"], received["outcome_status"]) == ("received", None)
+    assert (completed["event"], completed["outcome_status"]) == ("completed", 201)
     stored = db.get_utility_intake_credential(credential["key_id"])
     assert stored["last_used_at"] is not None
     secret = token.split("_", 2)[2]
@@ -119,9 +121,13 @@ def test_scoped_client_submits_calculated_values_json(scoped, caplog):
     assert response.get_json()["status"] == "accepted"
     [delivery] = db.list_calculated_values_deliveries("dietikon")
     assert delivery["status"] == "accepted"
-    [event] = _events(db, credential)
-    assert event["capability"] == "metering:calculated_values"
-    assert event["outcome_status"] == 201
+    assert [
+        (event["event"], event["capability"], event["outcome_status"])
+        for event in _events(db, credential)
+    ] == [
+        ("completed", "metering:calculated_values", 201),
+        ("received", "metering:calculated_values", None),
+    ]
     assert token not in caplog.text
     assert token.split("_", 2)[2] not in caplog.text
 
@@ -132,6 +138,59 @@ def test_payload_territory_cannot_override_the_path(scoped):
     assert response.status_code == 201
     assert len(db.list_calculated_values_deliveries("dietikon")) == 1
     assert db.list_calculated_values_deliveries("baden") == []
+
+
+def _community_traces(db, community_id):
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT count(*) AS n FROM vnb_calculated_values_deliveries WHERE community_id = %s",
+            (community_id,),
+        )
+        deliveries = cur.fetchone()["n"]
+        cur.execute(
+            "SELECT count(*) AS n FROM operator_events WHERE community_id = %s",
+            (community_id,),
+        )
+        return deliveries, cur.fetchone()["n"]
+
+
+def test_foreign_community_is_refused_without_touching_it(scoped):
+    client, db, payload, _, _, _ = scoped
+    token, credential = _issue(db, territory="baden")
+    community_id = payload["community_id"]
+    before = _community_traces(db, community_id)
+
+    response = _post_json(client, payload, token, territory="baden")
+
+    assert response.status_code == 422
+    result = response.get_json()
+    assert {"code": "tenant_mismatch"} in result["diagnostics"]
+    assert result["community_id"] is None
+    assert _community_traces(db, community_id) == before
+    assert db.list_calculated_values_deliveries("dietikon") == []
+    assert [
+        (event["event"], event["outcome_status"]) for event in _events(db, credential)
+    ] == [("completed", 422), ("received", None)]
+
+
+@pytest.mark.parametrize("field", ["contract_version", "format_version"])
+def test_missing_required_field_is_a_diagnostic_not_a_database_error(
+    scoped, caplog, field
+):
+    client, db, payload, _, token, credential = scoped
+    incomplete = {key: value for key, value in payload.items() if key != field}
+
+    response = _post_json(client, incomplete, token)
+
+    assert response.status_code == 422
+    assert response.get_json()["status"] == "rejected"
+    assert response.get_json()["diagnostics"]
+    assert "null value" not in caplog.text
+    assert payload["community_id"] not in caplog.text
+    _nothing_stored(db)
+    assert [
+        (event["event"], event["outcome_status"]) for event in _events(db, credential)
+    ] == [("completed", 422), ("received", None)]
 
 
 def test_existing_sender_checks_apply_to_scoped_intake(scoped):
@@ -152,7 +211,9 @@ def test_existing_sender_checks_apply_to_scoped_intake(scoped):
         assert cur.fetchall() == [
             {"status": "eic_rejected", "reason": "sender_mismatch"}
         ]
-    assert [event["outcome_status"] for event in _events(db, credential)] == [422]
+    assert [
+        (event["event"], event["outcome_status"]) for event in _events(db, credential)
+    ] == [("completed", 422), ("received", None)]
 
 
 def test_existing_metering_point_checks_apply_to_scoped_intake(scoped):
@@ -173,11 +234,11 @@ def test_other_territory_is_forbidden_and_audited(scoped):
         assert response.get_json() == {"error": "territory_denied"}
     _nothing_stored(db)
     assert [
-        (event["capability"], event["outcome_status"], event["territory"])
+        (event["event"], event["capability"], event["outcome_status"])
         for event in _events(db, credential)
     ] == [
-        ("metering:calculated_values", 403, "dietikon"),
-        ("metering:e66", 403, "dietikon"),
+        ("refused", "metering:calculated_values", 403),
+        ("refused", "metering:e66", 403),
     ]
 
 

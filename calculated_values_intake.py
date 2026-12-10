@@ -8,6 +8,7 @@ request path; a payload cannot choose another territory.
 """
 
 import json
+import logging
 import re
 from decimal import Decimal
 from math import isfinite
@@ -19,6 +20,8 @@ import database as db
 import e66_evidence
 import sdat_eic
 import vnb_calculated_values
+
+logger = logging.getLogger(__name__)
 
 TERRITORY_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
@@ -70,11 +73,18 @@ def receive_json(territory):
     # The path is the authenticated tenant scope; clients cannot select another.
     delivery["territory"] = territory
     transport = payload.get("transport", "manual")
-    result = vnb_calculated_values.accept_delivery(
-        delivery,
-        transport=transport,
-        evidence=request.get_data(cache=True),
-    )
+    try:
+        result = vnb_calculated_values.accept_delivery(
+            delivery,
+            transport=transport,
+            evidence=request.get_data(cache=True),
+        )
+    except psycopg2.Error as error:
+        # Database error text can quote submitted values; log only its type.
+        logger.error(
+            "[CALCULATED_VALUES] delivery not stored: %s", type(error).__name__
+        )
+        return jsonify({"error": "calculated_values_unavailable"}), 503
     return jsonify(result), 201 if result["status"] == "accepted" else 422
 
 

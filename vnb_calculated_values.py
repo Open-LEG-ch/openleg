@@ -138,13 +138,28 @@ def accept_delivery(
     unit = payload.get("unit")
     if unit not in UNITS:
         diagnostics.append({"code": "unsupported_unit"})
+    if not all(
+        isinstance(value, str) and value
+        for value in (
+            payload.get("contract_version"),
+            payload.get("format_version"),
+            transport,
+        )
+    ):
+        # The evidence table requires these fields; refuse without storing.
+        return {"status": "rejected", "diagnostics": diagnostics}
 
     community_id = payload.get("community_id")
-    community = repository.get_calculated_values_community(community_id)
+    community = repository.get_calculated_values_community(
+        community_id, territory=payload.get("territory")
+    )
     if not community:
         diagnostics.append({"code": "unknown_community"})
     elif community.get("territory") != payload.get("territory"):
+        # Never read or link a community outside the delivery's territory.
         diagnostics.append({"code": "tenant_mismatch"})
+        community = None
+        community_id = None
 
     start = _parse_moment(payload.get("period_start"), "invalid_period", diagnostics)
     end = _parse_moment(payload.get("period_end"), "invalid_period", diagnostics)

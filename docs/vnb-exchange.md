@@ -240,8 +240,24 @@ status codes of the admin endpoints, for example 422 with `eic_rejected`.
 
 ### Audit
 
-Every attempt by a valid credential, including 403 refusals, appends a row to
+Every attempt by a valid credential appends rows to the append-only table
 `utility_intake_events`: credential ID, key ID, client, territory, capability,
-HTTP status, SHA-256 of the request body and timestamp. The credential's
-`last_used_at` is updated. Logs name only the key ID; they never contain the
+event, HTTP status, SHA-256 of the request body and timestamp.
+
+- `received` is written before the delivery is processed. If it cannot be
+  written, the request gets 503 and nothing is processed.
+- `completed` carries the status returned after processing. If this row cannot
+  be written, the response is unchanged and the log names the key ID and error
+  type.
+- `refused` covers attempts that never reach processing: 403, 413 and 429. The
+  body digest is empty when the body exceeds the size limit.
+
+Requests without a valid credential are not audited. Each row updates the
+credential's `last_used_at`. Logs name only the key ID; they never contain the
 token, secret or payload.
+
+A calculated-values delivery that names a community outside the path territory
+is refused with `tenant_mismatch`. The stored refusal is not linked to that
+community and no community event is queued. A delivery missing
+`contract_version`, `format_version` or `transport` is refused with 422 and not
+stored.

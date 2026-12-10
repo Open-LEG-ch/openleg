@@ -13,9 +13,11 @@ import hmac
 import logging
 import re
 import secrets
+from functools import partial
 
 import psycopg2
 from flask import Blueprint, jsonify, request
+from werkzeug.exceptions import RequestEntityTooLarge
 
 import calculated_values_intake
 import database as db
@@ -101,22 +103,43 @@ def _authenticate():
     return credential, None
 
 
-def _audit(credential, capability, status):
-    evidence_sha256 = hashlib.sha256(request.get_data(cache=True)).hexdigest()
+def _evidence_digest():
+    """Return the SHA-256 of the request body, or None if it is too large."""
     try:
-        db.record_utility_intake(credential, capability, status, evidence_sha256)
-    except psycopg2.Error:
-        logger.error(
-            "[UTILITY_INTAKE] audit write failed key_id=%s", credential["key_id"]
-        )
+        return hashlib.sha256(request.get_data(cache=True)).hexdigest()
+    except RequestEntityTooLarge:
+        return None
+
+
+def _record(credential, capability, event, status, digest):
+    db.record_utility_intake(credential, capability, event, status, digest)
     logger.info(
-        "[UTILITY_INTAKE] key_id=%s client_id=%s territory=%s capability=%s status=%s",
+        "[UTILITY_INTAKE] key_id=%s client_id=%s territory=%s capability=%s "
+        "event=%s status=%s",
         credential["key_id"],
         credential["client_id"],
         credential["territory"],
         capability,
+        event,
         status,
     )
+
+
+def _audit_failed(credential, error):
+    # Database error text can quote row values; log only its type.
+    logger.error(
+        "[UTILITY_INTAKE] audit write failed key_id=%s error=%s",
+        credential["key_id"],
+        type(error).__name__,
+    )
+
+
+def _record_after(credential, capability, event, status, digest):
+    """Append an audit row once the response is decided; never fail the request."""
+    try:
+        _record(credential, capability, event, status, digest)
+    except psycopg2.Error as error:
+        _audit_failed(credential, error)
 
 
 def _intake(territory, capability, receive):
@@ -126,19 +149,42 @@ def _intake(territory, capability, receive):
         return _denied(503, "calculated_values_unavailable")
     if error is not None:
         return error
+    digest = _evidence_digest()
     if territory != credential["territory"]:
-        _audit(credential, capability, 403)
+        _record_after(credential, capability, "refused", 403, digest)
         return _denied(403, "territory_denied")
     if capability not in credential["capabilities"]:
-        _audit(credential, capability, 403)
+        _record_after(credential, capability, "refused", 403, digest)
         return _denied(403, "capability_denied")
+    if digest is None:
+        _record_after(credential, capability, "refused", 413, None)
+        raise RequestEntityTooLarge()
+    # Fail closed: a delivery is processed only after its receipt is durable.
+    try:
+        _record(credential, capability, "received", None, digest)
+    except psycopg2.Error as error:
+        _audit_failed(credential, error)
+        return _denied(503, "calculated_values_unavailable")
     try:
         response, status = receive(territory)
     except Exception:
-        _audit(credential, capability, 500)
+        _record_after(credential, capability, "completed", 500, digest)
         raise
-    _audit(credential, capability, status)
+    _record_after(credential, capability, "completed", status, digest)
     return response, status
+
+
+def _rate_limited(capability, _limit):
+    """Audit a rate-limited request that carries a valid credential.
+
+    Returning nothing keeps the limiter's own 429 response.
+    """
+    try:
+        credential, error = _authenticate()
+    except psycopg2.Error:
+        return
+    if error is None:
+        _record_after(credential, capability, "refused", 429, _evidence_digest())
 
 
 @utility_intake_bp.after_request
@@ -150,13 +196,15 @@ def private_intake_headers(response):
 
 
 @utility_intake_bp.post("/api/utility/v1/territories/<territory>/e66")
-@limiter.limit(RATE_LIMIT)
+@limiter.limit(RATE_LIMIT, on_breach=partial(_rate_limited, CAPABILITY_E66))
 def e66(territory):
     return _intake(territory, CAPABILITY_E66, calculated_values_intake.receive_e66)
 
 
 @utility_intake_bp.post("/api/utility/v1/territories/<territory>/calculated-values")
-@limiter.limit(RATE_LIMIT)
+@limiter.limit(
+    RATE_LIMIT, on_breach=partial(_rate_limited, CAPABILITY_CALCULATED_VALUES)
+)
 def calculated_values(territory):
     return _intake(
         territory,
