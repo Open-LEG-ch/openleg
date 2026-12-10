@@ -117,13 +117,14 @@ def test_ci_test_shards_upload_the_timings_the_refresh_script_reads():
     report = "${{ runner.temp }}/junit-shard-${{ matrix.shard }}.xml"
     assert run["env"]["JUNIT_XML"] == report
     assert "--junitxml" not in run["env"]["PYTEST_ADDOPTS"]
-    assert upload["if"] == "${{ !cancelled() }}"
+    assert "if" not in upload, "a failed shard must not upload its timings"
     assert upload["uses"] == (
         "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
     )
     assert upload["with"] == {
         "name": update_test_durations.ARTIFACT_PREFIX + "${{ matrix.shard }}",
         "path": report,
+        "if-no-files-found": "error",
         "retention-days": 30,
         "overwrite": True,
     }

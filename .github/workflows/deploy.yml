@@ -95,12 +95,14 @@ jobs:
         # inherit PYTEST_ADDOPTS.
         run: bash scripts/test.sh full --shard="${SHARD}/6" --junitxml="${JUNIT_XML}"
 
+      # Only a passing shard uploads its timings, so no failed attempt's report
+      # can outlive a rerun. A pass without a report fails the shard.
       - name: Upload test timings
-        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: junit-shard-${{ matrix.shard }}
           path: ${{ runner.temp }}/junit-shard-${{ matrix.shard }}.xml
+          if-no-files-found: error
           retention-days: 30
           # A rerun of this shard replaces the previous attempt's report.
           overwrite: true

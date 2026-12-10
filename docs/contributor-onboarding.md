@@ -207,17 +207,18 @@ A test missing from the file counts as the median recorded duration, or as
 1 second while the file is empty. The assignment depends only on that file and
 the collected tests, so every shard computes the same split.
 
-Each shard job uploads its JUnit XML as the artifact `junit-shard-N`. To
-refresh the file, take a successful `CI Test` run on `main`, rewrite the file
-from its artifacts and commit the result on its own:
+Each passing shard job uploads its JUnit XML as the artifact `junit-shard-N`.
+To refresh the file, take a successful `CI Test` run on `main`, rewrite the
+file from its artifacts and commit the result on its own:
 
 ```bash
 gh run list --workflow "CI Test" --branch main --status success --limit 1
 python -m scripts.update_test_durations --run-id RUN_ID
 ```
 
-Run it from the repository root with an authenticated `gh`. The artifacts are
-kept for 30 days. Refresh when the slowest shard's `Run tests` step takes more
+Run it from the repository root with an authenticated `gh`. It leaves the file
+unchanged unless every shard job of the run passed and left a clean report with
+usable timings. The artifacts are kept for 30 days. Refresh when the slowest shard's `Run tests` step takes more
 than about 20% longer than the mean shard, or after a change adds or removes
 slow tests. New tests that are not in the file yet still run; they just count
 as a median test until the next refresh.

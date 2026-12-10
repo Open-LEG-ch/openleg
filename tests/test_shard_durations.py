@@ -6,6 +6,7 @@
 that file from the JUnit XML each CI shard uploads.
 """
 
+import itertools
 import json
 import os
 import random
@@ -197,7 +198,12 @@ class TestJunitNodeIdSample:
         assert value
 
 
-def _child_pytest(*args):
+def _child_pytest(*args, pythonpath=None):
+    env = {**os.environ, "PYTEST_ADDOPTS": ""}
+    if pythonpath is not None:
+        env["PYTHONPATH"] = os.pathsep.join(
+            filter(None, [str(pythonpath), os.environ.get("PYTHONPATH")])
+        )
     return subprocess.run(
         [
             sys.executable,
@@ -216,14 +222,18 @@ def _child_pytest(*args):
         capture_output=True,
         text=True,
         timeout=120,
-        env={**os.environ, "PYTEST_ADDOPTS": ""},
+        env=env,
     )
 
 
-def test_sharded_junit_reports_round_trip_the_collected_node_ids(tmp_path):
-    collected = _child_pytest("--collect-only")
+def _collected(*args, pythonpath=None):
+    collected = _child_pytest("--collect-only", *args, pythonpath=pythonpath)
     assert collected.returncode == pytest.ExitCode.OK, collected.stdout
-    node_ids = [line for line in collected.stdout.splitlines() if "::" in line]
+    return [line for line in collected.stdout.splitlines() if "::" in line]
+
+
+def test_sharded_junit_reports_round_trip_the_collected_node_ids(tmp_path):
+    node_ids = _collected()
     assert len(node_ids) == len(SAMPLE_IDS)
 
     shards = {}
@@ -236,10 +246,73 @@ def test_sharded_junit_reports_round_trip_the_collected_node_ids(tmp_path):
     assert all(shards.values())
     merged = update_test_durations.merge_shards(shards)
     assert sorted(merged) == sorted(node_ids)
-    assert update_test_durations.find_shards(tmp_path) == {
+    assert update_test_durations.find_shards(tmp_path, {1, 2}) == {
         "shard 1": tmp_path / "junit-shard-1" / "report.xml",
         "shard 2": tmp_path / "junit-shard-2" / "report.xml",
     }
+
+
+LATE_DESELECT_PLUGINS = {
+    "trylast-registered-after-conftest": """\
+import pytest
+
+
+class Late:
+    @pytest.hookimpl(trylast=True)
+    def pytest_collection_modifyitems(self, config, items):
+        config.hook.pytest_deselected(items=items[2::3])
+        del items[2::3]
+
+
+def pytest_configure(config):
+    config.pluginmanager.register(Late(), "late-deselect")
+""",
+    "wrapper": """\
+import pytest
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_collection_modifyitems(config, items):
+    result = yield
+    config.hook.pytest_deselected(items=items[2::3])
+    del items[2::3]
+    return result
+""",
+    "tryfirst-wrapper": """\
+import pytest
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_collection_modifyitems(config, items):
+    result = yield
+    config.hook.pytest_deselected(items=items[2::3])
+    del items[2::3]
+    return result
+""",
+}
+
+
+@pytest.mark.parametrize(
+    "plugin", LATE_DESELECT_PLUGINS.values(), ids=LATE_DESELECT_PLUGINS
+)
+def test_shards_split_the_selection_that_late_hooks_leave(tmp_path, plugin):
+    """Every shard sees the same final selection, so each test runs once.
+
+    Each probe deselects by position as late as a plugin loaded with -p can.
+    If sharding ran before it, each shard would lose a different third of
+    its own slice.
+    """
+    (tmp_path / "late_deselect.py").write_text(plugin, encoding="utf-8")
+    load = ("-p", "late_deselect")
+    unsharded = _collected(*load, pythonpath=tmp_path)
+    assert 0 < len(unsharded) < len(SAMPLE_IDS)
+
+    shards = [
+        _collected(*load, f"--shard={index}/3", pythonpath=tmp_path)
+        for index in (1, 2, 3)
+    ]
+
+    assert sorted(itertools.chain(*shards)) == sorted(unsharded)
 
 
 # === Refresh script ===
@@ -283,12 +356,69 @@ def test_merge_rejects_a_test_in_two_shards():
         )
 
 
-def test_find_shards_requires_consecutive_shards(tmp_path):
-    for index in (1, 3):
-        (tmp_path / f"junit-shard-{index}").mkdir()
-        (tmp_path / f"junit-shard-{index}" / "report.xml").write_text("")
-    with pytest.raises(ValueError, match=r"found shards \[1, 3\]"):
-        update_test_durations.find_shards(tmp_path)
+def test_find_shards_requires_exactly_the_shards_of_the_run(tmp_path):
+    """Every subset of artifacts other than the run's own shards is refused."""
+    expected = {1, 2, 3, 4, 5, 6}
+    candidates = range(1, 8)
+    for size in range(len(candidates) + 1):
+        for present in itertools.combinations(candidates, size):
+            directory = tmp_path / ("-".join(map(str, present)) or "none")
+            directory.mkdir()
+            for index in present:
+                (directory / f"junit-shard-{index}").mkdir()
+                (directory / f"junit-shard-{index}" / "report.xml").write_text("")
+            if set(present) == expected:
+                assert list(update_test_durations.find_shards(directory, expected)) == [
+                    f"shard {index}" for index in sorted(expected)
+                ]
+            else:
+                with pytest.raises(ValueError, match="found shards"):
+                    update_test_durations.find_shards(directory, expected)
+
+
+def _report(*testcases, suite=""):
+    return (
+        f'<?xml version="1.0"?><testsuites><testsuite{suite}>{"".join(testcases)}'
+        "</testsuite></testsuites>"
+    )
+
+
+def _case(node_id="tests/test_a.py::test_x[2]", time=' time="0.1"', body=""):
+    return (
+        f'<testcase classname="ignored" name="ignored"{time}>'
+        f'<properties><property name="nodeid" value="{node_id}"/></properties>'
+        f"{body}</testcase>"
+    )
+
+
+UNUSABLE_REPORTS = {
+    "failed test": _report(_case(body='<failure message="boom"/>')),
+    "errored test": _report(_case(body='<error message="boom"/>')),
+    "failure counted on the suite": _report(_case(), suite=' failures="1"'),
+    "error counted on the suite": _report(_case(), suite=' errors="1"'),
+    "collection error": _report(
+        _case(),
+        '<testcase classname="" name="tests.test_c"><error message="boom"/></testcase>',
+    ),
+    "NaN time": _report(_case(time=' time="NaN"')),
+    "infinite time": _report(_case(time=' time="Infinity"')),
+    "negative time": _report(_case(time=' time="-1"')),
+    "missing time": _report(_case(time="")),
+    "time that is not a number": _report(_case(time=' time="fast"')),
+    "no tests": _report(),
+    "no node IDs": _report('<testcase classname="c" name="n" time="1"/>'),
+}
+
+
+def test_read_junit_accepts_skipped_tests(tmp_path):
+    path = tmp_path / "report.xml"
+    path.write_text(
+        _report(_case(time=' time="0.002"', body='<skipped message="no db"/>')),
+        encoding="utf-8",
+    )
+    assert update_test_durations.read_junit(path) == {
+        "tests/test_a.py::test_x[2]": 0.002
+    }
 
 
 FAKE_GH = """\
@@ -333,10 +463,20 @@ def fake_gh(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("GH_ARTIFACTS", str(artifacts))
     monkeypatch.setenv("GH_CALLS", str(calls))
-    monkeypatch.setenv(
-        "GH_RUN", json.dumps({"workflowName": "CI Test", "conclusion": "success"})
-    )
+    monkeypatch.setenv("GH_RUN", json.dumps(_run(_job(1), _job(2))))
     return calls
+
+
+def _job(shard, conclusion="success"):
+    return {"name": f"ci/test shard {shard}", "conclusion": conclusion}
+
+
+def _run(*jobs, workflow="CI Test", conclusion="success"):
+    return {
+        "workflowName": workflow,
+        "conclusion": conclusion,
+        "jobs": [*jobs, {"name": "ci/test", "conclusion": conclusion}],
+    }
 
 
 def test_refresh_rewrites_the_durations_file_from_a_run(tmp_path, fake_gh, capsys):
@@ -355,7 +495,7 @@ def test_refresh_rewrites_the_durations_file_from_a_run(tmp_path, fake_gh, capsy
     calls = [json.loads(line) for line in fake_gh.read_text().splitlines()]
     assert calls[0] == [
         "run", "view", "123", "--repo", "Open-LEG-ch/openleg",
-        "--json", "workflowName,conclusion",
+        "--json", "workflowName,conclusion,jobs",
     ]  # fmt: skip
     assert calls[1][:7] == [
         "run", "download", "123", "--repo", "Open-LEG-ch/openleg",
@@ -367,8 +507,8 @@ def test_refresh_rewrites_the_durations_file_from_a_run(tmp_path, fake_gh, capsy
 @pytest.mark.parametrize(
     "run",
     [
-        {"workflowName": "CI Test", "conclusion": "failure"},
-        {"workflowName": "CI Lint", "conclusion": "success"},
+        _run(_job(1), _job(2), conclusion="failure"),
+        _run(_job(1), _job(2), workflow="CI Lint"),
     ],
 )
 def test_refresh_refuses_a_run_that_is_not_a_successful_ci_test(
@@ -382,6 +522,43 @@ def test_refresh_refuses_a_run_that_is_not_a_successful_ci_test(
 
     assert output.read_text(encoding="utf-8") == "{}\n"
     assert "successful 'CI Test' run" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "jobs",
+    [
+        pytest.param([_job(1)], id="artifact-without-shard-job"),
+        pytest.param([_job(1), _job(2), _job(3)], id="shard-job-without-artifact"),
+        pytest.param([_job(1), _job(2, "failure")], id="failed-shard-job"),
+        pytest.param([], id="no-shard-jobs"),
+    ],
+)
+def test_refresh_needs_a_report_from_every_passing_shard_job(
+    tmp_path, fake_gh, monkeypatch, capsys, jobs
+):
+    monkeypatch.setenv("GH_RUN", json.dumps(_run(*jobs)))
+    output = tmp_path / "durations.json"
+    output.write_text("{}\n", encoding="utf-8")
+
+    assert update_test_durations.main(["--run-id", "123", "--output", str(output)]) == 1
+
+    assert output.read_text(encoding="utf-8") == "{}\n"
+    assert "error: " in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("report", UNUSABLE_REPORTS.values(), ids=UNUSABLE_REPORTS)
+def test_refresh_keeps_the_file_when_a_shard_report_is_unusable(
+    tmp_path, fake_gh, capsys, report
+):
+    xml = tmp_path / "artifacts" / "junit-shard-2" / "junit-shard-2.xml"
+    xml.write_text(report, encoding="utf-8")
+    output = tmp_path / "durations.json"
+    output.write_text("{}\n", encoding="utf-8")
+
+    assert update_test_durations.main(["--run-id", "123", "--output", str(output)]) == 1
+
+    assert output.read_text(encoding="utf-8") == "{}\n"
+    assert "error: junit-shard-2.xml" in capsys.readouterr().err
 
 
 def test_refresh_needs_a_numeric_run_id(capsys):
