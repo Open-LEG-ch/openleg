@@ -311,6 +311,19 @@ it.
   provenance or granting historical access.
 - **Consent gate:** not neighbour-visible.
 
+## store/unavailable
+
+- **Tables:** none; defines `PublicDataUnavailable`, which strict public
+  readers in `store/profile`, `store/registry` and `store/ranking` raise when a
+  database read fails.
+- **Holds:** no records.
+- **Purpose:** let the public API answer 503 instead of presenting a failed read
+  as empty or missing data.
+- **Owner:** the deployment.
+- **Sensitivity:** none.
+- **Resident-visible:** no.
+- **Consent gate:** not applicable.
+
 ## store/invoice_identity
 
 - **Tables:** no additional tables; reads original registration references in
