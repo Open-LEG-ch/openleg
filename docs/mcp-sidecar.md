@@ -249,7 +249,13 @@ OAuth ist der Standard. Die Flask-App stellt einmalige Autorisierungscodes
 (60 Sekunden) und opake Zugriffstokens (300 Sekunden) aus. PKCE akzeptiert
 ausschliesslich S256. Registrieren Sie öffentliche Clients vorab; dynamische
 Clientregistrierung gehört nicht zu diesem Ticket. Redirect-URIs müssen exakt
-übereinstimmen. HTTPS ist Pflicht ausser für lokale Loopback-Adressen.
+übereinstimmen. HTTPS ist Pflicht ausser für lokale Loopback-Adressen. Eine
+HTTP-URI auf `localhost`, `127.0.0.1` oder `[::1]`, die ohne Port registriert
+ist, passt auf jeden Port von 1 bis 65535. RFC 8252, Abschnitt 7.3, verlangt
+das für die IP-Literale. Abschnitt 8.3 rät von `localhost` ab; OpenLEG
+akzeptiert es, weil Claude Code es verwendet. Pfad und
+Query bleiben exakt. Der Code bleibt an die URI mit dem verwendeten Port
+gebunden.
 
 Konfiguration der Flask-App:
 
@@ -400,7 +406,30 @@ Use OAuth for remote access. Register the host's public client ID and exact
 callback URL in the Flask app's `OPENLEG_OAUTH_CLIENTS` JSON configuration, for
 example `{"host":{"name":"My MCP host","redirect_uris":["https://host.example/callback"]}}`.
 There is no dynamic client registration or client secret for these public
-clients. Every redirect from the authorization endpoint carries the issuer as `iss`
+clients.
+
+Local hosts such as Claude Code redirect to a port on their own machine. One
+public client covers them. Register its callbacks without a port:
+
+```json
+{"local":{"name":"Local MCP host","redirect_uris":["http://localhost/callback","http://127.0.0.1/callback","http://[::1]/callback"]}}
+```
+
+An `http` URI on `localhost`, `127.0.0.1` or `[::1]` that is registered
+without a port matches the same URI on any port from 1 to 65535. RFC 8252
+section 7.3 asks this for the IP literals. Section 8.3 discourages
+`localhost`; OpenLEG accepts it because Claude Code uses it. The port must be plain digits without a leading zero. Path and
+query still match exactly, and the code stays bound to the URI with the port
+the host used. A URI registered with a port, and every `https` URI, still
+matches exactly. PKCE S256 is required as for every client. In Claude Code:
+
+```sh
+claude mcp add --transport http --client-id local openleg https://mcp.example/mcp
+claude mcp login openleg
+```
+
+Claude Code redirects to `http://localhost:<port>/callback`; `--callback-port`
+pins the port when a firewall needs it. Every redirect from the authorization endpoint carries the issuer as `iss`
 (RFC 9207), for a code and for an error, and the issuer metadata reports
 `authorization_response_iss_parameter_supported`. Hosts that require issuer
 identification, such as ChatGPT, then use their stable callback URL.
