@@ -2819,6 +2819,22 @@ def _create_base_schema(connection=None):
                 CREATE INDEX IF NOT EXISTS vnb_process_links_entry_idx
                     ON vnb_process_links (entry_id)
             """)
+            cur.execute("""
+                CREATE OR REPLACE FUNCTION reject_vnb_process_fact_mutation()
+                RETURNS trigger AS $$
+                BEGIN
+                    RAISE EXCEPTION 'VNB process facts are append-only';
+                END;
+                $$ LANGUAGE plpgsql
+            """)
+            cur.execute(
+                "DROP TRIGGER IF EXISTS vnb_process_facts_append_only ON vnb_process_facts"
+            )
+            cur.execute("""
+                CREATE TRIGGER vnb_process_facts_append_only
+                BEFORE UPDATE OR DELETE OR TRUNCATE ON vnb_process_facts
+                FOR EACH STATEMENT EXECUTE FUNCTION reject_vnb_process_fact_mutation()
+            """)
             cur.execute("SELECT current_schema() = 'public' AS is_public")
             if cur.fetchone()["is_public"]:
                 install_archive_sequence_function(cur)

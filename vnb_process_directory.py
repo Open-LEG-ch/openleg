@@ -82,8 +82,13 @@ def _text(form, name, limit, *, required=True):
 
 
 def _web_url(value):
-    parts = urlsplit(value)
-    if parts.scheme not in ("http", "https") or not parts.hostname:
+    try:
+        parts = urlsplit(value)
+        valid = parts.scheme in ("http", "https") and bool(parts.hostname)
+        parts.port  # noqa: B018 - raises ValueError for a malformed port
+    except ValueError:
+        valid = False
+    if not valid:
         raise InvalidInput(
             gettext_noop("Bitte geben Sie eine Adresse mit http:// oder https:// an.")
         )

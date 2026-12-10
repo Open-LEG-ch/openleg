@@ -5,6 +5,7 @@ import json
 import re
 from html import unescape
 
+import psycopg2
 import pytest
 
 import community_archive
@@ -223,6 +224,10 @@ def test_changing_a_fact_adds_a_version_and_keeps_the_history(web):
         {"source_kind": "contact_case"},
         {"source_url": ""},
         {"source_url": "ftp://vnb.example/x"},
+        {"source_url": "https://[vnb.example/"},
+        {"source_url": "https://vnb.example:abc/"},
+        {"kind": "contact_page", "value": "https://[vnb.example/"},
+        {"kind": "contact_page", "value": "https://vnb.example:99999/"},
         {"source_kind": "admin_note", "source_note": ""},
         {"observed_on": "2026-02-30"},
         {"observed_on": "2099-01-01"},
@@ -236,6 +241,24 @@ def test_invalid_facts_are_refused_and_not_stored(web, fields):
     assert response.status_code == 400
     assert 'role="alert"' in response.text
     assert "(aktuell)" not in client.get(path).text
+
+
+def test_fact_history_rejects_updates_and_deletes(interest_database, recorded_entry):
+    db = interest_database
+    for statement in (
+        "UPDATE vnb_process_facts SET value = 'changed'",
+        "DELETE FROM vnb_process_facts",
+        "TRUNCATE vnb_process_facts",
+    ):
+        with (
+            pytest.raises(psycopg2.Error, match="append-only"),
+            db.get_connection() as conn,
+            conn.cursor() as cur,
+        ):
+            cur.execute(statement)
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT count(*) AS n FROM vnb_process_facts")
+        assert cur.fetchone()["n"] > 0
 
 
 def test_facts_on_a_missing_entry_are_not_found(web):
