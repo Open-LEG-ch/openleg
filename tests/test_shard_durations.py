@@ -10,6 +10,7 @@ import itertools
 import json
 import os
 import random
+import shutil
 import statistics
 import subprocess
 import sys
@@ -318,34 +319,55 @@ def test_shards_split_the_selection_that_late_hooks_leave(tmp_path, plugin):
 # === Refresh script ===
 
 
-def _junit(*cases):
-    testcases = "".join(
-        f'<testcase classname="ignored" name="ignored" time="{seconds}">'
-        + (
-            f'<properties><property name="nodeid" value="{node_id}"/></properties>'
-            if node_id
-            else ""
-        )
-        + "</testcase>"
-        for node_id, seconds in cases
+def _report(*testcases, suite=""):
+    """A JUnit report whose suite declares its testcase count unless given."""
+    if "tests=" not in suite:
+        suite += f' tests="{len(testcases)}"'
+    return (
+        f'<?xml version="1.0"?><testsuites><testsuite{suite}>{"".join(testcases)}'
+        "</testsuite></testsuites>"
     )
-    return f'<?xml version="1.0"?><testsuites><testsuite>{testcases}</testsuite></testsuites>'
 
 
-def test_read_junit_sums_repeated_cases_and_skips_cases_without_node_id(tmp_path):
+def _case(node_id="tests/test_a.py::test_x[2]", time=' time="0.1"', body=""):
+    return (
+        f'<testcase classname="tests.test_a" name="ignored"{time}>'
+        f'<properties><property name="nodeid" value="{node_id}"/></properties>'
+        f"{body}</testcase>"
+    )
+
+
+def _junit(*cases):
+    return _report(
+        *(_case(node_id, f' time="{seconds}"') for node_id, seconds in cases)
+    )
+
+
+COLLECTION_SKIP = (
+    '<testcase classname="" name="tests.test_c" time="0.000">'
+    '<skipped message="module skipped"/></testcase>'
+)
+
+
+def test_read_junit_reads_each_test_and_leaves_out_collection_skips(tmp_path):
     path = tmp_path / "report.xml"
     path.write_text(
-        _junit(
-            ("tests/test_a.py::test_one[a&amp;b]", "1.250"),
-            ("tests/test_a.py::test_one[a&amp;b]", "0.500"),
-            (None, "3.000"),
-            ("tests/test_a.py::test_two", "0.010"),
+        _report(
+            _case("tests/test_a.py::test_one[a&amp;b]", ' time="1.250"'),
+            COLLECTION_SKIP,
+            _case("tests/test_a.py::test_two", ' time="0.010"'),
+            _case(
+                "tests/test_a.py::test_three",
+                ' time="0.002"',
+                '<skipped message="no db"/>',
+            ),
         ),
         encoding="utf-8",
     )
     assert update_test_durations.read_junit(path) == {
-        "tests/test_a.py::test_one[a&b]": 1.75,
+        "tests/test_a.py::test_one[a&b]": 1.25,
         "tests/test_a.py::test_two": 0.01,
+        "tests/test_a.py::test_three": 0.002,
     }
 
 
@@ -376,21 +398,6 @@ def test_find_shards_requires_exactly_the_shards_of_the_run(tmp_path):
                     update_test_durations.find_shards(directory, expected)
 
 
-def _report(*testcases, suite=""):
-    return (
-        f'<?xml version="1.0"?><testsuites><testsuite{suite}>{"".join(testcases)}'
-        "</testsuite></testsuites>"
-    )
-
-
-def _case(node_id="tests/test_a.py::test_x[2]", time=' time="0.1"', body=""):
-    return (
-        f'<testcase classname="ignored" name="ignored"{time}>'
-        f'<properties><property name="nodeid" value="{node_id}"/></properties>'
-        f"{body}</testcase>"
-    )
-
-
 UNUSABLE_REPORTS = {
     "failed test": _report(_case(body='<failure message="boom"/>')),
     "errored test": _report(_case(body='<error message="boom"/>')),
@@ -406,19 +413,125 @@ UNUSABLE_REPORTS = {
     "missing time": _report(_case(time="")),
     "time that is not a number": _report(_case(time=' time="fast"')),
     "no tests": _report(),
-    "no node IDs": _report('<testcase classname="c" name="n" time="1"/>'),
+    "only collection skips": _report(COLLECTION_SKIP),
+    "test without node ID": _report(
+        _case(), '<testcase classname="tests.test_c" name="test_d" time="1"/>'
+    ),
+    "skipped test without node ID": _report(
+        _case(),
+        '<testcase classname="tests.test_c" name="test_d" time="0"><skipped/></testcase>',
+    ),
+    "empty node ID": _report(_case(node_id="")),
+    "two node IDs on one test": _report(
+        '<testcase classname="tests.test_a" name="n" time="1"><properties>'
+        '<property name="nodeid" value="tests/test_a.py::a"/>'
+        '<property name="nodeid" value="tests/test_a.py::b"/>'
+        "</properties></testcase>"
+    ),
+    "same node ID twice": _report(_case(), _case()),
+    "huge times on a repeated node ID": _report(
+        _case(time=' time="1e308"'), _case(time=' time="1e308"')
+    ),
+    "fewer testcases than declared": _report(_case(), suite=' tests="2"'),
+    "more testcases than declared": _report(_case(), _case("t::b"), suite=' tests="1"'),
+    "no declared count": _report(_case(), suite=' tests=""'),
 }
 
 
-def test_read_junit_accepts_skipped_tests(tmp_path):
-    path = tmp_path / "report.xml"
-    path.write_text(
-        _report(_case(time=' time="0.002"', body='<skipped message="no db"/>')),
-        encoding="utf-8",
+MIXED_OUTCOMES_MODULE = """\
+import pytest
+
+
+def test_pass():
+    pass
+
+
+def test_skip():
+    pytest.skip("not here")
+
+
+@pytest.mark.xfail
+def test_xfail():
+    assert False
+
+
+@pytest.mark.xfail
+def test_xpass():
+    pass
+"""
+
+
+def test_refresh_accepts_real_reports_with_skips_and_expected_failures(tmp_path):
+    """Skips, xfails, non-strict xpasses and module skips keep a usable report."""
+    project = tmp_path / "project"
+    (project / "tests").mkdir(parents=True)
+    (project / "scripts").mkdir()
+    for package in ("tests", "scripts"):
+        (project / package / "__init__.py").write_text("")
+    shutil.copy(ROOT / "tests" / "conftest.py", project / "tests")
+    shutil.copy(ROOT / "scripts" / "shard_durations.py", project / "scripts")
+    (project / "tests" / "shard_durations.json").write_text("{}\n")
+    (project / "tests" / "test_mixed.py").write_text(MIXED_OUTCOMES_MODULE)
+    (project / "tests" / "test_module_skip.py").write_text(
+        'import pytest\n\npytest.skip("whole module", allow_module_level=True)\n'
     )
-    assert update_test_durations.read_junit(path) == {
-        "tests/test_a.py::test_x[2]": 0.002
-    }
+    report = tmp_path / "report.xml"
+
+    run = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            "--shard=1/1",
+            f"--junitxml={report}",
+            "tests",
+        ],
+        check=False,
+        cwd=project,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env={**os.environ, "PYTEST_ADDOPTS": ""},
+    )
+
+    assert run.returncode == pytest.ExitCode.OK, run.stdout + run.stderr
+    assert sorted(update_test_durations.read_junit(report)) == [
+        f"tests/test_mixed.py::test_{name}"
+        for name in ("pass", "skip", "xfail", "xpass")
+    ]
+
+
+@pytest.mark.parametrize("mode", ["prepend", "append", "importlib"])
+def test_conftest_imports_without_the_repository_on_the_path(mode):
+    """Console pytest does not put the working directory on sys.path."""
+    env = {**os.environ, "PYTEST_ADDOPTS": ""}
+    env.pop("PYTHONPATH", None)
+    run = subprocess.run(
+        [
+            sys.executable,
+            "-P",
+            "-m",
+            "pytest",
+            f"--import-mode={mode}",
+            "-q",
+            "-o",
+            "addopts=",
+            "-p",
+            "no:cacheprovider",
+            "--collect-only",
+            f"{Path(__file__).relative_to(ROOT)}::TestJunitNodeIdSample",
+        ],
+        check=False,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env=env,
+    )
+    assert run.returncode == pytest.ExitCode.OK, run.stdout + run.stderr
 
 
 FAKE_GH = """\

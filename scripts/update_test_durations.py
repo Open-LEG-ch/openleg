@@ -51,39 +51,65 @@ def _seconds(path: Path, testcase, node_id: str) -> float:
     return seconds
 
 
+def _node_id(path: Path, testcase) -> str | None:
+    """Return the testcase's node ID, or None for a collection skip record.
+
+    pytest writes a module skipped during collection as a testcase with an
+    empty classname and a skipped element. It is not a test and has no ID.
+    """
+    ids = [
+        prop.get("value")
+        for prop in testcase.iterfind("properties/property")
+        if prop.get("name") == JUNIT_NODE_ID_PROPERTY
+    ]
+    collection_skip = (
+        testcase.get("classname") == "" and testcase.find("skipped") is not None
+    )
+    if not ids and collection_skip:
+        return None
+    if len(ids) != 1 or not ids[0]:
+        raise ValueError(
+            f"{path.name}: testcase {testcase.get('classname')!r}"
+            f" {testcase.get('name')!r} needs one node ID, not {ids!r}"
+        )
+    return ids[0]
+
+
 def read_junit(path: Path) -> dict[str, float]:
-    """Return node ID -> seconds for the testcases in one passing JUnit XML file.
+    """Return node ID -> seconds for the tests in one passing JUnit XML file.
 
-    Testcases without the node ID property, such as a module skipped during
-    collection, are not tests and are left out. A node ID that appears in
-    more than one testcase has its seconds added up.
-
-    Raises ValueError unless the report passed and its timings are usable:
-    no failure or error, a finite time >= 0 for every test, and at least one
-    test.
+    Raises ValueError unless the report passed and accounts for every test
+    once: no failure or error, as many testcases as the suites declare, one
+    node ID per testcase except collection skip records, no node ID twice, a
+    finite time >= 0 for every test, and at least one test.
     """
     root = ElementTree.parse(path).getroot()
-    for suite in root.iter("testsuite"):
+    suites = list(root.iter("testsuite"))
+    testcases = list(root.iter("testcase"))
+    for suite in suites:
         if suite.get("failures", "0") != "0" or suite.get("errors", "0") != "0":
             raise ValueError(
                 f"{path.name} records {suite.get('failures')} failures and"
                 f" {suite.get('errors')} errors"
             )
+    declared = [suite.get("tests", "") for suite in suites]
+    if not all(count.isdigit() for count in declared) or sum(map(int, declared)) != len(
+        testcases
+    ):
+        raise ValueError(
+            f"{path.name} holds {len(testcases)} testcases, but its suites"
+            f" declare {declared!r}"
+        )
     durations: dict[str, float] = {}
-    for testcase in root.iter("testcase"):
+    for testcase in testcases:
         if testcase.find("failure") is not None or testcase.find("error") is not None:
             raise ValueError(f"{path.name} records a failed test")
-        node_id = next(
-            (
-                prop.get("value")
-                for prop in testcase.iterfind("properties/property")
-                if prop.get("name") == JUNIT_NODE_ID_PROPERTY
-            ),
-            None,
-        )
-        if node_id is not None:
-            seconds = _seconds(path, testcase, node_id)
-            durations[node_id] = durations.get(node_id, 0.0) + seconds
+        node_id = _node_id(path, testcase)
+        if node_id is None:
+            continue
+        if node_id in durations:
+            raise ValueError(f"{path.name} records {node_id!r} twice")
+        durations[node_id] = _seconds(path, testcase, node_id)
     if not durations:
         raise ValueError(f"{path.name} records no test node IDs")
     return durations

@@ -8,15 +8,16 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+# Ensure project root is on path
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# Imported after the path setup, so --import-mode=importlib finds scripts.
 from scripts.shard_durations import (
     JUNIT_NODE_ID_PROPERTY,
     DurationsFileError,
     assign_shards,
     load_durations,
 )
-
-# Ensure project root is on path
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Mock database before importing app
 os.environ.setdefault("DATABASE_URL", "")
