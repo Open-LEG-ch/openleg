@@ -401,3 +401,60 @@ def test_access_log_redacts_address_queries(uri, redacted):
 def test_access_log_keeps_query_values_on_other_routes():
     record = _access_record("/api/v1/municipalities?q=Baden&address=Baden")
     assert '"GET /api/v1/municipalities?q=Baden&address=Baden HTTP/1.1"' in record
+
+
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "//api/v1//address/profile?address=Bundesgasse+12,+Bern&lang=de",
+        "/api//suggest_addresses/?q=Bundesgasse%2012&lang=de",
+    ],
+)
+def test_access_log_redacts_address_queries_on_repeated_slash_paths(uri):
+    record = _access_record(uri, status="308 Permanent Redirect")
+    assert "Bundesgasse" not in record
+    assert "=[redacted]&lang=de" in record
+
+
+def test_gunicorn_worker_error_redacts_address_queries_in_both_records(capsys):
+    config = Config()
+    config.set("accesslog", "-")
+    logger = logger_class(config)
+    worker = SimpleNamespace(cfg=config, log=logger)
+    uri = "/api/v1/address/suggest?q=Bundesgasse%2012%20Bern&lang=de"
+    request = SimpleNamespace(
+        uri=uri,
+        path=uri.partition("?")[0],
+        method="GET",
+        body=None,
+        query=uri.partition("?")[2],
+        version=(1, 1),
+        headers=[],
+        scheme="http",
+    )
+
+    def fail():
+        try:
+            raise ValueError(f"Failed to parse {uri}")
+        except ValueError as cause:
+            raise RuntimeError(f"Failed to serve {uri}") from cause
+
+    try:
+        fail()
+    except RuntimeError as error:
+        Worker.handle_error(worker, request, Mock(), ("127.0.0.1", 1234), error)
+
+    captured = capsys.readouterr()
+    records = captured.out + captured.err
+    sanitized = "/api/v1/address/suggest?q=[redacted]&lang=de"
+    assert "Bundesgasse" not in records
+    assert f"Error handling request GET {sanitized}" in records
+    assert f"ValueError: Failed to parse {sanitized}" in records
+    assert f"RuntimeError: Failed to serve {sanitized}" in records
+    assert f'"GET {sanitized} HTTP/1.1" 500' in records
+
+
+def test_gunicorn_error_record_keeps_query_values_on_other_routes(capsys):
+    logger = logger_class(Config())
+    logger.error("Error handling request GET %s", "/api/v1/municipalities?q=Baden")
+    assert "/api/v1/municipalities?q=Baden" in capsys.readouterr().err

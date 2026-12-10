@@ -10,6 +10,7 @@ middleware, so route handlers never mark responses one by one.
 import logging
 import re
 from bisect import bisect_left
+from urllib.parse import unquote
 
 from flask import Flask, request, session
 
@@ -46,6 +47,16 @@ SENSITIVE_QUERY_PARAMETERS = frozenset(
     }
 )
 
+# Routes whose query string carries an address a person typed.
+ADDRESS_QUERY_ROUTES = frozenset(
+    {
+        "/api/suggest_addresses",
+        "/api/v1/address/profile",
+        "/api/v1/address/suggest",
+    }
+)
+ADDRESS_QUERY_PARAMETERS = frozenset({"address", "q"})
+
 # Werkzeug can redirect paths with repeated slashes to a credential route.
 _TOKEN_PATH = re.compile(
     r"(?<!/)(?:"
@@ -62,6 +73,13 @@ _CLOSING_QUOTE = r"""["']\)*(?:\s|$)"""
 _PATH_VALUE = re.compile(rf"(?:(?!{_CLOSING_QUOTE})[^/?#\s\x1b])*", re.ASCII)
 _QUERY_VALUE = re.compile(rf"(?:(?!{_CLOSING_QUOTE})[^&#\s\x1b])*", re.ASCII)
 _PERCENT_ESCAPE = re.compile(r"%([0-9a-fA-F]{2})")
+_ADDRESS_ROUTE_MENTION = re.compile(
+    "(?:"
+    + "|".join(
+        re.escape(route).replace("/", "/+") for route in sorted(ADDRESS_QUERY_ROUTES)
+    )
+    + r")/*(?=[?#\s\"']|$)"
+)
 # These two static POST routes share a token prefix but carry no credential.
 _STATIC_TOKEN_ROUTES = frozenset(
     {"/dashboard/access/request", "/gemeinde/access/request"}
@@ -181,19 +199,37 @@ def redact_url_credentials(value: str, private_parameters=frozenset()) -> str:
     return "".join(pieces)
 
 
+def is_address_query_route(path: str) -> bool:
+    """Match a request path as Flask routes it, after its slash redirects."""
+    return re.sub("/+", "/", path).rstrip("/") in ADDRESS_QUERY_ROUTES
+
+
+def _mentions_address_route(text: str) -> bool:
+    return any(_ADDRESS_ROUTE_MENTION.search(view) for view in (text, unquote(text)))
+
+
 class _RequestURLFilter(logging.Filter):
     _formatter = logging.Formatter()
 
     def filter(self, record):
         message = record.getMessage()
-        redacted = redact_url_credentials(message)
-        if redacted != message:
-            record.msg, record.args = redacted, ()
         if record.exc_info and not record.exc_text:
             record.exc_text = self._formatter.formatException(record.exc_info)
+        # An error record names the request URL but not its parsed route, so
+        # hide address parameters wherever the record mentions an address route.
+        private_parameters = (
+            ADDRESS_QUERY_PARAMETERS
+            if _mentions_address_route(message)
+            or _mentions_address_route(record.exc_text or "")
+            else frozenset()
+        )
+        redacted = redact_url_credentials(message, private_parameters)
+        if redacted != message:
+            record.msg, record.args = redacted, ()
         if record.exc_text:
             record.exc_text = "\n".join(
-                redact_url_credentials(line) for line in record.exc_text.split("\n")
+                redact_url_credentials(line, private_parameters)
+                for line in record.exc_text.split("\n")
             )
             # Handlers can use the sanitized traceback without formatting the
             # original exception again.

@@ -2126,12 +2126,28 @@ def test_public_suggest_rejects_a_payload_without_results(monkeypatch, client, b
     }
 
 
-def test_legacy_suggestions_keep_treating_a_missing_list_as_empty(monkeypatch):
+@pytest.mark.parametrize("body", ({}, {"results": {}}))
+def test_legacy_suggestions_keep_treating_a_missing_list_as_empty(monkeypatch, body):
     upstream = MagicMock()
-    upstream.json.return_value = {}
+    upstream.json.return_value = body
     monkeypatch.setattr(data_enricher.requests, "get", MagicMock(return_value=upstream))
 
     assert data_enricher.get_address_suggestions("Baden") == []
+
+
+def test_legacy_suggest_route_does_not_echo_the_query_for_an_empty_results_map(
+    monkeypatch, full_app_module
+):
+    upstream = MagicMock()
+    upstream.json.return_value = {"results": {}}
+    monkeypatch.setattr(data_enricher.requests, "get", MagicMock(return_value=upstream))
+
+    response = full_app_module.web.test_client().get(
+        "/api/suggest_addresses", query_string={"q": "Baden"}
+    )
+
+    assert response.status_code == 200
+    assert response.get_json() == {"suggestions": []}
 
 
 def _upstream(body):
@@ -2147,6 +2163,13 @@ def _upstream(body):
         {"is_current_jahr": True, "gde_nr": 4021, "kanton": "AG"},
         {"is_current_jahr": True, "gde_nr": 4021, "gemname": "Baden"},
         {"is_current_jahr": True, "gde_nr": 4021, "gemname": "Baden", "kanton": "XX"},
+        {"is_current_jahr": True, "gde_nr": 4021, "gemname": "   ", "kanton": "AG"},
+        {
+            "is_current_jahr": True,
+            "gde_nr": 4021,
+            "gemname": "<b> </b>",
+            "kanton": "AG",
+        },
     ),
 )
 def test_strict_municipality_lookup_rejects_an_incomplete_row(monkeypatch, attributes):

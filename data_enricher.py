@@ -29,7 +29,8 @@ class AddressUpstreamUnavailable(Exception):
 def _lookup_results(response, *, strict):
     response.raise_for_status()
     results = response.json().get("results", None if strict else [])
-    if not isinstance(results, list):
+    # Legacy callers keep their lenient handling of malformed payloads.
+    if strict and not isinstance(results, list):
         raise AddressUpstreamUnavailable
     return results
 
@@ -331,7 +332,9 @@ def get_municipality_from_coords(lat, lon, *, strict=False):
             return None
         attrs = current.get("attributes", {})
         bfs_number = attrs.get("gde_nr")
-        name = attrs.get("gemname") or attrs.get("label")
+        name = security_utils.sanitize_string(
+            str(attrs.get("gemname") or attrs.get("label") or ""), max_length=120
+        )
         canton = str(attrs.get("kanton") or "").strip().upper()
         if not bfs_number or not name or canton not in SWISS_CANTONS:
             if strict:
@@ -339,9 +342,7 @@ def get_municipality_from_coords(lat, lon, *, strict=False):
             return None
         return {
             "bfs_number": int(bfs_number),
-            "municipality_name": security_utils.sanitize_string(
-                str(name), max_length=120
-            ),
+            "municipality_name": name,
             "canton": canton,
         }
     except Exception:

@@ -1,19 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Keep URL credentials and typed addresses out of Gunicorn access and error records."""
 
+from urllib.parse import unquote
+
 from gunicorn.glogging import Logger
 
-from private_http import protect_request_logs, redact_url_credentials
-
-# Routes whose query string carries an address a person typed.
-ADDRESS_QUERY_ROUTES = frozenset(
-    {
-        "/api/suggest_addresses",
-        "/api/v1/address/profile",
-        "/api/v1/address/suggest",
-    }
+from private_http import (
+    ADDRESS_QUERY_PARAMETERS,
+    is_address_query_route,
+    protect_request_logs,
+    redact_url_credentials,
 )
-ADDRESS_QUERY_PARAMETERS = frozenset({"address", "q"})
 
 
 class PrivateAccessLogger(Logger):
@@ -23,9 +20,12 @@ class PrivateAccessLogger(Logger):
 
     def atoms(self, resp, req, environ, request_time):
         atoms = super().atoms(resp, req, environ, request_time)
-        path = (environ.get("PATH_INFO") or "").rstrip("/")
+        # Gunicorn's own error responses build an environ without PATH_INFO.
+        path = environ.get("PATH_INFO") or unquote(
+            (environ.get("RAW_URI") or "").partition("?")[0]
+        )
         private_parameters = (
-            ADDRESS_QUERY_PARAMETERS if path in ADDRESS_QUERY_ROUTES else frozenset()
+            ADDRESS_QUERY_PARAMETERS if is_address_query_route(path) else frozenset()
         )
         # Include URI, Referer and environment/header atoms, even when a future
         # access format starts using fields beyond Gunicorn's defaults.
