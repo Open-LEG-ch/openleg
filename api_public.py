@@ -25,6 +25,7 @@ from security_extensions import (
     RATE_LIMIT_CALCULATOR,
     limiter,
 )
+from store.unavailable import PublicDataUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +61,12 @@ def _rate_limit_key():
     return request.headers.get("X-Forwarded-For", request.remote_addr)
 
 
+@public_api_bp.errorhandler(PublicDataUnavailable)
+def public_data_unavailable(_error):
+    """A failed database read is an outage, not an empty or missing result."""
+    return jsonify({"error": "Data temporarily unavailable"}), 503
+
+
 # === Municipality endpoints ===
 
 
@@ -92,7 +99,7 @@ def site_rankings():
     limit = _normalize_limit(
         request.args.get("limit"), default=250, minimum=1, maximum=3000
     )
-    rows = ranking_module.Ranking.load().standings(
+    rows = ranking_module.Ranking.load(strict=True).standings(
         kanton=kanton, size=size, density=density
     )
     return jsonify(
@@ -117,7 +124,9 @@ def site_ranking_movers():
     limit = _normalize_limit(
         request.args.get("limit"), default=100, minimum=1, maximum=3000
     )
-    rows = ranking_module.Ranking([]).movers(kanton=kanton, size=size, density=density)
+    rows = ranking_module.Ranking([]).movers(
+        kanton=kanton, size=size, density=density, strict=True
+    )
     return jsonify(
         {
             "movers": [_serialize_site_mover(row) for row in rows[:limit]],
@@ -146,6 +155,7 @@ def registry_entries():
         q=q,
         moderation_status="published",
         limit=limit,
+        strict=True,
     )
     serialized = [_serialize_registry_entry(entry) for entry in entries]
     return jsonify({"entries": serialized, "count": len(serialized)})
@@ -154,7 +164,7 @@ def registry_entries():
 @public_api_bp.route("/registry/<slug>")
 def registry_entry(slug):
     """Return one published LEG registry entry with public fields only."""
-    entry = db.get_registry_entry_by_slug(slug)
+    entry = db.get_registry_entry_by_slug(slug, strict=True)
     if not entry or entry.get("moderation_status") != "published":
         return jsonify({"error": "Registry entry not found"}), 404
     return jsonify(_serialize_registry_entry(entry))
@@ -166,7 +176,9 @@ def list_municipalities():
     kanton_filter, kanton = _normalize_kanton_param(request.args.get("kanton"))
     search = (request.args.get("search") or "").strip().lower()
     order_by = request.args.get("order_by", "name")
-    profiles = db.get_all_municipality_profiles(kanton=kanton_filter, order_by=order_by)
+    profiles = db.get_all_municipality_profiles(
+        kanton=kanton_filter, order_by=order_by, strict=True
+    )
     if search:
         profiles = [
             profile
@@ -185,7 +197,7 @@ def list_municipalities():
 @public_api_bp.route("/municipalities/<int:bfs>")
 def get_municipality(bfs):
     """Single municipality profile."""
-    profile = db.get_municipality_profile(bfs)
+    profile = db.get_municipality_profile(bfs, strict=True)
     if not profile:
         return jsonify({"error": "Municipality not found", "bfs_number": bfs}), 404
     return jsonify(_serialize_profile(profile))
@@ -195,7 +207,7 @@ def get_municipality(bfs):
 def get_municipality_tariffs(bfs):
     """ElCom tariffs for a municipality."""
     year = request.args.get("year", type=int)
-    tariffs = db.get_elcom_tariffs(bfs, year=year)
+    tariffs = db.get_elcom_tariffs(bfs, year=year, strict=True)
     return jsonify(
         {
             "bfs_number": bfs,
@@ -208,7 +220,7 @@ def get_municipality_tariffs(bfs):
 @public_api_bp.route("/municipalities/<int:bfs>/solar")
 def get_municipality_solar(bfs):
     """Sonnendach data for a municipality."""
-    solar = db.get_sonnendach_municipal(bfs)
+    solar = db.get_sonnendach_municipal(bfs, strict=True)
     if not solar:
         return jsonify({"error": "No solar data found", "bfs_number": bfs}), 404
     return jsonify(_serialize_solar(solar))
@@ -217,7 +229,7 @@ def get_municipality_solar(bfs):
 @public_api_bp.route("/municipalities/<int:bfs>/score")
 def get_municipality_score(bfs):
     """Energy transition score breakdown."""
-    profile = db.get_municipality_profile(bfs)
+    profile = db.get_municipality_profile(bfs, strict=True)
     if not profile:
         return jsonify({"error": "Municipality not found"}), 404
 
@@ -294,7 +306,7 @@ def list_tariffs():
     kanton_filter, kanton = _normalize_kanton_param(request.args.get("kanton"))
     year = request.args.get("year", 2026, type=int)
     all_tariffs = _serialize_tariffs(
-        db.get_all_elcom_tariffs(year=year, kanton=kanton_filter)
+        db.get_all_elcom_tariffs(year=year, kanton=kanton_filter, strict=True)
     )
     return jsonify(
         {
@@ -326,6 +338,7 @@ def rankings():
         kanton=kanton_filter,
         order_by=metric,
         descending=metric == "leg_value_gap_chf",
+        strict=True,
     )
     if metric in {"energy_transition_score", "population"}:
         profiles = list(reversed(profiles))
@@ -354,7 +367,7 @@ def search_municipalities():
         request.args.get("limit"), default=10, minimum=1, maximum=50
     )
 
-    profiles = db.get_all_municipality_profiles()
+    profiles = db.get_all_municipality_profiles(strict=True)
     results = [
         _serialize_profile(p)
         for p in profiles

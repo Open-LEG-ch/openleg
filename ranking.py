@@ -19,12 +19,17 @@ class Ranking:
         self._profiles = profiles
 
     @classmethod
-    def load(cls, kanton: str | None = None) -> "Ranking":
-        """Profile aus dem Store laden. Ruft ``get_pv_profiles`` genau einmal auf."""
+    def load(cls, kanton: str | None = None, *, strict: bool = False) -> "Ranking":
+        """Profile aus dem Store laden. Ruft ``get_pv_profiles`` genau einmal auf.
+
+        Mit ``strict`` löst ein fehlgeschlagener Lesezugriff
+        PublicDataUnavailable aus, statt eine leere Rangliste zu liefern.
+        """
+        options = {"strict": True} if strict else {}
         profiles = (
-            store_ranking.get_pv_profiles(kanton)
+            store_ranking.get_pv_profiles(kanton, **options)
             if kanton is not None
-            else store_ranking.get_pv_profiles()
+            else store_ranking.get_pv_profiles(**options)
         )
         return cls(profiles)
 
@@ -101,13 +106,21 @@ class Ranking:
         kanton: str | None = None,
         size: str | None = None,
         density: str | None = None,
+        *,
+        strict: bool = False,
     ) -> list[dict]:
         """Gemeinden mit dem grössten Score-Delta.
 
         Nutzt injizierte Zeilen, falls vorhanden, sonst ``store_ranking.get_pv_movers``.
-        Wendet anschliessend dieselben Liga-Filter wie ``standings`` an.
+        Wendet anschliessend dieselben Liga-Filter wie ``standings`` an. Mit
+        ``strict`` löst ein fehlgeschlagener Lesezugriff PublicDataUnavailable aus.
         """
-        rows = mover_rows if mover_rows is not None else store_ranking.get_pv_movers()
+        if mover_rows is not None:
+            rows = mover_rows
+        elif strict:
+            rows = store_ranking.get_pv_movers(strict=True)
+        else:
+            rows = store_ranking.get_pv_movers()
         return pv_ranking.filter_league(rows, kanton=kanton, size=size, density=density)
 
     def _rank_for_bfs(self, bfs: int) -> int | None:

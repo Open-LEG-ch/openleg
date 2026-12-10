@@ -9,6 +9,8 @@ and ``database`` can re-export these functions for legacy callers.
 
 import logging
 
+from store.unavailable import PublicDataUnavailable
+
 logger = logging.getLogger(__name__)
 
 
@@ -116,8 +118,11 @@ def save_municipality_pv_panel(rows: list[dict]) -> int:
         return 0
 
 
-def get_pv_profiles(kanton: str | None = None) -> list[dict]:
-    """Alle Gemeinden mit berechnetem PV-Score, für die Rangliste."""
+def get_pv_profiles(kanton: str | None = None, *, strict: bool = False) -> list[dict]:
+    """Alle Gemeinden mit berechnetem PV-Score, für die Rangliste.
+
+    Strikte Leser lösen PublicDataUnavailable aus, statt [] zu liefern.
+    """
     try:
         with _get_connection() as conn, conn.cursor() as cur:
             if kanton:
@@ -148,13 +153,16 @@ def get_pv_profiles(kanton: str | None = None) -> list[dict]:
             return [dict(row) for row in cur.fetchall()]
     except Exception as e:
         logger.error(f"[DB] Error getting PV profiles: {e}")
+        if strict:
+            raise PublicDataUnavailable from e
         return []
 
 
-def get_pv_movers() -> list[dict]:
+def get_pv_movers(*, strict: bool = False) -> list[dict]:
     """Fortschritt je Gemeinde: Delta des Panel-Scores im letzten vollen Jahr.
 
-    Nur aus dem Panel berechnet, nie mit dem Snapshot vermischt.
+    Nur aus dem Panel berechnet, nie mit dem Snapshot vermischt. Strikte
+    Leser lösen PublicDataUnavailable aus, statt [] zu liefern.
     """
     try:
         with _get_connection() as conn, conn.cursor() as cur:
@@ -178,6 +186,8 @@ def get_pv_movers() -> list[dict]:
             return [dict(row) for row in cur.fetchall()]
     except Exception as e:
         logger.error(f"[DB] Error getting PV movers: {e}")
+        if strict:
+            raise PublicDataUnavailable from e
         return []
 
 
