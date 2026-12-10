@@ -203,7 +203,17 @@ def test_a_command_postgres_renormalizes_still_replays(operator_http):
     )
 
 
-@pytest.mark.parametrize("value", ["\u0000", float("nan")], ids=["nul", "nan"])
+def _nested(depth):
+    value = []
+    for _ in range(depth):
+        value = [value]
+    return value
+
+
+# 600 levels decode as JSON but are too deep for dataclasses.asdict to copy.
+@pytest.mark.parametrize(
+    "value", ["\u0000", float("nan"), _nested(600)], ids=["nul", "nan", "deep"]
+)
 @pytest.mark.parametrize("state", ["new", "awaiting_confirmation", "rejected"])
 def test_a_command_jsonb_cannot_hold_is_a_conflict(operator_http, value, state):
     http = operator_http

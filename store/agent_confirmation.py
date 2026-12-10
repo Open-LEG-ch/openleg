@@ -16,14 +16,16 @@ from store.vnb_exchange import VnbSubmissionConflict
 def _storable_command():
     """A command JSONB cannot hold (a NUL character, NaN) matches no request.
 
-    It could never have been stored, so it gets the same 409 as any other
-    command that differs from the one bound to its identity.
+    Neither does one nested too deeply for ``asdict`` to copy. It could never
+    have been stored, so it gets the same 409 as any other command that
+    differs from the one bound to its identity.
     """
     try:
         yield
     except (
         psycopg2.errors.UntranslatableCharacter,
         psycopg2.errors.InvalidTextRepresentation,
+        RecursionError,
     ) as exc:
         raise VnbSubmissionConflict("Command cannot be stored") from exc
 
