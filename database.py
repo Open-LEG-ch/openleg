@@ -650,3 +650,4 @@ get_vnb_process_entry = _vnb_process_directory.get_entry
 record_vnb_process_fact = _vnb_process_directory.record_fact
 link_vnb_process_entry = _vnb_process_directory.link_community
 unlink_vnb_process_entry = _vnb_process_directory.unlink_community
+get_linked_vnb_process_facts = _vnb_process_directory.current_facts_for_community

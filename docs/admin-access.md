@@ -40,6 +40,14 @@ Link a LEG to its VNB's entry by entering the LEG ID on the entry page. A LEG ha
 at most one link; a new link replaces the old one. The link is never inferred from
 the municipality.
 
+Community administrators of a linked LEG see the entry's VNB name and the current
+version of each fact, with its observation date and verification status, in the
+formation view of their LEG workspace. Sources, admin notes, the ElCom operator
+name and earlier versions stay on the admin pages. Members without the
+administrator role see nothing; an administrator of a LEG without a link sees a
+note that its VNB process has not been recorded yet.
+
 The directory pages accept only the admin browser session, not the
-`X-Admin-Token` header alone. No public page, API, sitemap, site search, registry
-page or community archive export reads the directory.
+`X-Admin-Token` header alone. Apart from that formation view, no page, API,
+sitemap, site search, registry page or community archive export reads the
+directory.

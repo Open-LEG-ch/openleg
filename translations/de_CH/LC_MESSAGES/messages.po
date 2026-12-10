@@ -20299,3 +20299,26 @@ msgstr "LEG verknüpfen"
 #: templates/admin/vnb_process_entry.html:104
 msgid "Eintrag bearbeiten"
 msgstr "Eintrag bearbeiten"
+
+#: templates/leg_workspace/formation.html:67
+msgid "Vorgehen Ihres Netzbetreibers"
+msgstr "Vorgehen Ihres Netzbetreibers"
+
+#: templates/leg_workspace/formation.html:69
+#, python-format
+msgid ""
+"So läuft die Anmeldung einer LEG bei %(vnb)s nach dem Wissen von OpenLEG. Jede Angabe zeigt, wann"
+" sie beobachtet wurde und wie gut sie geprüft ist. Nur die LEG-Administration sieht diese "
+"Angaben."
+msgstr ""
+"So läuft die Anmeldung einer LEG bei %(vnb)s nach dem Wissen von OpenLEG. Jede Angabe zeigt, wann"
+" sie beobachtet wurde und wie gut sie geprüft ist. Nur die LEG-Administration sieht diese "
+"Angaben."
+
+#: templates/leg_workspace/formation.html:81
+msgid "Für diesen Netzbetreiber sind noch keine Angaben erfasst."
+msgstr "Für diesen Netzbetreiber sind noch keine Angaben erfasst."
+
+#: templates/leg_workspace/formation.html:84
+msgid "Das Vorgehen Ihres Netzbetreibers ist noch nicht erfasst."
+msgstr "Das Vorgehen Ihres Netzbetreibers ist noch nicht erfasst."

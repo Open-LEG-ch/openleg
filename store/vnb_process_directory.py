@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Private VNB process entries, their versioned facts and LEG links.
 
-Only OpenLEG admin routes call these functions. No public page, API, sitemap,
-site search, registry page or export reads these tables.
+OpenLEG admin routes call these functions. The formation view of a LEG
+workspace reads only ``current_facts_for_community`` for its own LEG. No
+public page, API, sitemap, site search, registry page or export reads these
+tables.
 """
 
 import psycopg2.errors
@@ -155,3 +157,30 @@ def unlink_community(community_id, entry_id):
             (community_id, entry_id),
         )
         return cur.rowcount == 1
+
+
+def current_facts_for_community(community_id):
+    """The linked entry's current fact versions for one LEG, or None unlinked.
+
+    The caller passes the community id of an authorized LEG context; this read
+    never takes an entry id. Sources and admin notes stay out of the result.
+    """
+    with _get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """SELECT e.entry_id, e.vnb_name
+            FROM vnb_process_links l
+            JOIN vnb_process_entries e ON e.entry_id = l.entry_id
+            WHERE l.community_id = %s""",
+            (community_id,),
+        )
+        entry = cur.fetchone()
+        if entry is None:
+            return None
+        cur.execute(
+            """SELECT DISTINCT ON (kind) kind, value, observed_on, verification_status
+            FROM vnb_process_facts WHERE entry_id = %s
+            ORDER BY kind, version DESC""",
+            (entry["entry_id"],),
+        )
+        facts = [dict(row) for row in cur.fetchall()]
+    return {"vnb_name": entry["vnb_name"], "facts": facts}

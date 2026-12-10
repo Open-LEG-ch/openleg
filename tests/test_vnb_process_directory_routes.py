@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The VNB process directory has no public route (#1170).
+"""The VNB process directory has no public route (#1170, #1174).
 
 The route inventory walks the URL map. Every view that reaches the directory
-store must be a session-only OpenLEG admin page; no other module may read the
+store must be a session-only OpenLEG admin page. The one exception is the
+formation view of the LEG workspace, which reads the linked entry of the
+viewer's own LEG through a single store read; no other module may read the
 directory at all.
 """
 
@@ -29,8 +31,12 @@ DIRECTORY_NAMES = {
         "record_vnb_process_fact",
         "link_vnb_process_entry",
         "unlink_vnb_process_entry",
+        "get_linked_vnb_process_facts",
     )
 }
+# The formation view's only read and the one function that calls it.
+FORMATION_READ = "get_linked_vnb_process_facts"
+FORMATION_HELPER = "_formation_vnb_process"
 DIRECTORY_HELPERS = {"_vnb_process_directory_page", "_vnb_process_entry_page"}
 EXPECTED_ENDPOINTS = {
     "admin.admin_vnb_process_directory",
@@ -44,6 +50,7 @@ EXPECTED_ENDPOINTS = {
 # Modules allowed to name the directory store or its tables.
 OWNERS = {
     "admin.py",
+    "dashboard.py",
     "database.py",
     "vnb_process_directory.py",
     "store/schema.py",
@@ -174,7 +181,89 @@ def test_no_other_module_names_the_directory():
         if path.is_file() and "vnb_process" in path.read_text(encoding="utf-8")
     }
     assert templates == {
+        "leg_workspace/formation.html",
         "admin/ops.html",
         "admin/vnb_process_directory.html",
         "admin/vnb_process_entry.html",
     }
+
+
+def _functions(path):
+    """Every function in one module with the names its body uses."""
+    tree = ast.parse((ROOT / path).read_text(encoding="utf-8"))
+    return {
+        node.name: {
+            child.attr if isinstance(child, ast.Attribute) else child.id
+            for child in ast.walk(node)
+            if isinstance(child, (ast.Attribute, ast.Name))
+        }
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+
+
+def test_only_the_admin_formation_view_reads_the_linked_entry():
+    import dashboard
+
+    functions = _functions("dashboard.py")
+    assert {name for name, used in functions.items() if FORMATION_READ in used} == {
+        FORMATION_HELPER
+    }
+    assert {name for name, used in functions.items() if FORMATION_HELPER in used} == {
+        "leg_overview"
+    }
+    # The read is gated on the administrator role and the formation section,
+    # and its argument is the community the membership check accepted.
+    source = inspect.getsource(dashboard.leg_overview)
+    assert (
+        f"{FORMATION_HELPER}(community_id)\n"
+        "        if show_formation and is_admin and vnb_exchange_available"
+    ) in source
+    readers = {
+        str(path.relative_to(ROOT))
+        for pattern in ("*.py", "store/*.py", "mcp_sidecar/**/*.py")
+        for path in ROOT.glob(pattern)
+        if FORMATION_READ in path.read_text(encoding="utf-8")
+        or "current_facts_for_community" in path.read_text(encoding="utf-8")
+    }
+    assert readers == {"dashboard.py", "database.py", "store/vnb_process_directory.py"}
+
+
+def _reaches_leg_overview(functions):
+    reaching = {"leg_overview"}
+    while True:
+        more = {name for name, used in functions.items() if used & reaching}
+        if more <= reaching:
+            return reaching - {"leg_overview"}
+        reaching |= more
+
+
+# Workspace routes that render the LEG workspace through leg_overview, which
+# checks the viewer's membership before the formation view reads anything.
+# A new route here must be added on purpose.
+FORMATION_VIEW_ENDPOINTS = {
+    "main.leg_community_activate",
+    "main.leg_community_battery",
+    "main.leg_community_correspondence",
+    "main.leg_community_invite",
+    "main.leg_community_member_roles",
+    "main.leg_community_start_confirmation",
+    "main.leg_dashboard",
+    "main.leg_workspace_page",
+}
+
+
+def test_every_other_route_is_directory_free(web):
+    reaching = _reaches_leg_overview(_functions("dashboard_routes.py"))
+    formation_routes = set()
+    for rule in web.url_map.iter_rules():
+        view = inspect.unwrap(web.view_functions[rule.endpoint])
+        names = _names(view)
+        if rule.endpoint in EXPECTED_ENDPOINTS:
+            continue
+        assert not names & (DIRECTORY_NAMES | DIRECTORY_HELPERS | {FORMATION_HELPER})
+        if view.__module__ == "dashboard_routes" and (
+            view.__name__ in reaching or "leg_overview" in names
+        ):
+            formation_routes.add(rule.endpoint)
+    assert formation_routes == FORMATION_VIEW_ENDPOINTS

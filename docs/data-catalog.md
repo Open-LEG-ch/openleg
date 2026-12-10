@@ -884,9 +884,12 @@ Reset, discard and expiry remove the entire capture directory and database.
 - **Owner:** the OpenLEG operator.
 - **Sensitivity:** business process facts a VNB has not agreed to publish. Admin
   notes can name a VNB contact. No resident data.
-- **Resident-visible:** no. Only session-only OpenLEG admin pages read or write
-  it. No public page, public API, sitemap, site search, registry page or
-  community archive export reads it.
+- **Resident-visible:** only to community administrators of a linked LEG, who
+  see the VNB name and each fact kind's current value, observation date and
+  verification status in their LEG workspace's formation view. Session-only
+  OpenLEG admin pages read and write everything else. No public page, public
+  API, sitemap, site search, registry page or community archive export reads
+  it.
 - **Consent gate:** none; access is the admin browser session and CSRF token.
 - **Retention:** no automatic deletion. Fact versions are never changed or
   deleted, so earlier versions stay readable. Community deletion removes that

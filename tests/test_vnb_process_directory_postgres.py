@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The private VNB process directory through Flask and PostgreSQL (#1170)."""
+"""The private VNB process directory through Flask and PostgreSQL (#1170, #1174)."""
 
 import json
 import re
@@ -115,13 +115,30 @@ def recorded_entry(web, legs):
         ).status_code
         == 302
     )
-    for community_id in legs.values():
-        response = client.post(
-            f"{path}/links", data={"csrf_token": csrf, "community_id": community_id}
-        )
-        assert response.status_code == 302
+    _link(client, csrf, path, legs["own"])
     page = client.get(path)
     assert page.status_code == 200 and MARKER in page.text
+    return path
+
+
+def _link(client, csrf, path, community_id):
+    response = client.post(
+        f"{path}/links", data={"csrf_token": csrf, "community_id": community_id}
+    )
+    assert response.status_code == 302
+
+
+# The other LEG's entry carries its own marker.
+OTHER_MARKER = "Zqxotherdirectorymarker"
+
+
+@pytest.fixture
+def other_entry(web, legs):
+    client, csrf = _operator(web)
+    path = _entry_path(_create(client, csrf, f"{OTHER_MARKER} Werke"))
+    response = _fact(client, csrf, path, kind="sdat_channel", value=OTHER_MARKER)
+    assert response.status_code == 302
+    _link(client, csrf, path, legs["other"])
     return path
 
 
@@ -370,14 +387,20 @@ def test_directory_routes_refuse_every_non_admin(web, recorded_entry, persona):
 
 @pytest.mark.parametrize("persona", PERSONAS)
 def test_no_page_shows_directory_data_to_a_non_admin(
-    web, legs, recorded_entry, persona
+    web, legs, recorded_entry, other_entry, persona
 ):
+    """No page outside the formation overview shows any entry to anyone.
+
+    The overview of a forming LEG (``/leg/dashboard?cid=``) is the one view
+    that shows a LEG administrator their own entry; the tests below cover it.
+    """
     client = _persona(web, PERSONAS[persona])
     served = 0
     for path in _get_rules(web, legs):
         response = client.get(path)
         served += response.status_code == 200
         assert MARKER.encode() not in response.data, path
+        assert OTHER_MARKER.encode() not in response.data, path
     assert served > 20
     if persona == "leg-admin":
         archive = client.get(f"/leg/community/{legs['own']}/archive")
@@ -444,3 +467,105 @@ def test_community_archive_export_holds_no_directory_content(web, legs, recorded
     assert legs["own"].encode() in archive
     assert MARKER.encode() not in archive
     assert b"vnb_process" not in archive
+
+
+def _overview(client, community_id):
+    return client.get("/leg/dashboard", query_string={"cid": community_id})
+
+
+def test_leg_admin_sees_the_current_facts_of_their_linked_entry(
+    web, legs, recorded_entry
+):
+    client, csrf = _operator(web)
+    response = _fact(
+        client,
+        csrf,
+        recorded_entry,
+        value="email",
+        observed_on="2026-11-20",
+        verification_status="confirmed_by_vnb",
+    )
+    assert response.status_code == 302
+
+    page = _overview(_persona(web, "founder"), legs["own"])
+    assert page.status_code == 200
+    section = page.text.split("data-vnb-process", 1)[1].split("</section>", 1)[0]
+    assert "Vorgehen Ihres Netzbetreibers" in page.text
+    assert f"{MARKER} Netz AG" in section
+    # The newest filing channel version replaces the first one.
+    assert "E-Mail" in section and "Portal" not in section
+    assert '<time datetime="2026-11-20">20.11.2026</time>' in section
+    assert "Vom VNB bestätigt" in section
+    assert f"{MARKER} SFTP" in section
+    assert '<time datetime="2026-11-02">02.11.2026</time>' in section
+    assert "Nicht verifiziert" in section
+    # Sources and admin notes stay on the admin pages.
+    assert f"{MARKER} phone call" not in page.text
+    assert f"{MARKER}-source" not in page.text
+    assert f"{MARKER} ElCom" not in page.text
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/leg/dashboard?cid={cid}",
+        "/leg/community/{cid}/formation",
+        "/leg/community/{cid}/members",
+        "/leg/community/{cid}/settings",
+    ],
+)
+def test_leg_admin_gets_nothing_for_another_legs_entry(
+    web, legs, recorded_entry, other_entry, path
+):
+    founder = _persona(web, "founder")
+    response = founder.get(path.format(cid=legs["other"]))
+    assert OTHER_MARKER not in response.text
+    assert "data-vnb-process" not in response.text
+    # The other LEG's administrator sees their own entry only.
+    other = _overview(_persona(web, "other-founder"), legs["other"])
+    assert other.status_code == 200
+    assert OTHER_MARKER in other.text and MARKER not in other.text
+
+
+@pytest.mark.parametrize("persona", ["anonymous", "resident", "member"])
+def test_only_leg_administrators_see_the_vnb_process(
+    web, legs, recorded_entry, persona
+):
+    client = _persona(web, PERSONAS[persona])
+    for path in (
+        f"/leg/dashboard?cid={legs['own']}",
+        f"/leg/community/{legs['own']}/formation",
+    ):
+        response = client.get(path)
+        assert MARKER not in response.text, path
+        assert "data-vnb-process" not in response.text, path
+    if persona == "member":
+        assert _overview(client, legs["own"]).status_code == 200
+
+
+def test_an_unlinked_leg_shows_that_the_process_is_not_recorded(
+    web, legs, recorded_entry
+):
+    page = _overview(_persona(web, "other-founder"), legs["other"])
+    assert page.status_code == 200
+    assert "Das Vorgehen Ihres Netzbetreibers ist noch nicht erfasst." in page.text
+    assert MARKER not in page.text
+    member = _overview(_persona(web, "member"), legs["own"])
+    assert "noch nicht erfasst" not in member.text
+
+
+def test_a_linked_entry_without_facts_says_so(web, legs):
+    client, csrf = _operator(web)
+    path = _entry_path(_create(client, csrf, "Netz Ohne Fakten"))
+    _link(client, csrf, path, legs["own"])
+    page = _overview(_persona(web, "founder"), legs["own"])
+    assert "Netz Ohne Fakten" in page.text
+    assert "Für diesen Netzbetreiber sind noch keine Angaben erfasst." in page.text
+
+
+def test_the_public_formation_guide_stays_generic(web, legs, recorded_entry):
+    for persona in ("anonymous", "leg-admin"):
+        response = _persona(web, PERSONAS[persona]).get("/leg-gruenden")
+        assert response.status_code == 200
+        assert MARKER not in response.text
+        assert "data-vnb-process" not in response.text

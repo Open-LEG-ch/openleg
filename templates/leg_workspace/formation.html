@@ -62,6 +62,29 @@
   </form>
   {% endif %}
 </section>
+{% if vnb_process %}
+<section class="mb-10" aria-labelledby="vnb-process-title" data-vnb-process>
+  <h2 id="vnb-process-title" class="font-bold mb-2">{{ _('Vorgehen Ihres Netzbetreibers') }}</h2>
+  {% if vnb_process.linked %}
+  <p class="text-sm text-ink-muted mb-4">{{ _('So läuft die Anmeldung einer LEG bei %(vnb)s nach dem Wissen von OpenLEG. Jede Angabe zeigt, wann sie beobachtet wurde und wie gut sie geprüft ist. Nur die LEG-Administration sieht diese Angaben.', vnb=vnb_process.vnb_name) }}</p>
+  {% if vnb_process.facts %}
+  <dl class="divide-y divide-line border-y border-line text-sm">
+    {% for fact in vnb_process.facts %}
+    <div class="grid gap-1 py-3 sm:grid-cols-3" data-verification="{{ fact.status }}">
+      <dt class="font-semibold">{{ _(fact.label) }}</dt>
+      <dd class="break-words">{{ _(fact.value) if fact.value_is_msgid else fact.value }}</dd>
+      <dd class="text-ink-muted">{{ _('Beobachtet am') }} <time datetime="{{ fact.observed_on.isoformat() }}">{{ fact.observed_on.strftime('%d.%m.%Y') }}</time> · {{ _(fact.status_label) }}</dd>
+    </div>
+    {% endfor %}
+  </dl>
+  {% else %}
+  <p class="text-sm text-ink-muted">{{ _('Für diesen Netzbetreiber sind noch keine Angaben erfasst.') }}</p>
+  {% endif %}
+  {% else %}
+  <p class="text-sm text-ink-muted">{{ _('Das Vorgehen Ihres Netzbetreibers ist noch nicht erfasst.') }}</p>
+  {% endif %}
+</section>
+{% endif %}
 <section class="mb-10">
   <h2 id="vnb-submissions-title" class="font-bold mb-2">{{ _('Anmeldung beim Netzbetreiber') }}</h2>
   <p class="text-sm text-ink-muted mb-4">{{ _('OpenLEG hält Paket, Zustellung und Antwort als eigenen Vorgang fest. Ohne konfigurierte Schnittstelle laden Sie dasselbe Paket herunter und bestätigen die Zustellung von Hand.') }}</p>
