@@ -236,6 +236,8 @@ class TestLegPotentialEndpoint:
         assert data == {
             "error": "No usable H4 tariff found",
             "bfs_number": 261,
+            "code": "not_found",
+            "retryable": False,
         }
 
 
@@ -550,7 +552,11 @@ class TestLegToolkitEndpoints:
             json={"bfs_number": 261},
         )
         assert resp.status_code == 404
-        assert resp.get_json() == {"error": "No usable H4 tariff found"}
+        assert resp.get_json() == {
+            "error": "No usable H4 tariff found",
+            "code": "not_found",
+            "retryable": False,
+        }
 
     @patch("api_public.db")
     def test_financial_model(self, mock_db, client):

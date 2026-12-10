@@ -1410,7 +1410,7 @@ msgstr ""
 msgid "Anfrage ist zu gross"
 msgstr ""
 
-#: i18n.py:367
+#: i18n.py:371 templates/api_docs.html:36
 msgid "Anfrage nicht möglich"
 msgstr ""
 

@@ -843,6 +843,7 @@ components:
       - invalid_credential
       - capability_denied
       - not_found
+      - method_not_allowed
       - invalid_request
       - invalid_pagination
       - invalid_idempotency_key
@@ -858,6 +859,7 @@ components:
       - retry_in_progress
       - rate_limited
       - unavailable
+      - internal_error
     Formation:
       type: object
       properties:

@@ -60,6 +60,12 @@ def install_http_guard(app, *, read_only):
     def guard_release_request():
         if request.method in {"GET", "HEAD"} and request.endpoint in _PUBLIC_ENDPOINTS:
             return None
+        import api_errors
+
+        if api_errors.is_versioned_api(request.path):
+            return api_errors.error_response(
+                503, headers={"Retry-After": "60", "Cache-Control": "no-store"}
+            )
         response = Response(
             "Service temporarily unavailable.\n", status=503, mimetype="text/plain"
         )

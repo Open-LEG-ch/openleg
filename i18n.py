@@ -361,6 +361,10 @@ def init_app(app):
     def localized_http_error(error):
         # Preserve status and protocol headers (Allow, Retry-After, etc.).
         # Never expose exception descriptions, which can contain private data.
+        import api_errors
+
+        if api_errors.is_versioned_api(request.path):
+            return api_errors.http_error_response(error)
         response = error.get_response()
         if response.mimetype == "text/html":
             title = HTTP_ERROR_TITLES.get(

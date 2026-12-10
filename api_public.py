@@ -12,6 +12,7 @@ from pathlib import Path
 
 from flask import Blueprint, g, jsonify, render_template, request
 
+import api_errors
 import database as db
 import formation_wizard
 import homepage_view_model
@@ -30,6 +31,7 @@ from store.unavailable import PublicDataUnavailable
 logger = logging.getLogger(__name__)
 
 public_api_bp = Blueprint("public_api", __name__, url_prefix="/api/v1")
+public_api_bp.after_request(api_errors.complete_public_error)
 MAX_CLUSTER_BUILDINGS = 300
 
 # Oeffentliche API-Leseflaechen (#524): anonyme Browse-Klasse, grosszuegig
