@@ -6,6 +6,8 @@ Recording the same reply again changes nothing, so reruns of an import and
 retries of a send stay idempotent. Rows hold header identifiers only.
 """
 
+import contextlib
+
 from sdat_replies import (
     FAILED,
     MANUAL,
@@ -109,57 +111,101 @@ def unsent_replies(limit: int = 200) -> list[Reply]:
         return [_reply(row) for row in cur.fetchall()]
 
 
-def mark_publishing(reply_id: int) -> None:
+# Every transition below is compare-and-set: it names the state the caller
+# read and returns False when the row has moved on, so the caller can stop
+# before touching the server.
+
+
+def _transition(sql: str, params: tuple) -> bool:
+    with _get_connection() as conn, conn.cursor() as cur:
+        cur.execute(sql, params)
+        return cur.rowcount == 1
+
+
+def mark_publishing(reply_id: int, expected: str) -> bool:
     """Commit, before the final rename, that the reply may now be delivered."""
-    with _get_connection() as conn, conn.cursor() as cur:
-        cur.execute(
-            """
-            UPDATE sdat_replies
-            SET state = %s, attempts = attempts + 1, last_error = NULL
-            WHERE id = %s AND state IN (%s, %s)
-            """,
-            (PUBLISHING, reply_id, PENDING, FAILED),
-        )
+    if expected not in (PENDING, FAILED):
+        return False
+    return _transition(
+        """
+        UPDATE sdat_replies
+        SET state = %s, attempts = attempts + 1, last_error = NULL
+        WHERE id = %s AND state = %s
+        """,
+        (PUBLISHING, reply_id, expected),
+    )
 
 
-def mark_sent(reply_id: int, remote_name: str) -> None:
-    with _get_connection() as conn, conn.cursor() as cur:
-        cur.execute(
-            """
-            UPDATE sdat_replies
-            SET state = %s, remote_name = %s, sent_at = clock_timestamp(),
-                attempts = CASE WHEN state = %s THEN attempts
-                                ELSE attempts + 1 END,
-                last_error = NULL
-            WHERE id = %s AND state IN (%s, %s, %s)
-            """,
-            (SENT, remote_name, PUBLISHING, reply_id, PENDING, FAILED, PUBLISHING),
-        )
+def mark_sent(reply_id: int, remote_name: str, expected: str) -> bool:
+    if expected not in (PENDING, FAILED, PUBLISHING):
+        return False
+    return _transition(
+        """
+        UPDATE sdat_replies
+        SET state = %s, remote_name = %s, sent_at = clock_timestamp(),
+            attempts = CASE WHEN state = %s THEN attempts
+                            ELSE attempts + 1 END,
+            last_error = NULL
+        WHERE id = %s AND state = %s
+        """,
+        (SENT, remote_name, PUBLISHING, reply_id, expected),
+    )
 
 
-def mark_manual(reply_id: int, error_code: str) -> None:
+def mark_manual(reply_id: int, error_code: str) -> bool:
     """Hand an unconfirmed publish to an operator instead of sending again."""
-    with _get_connection() as conn, conn.cursor() as cur:
-        cur.execute(
-            """
-            UPDATE sdat_replies
-            SET state = %s, last_error = %s
-            WHERE id = %s AND state = %s
-            """,
-            (MANUAL, error_code[:64], reply_id, PUBLISHING),
-        )
+    return _transition(
+        """
+        UPDATE sdat_replies
+        SET state = %s, last_error = %s
+        WHERE id = %s AND state = %s
+        """,
+        (MANUAL, error_code[:64], reply_id, PUBLISHING),
+    )
 
 
-def mark_failed(reply_id: int, error_code: str) -> None:
-    with _get_connection() as conn, conn.cursor() as cur:
-        cur.execute(
-            """
-            UPDATE sdat_replies
-            SET state = %s, attempts = attempts + 1, last_error = %s
-            WHERE id = %s AND state IN (%s, %s)
-            """,
-            (FAILED, error_code[:64], reply_id, PENDING, FAILED),
-        )
+def mark_failed(reply_id: int, error_code: str, expected: str) -> bool:
+    if expected not in (PENDING, FAILED):
+        return False
+    return _transition(
+        """
+        UPDATE sdat_replies
+        SET state = %s, attempts = attempts + 1, last_error = %s
+        WHERE id = %s AND state = %s
+        """,
+        (FAILED, error_code[:64], reply_id, expected),
+    )
+
+
+# One send pass at a time across all workers sharing the database.
+SEND_LOCK_KEY = 0x5D470313
+
+
+@contextlib.contextmanager
+def exclusive_pass():
+    """Yield True while this session holds the send lock, False if it is taken.
+
+    A session advisory lock on a connection kept out of the pool for the
+    pass, so no transaction stays open while the FTP channel is in use. A
+    lost connection releases the lock.
+    """
+    with _get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_try_advisory_lock(%s) AS held", (SEND_LOCK_KEY,))
+            held = bool(cur.fetchone()["held"])
+        conn.commit()
+        try:
+            yield held
+        finally:
+            if held:
+                try:
+                    with conn.cursor() as cur:
+                        cur.execute("SELECT pg_advisory_unlock(%s)", (SEND_LOCK_KEY,))
+                    conn.commit()
+                except Exception:
+                    # Never return a connection that may still hold the lock.
+                    conn.close()
+                    raise
 
 
 def reply_summary(now) -> dict:
@@ -200,4 +246,5 @@ class DatabaseReplyStore:
     mark_sent = staticmethod(mark_sent)
     mark_failed = staticmethod(mark_failed)
     mark_manual = staticmethod(mark_manual)
+    exclusive_pass = staticmethod(exclusive_pass)
     reply_summary = staticmethod(reply_summary)

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """SDAT-CH Annex 1 replies: decision, deadline, ledger and idempotent send."""
 
+import contextlib
 import ftplib
 import gzip
 import hashlib
@@ -39,6 +40,7 @@ class MemoryStore:
     def __init__(self):
         self.rows = {}
         self.errors = {}
+        self.busy = False
 
     def record_reply(
         self, *, territory, kind, reason, original, received_at, due_at, fingerprint
@@ -63,28 +65,38 @@ class MemoryStore:
         )
         return True
 
-    def _update(self, reply_id, **changes):
+    def _update(self, reply_id, expected, **changes):
         for key, reply in self.rows.items():
-            if reply.id == reply_id:
+            if reply.id == reply_id and reply.state in expected:
                 self.rows[key] = replace(reply, **changes)
+                return True
+        return False
 
     def unsent_replies(self):
         return [
             r for r in self.rows.values() if r.state in (PENDING, FAILED, PUBLISHING)
         ]
 
-    def mark_publishing(self, reply_id):
-        self._update(reply_id, state=PUBLISHING)
+    def mark_publishing(self, reply_id, expected):
+        allowed = {expected} & {PENDING, FAILED}
+        return self._update(reply_id, allowed, state=PUBLISHING)
 
-    def mark_sent(self, reply_id, name):
-        self._update(reply_id, state=SENT)
+    def mark_sent(self, reply_id, name, expected):
+        allowed = {expected} & {PENDING, FAILED, PUBLISHING}
+        return self._update(reply_id, allowed, state=SENT)
 
-    def mark_failed(self, reply_id, code):
-        self._update(reply_id, state=FAILED)
+    def mark_failed(self, reply_id, code, expected):
+        return self._update(reply_id, {expected} & {PENDING, FAILED}, state=FAILED)
 
     def mark_manual(self, reply_id, code):
-        self.errors[reply_id] = code
-        self._update(reply_id, state=MANUAL)
+        moved = self._update(reply_id, {PUBLISHING}, state=MANUAL)
+        if moved:
+            self.errors[reply_id] = code
+        return moved
+
+    @contextlib.contextmanager
+    def exclusive_pass(self):
+        yield not self.busy
 
 
 class FakeTransport:
@@ -263,7 +275,7 @@ def test_without_a_renderer_nothing_is_sent():
 
     counts = sdat_replies.send_due(store, transport)
 
-    assert counts == {"sent": 0, "failed": 0, "waiting": 1, "manual": 0}
+    assert counts == {"sent": 0, "failed": 0, "waiting": 1, "manual": 0, "skipped": 0}
     assert transport.files == {}
     assert store.unsent_replies()[0].state == PENDING
 
@@ -275,11 +287,11 @@ def test_an_interrupted_upload_is_retried_under_the_same_name():
 
     first = sdat_replies.send_due(store, transport, renderer=lambda reply: b"<x/>")
 
-    assert first == {"sent": 0, "failed": 1, "waiting": 0, "manual": 0}
+    assert first == {"sent": 0, "failed": 1, "waiting": 0, "manual": 0, "skipped": 0}
     assert store.unsent_replies()[0].state == FAILED
     transport.fail_upload = False
     second = sdat_replies.send_due(store, transport, renderer=lambda reply: b"<x/>")
-    assert second == {"sent": 1, "failed": 0, "waiting": 0, "manual": 0}
+    assert second == {"sent": 1, "failed": 0, "waiting": 0, "manual": 0, "skipped": 0}
     (name,) = transport.files
     assert name == sdat_replies.file_name(next(iter(store.rows.values())))
     assert store.unsent_replies() == []
@@ -326,7 +338,7 @@ def test_an_uncertain_publish_is_never_sent_twice():
 
     counts = sdat_replies.send_due(store, transport, renderer=lambda reply: b"<x/>")
 
-    assert counts == {"sent": 0, "failed": 0, "waiting": 0, "manual": 1}
+    assert counts == {"sent": 0, "failed": 0, "waiting": 0, "manual": 1, "skipped": 0}
     assert transport.uploads == 1
     (reply,) = store.rows.values()
     assert reply.state == MANUAL
@@ -353,7 +365,7 @@ def test_a_published_reply_found_on_the_server_is_marked_sent():
     store = MemoryStore()
     _record(store)
     reply = store.unsent_replies()[0]
-    store.mark_publishing(reply.id)
+    store.mark_publishing(reply.id, PENDING)
     transport = FakeTransport()
     transport.files[sdat_replies.file_name(reply)] = b"<x/>"
 
@@ -398,9 +410,9 @@ def test_the_datahub_transport_writes_to_the_reply_directory():
         def voidcmd(self, command):
             calls.append(("cmd", command))
 
-        def size(self, path):
-            calls.append(("size", path))
-            raise ftplib.error_perm("550 No such file")
+        def mlsd(self, path, facts=()):
+            calls.append(("mlsd", path))
+            return iter([("B.xml", {"type": "file"})])
 
         def storbinary(self, command, handle):
             calls.append(("stor", command, handle.read()))
@@ -414,8 +426,7 @@ def test_the_datahub_transport_writes_to_the_reply_directory():
     transport.upload("A.xml.part", b"<x/>")
     transport.rename("A.xml.part", "A.xml")
     assert calls == [
-        ("cmd", "TYPE I"),
-        ("size", "/out/A.xml"),
+        ("mlsd", "/out"),
         ("stor", "STOR /out/A.xml.part", b"<x/>"),
         ("rename", "/out/A.xml.part", "/out/A.xml"),
     ]
@@ -424,7 +435,8 @@ def test_the_datahub_transport_writes_to_the_reply_directory():
 @pytest.mark.parametrize(
     "error",
     [
-        ftplib.error_perm("500 SIZE not allowed in ASCII mode"),
+        ftplib.error_perm("550 Permission denied"),
+        ftplib.error_perm("550 No such file or directory"),
         ftplib.error_temp("450 busy"),
         ConnectionResetError("lost"),
     ],
@@ -437,6 +449,12 @@ def test_an_uncertain_existence_check_sends_nothing(error):
             pass
 
         def size(self, path):
+            raise ftplib.error_perm("550 Permission denied")
+
+        def mlsd(self, path, facts=()):
+            raise error
+
+        def nlst(self, path):
             raise error
 
         def storbinary(self, command, handle):
@@ -531,9 +549,13 @@ class FakeClient(FakeTransport):
         assert command == "TYPE I"
 
     def size(self, path):
-        if path not in self.files:
-            raise ftplib.error_perm("550 No such file")
-        return len(self.files[path])
+        raise ftplib.error_perm("550 Permission denied")
+
+    def mlsd(self, path, facts=()):
+        prefix = path.rstrip("/") + "/"
+        for name in list(self.files):
+            if name.startswith(prefix) and "/" not in name[len(prefix) :]:
+                yield name[len(prefix) :], {"type": "file"}
 
     def storbinary(self, command, handle):
         self.upload(command.removeprefix("STOR "), handle.read())
@@ -573,6 +595,7 @@ def test_sending_writes_due_replies_to_the_reply_directory_and_closes():
         "failed": 0,
         "waiting": 0,
         "manual": 0,
+        "skipped": 0,
     }
     (name,) = client.files
     assert name.startswith("/acks/") and name.endswith(".xml")
@@ -727,3 +750,115 @@ def test_one_bad_file_does_not_stop_the_batch(tmp_path, caplog):
     assert kinds == [MODEL_ERROR, SYNTAX_ERROR]
     assert "RuntimeError" in caplog.text
     assert "secret detail" not in caplog.text
+
+
+def test_a_reply_another_pass_already_moved_is_not_renamed():
+    store = MemoryStore()
+    _record(store)
+    (reply,) = store.unsent_replies()
+    store.mark_publishing = lambda *_: False
+    transport = FakeTransport()
+
+    counts = sdat_replies.send_due(store, transport, renderer=lambda r: b"<x/>")
+
+    assert counts["skipped"] == 1 and counts["sent"] == 0
+    assert sdat_replies.file_name(reply) not in transport.files
+    assert store.unsent_replies()[0].state == PENDING
+
+
+def test_a_reconciled_reply_another_pass_settled_is_not_counted_twice():
+    store = MemoryStore()
+    _record(store)
+    (reply,) = store.unsent_replies()
+    store.mark_publishing(reply.id, PENDING)
+    store.mark_sent = lambda *_: False
+    transport = FakeTransport()
+    transport.files[sdat_replies.file_name(reply)] = b"<x/>"
+
+    counts = sdat_replies.send_due(store, transport, renderer=lambda r: b"<x/>")
+
+    assert counts["skipped"] == 1 and counts["sent"] == 0
+
+
+def test_a_busy_send_pass_does_nothing():
+    store = MemoryStore()
+    _record(store)
+    store.busy = True
+
+    def refuse():
+        raise AssertionError("must not connect")
+
+    result = sdat_replies.send_configured(
+        store, renderer=lambda r: b"<x/>", connect=refuse, env=REPLY_ENV
+    )
+
+    assert result == {"status": "busy"}
+    assert store.unsent_replies()[0].state == PENDING
+
+
+@pytest.mark.parametrize(
+    ("listing", "expected"),
+    [
+        ([("A.xml", {"type": "file"}), ("B.xml", {"type": "file"})], True),
+        ([("B.xml", {"type": "file"})], False),
+        ([], False),
+    ],
+)
+def test_existence_needs_a_successful_listing(listing, expected):
+    class Client:
+        def voidcmd(self, command):
+            pass
+
+        def mlsd(self, path, facts=()):
+            assert path == "/out"
+            return iter(listing)
+
+    assert sdat_replies.DatahubTransport(Client()).exists("A.xml") is expected
+
+
+def test_existence_falls_back_to_nlst_without_mlsd():
+    class Client:
+        def voidcmd(self, command):
+            pass
+
+        def mlsd(self, path, facts=()):
+            raise ftplib.error_perm("500 Unknown command")
+
+        def nlst(self, path):
+            return ["/out/B.xml", "A.xml"]
+
+    assert sdat_replies.DatahubTransport(Client()).exists("A.xml") is True
+
+
+def test_an_unconfirmed_publish_with_an_unreadable_listing_stays_publishing():
+    store = MemoryStore()
+    _record(store)
+    (reply,) = store.unsent_replies()
+    store.mark_publishing(reply.id, PENDING)
+    client = FakeClient()
+    client.mlsd = lambda *_a, **_k: (_ for _ in ()).throw(
+        ftplib.error_perm("550 Permission denied")
+    )
+
+    counts = sdat_replies.send_due(
+        store, sdat_replies.DatahubTransport(client), renderer=lambda r: b"<x/>"
+    )
+
+    assert counts["failed"] == 1 and counts["manual"] == 0
+    assert store.unsent_replies()[0].state == PUBLISHING
+    assert client.uploads == 0
+
+
+def test_an_uppercase_gz_delivery_that_fails_to_parse_gets_a_model_error(tmp_path):
+    packed = tmp_path / "broken.xml.GZ"
+    packed.write_bytes(
+        gzip.compress(SAMPLE.replace(b"</rsm:ValidatedMeteredData_16>", b""))
+    )
+    report = sdat_import.ImportReport(
+        files=(_outcome(packed, sdat_import.FAILED, sdat_import.INVALID_DOCUMENT),)
+    )
+    store = MemoryStore()
+
+    assert sdat_replies.record_for_report(store, CONFIG, report, territory="t") == 1
+    (reply,) = store.rows.values()
+    assert (reply.kind, reply.original.document_id) == (MODEL_ERROR, "TESTDOC-1")

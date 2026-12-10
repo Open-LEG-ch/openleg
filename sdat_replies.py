@@ -324,48 +324,67 @@ def send_due(store, transport, *, renderer: Renderer = unavailable_renderer) -> 
     send never leaves a partial reply under the final name. The reply is
     marked publishing before the rename. From then on it is never uploaded
     again: a retry marks it sent when its final file is present, and moves it
-    to manual otherwise, because the receiver may already have taken it.
+    to manual only when a directory listing shows it absent, because the
+    receiver may already have taken it.
+
+    Callers serialize passes (``send_configured`` holds the store's send
+    lock). Every state change is still compare-and-set: when the row has
+    moved on since it was read, nothing is renamed and it counts as skipped.
     """
-    counts = {"sent": 0, "failed": 0, "waiting": 0, "manual": 0}
+    counts = {"sent": 0, "failed": 0, "waiting": 0, "manual": 0, "skipped": 0}
     for reply in store.unsent_replies():
-        name = file_name(reply)
-        if reply.state == PUBLISHING:
-            counts[_reconcile(store, transport, reply, name)] += 1
-            continue
-        try:
-            content = renderer(reply)
-        except ReplyRenderingUnavailable:
-            counts["waiting"] += 1
-            continue
-        try:
-            present = transport.exists(name)
-            if not present:
-                transport.upload(name + ".part", content)
-        except Exception as exc:
-            store.mark_failed(reply.id, type(exc).__name__)
-            counts["failed"] += 1
-            logger.warning("[SDAT] Reply %s not sent: %s", reply.id, type(exc).__name__)
-            continue
-        if not present:
-            store.mark_publishing(reply.id)
-            try:
-                transport.rename(name + ".part", name)
-            except Exception as exc:
-                counts["failed"] += 1
-                logger.warning(
-                    "[SDAT] Reply %s publish unconfirmed: %s",
-                    reply.id,
-                    type(exc).__name__,
-                )
-                continue
-        store.mark_sent(reply.id, name)
-        counts["sent"] += 1
-        logger.info("[SDAT] Reply %s sent as %s", reply.id, reply.kind)
+        counts[_send_one(store, transport, reply, renderer)] += 1
     return counts
 
 
+def _skipped(reply: Reply) -> str:
+    logger.warning("[SDAT] Reply %s changed state elsewhere; skipped", reply.id)
+    return "skipped"
+
+
+def _send_one(store, transport, reply: Reply, renderer: Renderer) -> str:
+    name = file_name(reply)
+    if reply.state == PUBLISHING:
+        return _reconcile(store, transport, reply, name)
+    try:
+        content = renderer(reply)
+    except ReplyRenderingUnavailable:
+        return "waiting"
+    try:
+        present = transport.exists(name)
+        if not present:
+            transport.upload(name + ".part", content)
+    except Exception as exc:
+        logger.warning("[SDAT] Reply %s not sent: %s", reply.id, type(exc).__name__)
+        if not store.mark_failed(reply.id, type(exc).__name__, reply.state):
+            return _skipped(reply)
+        return "failed"
+    expected = reply.state
+    if not present:
+        if not store.mark_publishing(reply.id, reply.state):
+            return _skipped(reply)
+        expected = PUBLISHING
+        try:
+            transport.rename(name + ".part", name)
+        except Exception as exc:
+            logger.warning(
+                "[SDAT] Reply %s publish unconfirmed: %s",
+                reply.id,
+                type(exc).__name__,
+            )
+            return "failed"
+    if not store.mark_sent(reply.id, name, expected):
+        return _skipped(reply)
+    logger.info("[SDAT] Reply %s sent as %s", reply.id, reply.kind)
+    return "sent"
+
+
 def _reconcile(store, transport, reply: Reply, name: str) -> str:
-    """Settle a reply whose final rename may or may not have happened."""
+    """Settle a reply whose final rename may or may not have happened.
+
+    Only a listing that omits the name moves it to manual. An unreadable
+    listing leaves it publishing for the next pass.
+    """
     try:
         present = transport.exists(name)
     except Exception as exc:
@@ -374,10 +393,12 @@ def _reconcile(store, transport, reply: Reply, name: str) -> str:
         )
         return "failed"
     if present:
-        store.mark_sent(reply.id, name)
+        if not store.mark_sent(reply.id, name, PUBLISHING):
+            return _skipped(reply)
         logger.info("[SDAT] Reply %s confirmed sent", reply.id)
         return "sent"
-    store.mark_manual(reply.id, PUBLISH_UNCONFIRMED)
+    if not store.mark_manual(reply.id, PUBLISH_UNCONFIRMED):
+        return _skipped(reply)
     logger.warning("[SDAT] Reply %s needs manual reconciliation", reply.id)
     return "manual"
 
@@ -393,19 +414,19 @@ class DatahubTransport:
         return f"{self._dir}/{name}" if self._dir != "/" else f"/{name}"
 
     def exists(self, name: str) -> bool:
-        """True or False only when the server says so; raise otherwise.
+        """True or False only from a successful listing of the reply directory.
 
-        SIZE needs binary mode: in ASCII mode a server may answer 550 for a
-        file that exists. Only a 550 in binary mode counts as absent.
+        A failed command says nothing about the file: 550 also means
+        permission denied, so every error is raised as unknown. MLSD is used
+        where the server has it; NLST only when MLSD is not implemented.
         """
-        self._client.voidcmd("TYPE I")
         try:
-            self._client.size(self._path(name))
+            names = [entry for entry, _facts in self._client.mlsd(self._dir)]
         except ftplib.error_perm as exc:
-            if str(exc).startswith("550"):
-                return False
-            raise
-        return True
+            if not str(exc).startswith(("500", "502")):
+                raise
+            names = self._client.nlst(self._dir)
+        return any(entry.rsplit("/", 1)[-1] == name for entry in names)
 
     def upload(self, name: str, content: bytes) -> None:
         self._client.storbinary(f"STOR {self._path(name)}", io.BytesIO(content))
@@ -505,6 +526,14 @@ def send_configured(store=None, *, renderer=None, connect=None, env=None) -> dic
         from store.sdat_replies import DatabaseReplyStore
 
         store = DatabaseReplyStore()
+    with store.exclusive_pass() as held:
+        if not held:
+            logger.info("[SDAT] Another reply pass is running; skipped")
+            return {"status": "busy"}
+        return _send_with_channel(store, config, renderer, connect, env)
+
+
+def _send_with_channel(store, config: ReplyConfig, renderer, connect, env) -> dict:
     if connect is None:
         import sdat_datahub
 
@@ -548,7 +577,8 @@ def _read_received(path: str) -> bytes | None:
     if stored is None:
         return None
     try:
-        if stored.suffix == ".gz":
+        # Same check as the importer's: the packed suffix in any case.
+        if stored.name.lower().endswith(".gz"):
             with gzip.open(stored, "rb") as handle:
                 return handle.read(HEADER_SCAN_BYTES)
         with stored.open("rb") as handle:

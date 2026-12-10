@@ -357,9 +357,14 @@ reply is uploaded under a `.part` name. Before the rename to the final name, the
 reply is marked `publishing`. A retry never uploads a `publishing` reply again:
 it marks the reply sent when the final file is present, and moves it to
 `manual` with `last_error` `publish_unconfirmed` when it is absent, because the
-receiver may already have taken it. Existence checks run in binary mode; only
-a definite "not found" counts as absent, and any other answer leaves the reply
-failed without an upload. The reply XML renderer is not configured yet, so
+receiver may already have taken it. A file counts as present or absent only
+from a successful listing of the reply directory (MLSD, or NLST on servers
+without MLSD). Any error, including `550`, leaves the answer unknown: a pending
+reply is marked failed without an upload, and a `publishing` reply stays
+`publishing` for the next run. One send pass runs at a time: it holds a
+PostgreSQL advisory lock, and a run that cannot take it does nothing and reports
+`busy`. Every state change also checks the state the pass read, so a reply that
+changed in the meantime is skipped instead of renamed. The reply XML renderer is not configured yet, so
 replies stay pending and the cron response reports `renderer_unavailable`.
 
 `GET /admin/ops` returns `sdat_replies` with counts of pending, publishing,
