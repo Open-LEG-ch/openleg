@@ -49,7 +49,8 @@ def topic_form(slug):
     topic = contact_cases.topic_for_slug(slug)
     if topic is None or not contact_cases.enabled():
         abort(404)
-    if request.method == "GET":
+    if request.method != "POST":
+        # Flask answers HEAD through this view too; only POST may write.
         return _page(topic)
     if contact_cases.looks_automated(request.form):
         return _page(topic, submitted=True)

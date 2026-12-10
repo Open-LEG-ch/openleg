@@ -301,9 +301,11 @@ def reply(case, text):
 
 
 def thread_inbound(event, body_text):
-    """Append a verified inbound email to its case. False when no case matches."""
-    if not enabled():
-        return False
+    """Append a verified inbound email to its case. False when no case matches.
+
+    Threading works without outbound sending, so a reply to an existing case
+    reopens it even while new cases and team replies are switched off.
+    """
     case_id = contact_case.append_inbound(
         event.get("thread_id"),
         sender=event.get("from_email") or "",

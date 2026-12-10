@@ -556,3 +556,34 @@ def test_without_agentmail_sending_forms_and_case_pages_are_not_found(contact):
         == 404
     )
     assert 'id="kontaktformulare"' not in anonymous.get("/datenschutz").text
+
+
+# --- Review regressions ------------------------------------------------------------
+
+
+def test_head_with_form_data_never_writes(contact):
+    client = contact.web.test_client()
+    data = {"form_token": _form_token(client), "website": "", **_fields()}
+
+    response = client.open(FORM, method="HEAD", data=data)
+
+    assert response.status_code == 200
+    assert contact_case.list_cases() == []
+    assert contact.sender.sent == []
+
+
+def test_signed_reply_reopens_its_case_while_sending_is_off(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    assert contact_case.close_case(case["id"])
+    contact.web.extensions[agentmail_sender.EXTENSION] = None
+
+    response = _post_event(client, _inbound("thread-1", message_id="in-off"))
+
+    assert response.status_code == 200
+    assert contact_case.get_case(case["id"])["status"] == "open"
+    assert contact_case.list_messages(case["id"])[-1]["body"] == (
+        "Danke, hier die Details."
+    )
+    assert contact.db.get_ops_snapshots(limit=10) == []
