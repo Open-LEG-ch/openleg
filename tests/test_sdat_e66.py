@@ -603,6 +603,34 @@ def test_header_type_memory_stays_flat_before_the_header(tmp_path):
     assert peak < 4_000_000, f"{peak} bytes"
 
 
+def test_header_type_memory_stays_flat_for_deep_nesting():
+    # CodeRabbit on #1113: no element ends while the nesting deepens, so
+    # every open ancestor stays alive. 100'000 levels fit in 700 kB.
+    import tracemalloc
+
+    deep = "<r>" + "<a>" * 100_000 + "</a>" * 100_000 + "</r>"
+    tracemalloc.start()
+    try:
+        assert _header_type(deep) is None
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 4_000_000, f"{peak} bytes"
+
+
+def test_header_type_reads_a_header_after_content_at_the_depth_limit():
+    # Elements may nest up to the limit, counting the root as level one.
+    levels = sdat_e66.MAX_HEADER_SCAN_DEPTH - 1
+    header = "<rsm:ValidatedMeteredData_HeaderInformation>"
+
+    def nested_before_header(count):
+        junk = "<x>" * count + "</x>" * count
+        return _sample().replace(header, junk + header, 1)
+
+    assert _header_type(nested_before_header(levels)) == "E66"
+    assert _header_type(nested_before_header(levels + 1)) is None
+
+
 def test_header_type_stops_at_the_size_limit(tmp_path, monkeypatch):
     # Sol review of #1092: one large text node is buffered until it ends, so
     # the scan must stop at the size the full parser refuses anyway.

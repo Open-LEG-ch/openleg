@@ -164,6 +164,9 @@ def has_e31_header(prefix: str) -> bool:
 
 
 _HEADER_TYPE_PATH = ("InstanceDocument", "DocumentType", "ebIXCode")
+# Open elements stay in memory until they end. A delivery nests about five
+# levels deep, so a file deeper than this before its header ends is unknown.
+MAX_HEADER_SCAN_DEPTH = 64
 
 
 def _earlier_sibling_named(parent, element, name) -> bool:
@@ -204,9 +207,10 @@ def header_document_type(source) -> str | None:
 
     Parsing stops once the header ends. Every finished element that cannot
     hold the ebIXCode is dropped as it ends, so memory stays flat however
-    large or deep the content before the header is. Text is buffered until
-    its element ends, so the scan also stops at ``MAX_E66_BYTES``, the size
-    ``parse_e66_xml`` refuses anyway.
+    large the content before the header is. Open elements cannot be dropped,
+    so nesting deeper than ``MAX_HEADER_SCAN_DEPTH`` returns ``None``. Text
+    is buffered until its element ends, so the scan also stops at
+    ``MAX_E66_BYTES``, the size ``parse_e66_xml`` refuses anyway.
     """
     try:
         stack = []
@@ -217,6 +221,8 @@ def header_document_type(source) -> str | None:
         capped = _CappedReader(source, MAX_E66_BYTES)
         for event, element in _safe_xml_iterparse(capped, events=("start", "end")):
             if event == "start":
+                if len(stack) >= MAX_HEADER_SCAN_DEPTH:
+                    return None
                 if not stack:
                     root_name = _local_name(element.tag)
                 elif len(stack) == 1:
