@@ -555,6 +555,45 @@ def create_app():
     metadata_url = f"{resource_url.scheme}://{resource_url.netloc}/.well-known/oauth-protected-resource"
     previews = preview_operations()
     public = public_operations()
+    # Each operator tool's single required capability, as tools/list shows it.
+    tool_capabilities = {
+        **{name: op["capability"] for name, op in reads.items()},
+        **{name: preview[1] for name, preview in previews.items()},
+        "respond_invoice_case": case_op["x-openleg-capability"],
+        "confirm_payment_match": payment.meta["x-openleg-capability"],
+    }
+    summary_sections = (
+        ("formation", "listFormations", (None,)),
+        # Ask only for the shown statuses: closed cases can fill enough
+        # pages to spend a credential's hourly request budget.
+        ("open_invoice_cases", "listCases", ("open", "acknowledged")),
+        ("latest_billing_period", "listPeriods", (None,)),
+    )
+    summary_scopes = sorted(
+        op["capability"]
+        for op in reads.values()
+        if op["operationId"] in {section[1] for section in summary_sections}
+    )
+
+    def challenge_scopes(item):
+        """Capabilities an anonymous JSON-RPC item needs, or None if public."""
+        if not isinstance(item, dict):
+            return None
+        if item.get("method") == "resources/read":
+            return summary_scopes
+        if item.get("method") != "tools/call":
+            return None
+        params = item.get("params")
+        name = params.get("name") if isinstance(params, dict) else None
+        if not isinstance(name, str):
+            return supported_scopes
+        if name in public:
+            return None
+        # An unknown name still needs a sign-in, but names no capability.
+        return (
+            [tool_capabilities[name]] if name in tool_capabilities else supported_scopes
+        )
+
     public_limits = PublicLimits()
     if not dev_static:
         # An OAuth grant covers exactly one community, so operator tools default
@@ -742,17 +781,11 @@ def create_app():
                 community = identity["community_id"]
             if community != identity["community_id"]:
                 return error("not_found")
-            capability = (
-                case_op["x-openleg-capability"]
-                if respond
-                else payment.meta["x-openleg-capability"]
-                if confirm
-                else preview[1]
-                if preview
-                else op["capability"]
-            )
+            capability = tool_capabilities[name]
             if capability not in identity["scope"].split():
-                return error("capability_denied", text="forbidden")
+                result = error("capability_denied", text="forbidden")
+                result.structured_content["capability"] = capability
+                return result
             authorization = "Bearer " + identity["downstream_token"]
         elif not re.fullmatch(r"Bearer olk_[A-Za-z0-9_-]+", authorization):
             return error("authentication_required")
@@ -1019,13 +1052,7 @@ def create_app():
             raise MCPError(types.INVALID_PARAMS, "invalid_arguments")
         community = match[1]
         summary = {}
-        for section_name, operation_id, statuses in (
-            ("formation", "listFormations", (None,)),
-            # Ask only for the shown statuses: closed cases can fill enough
-            # pages to spend a credential's hourly request budget.
-            ("open_invoice_cases", "listCases", ("open", "acknowledged")),
-            ("latest_billing_period", "listPeriods", (None,)),
-        ):
+        for section_name, operation_id, statuses in summary_sections:
             value = {"available": True, "items": []}
             for status in statuses:
                 part = await section(ctx.request, operation_id, community, status)
@@ -1116,6 +1143,7 @@ def create_app():
                 headers = Headers(scope=scope)
                 authorization = headers.get("authorization", "")
                 anonymous_protected = False
+                challenge = supported_scopes
                 if scope["method"] == "POST":
                     chunks = []
                     size = 0
@@ -1157,23 +1185,14 @@ def create_app():
                             requests = (
                                 payload if isinstance(payload, list) else [payload]
                             )
-                            anonymous_protected = any(
-                                isinstance(item, dict)
-                                and (
-                                    item.get("method") == "resources/read"
-                                    or (
-                                        item.get("method") == "tools/call"
-                                        and (
-                                            not isinstance(item.get("params"), dict)
-                                            or not isinstance(
-                                                item["params"].get("name"), str
-                                            )
-                                            or item["params"]["name"] not in public
-                                        )
-                                    )
-                                )
-                                for item in requests
-                            )
+                            needed = [
+                                scopes
+                                for scopes in map(challenge_scopes, requests)
+                                if scopes is not None
+                            ]
+                            anonymous_protected = bool(needed)
+                            if needed:
+                                challenge = sorted(set().union(*needed))
                 identity = None
                 unavailable = False
                 if re.fullmatch(r"Bearer ola_[A-Za-z0-9_-]+", authorization):
@@ -1249,7 +1268,7 @@ def create_app():
                             "WWW-Authenticate": 'Bearer resource_metadata="'
                             + metadata_url
                             + '", scope="'
-                            + " ".join(supported_scopes)
+                            + " ".join(challenge)
                             + '"',
                             "Cache-Control": "no-store",
                         },

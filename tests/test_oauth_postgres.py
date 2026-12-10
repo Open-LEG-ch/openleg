@@ -384,6 +384,7 @@ def test_sidecar_enforces_capability(oauth, monkeypatch):
                     "list_billing_periods", {"community_id": "contract-leg"}
                 )
                 assert denied.is_error and denied.content[0].text == "forbidden"
+                assert denied.structured_content["capability"] == "billing.read"
 
         asyncio.run(check())
         assert oauth.operator_requests == []
