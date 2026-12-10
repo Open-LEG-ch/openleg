@@ -12,6 +12,8 @@ concept never travels under two labels.
 | ZEV | Zusammenschluss zum Eigenverbrauch. The older, building-bound model. A LEG is the wider successor and reaches across parcels. |
 | VNB | Verteilnetzbetreiber. The distribution grid operator that meters the LEG, applies the network discount, and bills the residual grid supply. |
 | VNB preview | Authorization, validation and conflict checks for a VNB-bound request without business writes. Returns intended action, canonical payload fingerprint and adapter recipient; usage accounting still applies. |
+| VNB process entry | One private record of how one VNB runs LEG registration: its name, optional ElCom operator name and versioned facts. Each fact version has a value, a source (URL, admin note or contact case), an observation date and a verification status (`unverified`, `confirmed_by_vnb`, `outdated`). A LEG links to at most one entry by an explicit admin action. |
+| VNB process directory | The set of all VNB process entries. Only OpenLEG admin pages read or change it; no public page, API, sitemap, site search, registry page or export lists it. |
 | EVU | Elektrizitätsversorgungsunternehmen. The utility. Often the same company as the VNB; kept apart because the roles differ. |
 | ElCom | Eidgenössische Elektrizitätskommission. Publishes the yearly tariff dataset per municipality and category. |
 | BFS | Bundesamt für Statistik. `bfs_number` is the municipality primary key across the whole codebase. |
@@ -93,6 +95,7 @@ Storage lives in `store/`, one module per self-contained domain:
 | `store/oauth` | OAuth authorization codes, grant persistence and token introspection |
 | `store/access_token` | Hashed, single-use magic-link tokens, dashboard and municipality |
 | `store/advisories` | Immutable reviewed source revisions, source-review policy/history and private equipment acknowledgements |
+| `store/vnb_process_directory` | Private VNB process entries, append-only fact versions and LEG links |
 
 The extraction is finished. `database.py` owns the connection pool,
 `get_connection`, the schema call, and the re-export block, and nothing else.
@@ -125,6 +128,7 @@ Domain logic sits above storage and stays free of SQL:
 | `access_token.py` | Magic-link access policy: token format, hashing, expiry bounds, access URLs |
 | `interest_intake.py` | Coverage-request validation and confirmation-mail submission |
 | `interest_confirmation.py` | Building and coverage confirmation outcomes, then mail scheduling, deferred clustering, and municipality notification |
+| `vnb_process_directory.py` | VNB process fact kinds, verification statuses, source kinds and admin form validation |
 | `advisories.py` | Exact reviewed device identity, conservative version profiles, source-review freshness and private notice presentation |
 
 ## Naming Rules

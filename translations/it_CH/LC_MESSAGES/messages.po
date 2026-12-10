@@ -23933,3 +23933,336 @@ msgstr "Revocare l'accesso?"
 #: templates/utility/dashboard.html:111 templates/utility/dashboard.html:205
 msgid "Nicht mehr gültig"
 msgstr "Non più valido"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:82 templates/utility/dashboard.html:106
+msgid "API-Schlüssel erstellen"
+msgstr "Crea la chiave API"
+
+#. Draft translation; native language and domain review pending.
+#: utility_portal.py:297
+msgid "API-Schlüssel generiert. Bitte sicher aufbewahren, er wird nur einmal angezeigt."
+msgstr "Genera la chiave API. Salva in modo sicuro, verrà visualizzata solo una volta."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:181
+msgid "API-Schlüssel widerrufen?"
+msgstr "API- Chiave revocata?"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:73
+msgid "API-Zugang"
+msgstr "Accesso API"
+
+#. Draft translation; native language and domain review pending.
+#: utility_portal.py:285 utility_portal.py:315
+msgid "Der API-Schlüssel konnte nicht geändert werden."
+msgstr "Impossibile modificare la chiave API."
+
+#. Draft translation; native language and domain review pending.
+#: sandbox_seed.py:123
+msgid ""
+"Die gespeicherte E-Mail-Sprache und der Schlüsselstatus bleiben beim Kontowechsel "
+"erhalten."
+msgstr ""
+"La lingua e-mail salvata e lo stato chiave rimangono inalterati al cambio "
+"dell'account."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:174
+msgid "Fehler beim Erstellen des Schlüssels."
+msgstr "Errore durante la creazione della chiave."
+
+#. Draft translation; native language and domain review pending.
+#: sandbox_seed.py:117
+msgid "Ihr fiktiver Netzbetreiber ist aktiv und hat noch keinen API-Schlüssel."
+msgstr "Il vostro gestore di rete fittizio è attivo e non ha ancora una chiave API."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:161
+msgid "Neuen API-Schlüssel erstellen? Der alte wird ungültig."
+msgstr "Crea una nuova chiave API? La vecchia non è valida."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:82
+msgid "Neuen Schlüssel erstellen"
+msgstr "Crea una nuova chiave"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:79
+msgid "Noch kein API-Schlüssel vorhanden."
+msgstr "Nessuna chiave API disponibile."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:77
+msgid "Nutzen Sie den Header"
+msgstr "Usa l'intestazione"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:77
+msgid "X-API-Key"
+msgstr "X-API-Key"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:77
+msgid "für B2B-API-Anfragen."
+msgstr "per le richieste B2B-API."
+
+#. Draft translation; native language and domain review pending.
+#: sandbox_seed.py:120
+msgid "Ändern Sie die E-Mail-Sprache oder erstellen und widerrufen Sie einen API-Schlüssel."
+msgstr "Cambia la lingua e-mail o crea e revoca una chiave API."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:76 templates/utility/dashboard.html:172
+msgid "✓ API-Schlüssel aktiv"
+msgstr "Chiave API attiva"
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:810
+msgid "Für diesen VNB gibt es bereits einen Eintrag."
+msgstr "Esiste già una scheda per questo GRD."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:903
+msgid "Diese LEG existiert nicht."
+msgstr "Questa CEL non esiste."
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:27
+msgid "Einreichungskanal"
+msgstr "Canale di inoltro"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:29
+msgid "Portal"
+msgstr "Portale"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:31
+msgid "PDF"
+msgstr "PDF"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:32
+msgid "API"
+msgstr "API"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:36
+msgid "Digitale Einreichung akzeptiert"
+msgstr "Inoltro digitale accettato"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:39
+msgid "Digitale Signatur akzeptiert"
+msgstr "Firma digitale accettata"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:41
+msgid "SDAT-fähig"
+msgstr "Compatibile SDAT"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:42
+msgid "SDAT-Kanal"
+msgstr "Canale SDAT"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:43
+msgid "Gemeinsames Portal"
+msgstr "Portale comune"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:44
+msgid "Kontaktseite"
+msgstr "Pagina di contatto"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:48
+msgid "Nicht verifiziert"
+msgstr "Non verificato"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:49
+msgid "Vom VNB bestätigt"
+msgstr "Confermato dal GRD"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:56
+msgid "URL"
+msgstr "URL"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:69 vnb_process_directory.py:57
+msgid "Admin-Notiz"
+msgstr "Nota amministrativa"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:58
+msgid "Kontaktfall"
+msgstr "Richiesta di contatto"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:77
+msgid "Bitte füllen Sie alle Pflichtfelder aus."
+msgstr "Compili tutti i campi obbligatori."
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:80
+msgid "Eine Eingabe ist zu lang."
+msgstr "Un valore inserito è troppo lungo."
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:88
+msgid "Bitte geben Sie eine Adresse mit http:// oder https:// an."
+msgstr "Indichi un indirizzo che inizia con http:// o https://."
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:111 vnb_process_directory.py:114
+msgid "Bitte wählen Sie gültige Werte aus."
+msgstr "Scelga valori validi."
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:120
+msgid "Bitte geben Sie ein gültiges Datum an."
+msgstr "Indichi una data valida."
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:122
+msgid "Das Beobachtungsdatum liegt in der Zukunft."
+msgstr "La data di osservazione è nel futuro."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/ops.html:14 templates/admin/vnb_process_directory.html:3 templates/admin/vnb_process_directory.html:8 templates/admin/vnb_process_directory.html:12 templates/admin/vnb_process_entry.html:3 templates/admin/vnb_process_entry.html:7
+msgid "VNB-Prozessverzeichnis"
+msgstr "Elenco dei processi GRD"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_directory.html:9
+msgid ""
+"Internes Verzeichnis für OpenLEG-Admins. Keine öffentliche Seite, API oder Suche zeigt diese "
+"Einträge."
+msgstr ""
+"Elenco interno per gli amministratori OpenLEG. Nessuna pagina pubblica, API o ricerca mostra "
+"queste schede."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_directory.html:17 templates/admin/vnb_process_entry.html:9
+msgid "Betreibername bei der ElCom"
+msgstr "Nome del gestore presso l’ElCom"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_directory.html:18
+msgid "Erfasste Faktenarten"
+msgstr "Tipi di fatti registrati"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_directory.html:19 templates/admin/vnb_process_entry.html:80
+msgid "Verknüpfte LEGs"
+msgstr "CEL collegate"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_directory.html:35
+msgid "Noch keine Einträge."
+msgstr "Ancora nessuna scheda."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_directory.html:37 templates/admin/vnb_process_directory.html:44
+msgid "Eintrag erfassen"
+msgstr "Crea scheda"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_directory.html:40 templates/admin/vnb_process_entry.html:107
+msgid "VNB-Name"
+msgstr "Nome del GRD"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_directory.html:42 templates/admin/vnb_process_entry.html:109
+msgid "Betreibername bei der ElCom (optional)"
+msgstr "Nome del gestore presso l’ElCom (facoltativo)"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:12
+msgid "Fakten"
+msgstr "Fatti"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:24 templates/admin/vnb_process_entry.html:71
+msgid "Beobachtet am"
+msgstr "Osservato il"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:25 templates/admin/vnb_process_entry.html:73
+msgid "Verifizierung"
+msgstr "Verifica"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:31
+msgid "aktuell"
+msgstr "attuale"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:43
+msgid "Noch nicht erfasst."
+msgstr "Non ancora registrato."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:48
+msgid "Fakt erfassen oder ändern"
+msgstr "Registra o modifica un fatto"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:51
+msgid "Faktenart"
+msgstr "Tipo di fatto"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:57
+msgid "Auswahlwerte"
+msgstr "Valori ammessi"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:59
+msgid "Die Kontaktseite braucht eine Adresse mit http:// oder https://."
+msgstr "La pagina di contatto richiede un indirizzo che inizia con http:// o https://."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:63
+msgid "Quellenart"
+msgstr "Tipo di fonte"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:67
+msgid "Quellen-URL"
+msgstr "URL della fonte"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:77
+msgid "Neue Version speichern"
+msgstr "Salva nuova versione"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:81
+msgid "Eine LEG ist mit höchstens einem Eintrag verknüpft. Eine neue Verknüpfung ersetzt die bisherige."
+msgstr "Una CEL è collegata al massimo a una scheda. Un nuovo collegamento sostituisce quello precedente."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:89
+msgid "Verknüpfung lösen"
+msgstr "Rimuovi collegamento"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:95
+msgid "Keine LEG verknüpft."
+msgstr "Nessuna CEL collegata."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:101
+msgid "LEG verknüpfen"
+msgstr "Collega CEL"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:104
+msgid "Eintrag bearbeiten"
+msgstr "Modifica scheda"

@@ -78,6 +78,7 @@ specific statement. It does not prescribe a legal basis or retention period.
 | store/formation_activation | No specific statement. Review the start-confirmation projection in `communities`, including source reference, attachment hash, effective date and recorded/activated actor IDs and times. The original attachment remains in `correspondence_log`; there is no automated expiry. |
 | store/correspondence | No specific statement. Review the shared journal and attachments, including data about other people. |
 | store/vnb_exchange | No specific statement. Review participant packages, response evidence and authorized handover to the VNB. |
+| store/vnb_process_directory | No specific statement. Admin-only VNB process facts with no public listing. Review admin notes that name a VNB contact and the absence of automated expiry. |
 | store/dashboard_profile | Registration wording partly covers it. Review the source tables rather than assuming this facade has its own retention. |
 | store/token | Confirmation links are part of registration. Review expiry at use time, physical cleanup on profile deletion and deletion-confirmation language bound to the exact token target. Language selection does not delete the record. |
 | store/access_token | No specific statement. Review hashed dashboard credentials, expiry and profile-deletion cleanup. |

@@ -200,7 +200,8 @@ Shipped stores: `store/access_token`, `store/analytics`, `store/api_client`,
 `store/email_queue`, `store/equipment`, `store/formation_documents`, `store/meter`,
 `store/metering`, `store/municipality`, `store/ops`, `store/profile`,
 `store/ranking`, `store/referral`, `store/registry`, `store/sdat_ingestion`,
-`store/tenant`, `store/token`, `store/utility`, `store/utility_intake`.
+`store/tenant`, `store/token`, `store/utility`, `store/utility_intake`,
+`store/vnb_process_directory`.
 
 New storage code for a cohesive domain goes into `store/`, not into
 `database.py`.

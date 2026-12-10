@@ -1,0 +1,47 @@
+{% extends "product_base.html" %}
+{% block meta %}
+<title>{{ _('VNB-Prozessverzeichnis') }}</title>
+{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8">
+  <a class="text-brand underline" href="{{ url_for('admin.admin_ops') }}">{{ _('Ops Dashboard') }}</a>
+  <h1 class="text-2xl font-bold mb-2">{{ _('VNB-Prozessverzeichnis') }}</h1>
+  <p class="mb-6">{{ _('Internes Verzeichnis für OpenLEG-Admins. Keine öffentliche Seite, API oder Suche zeigt diese Einträge.') }}</p>
+  {% if error %}<p class="mb-4" role="alert">{{ error }}</p>{% endif %}
+  {% if entries %}
+  <div class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-brand focus-visible:-outline-offset-2 mb-8" role="region" tabindex="0" aria-label="{{ _('VNB-Prozessverzeichnis') }}">
+    <table class="w-full text-sm bg-white">
+      <thead class="bg-sky">
+        <tr>
+          <th scope="col" class="px-4 py-3 text-left">{{ _('VNB') }}</th>
+          <th scope="col" class="text-left">{{ _('Betreibername bei der ElCom') }}</th>
+          <th scope="col" class="text-left">{{ _('Erfasste Faktenarten') }}</th>
+          <th scope="col" class="text-left">{{ _('Verknüpfte LEGs') }}</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200">
+      {% for entry in entries %}
+        <tr>
+          <th scope="row" class="px-4 py-3 text-left"><a class="underline" href="{{ url_for('admin.admin_vnb_process_entry', entry_id=entry.entry_id) }}">{{ entry.vnb_name }}</a></th>
+          <td>{{ entry.elcom_operator_name or '-' }}</td>
+          <td>{{ entry.fact_kinds }}</td>
+          <td>{{ entry.linked_legs }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="mb-8">{{ _('Noch keine Einträge.') }}</p>
+  {% endif %}
+  <h2 class="text-xl font-bold mb-4">{{ _('Eintrag erfassen') }}</h2>
+  <form method="post" action="{{ url_for('admin.admin_create_vnb_process_entry') }}" class="grid gap-3 max-w-xl">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="vnb_name">{{ _('VNB-Name') }}</label>
+    <input id="vnb_name" name="vnb_name" required maxlength="200" value="{{ form.get('vnb_name', '') }}" class="border rounded px-3 py-2">
+    <label for="elcom_operator_name">{{ _('Betreibername bei der ElCom (optional)') }}</label>
+    <input id="elcom_operator_name" name="elcom_operator_name" maxlength="200" value="{{ form.get('elcom_operator_name', '') }}" class="border rounded px-3 py-2">
+    <p><button type="submit" class="underline">{{ _('Eintrag erfassen') }}</button></p>
+  </form>
+</div>
+{% endblock %}

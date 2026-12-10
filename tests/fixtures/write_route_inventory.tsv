@@ -8,6 +8,11 @@ default,oauth,worker	admin.admin_logout	/admin/logout	OPTIONS POST	session_csrf	
 default,oauth,worker	admin.admin_review_public_data	/admin/public-data/<int:batch_id>/<any(release,discard):action>	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
 default,oauth,worker	admin.admin_resend_municipality_access	/admin/municipality-claims/<int:claim_id>/resend	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
 default,oauth,worker	admin.admin_review_municipality_claim	/admin/municipality-claims/<int:claim_id>/<decision>	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
+default,oauth,worker	admin.admin_create_vnb_process_entry	/admin/vnb-process-directory	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
+default,oauth,worker	admin.admin_update_vnb_process_entry	/admin/vnb-process-directory/<int:entry_id>	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
+default,oauth,worker	admin.admin_record_vnb_process_fact	/admin/vnb-process-directory/<int:entry_id>/facts	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
+default,oauth,worker	admin.admin_link_vnb_process_entry	/admin/vnb-process-directory/<int:entry_id>/links	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
+default,oauth,worker	admin.admin_unlink_vnb_process_entry	/admin/vnb-process-directory/<int:entry_id>/unlink	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
 default,oauth,worker	admin.admin_set_sdat_sender_eics	/admin/sdat-schedules/<territory>/sender-eics	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
 default,oauth,worker	admin.admin_registry_approve	/admin/registry/<int:entry_id>/approve	OPTIONS POST	session_csrf	Admin session and CSRF, or X-Admin-Token, through require_admin.
 default,oauth,worker	admin.admin_registry_reject	/admin/registry/<int:entry_id>/reject	OPTIONS POST	session_csrf	Admin session and CSRF, or X-Admin-Token, through require_admin.
