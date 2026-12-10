@@ -371,3 +371,33 @@ def test_gunicorn_worker_error_record_redacts_the_raw_uri(capsys, uri):
     assert "ValueError: Failed to parse /unsubscribe/[redacted]" in record
     assert "the direct cause of the following exception" in record
     assert f"RuntimeError: Failed to serve {sanitized_uri}" in record
+
+
+@pytest.mark.parametrize(
+    ("uri", "redacted"),
+    [
+        (
+            "/api/v1/address/suggest?q=Bundesgasse%2012%20Bern&lang=de",
+            "/api/v1/address/suggest?q=[redacted]&lang=de",
+        ),
+        (
+            "/api/v1/address/profile?lang=de&address=Bundesgasse+12,+Bern",
+            "/api/v1/address/profile?lang=de&address=[redacted]",
+        ),
+        (
+            "/api/suggest_addresses?q=Bundesgasse%2012",
+            "/api/suggest_addresses?q=[redacted]",
+        ),
+    ],
+)
+def test_access_log_redacts_address_queries(uri, redacted):
+    record = _access_record(
+        uri, referer="https://example.invalid" + uri, status="503 Service Unavailable"
+    )
+    assert "Bundesgasse" not in record
+    assert f'"GET {redacted} HTTP/1.1" 503 123' in record
+
+
+def test_access_log_keeps_query_values_on_other_routes():
+    record = _access_record("/api/v1/municipalities?q=Baden&address=Baden")
+    assert '"GET /api/v1/municipalities?q=Baden&address=Baden HTTP/1.1"' in record

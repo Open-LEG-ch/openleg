@@ -590,6 +590,7 @@ def address_suggest():
         limit=10,
         plz_ranges=plz_ranges,
         allow_mock=_address_mock_fallback(),
+        strict=True,
     )
     provenance = {"source": outcome.source, "live_status": outcome.live_status}
     if outcome.source == "live" and outcome.live_status == "upstream_failure":
@@ -611,6 +612,7 @@ def address_profile():
     outcome = data_enricher.resolve_address_profile(
         address,
         allow_mock=_address_mock_fallback(),
+        strict=True,
     )
     provenance = {"source": outcome.source, "live_status": outcome.live_status}
 

@@ -132,17 +132,27 @@ def _credential_end(views, start, delimiter, value_pattern):
             return offsets[value_pattern.match(decoded, position).end()]
 
 
-def redact_url_credentials(value: str) -> str:
-    """Replace credential values while preserving the surrounding log text."""
+def _query_parameter_pattern(names):
+    return re.compile(
+        r"(?<![^?&\s\"'])(?:" + "|".join(map(re.escape, sorted(names))) + r")="
+    )
+
+
+def redact_url_credentials(value: str, private_parameters=frozenset()) -> str:
+    """Replace credential values while preserving the surrounding log text.
+
+    `private_parameters` names further query parameters to hide, such as the
+    address a caller typed into a lookup route.
+    """
     decoded, offsets = value, range(len(value) + 1)
     views = []
     spans = set()
+    patterns = [(_TOKEN_PATH, _PATH_VALUE), (_QUERY_CREDENTIAL, _QUERY_VALUE)]
+    if private_parameters:
+        patterns.append((_query_parameter_pattern(private_parameters), _QUERY_VALUE))
     for _ in range(8):
         views.append((decoded, offsets))
-        for prefix, value_pattern in (
-            (_TOKEN_PATH, _PATH_VALUE),
-            (_QUERY_CREDENTIAL, _QUERY_VALUE),
-        ):
+        for prefix, value_pattern in patterns:
             for match in prefix.finditer(decoded):
                 start = offsets[match.end()]
                 end = _credential_end(views, start, match[0][-1], value_pattern)

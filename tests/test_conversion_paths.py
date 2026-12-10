@@ -663,7 +663,10 @@ def test_address_routes_keep_their_selection_inputs(
 
     assert response.status_code == 200
     adapter.assert_called_once_with(
-        query, limit=expected_limit, plz_ranges=expected_ranges
+        query,
+        limit=expected_limit,
+        plz_ranges=expected_ranges,
+        strict=route == "public",
     )
 
 
@@ -731,7 +734,9 @@ def test_profile_routes_consume_shared_domain_outcome(
             "source": "mock",
             "live_status": "upstream_failure",
         }
-        adapter.assert_called_once_with(_PROFILE_SEAM_ADDRESS, allow_mock=False)
+        adapter.assert_called_once_with(
+            _PROFILE_SEAM_ADDRESS, allow_mock=False, strict=True
+        )
 
 
 def test_website_accepts_dataframe_profiles_from_live_enricher(
@@ -787,7 +792,7 @@ def test_resolve_address_profile_preserves_fallback_cause(
     assert outcome.profiles == (
         ("mock-profile",) if expected_source == "mock" else ("live-profile",)
     )
-    live.assert_called_once_with(_PROFILE_SEAM_ADDRESS, strict=True)
+    live.assert_called_once_with(_PROFILE_SEAM_ADDRESS, strict=False)
     assert mock.call_count == int(expected_source == "mock")
     if expected_source == "mock":
         mock.assert_called_once_with(_PROFILE_SEAM_ADDRESS)
@@ -2057,3 +2062,133 @@ def test_pv_potential_announces_a_clean_zero_without_a_production_value(
     operator_output = capsys.readouterr().out
     assert "GEO OK" in operator_output
     assert "Produktion: 0" in operator_output
+
+
+# ==== Strict address lookups stay on the versioned API ====
+
+
+def _geo_hit():
+    response = MagicMock()
+    response.json.return_value = {
+        "results": [{"attrs": {"lat": 47.5, "lon": 8.3, "plz": 5400, "label": "Baden"}}]
+    }
+    return response
+
+
+def test_website_potential_check_survives_a_solar_outage(monkeypatch, full_app_module):
+    import requests
+
+    def fake_get(url, params=None, timeout=None):
+        if url == data_enricher.GEO_API_URL:
+            return _geo_hit()
+        raise requests.Timeout("solar timeout")
+
+    monkeypatch.setattr(data_enricher.requests, "get", fake_get)
+    monkeypatch.setattr(
+        data_enricher,
+        "get_municipality_from_coords",
+        MagicMock(
+            return_value={
+                "bfs_number": 4021,
+                "municipality_name": "Baden",
+                "canton": "AG",
+            }
+        ),
+    )
+    matches = MagicMock(return_value=None)
+    monkeypatch.setattr(full_app_module, "find_provisional_matches", matches)
+
+    response = full_app_module.web.test_client().post(
+        "/api/check_potential", json={"address": _PROFILE_SEAM_ADDRESS}
+    )
+
+    assert response.status_code == 200
+    assert response.get_json()["profile_summary"]["potential_pv_kwp"] == 0
+    matches.assert_called_once()
+
+
+@pytest.mark.parametrize("body", ({}, {"results": None}, {"results": {}}))
+def test_public_suggest_rejects_a_payload_without_results(monkeypatch, client, body):
+    upstream = MagicMock()
+    upstream.json.return_value = body
+    monkeypatch.setattr(data_enricher.requests, "get", MagicMock(return_value=upstream))
+    monkeypatch.setitem(
+        client.application.config, "PUBLIC_ADDRESS_MOCK_FALLBACK", False
+    )
+
+    response = client.get("/api/v1/address/suggest", query_string={"q": "Baden"})
+
+    assert response.status_code == 503
+    assert response.get_json() == {
+        "error": "Address lookup unavailable",
+        "source": "live",
+        "live_status": "upstream_failure",
+    }
+
+
+def test_legacy_suggestions_keep_treating_a_missing_list_as_empty(monkeypatch):
+    upstream = MagicMock()
+    upstream.json.return_value = {}
+    monkeypatch.setattr(data_enricher.requests, "get", MagicMock(return_value=upstream))
+
+    assert data_enricher.get_address_suggestions("Baden") == []
+
+
+def _upstream(body):
+    response = MagicMock()
+    response.json.return_value = body
+    return response
+
+
+@pytest.mark.parametrize(
+    "attributes",
+    (
+        {"is_current_jahr": True, "gemname": "Baden", "kanton": "AG"},
+        {"is_current_jahr": True, "gde_nr": 4021, "kanton": "AG"},
+        {"is_current_jahr": True, "gde_nr": 4021, "gemname": "Baden"},
+        {"is_current_jahr": True, "gde_nr": 4021, "gemname": "Baden", "kanton": "XX"},
+    ),
+)
+def test_strict_municipality_lookup_rejects_an_incomplete_row(monkeypatch, attributes):
+    monkeypatch.setattr(
+        data_enricher.requests,
+        "get",
+        MagicMock(return_value=_upstream({"results": [{"attributes": attributes}]})),
+    )
+
+    assert data_enricher.get_municipality_from_coords(47.5, 8.3) is None
+    with pytest.raises(data_enricher.AddressUpstreamUnavailable):
+        data_enricher.get_municipality_from_coords(47.5, 8.3, strict=True)
+
+
+@pytest.mark.parametrize("results", ([], [{"attributes": {"is_current_jahr": False}}]))
+def test_strict_municipality_lookup_keeps_a_valid_miss(monkeypatch, results):
+    monkeypatch.setattr(
+        data_enricher.requests,
+        "get",
+        MagicMock(return_value=_upstream({"results": results})),
+    )
+
+    assert data_enricher.get_municipality_from_coords(47.5, 8.3, strict=True) is None
+
+
+def test_strict_solar_lookup_rejects_a_hit_without_building_id(monkeypatch):
+    monkeypatch.setattr(
+        data_enricher.requests,
+        "get",
+        MagicMock(return_value=_upstream({"results": [{"attributes": {}}]})),
+    )
+
+    assert data_enricher.get_pv_potential_from_coords(47.5, 8.3) == (0, 0)
+    with pytest.raises(data_enricher.AddressUpstreamUnavailable):
+        data_enricher.get_pv_potential_from_coords(47.5, 8.3, strict=True)
+
+
+def test_strict_solar_lookup_keeps_a_valid_miss(monkeypatch):
+    monkeypatch.setattr(
+        data_enricher.requests,
+        "get",
+        MagicMock(return_value=_upstream({"results": []})),
+    )
+
+    assert data_enricher.get_pv_potential_from_coords(47.5, 8.3, strict=True) == (0, 0)

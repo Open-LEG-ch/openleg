@@ -79,7 +79,9 @@ class AddressSuggestionOutcome:
         object.__setattr__(self, "suggestions", tuple(self.suggestions))
 
 
-def resolve_address_suggestions(query_string, *, limit, plz_ranges, allow_mock=True):
+def resolve_address_suggestions(
+    query_string, *, limit, plz_ranges, allow_mock=True, strict=False
+):
     """Resolve an address query to an AddressSuggestionOutcome.
 
     When enabled, a live outage falls back to the deterministic offline adapter with
@@ -94,7 +96,7 @@ def resolve_address_suggestions(query_string, *, limit, plz_ranges, allow_mock=T
             suggestions=[], source="live", live_status="malformed"
         )
     raw_suggestions = get_address_suggestions(
-        query_string, limit=limit, plz_ranges=plz_ranges
+        query_string, limit=limit, plz_ranges=plz_ranges, strict=strict
     )
     if raw_suggestions is None:
         return AddressSuggestionOutcome(
@@ -142,18 +144,19 @@ class AddressProfileOutcome:
             object.__setattr__(self, "profiles", ())
 
 
-def resolve_address_profile(address, *, allow_mock=True):
+def resolve_address_profile(address, *, allow_mock=True, strict=False):
     """Resolve an address to an AddressProfileOutcome.
 
-    The live resolver runs once in strict mode, so a failed source lookup
-    reports live_status="upstream_failure" instead of partial live data.
+    The live resolver runs once. In strict mode a failed or incomplete source
+    lookup reports live_status="upstream_failure" instead of partial live
+    data; otherwise a failed solar lookup counts as no solar potential.
     Successful estimates return source="live" with live_status="success";
     no estimates give live_status="no_match". With allow_mock, a miss or an
     outage falls back once to the deterministic mock builder with
     source="mock"; live_status keeps the reason.
     """
     try:
-        estimates, profiles = get_energy_profile_for_address(address, strict=True)
+        estimates, profiles = get_energy_profile_for_address(address, strict=strict)
         live_status = "success" if estimates else "no_match"
     except Exception:
         # A failed source lookup raises AddressUpstreamUnavailable; anything
@@ -206,7 +209,7 @@ def _plz_in_ranges(plz_int, plz_ranges=None):
     return any(lo <= plz_int <= hi for lo, hi in plz_ranges)
 
 
-def get_address_suggestions(query_string, limit=10, plz_ranges=None):
+def get_address_suggestions(query_string, limit=10, plz_ranges=None, *, strict=False):
     """Fragt Swisstopo API ab, um Adressvorschläge zu erhalten (gefiltert nach PLZ-Bereichen).
 
     Returns a list of suggestion dicts; an empty list means the query
@@ -221,8 +224,7 @@ def get_address_suggestions(query_string, limit=10, plz_ranges=None):
     params = {"searchText": query_string, "type": "locations", "limit": limit * 3}
     try:
         response = requests.get(GEO_API_URL, params=params, timeout=5)
-        response.raise_for_status()
-        results = response.json().get("results", [])
+        results = _lookup_results(response, strict=strict)
 
         suggestions = []
         for result in results:
@@ -330,11 +332,10 @@ def get_municipality_from_coords(lat, lon, *, strict=False):
         attrs = current.get("attributes", {})
         bfs_number = attrs.get("gde_nr")
         name = attrs.get("gemname") or attrs.get("label")
-        canton = attrs.get("kanton")
-        if not bfs_number or not name or not canton:
-            return None
-        canton = str(canton).strip().upper()
-        if canton not in SWISS_CANTONS:
+        canton = str(attrs.get("kanton") or "").strip().upper()
+        if not bfs_number or not name or canton not in SWISS_CANTONS:
+            if strict:
+                raise AddressUpstreamUnavailable
             return None
         return {
             "bfs_number": int(bfs_number),
@@ -373,6 +374,8 @@ def get_pv_potential_from_coords(lat, lon, *, strict=False):
         building_id = results[0]["attributes"].get("building_id")
         if building_id is None:
             print("  [GEO FEHLER] Keine Gebäude-ID für PV-Potenzial gefunden.")
+            if strict:
+                raise AddressUpstreamUnavailable
             return 0, 0
         building_id = int(building_id)
 
