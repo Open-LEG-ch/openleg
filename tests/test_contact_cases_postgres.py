@@ -639,3 +639,44 @@ def test_confirmation_retries_reuse_one_provider_idempotency_key(contact):
 
     (mail,) = contact.sender.sent
     assert mail["idempotency_key"] == f"contact-case-{case['reference']}-confirmation"
+
+
+def test_inbound_during_a_reply_send_stays_unanswered(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    contact.sender.during_send = lambda: _post_event(
+        client, _inbound("thread-1", message_id="in-late")
+    )
+
+    operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": "Danke", "csrf_token": csrf},
+    )
+
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "open"
+    assert case["awaiting_since"] == datetime.datetime(
+        2026, 12, 10, 9, 30, tzinfo=datetime.UTC
+    )
+
+
+def test_reply_from_a_stale_page_answers_only_what_the_page_showed(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    page = operator.get(f"/admin/contact-cases/{case['id']}")
+    answers = re.search(r'name="answers" value="(\d+)"', page.text)[1]
+    _post_event(client, _inbound("thread-1", message_id="in-unread"))
+
+    operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": "Danke", "csrf_token": csrf, "answers": answers},
+    )
+
+    assert contact.sender.replies[-1]["message_id"] == "msg-1"
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "open"
+    assert case["awaiting_since"] is not None

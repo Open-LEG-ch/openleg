@@ -299,15 +299,24 @@ class ReplyUnavailable(RuntimeError):
     """The case has no thread to reply in, or it is closed."""
 
 
-def reply(case, text):
-    """Send a team reply in the case thread and log it as outbound."""
+def reply(case, text, *, answering=None):
+    """Send a team reply in the case thread and log it as outbound.
+
+    ``answering`` is the newest message log id the admin saw; inbound mail
+    logged after it stays unanswered.
+    """
     sender = agentmail_sender.current()
-    target = contact_case.reply_target(case["id"])
+    target = contact_case.reply_target(case["id"], answering)
     if sender is None or target is None or case["status"] == "closed":
         raise ReplyUnavailable
-    sent = sender.reply(message_id=target, to=case["submitter_email"], text=text)
+    message_id, through = target
+    sent = sender.reply(message_id=message_id, to=case["submitter_email"], text=text)
     if not contact_case.record_reply(
-        case["id"], sender=TEAM_SENDER, body=text, provider_message_id=sent.message_id
+        case["id"],
+        sender=TEAM_SENDER,
+        body=text,
+        provider_message_id=sent.message_id,
+        answered_through=through,
     ):
         raise ReplyUnavailable
 

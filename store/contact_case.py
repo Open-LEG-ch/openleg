@@ -209,35 +209,60 @@ def record_confirmation_failed(case_id, error):
         return cur.rowcount == 1
 
 
-def reply_target(case_id):
-    """The provider message a team reply answers: the latest in the thread."""
+def reply_target(case_id, answering=None):
+    """The provider message a team reply answers and the log id it covers.
+
+    ``answering`` is the newest log entry id the admin saw. The reply answers
+    the latest provider message up to that entry, or up to the newest entry
+    when no id is given. Returns ``(message_id, through_id)`` or None.
+    """
     with _cursor() as cur:
         cur.execute(
             """
-            SELECT COALESCE(
+            WITH seen AS (
+                SELECT COALESCE(
+                    (SELECT max(id) FROM contact_case_messages
+                     WHERE case_id = %(case)s
+                       AND (%(answering)s::bigint IS NULL
+                            OR id <= %(answering)s)),
+                    0) AS through_id
+            )
+            SELECT seen.through_id, COALESCE(
                 (SELECT provider_message_id FROM contact_case_messages
                  WHERE case_id = c.id AND provider_message_id IS NOT NULL
+                   AND id <= seen.through_id
                  ORDER BY id DESC LIMIT 1),
                 c.confirmation_message_id) AS message_id
-            FROM contact_cases c WHERE c.id = %s
+            FROM contact_cases c, seen WHERE c.id = %(case)s
             """,
-            (case_id,),
+            {"case": case_id, "answering": answering},
         )
         row = cur.fetchone()
-    return row["message_id"] if row else None
+    if row is None or row["message_id"] is None:
+        return None
+    return row["message_id"], row["through_id"]
 
 
-def record_reply(case_id, *, sender, body, provider_message_id):
-    """Log a sent team reply and mark the case answered."""
+def record_reply(case_id, *, sender, body, provider_message_id, answered_through):
+    """Log a sent team reply; mark the case answered up to ``answered_through``.
+
+    Inbound entries logged after that id stay unanswered: the case remains
+    open and waits since the oldest of them.
+    """
     with _cursor() as cur:
         cur.execute(
             """
-            UPDATE contact_cases
-            SET status = 'answered', awaiting_since = NULL,
+            UPDATE contact_cases c
+            SET status = CASE WHEN pending.oldest IS NULL
+                              THEN 'answered' ELSE 'open' END,
+                awaiting_since = pending.oldest,
                 updated_at = CURRENT_TIMESTAMP
-            WHERE id = %s AND status <> 'closed'
+            FROM (SELECT min(occurred_at) AS oldest FROM contact_case_messages
+                  WHERE case_id = %(case)s AND direction = 'inbound'
+                    AND id > %(through)s) AS pending
+            WHERE c.id = %(case)s AND c.status <> 'closed'
             """,
-            (case_id,),
+            {"case": case_id, "through": answered_through},
         )
         if cur.rowcount != 1:
             return False

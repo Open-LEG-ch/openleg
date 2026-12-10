@@ -45,6 +45,7 @@
   {% if case.status != 'closed' %}
   <form method="post" action="{{ url_for('admin.admin_reply_contact_case', case_id=case.id) }}" class="space-y-2">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if messages %}<input type="hidden" name="answers" value="{{ messages[-1].id }}">{% endif %}
     <label for="body" class="block text-sm font-medium">{{ _('Antwort') }}</label>
     <textarea id="body" name="body" rows="8" maxlength="10000" required class="w-full border rounded-lg px-4 py-2 text-sm">{{ draft }}</textarea>
     <button type="submit" class="underline">{{ _('Antwort senden') }}</button>

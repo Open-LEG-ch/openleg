@@ -983,6 +983,12 @@ def admin_contact_case(case_id):
     return _contact_case_page(_contact_case_or_404(case_id))
 
 
+def _answered_message_id():
+    """The newest message log id the reply form showed, or None."""
+    value = request.form.get("answers", "")
+    return int(value) if value.isdigit() and len(value) <= 18 else None
+
+
 @admin_bp.post("/admin/contact-cases/<int:case_id>/reply")
 def admin_reply_contact_case(case_id):
     _require_contact_case_admin()
@@ -996,7 +1002,7 @@ def admin_reply_contact_case(case_id):
             draft=text,
         )
     try:
-        contact_cases.reply(case, text)
+        contact_cases.reply(case, text, answering=_answered_message_id())
     except contact_cases.ReplyUnavailable:
         return _contact_case_page(
             case,
