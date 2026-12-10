@@ -22,6 +22,18 @@ SOLAR_MAX_PAGES = 20
 MUNICIPALITY_LAYER = "ch.swisstopo.swissboundaries3d-gemeinde-flaeche.fill"
 
 
+class AddressUpstreamUnavailable(Exception):
+    """A required address data source could not supply a usable response."""
+
+
+def _lookup_results(response, *, strict):
+    response.raise_for_status()
+    results = response.json().get("results", None if strict else [])
+    if not isinstance(results, list):
+        raise AddressUpstreamUnavailable
+    return results
+
+
 def _normalize_address_suggestions(suggestions):
     """Return the public address-suggestion field set with safe labels."""
     normalized = []
@@ -67,10 +79,10 @@ class AddressSuggestionOutcome:
         object.__setattr__(self, "suggestions", tuple(self.suggestions))
 
 
-def resolve_address_suggestions(query_string, *, limit, plz_ranges):
+def resolve_address_suggestions(query_string, *, limit, plz_ranges, allow_mock=True):
     """Resolve an address query to an AddressSuggestionOutcome.
 
-    A live outage falls back to the deterministic offline adapter with
+    When enabled, a live outage falls back to the deterministic offline adapter with
     source="mock" and the outage preserved as live_status="upstream_failure";
     an empty live result stays source="live" with live_status="no_match";
     live results that are non-empty but survive normalization to nothing
@@ -88,8 +100,10 @@ def resolve_address_suggestions(query_string, *, limit, plz_ranges):
         return AddressSuggestionOutcome(
             suggestions=_normalize_address_suggestions(
                 _get_mock_address_suggestions(query_string)
-            ),
-            source="mock",
+            )
+            if allow_mock
+            else (),
+            source="mock" if allow_mock else "live",
             live_status="upstream_failure",
         )
     suggestions = _normalize_address_suggestions(raw_suggestions)
@@ -128,39 +142,38 @@ class AddressProfileOutcome:
             object.__setattr__(self, "profiles", ())
 
 
-def resolve_address_profile(address):
+def resolve_address_profile(address, *, allow_mock=True):
     """Resolve an address to an AddressProfileOutcome.
 
-    The live resolver runs once. Successful estimates return source="live"
-    with live_status="success"; a falsey live result falls back once to the
-    deterministic mock builder with source="mock" and live_status="no_match";
-    a live exception falls back once with live_status="upstream_failure".
-    The fallback cause is preserved even when the mock succeeds; if the mock
-    also yields no estimates, callers still see a falsey estimates outcome.
+    The live resolver runs once in strict mode, so a failed source lookup
+    reports live_status="upstream_failure" instead of partial live data.
+    Successful estimates return source="live" with live_status="success";
+    no estimates give live_status="no_match". With allow_mock, a miss or an
+    outage falls back once to the deterministic mock builder with
+    source="mock"; live_status keeps the reason.
     """
     try:
-        estimates, profiles = get_energy_profile_for_address(address)
+        estimates, profiles = get_energy_profile_for_address(address, strict=True)
+        live_status = "success" if estimates else "no_match"
     except Exception:
+        # A failed source lookup raises AddressUpstreamUnavailable; anything
+        # else from the live run counts as an outage too. The message is not
+        # logged because it can quote the address.
+        estimates, profiles = None, None
+        live_status = "upstream_failure"
+    if not estimates and allow_mock:
         estimates, profiles = get_mock_energy_profile_for_address(address)
         return AddressProfileOutcome(
             estimates=estimates,
             profiles=profiles,
             source="mock",
-            live_status="upstream_failure",
-        )
-    if not estimates:
-        estimates, profiles = get_mock_energy_profile_for_address(address)
-        return AddressProfileOutcome(
-            estimates=estimates,
-            profiles=profiles,
-            source="mock",
-            live_status="no_match",
+            live_status=live_status,
         )
     return AddressProfileOutcome(
         estimates=estimates,
         profiles=profiles,
         source="live",
-        live_status="success",
+        live_status=live_status,
     )
 
 
@@ -199,8 +212,7 @@ def get_address_suggestions(query_string, limit=10, plz_ranges=None):
     Returns a list of suggestion dicts; an empty list means the query
     genuinely matched nothing. Returns None when the upstream request
     fails, so callers can distinguish an outage from no matches and must
-    not treat None as an empty result (resolve_address_suggestions turns
-    None into the offline mock fallback).
+    not treat None as an empty result.
     """
     if not query_string or len(query_string) < 2:
         return []
@@ -255,19 +267,18 @@ def get_address_suggestions(query_string, limit=10, plz_ranges=None):
                     break
 
         return suggestions
-    except Exception as e:
-        print(f"  [GEO FEHLER bei Vorschlägen] {e}")
+    except Exception:
+        print("  [GEO FEHLER bei Vorschlägen] Adresssuche fehlgeschlagen.")
         return None
 
 
-def get_coordinates_from_address(address_string):
+def get_coordinates_from_address(address_string, *, strict=False):
     """Fragt Swisstopo API ab, um Adresse in LV95-Koordinaten umzuwandeln."""
-    print(f"[GEO] Suche Koordinaten für: '{address_string}'")
+    print("[GEO] Suche Koordinaten.")
     params = {"searchText": address_string, "type": "locations", "limit": 1}
     try:
         response = requests.get(GEO_API_URL, params=params, timeout=5)
-        response.raise_for_status()
-        results = response.json().get("results", [])
+        results = _lookup_results(response, strict=strict)
         if not results:
             print("  [GEO FEHLER] Adresse nicht gefunden.")
             return None, None, None
@@ -280,12 +291,14 @@ def get_coordinates_from_address(address_string):
             plz_match = re.search(r"\b(\d{4})\b", label)
             plz = int(plz_match.group(1)) if plz_match else None
         return attrs["lat"], attrs["lon"], plz
-    except Exception as e:
-        print(f"  [GEO FEHLER] {e}")
+    except Exception:
+        print("  [GEO FEHLER] Koordinatensuche fehlgeschlagen.")
+        if strict:
+            raise AddressUpstreamUnavailable from None
         return None, None, None
 
 
-def get_municipality_from_coords(lat, lon):
+def get_municipality_from_coords(lat, lon, *, strict=False):
     """Resolve a WGS84 point to its current political municipality."""
     params = {
         "geometry": f"{lon},{lat}",
@@ -303,8 +316,7 @@ def get_municipality_from_coords(lat, lon):
             params=params,
             timeout=5,
         )
-        response.raise_for_status()
-        results = response.json().get("results", [])
+        results = _lookup_results(response, strict=strict)
         current = next(
             (
                 item
@@ -331,14 +343,16 @@ def get_municipality_from_coords(lat, lon):
             ),
             "canton": canton,
         }
-    except Exception as exc:
-        print(f"  [GEO FEHLER bei Gemeinde] {exc}")
+    except Exception:
+        print("  [GEO FEHLER bei Gemeinde] Gemeindesuche fehlgeschlagen.")
+        if strict:
+            raise AddressUpstreamUnavailable from None
         return None
 
 
-def get_pv_potential_from_coords(lat, lon):
+def get_pv_potential_from_coords(lat, lon, *, strict=False):
     """Fragt BFE Sonnendach API ab, um PV-Potenzial (basierend auf Luftbildern) zu erhalten."""
-    print(f"[GEO] Suche PV-Potenzial bei ({lat}, {lon})...")
+    print("[GEO] Suche PV-Potenzial.")
     geometry = f"{lon},{lat}"  # API erwartet X,Y (lon,lat)
     params = {
         "geometry": geometry,
@@ -352,8 +366,7 @@ def get_pv_potential_from_coords(lat, lon):
     }
     try:
         response = requests.get(f"{SOLAR_API_URL}/identify", params=params, timeout=5)
-        response.raise_for_status()
-        results = response.json().get("results", [])
+        results = _lookup_results(response, strict=strict)
         if not results:
             print("  [GEO FEHLER] Kein Gebäude für PV-Potenzial gefunden.")
             return 0, 0
@@ -384,22 +397,27 @@ def get_pv_potential_from_coords(lat, lon):
                 },
                 timeout=5,
             )
-            response.raise_for_status()
-            page = response.json().get("results", [])
+            page = _lookup_results(response, strict=strict)
             previous_count = len(roof_facets)
             for facet in page:
                 feature_id = facet.get("featureId")
                 if feature_id is None:
                     print("  [GEO FEHLER] Unvollständige PV-Daten erhalten.")
+                    if strict:
+                        raise AddressUpstreamUnavailable
                     return 0, 0
                 roof_facets[feature_id] = facet
             if len(page) < SOLAR_PAGE_SIZE:
                 break
             if len(roof_facets) == previous_count:
                 print("  [GEO FEHLER] PV-Seitenabfrage macht keinen Fortschritt.")
+                if strict:
+                    raise AddressUpstreamUnavailable
                 return 0, 0
         else:
             print("  [GEO FEHLER] Zu viele PV-Dachflächen für sichere Summierung.")
+            if strict:
+                raise AddressUpstreamUnavailable
             return 0, 0
 
         # 'stromertrag' = Jährliche Stromproduktion je Dachfläche (kWh)
@@ -413,8 +431,10 @@ def get_pv_potential_from_coords(lat, lon):
             f"  [GEO OK] -> Produktion: {potential_kwh_pa} kWh/a ({potential_kwp:.1f} kWp)"
         )
         return potential_kwh_pa, potential_kwp
-    except Exception as e:
-        print(f"  [GEO FEHLER] {e}")
+    except Exception:
+        print("  [GEO FEHLER] PV-Abfrage fehlgeschlagen.")
+        if strict:
+            raise AddressUpstreamUnavailable from None
         return 0, 0
 
 
@@ -452,7 +472,7 @@ def estimate_ev_kwh(building_type, plz_stats):
 # --- Haupt-Wrapper-Funktionen ---
 
 
-def get_energy_profile_for_address(address_string):
+def get_energy_profile_for_address(address_string, *, strict=False):
     """
     Haupt-Workflow (ECHTE API-AUFRUFE): Nimmt eine Adresse und gibt ein Profil-Dict zurück.
     """
@@ -467,24 +487,25 @@ def get_energy_profile_for_address(address_string):
         elif not in_tag:
             out.append(ch)
     clean_address = "".join(out).strip()
-    print(f"--- [ENRICHER] Starte ECHTE Analyse für: {clean_address} ---")
+    print("--- [ENRICHER] Starte ECHTE Analyse ---")
 
     # 0. Eindeutige ID generieren (aus Adresse gehasht)
     building_id = hashlib.md5(clean_address.encode()).hexdigest()[:10]
 
     # 1. Adresse -> Koordinaten (Echte API)
-    lat, lon, plz = get_coordinates_from_address(clean_address)
+    lookup_options = {"strict": True} if strict else {}
+    lat, lon, plz = get_coordinates_from_address(clean_address, **lookup_options)
     if not lat:
-        print(f"  [ENRICHER] Keine Koordinaten gefunden für: {clean_address}")
+        print("  [ENRICHER] Keine Koordinaten gefunden.")
         return None, None
 
-    municipality = get_municipality_from_coords(lat, lon)
+    municipality = get_municipality_from_coords(lat, lon, **lookup_options)
     if not municipality:
-        print(f"  [ENRICHER] Keine Gemeindezuordnung gefunden für: {clean_address}")
+        print("  [ENRICHER] Keine Gemeindezuordnung gefunden.")
         return None, None
 
     # 2. Koordinaten -> PV-Potenzial (Echte API)
-    _pv_kwh_pa, pv_kwp = get_pv_potential_from_coords(lat, lon)
+    _pv_kwh_pa, pv_kwp = get_pv_potential_from_coords(lat, lon, **lookup_options)
 
     # 3. Statistische Daten (Simulierte DB)
     gwr_data = mock_get_gwr_data(lat, lon, plz)
@@ -523,7 +544,7 @@ def get_mock_energy_profile_for_address(address_string):
     (Schnell) Entwicklungs-Funktion: Überspringt externe APIs und gibt
     schnell plausible, zufällige Mock-Daten zurück.
     """
-    print(f"--- [MOCK ENRICHER] Starte MOCK-Analyse für: {address_string} ---")
+    print("--- [MOCK ENRICHER] Starte MOCK-Analyse ---")
 
     # 0. Eindeutige ID
     building_id = hashlib.md5(address_string.encode()).hexdigest()[:10]

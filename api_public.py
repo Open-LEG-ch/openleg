@@ -10,7 +10,7 @@ import logging
 import math
 from pathlib import Path
 
-from flask import Blueprint, g, jsonify, render_template, request
+from flask import Blueprint, current_app, g, jsonify, render_template, request
 
 import api_errors
 import database as db
@@ -561,6 +561,14 @@ def leg_templates():
 # === Address endpoints ===
 
 
+def _address_mock_fallback():
+    return current_app.config.get("PUBLIC_ADDRESS_MOCK_FALLBACK") is True
+
+
+def _address_upstream_error(provenance):
+    return jsonify(error="Address lookup unavailable", **provenance), 503
+
+
 @public_api_bp.route("/address/suggest")
 def address_suggest():
     """Address autocomplete."""
@@ -578,9 +586,17 @@ def address_suggest():
             pass
 
     outcome = data_enricher.resolve_address_suggestions(
-        q, limit=10, plz_ranges=plz_ranges
+        q,
+        limit=10,
+        plz_ranges=plz_ranges,
+        allow_mock=_address_mock_fallback(),
     )
-    return jsonify({"suggestions": data_enricher.public_address_suggestions(outcome)})
+    provenance = {"source": outcome.source, "live_status": outcome.live_status}
+    if outcome.source == "live" and outcome.live_status == "upstream_failure":
+        return _address_upstream_error(provenance)
+    return jsonify(
+        suggestions=data_enricher.public_address_suggestions(outcome), **provenance
+    )
 
 
 @public_api_bp.route("/address/profile")
@@ -592,12 +608,18 @@ def address_profile():
 
     import data_enricher
 
-    outcome = data_enricher.resolve_address_profile(address)
+    outcome = data_enricher.resolve_address_profile(
+        address,
+        allow_mock=_address_mock_fallback(),
+    )
+    provenance = {"source": outcome.source, "live_status": outcome.live_status}
 
     if not outcome.estimates:
-        return jsonify({"error": "Address could not be analyzed"}), 404
+        if outcome.live_status == "upstream_failure":
+            return _address_upstream_error(provenance)
+        return jsonify(error="Address could not be analyzed", **provenance), 404
 
-    return jsonify(outcome.estimates)
+    return jsonify({**outcome.estimates, **provenance})
 
 
 # === API docs ===

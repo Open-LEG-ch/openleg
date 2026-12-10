@@ -4,10 +4,12 @@
 import json
 from decimal import Decimal
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
+import requests
 
+import data_enricher
 from tests.test_app_organic_routes import full_app_module as organic_app_module
 
 full_app_module = organic_app_module
@@ -80,10 +82,124 @@ def test_release_image_packages_contract():
     assert "COPY docs/openapi/ docs/openapi/" in dockerfile
 
 
+@pytest.mark.parametrize(
+    ("path", "parameter", "payloads"),
+    [
+        ("suggest", "q", []),
+        ("profile", "address", []),
+        ("profile", "address", [{"attrs": {"lat": 47.5, "lon": 8.3}}]),
+        (
+            "profile",
+            "address",
+            [
+                {"attrs": {"lat": 47.5, "lon": 8.3}},
+                {
+                    "attributes": {
+                        "is_current_jahr": True,
+                        "gde_nr": 4021,
+                        "gemname": "Baden",
+                        "kanton": "AG",
+                    }
+                },
+            ],
+        ),
+    ],
+)
+def test_address_upstream_outage_is_unavailable(
+    client, validate_public_api_responses, capsys, caplog, path, parameter, payloads
+):
+    address = "Example Address 12"
+    upstream = [Mock(**{"json.return_value": {"results": [row]}}) for row in payloads]
+    upstream.append(requests.Timeout(f"Upstream request failed for {address}"))
+    with patch("data_enricher.requests.get", side_effect=upstream):
+        response = client.get(
+            f"/api/v1/address/{path}", query_string={parameter: address}
+        )
+
+    assert response.status_code == 503
+    assert response.get_json() == {
+        "error": "Address lookup unavailable",
+        "source": "live",
+        "live_status": "upstream_failure",
+    }
+    captured = capsys.readouterr()
+    assert address not in captured.out + captured.err + caplog.text
+
+
+_LIVE_PROFILE, _ = data_enricher.get_mock_energy_profile_for_address("Bundesplatz 1")
+_LIVE_SUGGESTION = {"label": "Bundesplatz 1, Bern", "lat": 46.95, "lon": 7.44}
+_OUTAGE = data_enricher.AddressUpstreamUnavailable()
+
+
+@pytest.mark.parametrize(
+    ("live", "mock_fallback", "status", "source", "live_status"),
+    [
+        ([_LIVE_SUGGESTION], False, 200, "live", "success"),
+        ([], False, 200, "live", "no_match"),
+        ([], True, 200, "live", "no_match"),
+        (None, True, 200, "mock", "upstream_failure"),
+        (None, False, 503, "live", "upstream_failure"),
+    ],
+)
+def test_address_suggest_reports_its_provenance(
+    client,
+    validate_public_api_responses,
+    monkeypatch,
+    live,
+    mock_fallback,
+    status,
+    source,
+    live_status,
+):
+    monkeypatch.setitem(
+        client.application.config, "PUBLIC_ADDRESS_MOCK_FALLBACK", mock_fallback
+    )
+    with patch("data_enricher.get_address_suggestions", return_value=live):
+        response = client.get("/api/v1/address/suggest?q=Bundesplatz")
+
+    body = response.get_json()
+    assert response.status_code == status
+    assert (body["source"], body["live_status"]) == (source, live_status)
+    if status == 200:
+        assert bool(body["suggestions"]) == (live_status != "no_match")
+
+
+@pytest.mark.parametrize(
+    ("live", "mock_fallback", "status", "source", "live_status"),
+    [
+        ((_LIVE_PROFILE, None), False, 200, "live", "success"),
+        ((None, None), False, 404, "live", "no_match"),
+        ((None, None), True, 200, "mock", "no_match"),
+        (_OUTAGE, True, 200, "mock", "upstream_failure"),
+        (_OUTAGE, False, 503, "live", "upstream_failure"),
+    ],
+)
+def test_address_profile_reports_its_provenance(
+    client,
+    validate_public_api_responses,
+    monkeypatch,
+    live,
+    mock_fallback,
+    status,
+    source,
+    live_status,
+):
+    monkeypatch.setitem(
+        client.application.config, "PUBLIC_ADDRESS_MOCK_FALLBACK", mock_fallback
+    )
+    outcome = {"side_effect": live} if live is _OUTAGE else {"return_value": live}
+    with patch("data_enricher.get_energy_profile_for_address", **outcome):
+        response = client.get("/api/v1/address/profile?address=Bundesplatz%201")
+
+    body = response.get_json()
+    assert response.status_code == status
+    assert (body["source"], body["live_status"]) == (source, live_status)
+    if status == 200:
+        assert body["building_id"]
+
+
 def test_additional_public_responses(client, validate_public_api_responses):
     from unittest.mock import patch
-
-    import data_enricher
 
     with (
         patch("homepage_view_model.db.get_stats", return_value={"total_buildings": 7}),
