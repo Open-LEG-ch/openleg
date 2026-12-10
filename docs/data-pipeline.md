@@ -380,11 +380,24 @@ replies stay pending and the cron response reports `renderer_unavailable`.
 sent, failed, manual and overdue replies, plus the oldest overdue ones. Its
 `needs_attention` count and list show `publishing` replies with a `last_error`,
 due or not. Handle overdue `manual` syntax-error rows through the syntax-error
-process with the sender. For a `needs_attention` row, check the reply directory
-on the server and ask the receiver whether the reply arrived. There is no admin
-action for this yet, so the operator then updates the row in the database: to
-`sent` with `remote_name` and `sent_at` when it arrived, or to `manual` after
-sending it by hand.
+process with the sender. Each pass reads two bounded batches: pending and failed replies by deadline,
+and `publishing` replies least recently checked first. Rows that stay
+`publishing` therefore never hold back a reply still to send.
+
+A `needs_attention` row may still be delivered by the original attempt: an FTP
+session that lost its connection can complete the rename later. Resending
+before that is ruled out can deliver the reply twice. For such a row, in this
+order:
+
+1. Ask the Datahub/Swisseldex operator to confirm that no session from the
+   original attempt can still complete the rename, or wait until the FTP
+   server confirms that no such session remains.
+2. List the reply directory again and ask the receiver whether a receipt for
+   the reply exists.
+3. Only then update the row. There is no admin action for this yet, so the
+   operator changes it in the database: to `sent` with `remote_name` and
+   `sent_at` when the reply arrived, or resend it by hand and set it to
+   `manual` when it did not.
 
 ## SDAT Metering Data
 

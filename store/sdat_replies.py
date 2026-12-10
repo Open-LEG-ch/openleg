@@ -121,18 +121,42 @@ def _reply(row) -> Reply:
 
 
 def unsent_replies(limit: int = 200, *, conn=None) -> list[Reply]:
-    """Pending, failed and publishing replies, oldest deadline first."""
+    """Replies to send, then publishing replies to check, each batch bounded.
+
+    Pending and failed replies come oldest deadline first. Publishing
+    replies form their own batch, least recently checked first, and are
+    stamped as checked when selected, so unconfirmed rows that stay
+    publishing never hold back a reply still to send, and repeated passes
+    reach every publishing row in turn.
+    """
     with _connection(conn) as db, db.cursor() as cur:
         cur.execute(
             """
             SELECT * FROM sdat_replies
-            WHERE state IN (%s, %s, %s)
+            WHERE state IN (%s, %s)
             ORDER BY due_at, id
             LIMIT %s
             """,
-            (PENDING, FAILED, PUBLISHING, limit),
+            (PENDING, FAILED, limit),
         )
-        return [_reply(row) for row in cur.fetchall()]
+        to_send = cur.fetchall()
+        cur.execute(
+            """
+            UPDATE sdat_replies
+            SET last_checked_at = clock_timestamp()
+            WHERE id IN (
+                SELECT id FROM sdat_replies
+                WHERE state = %s
+                ORDER BY last_checked_at NULLS FIRST, id
+                LIMIT %s
+                FOR UPDATE
+            )
+            RETURNING *
+            """,
+            (PUBLISHING, limit),
+        )
+        to_check = sorted(cur.fetchall(), key=lambda row: row["id"])
+        return [_reply(row) for row in (*to_send, *to_check)]
 
 
 # Every transition below is compare-and-set: it names the state the caller

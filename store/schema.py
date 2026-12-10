@@ -509,6 +509,7 @@ def _create_base_schema(connection=None):
                     last_error VARCHAR(64),
                     remote_name TEXT,
                     sent_at TIMESTAMPTZ,
+                    last_checked_at TIMESTAMPTZ,
                     created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
                 )
             """)

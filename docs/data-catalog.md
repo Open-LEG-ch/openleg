@@ -325,7 +325,8 @@ it.
 - **Holds:** one row per SDAT reply OpenLEG owes: territory, reply type and
   reason code, the original message's document ID, type, sender and receiver
   EICs and creation time, receipt time, deadline, send state, attempts, a safe
-  error type and the sent file name. A delivery whose header cannot be read is
+  error type, when a `publishing` reply was last checked and the sent file
+  name. A delivery whose header cannot be read is
   identified by the SHA-256 of its bytes instead of a document ID. It holds no
   document contents, readings, metering point IDs or credentials.
 - **Purpose:** prove that required SDAT replies were sent on time and keep

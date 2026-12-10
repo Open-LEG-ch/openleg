@@ -2,6 +2,7 @@
 """The SDAT reply ledger on PostgreSQL: one row per reply, overdue surfaced."""
 
 import contextlib
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -231,3 +232,46 @@ def test_a_send_pass_runs_on_a_pool_of_one_connection(interest_database, monkeyp
     finally:
         single.closeall()
     assert [name for name in client.files if name.endswith(".xml")]
+
+
+def test_unconfirmed_publishing_rows_do_not_starve_pending_replies(interest_database):
+    assert interest_database.upsert_tenant("dietikon", {})
+    header = sdat_replies.read_header(SAMPLE)
+    earlier = RECEIVED - timedelta(days=30)
+    for index in range(200):
+        assert ledger.record_reply(
+            territory="dietikon",
+            kind=sdat_replies.MODEL_ERROR,
+            reason="E14",
+            original=replace(header, document_id=f"STUCK-{index}"),
+            received_at=earlier,
+            due_at=sdat_replies.due_at(earlier),
+        )
+    for reply in ledger.unsent_replies():
+        assert ledger.mark_publishing(reply.id, sdat_replies.PENDING)
+    assert _record(header) is True
+
+    client = _Client()
+    result = sdat_replies.send_configured(
+        renderer=lambda reply: b"<x/>",
+        connect=lambda: client,
+        env={"OPENLEG_SDAT_REPLY_EXCHANGES": f"{RECEIVER}:E66"},
+    )
+
+    assert result["sent"] == 1
+    assert [r.state for r in ledger.unsent_replies(limit=500)].count(
+        sdat_replies.PENDING
+    ) == 0
+
+
+def test_repeated_passes_check_every_publishing_reply_in_turn(interest_database):
+    assert interest_database.upsert_tenant("dietikon", {})
+    header = sdat_replies.read_header(SAMPLE)
+    for index in range(3):
+        _record(replace(header, document_id=f"STUCK-{index}"))
+    for reply in ledger.unsent_replies():
+        assert ledger.mark_publishing(reply.id, sdat_replies.PENDING)
+
+    seen = [reply.id for _ in range(3) for reply in ledger.unsent_replies(limit=1)]
+
+    assert len(set(seen)) == 3
