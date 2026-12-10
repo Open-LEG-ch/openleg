@@ -23885,3 +23885,23 @@ msgstr "Scarta"
 #: templates/admin/public_data.html:59
 msgid "Keine zurückgehaltenen Lieferungen."
 msgstr "Nessuna consegna in sospeso."
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:49
+msgid "Diese Anfrage wurde abgelehnt."
+msgstr "Questa richiesta è stata rifiutata."
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:49 templates/agent_confirmation.html:50
+msgid "Für eine neue Anfrage braucht der Agent eine neue Mutations-ID."
+msgstr "Per una nuova richiesta l’agente ha bisogno di un nuovo ID mutazione."
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:50
+msgid "Diese Anfrage ist abgelaufen."
+msgstr "Questa richiesta è scaduta."
+
+#. Draft translation; native language and domain review pending.
+#: templates/agent_confirmation.html:60
+msgid "Anfrage ablehnen"
+msgstr "Rifiuta la richiesta"
