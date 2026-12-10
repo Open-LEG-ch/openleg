@@ -55,7 +55,7 @@
           {% endfor %}
         </select>
         {% else %}
-        <input type="{{ 'email' if field.kind == 'email' else 'url' if field.kind == 'url' else 'text' }}" id="{{ field.name }}" name="{{ field.name }}" maxlength="{{ field.max_length }}" value="{{ values.get(field.name, '') }}"{% if field.required %} required{% endif %}{% if error %} aria-invalid="true"{% endif %}
+        <input type="{{ field.kind if field.kind in ('email', 'url', 'date') else 'text' }}" id="{{ field.name }}" name="{{ field.name }}" maxlength="{{ field.max_length }}" value="{{ values.get(field.name, '') }}"{% if field.required %} required{% endif %}{% if error %} aria-invalid="true"{% endif %}
           class="w-full border rounded-lg px-4 py-2 text-sm focus:outline-solid focus:outline-2 focus:outline-brand">
         {% endif %}
         {% if field.hint %}<p id="{{ field.name }}-hint" class="text-xs text-ink-muted mt-1">{{ _(field.hint) }}</p>{% endif %}

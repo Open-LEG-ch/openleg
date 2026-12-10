@@ -21947,3 +21947,148 @@ msgid ""
 "Das Formular ist abgelaufen. Ihre Angaben sind noch da. Prüfen Sie sie und senden Sie die Meldung"
 " erneut."
 msgstr "Le formulaire a expiré. Vos indications sont conservées. Vérifiez-les et envoyez de nouveau votre message."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:77
+msgid "Sie schreiben für"
+msgstr "Vous écrivez pour"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:80
+msgid "einen Verteilnetzbetreiber"
+msgstr "un gestionnaire de réseau de distribution"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:81
+msgid "eine LEG"
+msgstr "une CEL"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:85
+msgid "Name des Verteilnetzbetreibers oder der LEG"
+msgstr "Nom du gestionnaire de réseau de distribution ou de la CEL"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:88
+msgid "Schreiben Sie keine Daten von Kundinnen und Kunden oder Messdaten in dieses Feld."
+msgstr "N’inscrivez dans ce champ aucune donnée de clientes et clients ni aucune donnée de mesure."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:140
+msgid "Erfahrung mit einer LEG-Anmeldung melden"
+msgstr "Signaler le déroulement d’une annonce de CEL"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:142
+msgid ""
+"Sie haben eine LEG bei Ihrem Verteilnetzbetreiber angemeldet? Melden Sie uns, wie die Anmeldung "
+"gelaufen ist. So weiss die nächste LEG in diesem Gebiet, was sie erwartet."
+msgstr ""
+"Vous avez annoncé une CEL auprès de votre gestionnaire de réseau de distribution? Dites-nous "
+"comment l’annonce s’est déroulée. La prochaine CEL de la région saura ainsi à quoi s’attendre."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:147
+msgid ""
+"Das OpenLEG-Team prüft Ihre Meldung. Wenn wir Fragen haben, antworten wir in diesem E-Mail-"
+"Verlauf."
+msgstr ""
+"L’équipe OpenLEG examine votre signalement. Si nous avons des questions, nous répondons dans ce "
+"fil d’e-mails."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:156
+msgid "Wie haben Sie die Anmeldung eingereicht?"
+msgstr "Comment avez-vous déposé l’annonce?"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:162
+msgid "Wann haben Sie die Anmeldung eingereicht?"
+msgstr "Quand avez-vous déposé l’annonce?"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:168
+msgid "Wie ist der Stand?"
+msgstr "Où en est-elle?"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:172
+msgid "Unterlagen nachgefordert"
+msgstr "Documents supplémentaires demandés"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:174
+msgid "Noch keine Antwort"
+msgstr "Pas encore de réponse"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:179
+msgid "Wie ist die Anmeldung gelaufen?"
+msgstr "Comment l’annonce s’est-elle déroulée?"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:189
+msgid "Frage zu SDAT und Messdaten stellen"
+msgstr "Poser une question sur SDAT et les données de mesure"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:191
+msgid ""
+"Sie möchten Messdaten für eine LEG über SDAT austauschen? Stellen Sie uns Ihre Frage zur "
+"Anbindung. Sie kommt direkt zu den Personen, die bei OpenLEG die Messdaten betreuen."
+msgstr ""
+"Vous souhaitez échanger des données de mesure pour une CEL via SDAT? Posez-nous votre question "
+"sur le raccordement. Elle parvient directement aux personnes qui s’occupent des données de mesure"
+" chez OpenLEG."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:196
+msgid "Das OpenLEG-Team beantwortet Ihre Frage in diesem E-Mail-Verlauf."
+msgstr "L’équipe OpenLEG répond à votre question dans ce fil d’e-mails."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:205
+msgid "Ihre Frage"
+msgstr "Votre question"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:215
+msgid "Das offene Anmeldepaket als Pilot testen"
+msgstr "Tester le dossier d’annonce ouvert en tant que pilote"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:217
+msgid ""
+"Sie möchten das offene Anmeldepaket von OpenLEG als einer der Ersten einsetzen? Melden Sie sich "
+"als Pilot. Wir besprechen mit Ihnen die nächsten Schritte."
+msgstr ""
+"Vous souhaitez utiliser parmi les premiers le dossier d’annonce ouvert d’OpenLEG? Inscrivez-vous "
+"comme pilote. Nous discuterons avec vous des prochaines étapes."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:222
+msgid "Das OpenLEG-Team meldet sich in diesem E-Mail-Verlauf, um den Pilot mit Ihnen zu besprechen."
+msgstr "L’équipe OpenLEG vous contacte dans ce fil d’e-mails pour discuter du pilote avec vous."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:232
+msgid "Was möchten Sie im Pilot testen?"
+msgstr "Que souhaitez-vous tester dans le pilote?"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:330
+msgid "Geben Sie ein gültiges Datum ein."
+msgstr "Saisissez une date valide."
+
+#. Draft translation; native language and domain review pending.
+#: templates/datenschutz.html:87
+msgid ""
+"Je nach Formular sind Ihre Angaben: der Verteilnetzbetreiber und wie eine LEG bei ihm angemeldet "
+"wird; Kanal, Datum und Stand Ihrer eigenen Anmeldung; oder Ihre Organisation und ob sie ein "
+"Verteilnetzbetreiber oder eine LEG ist. Daten von Kundinnen und Kunden und Messdaten fragen wir "
+"nicht ab."
+msgstr ""
+"Selon le formulaire, vos indications sont: le gestionnaire de réseau de distribution et la "
+"manière dont une CEL s’annonce auprès de lui; le canal, la date et l’état de votre propre "
+"annonce; ou votre organisation et s’il s’agit d’un gestionnaire de réseau de distribution ou "
+"d’une CEL. Nous ne demandons ni données de clientes et clients ni données de mesure."

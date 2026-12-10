@@ -24546,3 +24546,147 @@ msgid ""
 "Das Formular ist abgelaufen. Ihre Angaben sind noch da. Prüfen Sie sie und senden Sie die Meldung"
 " erneut."
 msgstr "Il modulo è scaduto. I vostri dati sono ancora presenti. Controllateli e inviate di nuovo la segnalazione."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:77
+msgid "Sie schreiben für"
+msgstr "Scrive per"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:80
+msgid "einen Verteilnetzbetreiber"
+msgstr "un gestore di rete di distribuzione"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:81
+msgid "eine LEG"
+msgstr "una LEG"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:85
+msgid "Name des Verteilnetzbetreibers oder der LEG"
+msgstr "Nome del gestore di rete di distribuzione o della LEG"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:88
+msgid "Schreiben Sie keine Daten von Kundinnen und Kunden oder Messdaten in dieses Feld."
+msgstr "Non inserisca in questo campo dati di clienti né dati di misura."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:140
+msgid "Erfahrung mit einer LEG-Anmeldung melden"
+msgstr "Segnalare com’è andata la notifica di una LEG"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:142
+msgid ""
+"Sie haben eine LEG bei Ihrem Verteilnetzbetreiber angemeldet? Melden Sie uns, wie die Anmeldung "
+"gelaufen ist. So weiss die nächste LEG in diesem Gebiet, was sie erwartet."
+msgstr ""
+"Ha notificato una LEG al suo gestore di rete di distribuzione? Ci dica com’è andata la notifica. "
+"Così la prossima LEG della zona sa cosa aspettarsi."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:147
+msgid ""
+"Das OpenLEG-Team prüft Ihre Meldung. Wenn wir Fragen haben, antworten wir in diesem E-Mail-"
+"Verlauf."
+msgstr ""
+"Il team OpenLEG esamina la sua segnalazione. Se abbiamo domande, rispondiamo in questo scambio di"
+" e-mail."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:156
+msgid "Wie haben Sie die Anmeldung eingereicht?"
+msgstr "Come ha inoltrato la notifica?"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:162
+msgid "Wann haben Sie die Anmeldung eingereicht?"
+msgstr "Quando ha inoltrato la notifica?"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:168
+msgid "Wie ist der Stand?"
+msgstr "A che punto è?"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:172
+msgid "Unterlagen nachgefordert"
+msgstr "Documenti supplementari richiesti"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:174
+msgid "Noch keine Antwort"
+msgstr "Nessuna risposta finora"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:179
+msgid "Wie ist die Anmeldung gelaufen?"
+msgstr "Com’è andata la notifica?"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:189
+msgid "Frage zu SDAT und Messdaten stellen"
+msgstr "Fare una domanda su SDAT e i dati di misura"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:191
+msgid ""
+"Sie möchten Messdaten für eine LEG über SDAT austauschen? Stellen Sie uns Ihre Frage zur "
+"Anbindung. Sie kommt direkt zu den Personen, die bei OpenLEG die Messdaten betreuen."
+msgstr ""
+"Desidera scambiare dati di misura per una LEG tramite SDAT? Ci ponga la sua domanda sul "
+"collegamento. Arriva direttamente alle persone che si occupano dei dati di misura presso OpenLEG."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:196
+msgid "Das OpenLEG-Team beantwortet Ihre Frage in diesem E-Mail-Verlauf."
+msgstr "Il team OpenLEG risponde alla sua domanda in questo scambio di e-mail."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:205
+msgid "Ihre Frage"
+msgstr "La sua domanda"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:215
+msgid "Das offene Anmeldepaket als Pilot testen"
+msgstr "Testare il pacchetto di notifica aperto come pilota"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:217
+msgid ""
+"Sie möchten das offene Anmeldepaket von OpenLEG als einer der Ersten einsetzen? Melden Sie sich "
+"als Pilot. Wir besprechen mit Ihnen die nächsten Schritte."
+msgstr ""
+"Desidera usare tra i primi il pacchetto di notifica aperto di OpenLEG? Si annunci come pilota. "
+"Discuteremo con lei i prossimi passi."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:222
+msgid "Das OpenLEG-Team meldet sich in diesem E-Mail-Verlauf, um den Pilot mit Ihnen zu besprechen."
+msgstr "Il team OpenLEG la contatterà in questo scambio di e-mail per discutere il pilota."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:232
+msgid "Was möchten Sie im Pilot testen?"
+msgstr "Cosa desidera testare nel pilota?"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:330
+msgid "Geben Sie ein gültiges Datum ein."
+msgstr "Inserisca una data valida."
+
+#. Draft translation; native language and domain review pending.
+#: templates/datenschutz.html:87
+msgid ""
+"Je nach Formular sind Ihre Angaben: der Verteilnetzbetreiber und wie eine LEG bei ihm angemeldet "
+"wird; Kanal, Datum und Stand Ihrer eigenen Anmeldung; oder Ihre Organisation und ob sie ein "
+"Verteilnetzbetreiber oder eine LEG ist. Daten von Kundinnen und Kunden und Messdaten fragen wir "
+"nicht ab."
+msgstr ""
+"A seconda del modulo, i suoi dati sono: il gestore di rete di distribuzione e come gli si "
+"notifica una LEG; il canale, la data e lo stato della sua notifica; oppure la sua organizzazione "
+"e se si tratta di un gestore di rete di distribuzione o di una LEG. Non chiediamo dati di clienti"
+" né dati di misura."

@@ -12,11 +12,13 @@ The confirmation never echoes text the submitter wrote, so a form cannot be
 used to send arbitrary content to a third party.
 """
 
+import datetime
 import logging
 import re
 import secrets
 import time
 from dataclasses import dataclass, field
+from zoneinfo import ZoneInfo
 
 from flask import current_app, session
 from itsdangerous import BadSignature, URLSafeSerializer
@@ -40,6 +42,7 @@ PRIVACY_ANCHOR = "/datenschutz#kontaktformulare"
 TEAM_SENDER = "OpenLEG"
 _TOKEN_SALT = "contact-case-form"
 _SESSION_KEY = "contact_form_key"
+_SWISS_TIME = ZoneInfo("Europe/Zurich")
 _URL = re.compile(r"https?://[^\s<>\"']{1,490}", re.IGNORECASE)
 
 
@@ -47,7 +50,7 @@ _URL = re.compile(r"https?://[^\s<>\"']{1,490}", re.IGNORECASE)
 class FormField:
     name: str
     label: str
-    kind: str = "text"  # text, email, url, textarea or choice
+    kind: str = "text"  # text, email, url, date, textarea or choice
     required: bool = True
     max_length: int = 200
     choices: tuple = ()
@@ -68,6 +71,28 @@ class Topic:
 # Every public topic starts with the submitter and ends with the message.
 _NAME = FormField("name", gettext_noop("Ihr Name"))
 _EMAIL = FormField("email", gettext_noop("Ihre E-Mail-Adresse"), kind="email")
+_FILING_CHANNELS = (
+    ("portal", gettext_noop("Über ein Online-Portal")),
+    ("email", gettext_noop("Per E-Mail")),
+    ("pdf", gettext_noop("Mit einem unterschriebenen PDF")),
+    ("api", gettext_noop("Über eine Schnittstelle (API)")),
+    ("other", gettext_noop("Anders oder noch nicht festgelegt")),
+)
+_ORGANISATION_KIND = FormField(
+    "organisation_kind",
+    gettext_noop("Sie schreiben für"),
+    kind="choice",
+    choices=(
+        ("vnb", gettext_noop("einen Verteilnetzbetreiber")),
+        ("leg", gettext_noop("eine LEG")),
+    ),
+)
+_ORGANISATION = FormField(
+    "organisation", gettext_noop("Name des Verteilnetzbetreibers oder der LEG")
+)
+_NO_CUSTOMER_DATA = gettext_noop(
+    "Schreiben Sie keine Daten von Kundinnen und Kunden oder Messdaten in dieses Feld."
+)
 
 TOPICS = {
     "vnb_process": Topic(
@@ -92,13 +117,7 @@ TOPICS = {
                 "filing_channel",
                 gettext_noop("Wie reicht eine LEG die Anmeldung ein?"),
                 kind="choice",
-                choices=(
-                    ("portal", gettext_noop("Über ein Online-Portal")),
-                    ("email", gettext_noop("Per E-Mail")),
-                    ("pdf", gettext_noop("Mit einem unterschriebenen PDF")),
-                    ("api", gettext_noop("Über eine Schnittstelle (API)")),
-                    ("other", gettext_noop("Anders oder noch nicht festgelegt")),
-                ),
+                choices=_FILING_CHANNELS,
             ),
             FormField(
                 "source_url",
@@ -117,6 +136,108 @@ TOPICS = {
                     "Ansprechstellen. Schreiben Sie keine Daten von Kundinnen "
                     "und Kunden in dieses Feld."
                 ),
+            ),
+        ),
+    ),
+    "filing_report": Topic(
+        key="filing_report",
+        slug="anmeldung-melden",
+        title=gettext_noop("Erfahrung mit einer LEG-Anmeldung melden"),
+        intro=gettext_noop(
+            "Sie haben eine LEG bei Ihrem Verteilnetzbetreiber angemeldet? "
+            "Melden Sie uns, wie die Anmeldung gelaufen ist. So weiss die "
+            "nächste LEG in diesem Gebiet, was sie erwartet."
+        ),
+        next_step=gettext_noop(
+            "Das OpenLEG-Team prüft Ihre Meldung. Wenn wir Fragen haben, "
+            "antworten wir in diesem E-Mail-Verlauf."
+        ),
+        fields=(
+            _NAME,
+            _EMAIL,
+            FormField("vnb_name", gettext_noop("Name des Verteilnetzbetreibers")),
+            FormField(
+                "filing_channel",
+                gettext_noop("Wie haben Sie die Anmeldung eingereicht?"),
+                kind="choice",
+                choices=_FILING_CHANNELS,
+            ),
+            FormField(
+                "filed_on",
+                gettext_noop("Wann haben Sie die Anmeldung eingereicht?"),
+                kind="date",
+                max_length=10,
+            ),
+            FormField(
+                "outcome",
+                gettext_noop("Wie ist der Stand?"),
+                kind="choice",
+                choices=(
+                    ("accepted", gettext_noop("Angenommen")),
+                    ("more_requested", gettext_noop("Unterlagen nachgefordert")),
+                    ("rejected", gettext_noop("Abgelehnt")),
+                    ("waiting", gettext_noop("Noch keine Antwort")),
+                ),
+            ),
+            FormField(
+                "message",
+                gettext_noop("Wie ist die Anmeldung gelaufen?"),
+                kind="textarea",
+                max_length=contact_case.MESSAGE_MAX_CHARS,
+                hint=_NO_CUSTOMER_DATA,
+            ),
+        ),
+    ),
+    "sdat_onboarding": Topic(
+        key="sdat_onboarding",
+        slug="sdat-onboarding",
+        title=gettext_noop("Frage zu SDAT und Messdaten stellen"),
+        intro=gettext_noop(
+            "Sie möchten Messdaten für eine LEG über SDAT austauschen? Stellen "
+            "Sie uns Ihre Frage zur Anbindung. Sie kommt direkt zu den Personen, "
+            "die bei OpenLEG die Messdaten betreuen."
+        ),
+        next_step=gettext_noop(
+            "Das OpenLEG-Team beantwortet Ihre Frage in diesem E-Mail-Verlauf."
+        ),
+        fields=(
+            _NAME,
+            _EMAIL,
+            _ORGANISATION_KIND,
+            _ORGANISATION,
+            FormField(
+                "message",
+                gettext_noop("Ihre Frage"),
+                kind="textarea",
+                max_length=contact_case.MESSAGE_MAX_CHARS,
+                hint=_NO_CUSTOMER_DATA,
+            ),
+        ),
+    ),
+    "pilot_partner": Topic(
+        key="pilot_partner",
+        slug="pilot-anmeldepaket",
+        title=gettext_noop("Das offene Anmeldepaket als Pilot testen"),
+        intro=gettext_noop(
+            "Sie möchten das offene Anmeldepaket von OpenLEG als einer der "
+            "Ersten einsetzen? Melden Sie sich als Pilot. Wir besprechen mit "
+            "Ihnen die nächsten Schritte."
+        ),
+        next_step=gettext_noop(
+            "Das OpenLEG-Team meldet sich in diesem E-Mail-Verlauf, um den "
+            "Pilot mit Ihnen zu besprechen."
+        ),
+        fields=(
+            _NAME,
+            _EMAIL,
+            _ORGANISATION_KIND,
+            _ORGANISATION,
+            FormField(
+                "message",
+                gettext_noop("Was möchten Sie im Pilot testen?"),
+                kind="textarea",
+                max_length=contact_case.MESSAGE_MAX_CHARS,
+                hint=_NO_CUSTOMER_DATA,
             ),
         ),
     ),
@@ -268,6 +389,15 @@ def _clean(value):
     return "".join(char for char in text if char.isprintable() or char in "\n\t")
 
 
+def _past_date(value):
+    """An ISO date (as a date input sends it) that is not in the future."""
+    try:
+        day = datetime.date.fromisoformat(value)
+    except ValueError:
+        return False
+    return len(value) == 10 and day <= datetime.datetime.now(_SWISS_TIME).date()
+
+
 def validate(topic, form):
     """Return (values, errors). Errors map a field name to a source message."""
     values, errors = {}, {}
@@ -294,6 +424,8 @@ def validate(topic, form):
             errors[spec.name] = gettext_noop(
                 "Geben Sie einen Link ein, der mit https:// beginnt."
             )
+        elif spec.kind == "date" and not _past_date(value):
+            errors[spec.name] = gettext_noop("Geben Sie ein gültiges Datum ein.")
         elif spec.kind == "choice" and value not in dict(spec.choices):
             errors[spec.name] = gettext_noop("Wählen Sie eine der Möglichkeiten.")
         values[spec.name] = value
