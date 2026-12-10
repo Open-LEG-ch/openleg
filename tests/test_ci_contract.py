@@ -426,7 +426,12 @@ def test_ctl_release_checks_installed_version(tmp_path, tag):
 
 @pytest.mark.parametrize(
     ("ref", "exit_code"),
-    [("refs/tags/v1.2.3", 0), ("refs/heads/main", 1), ("refs/tags/v1.2.4", 1)],
+    [
+        ("refs/tags/v1.2.3", 0),
+        ("refs/heads/main", 1),
+        ("refs/tags/v1.2.4", 1),
+        ("refs/heads/release%0Acheck", 1),
+    ],
 )
 def test_ctl_release_requires_the_workflow_to_run_at_the_release_tag(ref, exit_code):
     workflow = yaml.safe_load((WORKFLOWS_DIR / "release-ctl.yml").read_text())
@@ -444,6 +449,52 @@ def test_ctl_release_requires_the_workflow_to_run_at_the_release_tag(ref, exit_c
         check=False,
     )
     assert result.returncode == exit_code, result.stdout
+    if exit_code:
+        # #1095: say which ref ran and which one was expected. The runner
+        # decodes "%0A" in an annotation, so "%" itself must arrive as "%25".
+        (line,) = result.stdout.splitlines()
+        assert line.startswith("::error::")
+        assert ref.replace("%", "%25") in line
+        assert "refs/tags/v1.2.3" in line
+
+
+@pytest.mark.parametrize(
+    ("tag", "exit_code"),
+    [
+        ("v0.2.0", 0),
+        ("v10.20.30", 0),
+        ("0.2.0", 1),
+        ("v0.2", 1),
+        ("v0.2.0.1", 1),
+        ("v0.2.0-rc1", 1),
+        ("v0.2.0/x", 1),
+        ("v01.2.3", 1),
+        ("v0.2.0 ", 1),
+        ("v0.2.0\nv0.2.0", 1),
+        ("v0.2.0%0A", 1),
+        ("", 1),
+    ],
+)
+def test_ctl_release_rejects_a_tag_that_is_not_a_plain_version(tag, exit_code):
+    # #1095: the tag names the wheel, the bundle and the Release. A tag of any
+    # other shape fails here, before the build, and says why.
+    workflow = yaml.safe_load((WORKFLOWS_DIR / "release-ctl.yml").read_text())
+    steps = workflow["jobs"]["build"]["steps"]
+    assert steps[0].get("name") == "Verify release ref"
+    result = subprocess.run(
+        ["bash", "-e", "-c", steps[0]["run"]],
+        env={**os.environ, "GITHUB_REF": f"refs/tags/{tag}", "RELEASE_TAG": tag},
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == exit_code, result.stdout
+    if exit_code:
+        (line,) = result.stdout.splitlines()
+        assert line.startswith("::error::")
+        assert "v<major>.<minor>.<patch>" in line
+        assert "%0A" not in line.replace("%25", "")
 
 
 def test_ctl_release_installs_hashed_locks_from_the_tag():
@@ -540,7 +591,16 @@ def test_ctl_release_uploads_the_bundle_with_the_checked_distributions(tmp_path)
     assert build_steps.index(copy) < build_steps.index(artifact)
     assert artifact["with"]["path"] == "dist/"
     assert copy["env"]["BUNDLE_PATH"] == "${{ steps.attest.outputs.bundle-path }}"
-    upload = next(step for step in jobs["attach"]["steps"] if "run" in step)
+    (upload,) = (
+        step
+        for step in jobs["attach"]["steps"]
+        if step.get("name") == "Attach assets to the existing Release"
+    )
+    assert [
+        step
+        for step in jobs["attach"]["steps"]
+        if "gh release upload" in step.get("run", "")
+    ] == [upload]
 
     dist = tmp_path / "dist"
     dist.mkdir()
@@ -586,6 +646,33 @@ def test_ctl_release_uploads_the_bundle_with_the_checked_distributions(tmp_path)
         "SHA256SUMS",
         bundle_name,
     ]
+
+
+def test_ctl_verification_snippets_run_on_their_own(tmp_path):
+    # #1095: readers copy one block at a time. Each block that uses
+    # ${version} sets it first and runs against a stub gh.
+    doc = (PROJECT_ROOT / "docs" / "openleg-ctl.md").read_text(encoding="utf-8")
+    blocks = re.findall(r"```sh\n(.*?)```", doc, flags=re.DOTALL)
+    using_version = [block for block in blocks if "${version}" in block]
+    assert len(using_version) >= 3
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    (stub / "gh").write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$GH_CALLS"\n')
+    (stub / "gh").chmod(0o755)
+    env = {key: value for key, value in os.environ.items() if key.lower() != "version"}
+    for block in using_version:
+        calls = tmp_path / "gh-calls"
+        calls.write_text("")
+        # -u fails on an unset ${version}; the stub records what gh received.
+        subprocess.run(
+            ["bash", "-eu", "-c", block],
+            env={**env, "PATH": f"{stub}:{env['PATH']}", "GH_CALLS": str(calls)},
+            cwd=tmp_path,
+            check=True,
+            timeout=10,
+        )
+        recorded = calls.read_text()
+        assert recorded and "${version}" not in recorded and "X.Y.Z" in recorded
 
 
 def test_scorecard_publishes_from_the_default_branch():
