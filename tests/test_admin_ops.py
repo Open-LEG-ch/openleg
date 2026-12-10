@@ -151,8 +151,10 @@ class TestAdminOpsRoutes:
                 "failed": 1,
                 "manual": 0,
                 "overdue": 1,
+                "needs_attention": 1,
             },
             "overdue": [{"id": 3, "kind": "313", "state": "failed"}],
+            "needs_attention": [{"id": 4, "kind": "313", "state": "publishing"}],
         }
         reader = (
             {"side_effect": RuntimeError("down")}

@@ -19,7 +19,6 @@ pytestmark = pytest.mark.integration
 SAMPLE = (Path(__file__).parent / "fixtures/sdat_e66_sample.xml").read_bytes()
 RECEIVED = datetime(2026, 1, 6, 9, 15, tzinfo=UTC)
 RECEIVER = "00X-TEST-RECV--P"
-DEADLINE = RECEIVED + sdat_replies.PUBLISH_WINDOW
 
 
 def _record(original, kind=sdat_replies.MODEL_ERROR, fingerprint=None):
@@ -59,6 +58,7 @@ def test_the_ledger_keeps_one_row_per_reply_and_reports_overdue(interest_databas
         "failed": 1,
         "manual": 1,
         "overdue": 2,
+        "needs_attention": 0,
     }
     assert {row["kind"] for row in late["overdue"]} == {"313", "syntax_error"}
 
@@ -69,26 +69,33 @@ def test_the_ledger_keeps_one_row_per_reply_and_reports_overdue(interest_databas
     assert (after["sent"], after["failed"], after["overdue"]) == (1, 0, 1)
 
 
-def test_an_unconfirmed_publish_moves_to_manual(interest_database):
+def test_an_unconfirmed_publish_stays_publishing_and_needs_attention(
+    interest_database,
+):
     assert interest_database.upsert_tenant("dietikon", {})
     _record(sdat_replies.read_header(SAMPLE))
     (reply,) = ledger.unsent_replies()
 
-    assert ledger.mark_publishing(reply.id, sdat_replies.PENDING, DEADLINE)
+    assert ledger.mark_publishing(reply.id, sdat_replies.PENDING)
     (publishing,) = ledger.unsent_replies()
     assert (publishing.state, publishing.attempts) == (sdat_replies.PUBLISHING, 1)
     assert not ledger.mark_failed(reply.id, "late", sdat_replies.PENDING)
     assert ledger.unsent_replies()[0].state == sdat_replies.PUBLISHING
 
-    assert ledger.unsent_replies()[0].publish_deadline == DEADLINE
-    early = DEADLINE - timedelta(seconds=1)
-    assert not ledger.mark_manual(reply.id, sdat_replies.PUBLISH_UNCONFIRMED, early)
+    # Not yet due, but an unconfirmed publish needs an operator at once.
+    assert ledger.mark_unconfirmed(reply.id, sdat_replies.PUBLISH_UNCONFIRMED)
+    summary = ledger.reply_summary(RECEIVED)
     assert ledger.unsent_replies()[0].state == sdat_replies.PUBLISHING
-    assert ledger.mark_manual(reply.id, sdat_replies.PUBLISH_UNCONFIRMED, DEADLINE)
-    assert ledger.unsent_replies() == []
-    summary = ledger.reply_summary(RECEIVED + timedelta(days=2))
-    assert summary["counts"]["manual"] == 1
-    assert summary["overdue"][0]["last_error"] == "publish_unconfirmed"
+    assert summary["counts"]["publishing"] == 1
+    assert summary["counts"]["needs_attention"] == 1
+    (row,) = summary["needs_attention"]
+    assert (row["id"], row["last_error"]) == (reply.id, "publish_unconfirmed")
+
+    assert ledger.mark_sent(reply.id, "NAME.xml", sdat_replies.PUBLISHING)
+    assert not ledger.mark_unconfirmed(reply.id, "late")
+    after = ledger.reply_summary(RECEIVED)
+    assert after["counts"]["needs_attention"] == 0
+    assert after["needs_attention"] == []
 
 
 def test_a_confirmed_publish_counts_one_attempt(interest_database):
@@ -96,7 +103,7 @@ def test_a_confirmed_publish_counts_one_attempt(interest_database):
     _record(sdat_replies.read_header(SAMPLE))
     (reply,) = ledger.unsent_replies()
 
-    assert ledger.mark_publishing(reply.id, sdat_replies.PENDING, DEADLINE)
+    assert ledger.mark_publishing(reply.id, sdat_replies.PENDING)
     assert ledger.mark_sent(reply.id, "NAME.xml", sdat_replies.PUBLISHING)
 
     assert ledger.unsent_replies() == []
@@ -109,9 +116,9 @@ def test_a_transition_from_a_stale_state_changes_nothing(interest_database):
     _record(sdat_replies.read_header(SAMPLE))
     (reply,) = ledger.unsent_replies()
 
-    assert ledger.mark_publishing(reply.id, sdat_replies.PENDING, DEADLINE)
+    assert ledger.mark_publishing(reply.id, sdat_replies.PENDING)
     # A second pass that still holds the pending row loses every transition.
-    assert not ledger.mark_publishing(reply.id, sdat_replies.PENDING, DEADLINE)
+    assert not ledger.mark_publishing(reply.id, sdat_replies.PENDING)
     assert not ledger.mark_sent(reply.id, "NAME.xml", sdat_replies.PENDING)
     assert not ledger.mark_failed(reply.id, "late", sdat_replies.PENDING)
     (publishing,) = ledger.unsent_replies()

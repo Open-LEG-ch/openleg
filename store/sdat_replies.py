@@ -117,7 +117,6 @@ def _reply(row) -> Reply:
         due_at=row["due_at"],
         state=row["state"],
         attempts=row["attempts"],
-        publish_deadline=row["publish_deadline"],
     )
 
 
@@ -147,22 +146,17 @@ def _transition(sql: str, params: tuple, conn=None) -> bool:
         return cur.rowcount == 1
 
 
-def mark_publishing(reply_id: int, expected: str, deadline, *, conn=None) -> bool:
-    """Commit, before the final rename, that the reply may now be delivered.
-
-    ``deadline`` ends the publish window of the marking pass; no other pass
-    moves the reply to manual before it.
-    """
+def mark_publishing(reply_id: int, expected: str, *, conn=None) -> bool:
+    """Commit, before the final rename, that the reply may now be delivered."""
     if expected not in (PENDING, FAILED):
         return False
     return _transition(
         """
         UPDATE sdat_replies
-        SET state = %s, attempts = attempts + 1, last_error = NULL,
-            publish_deadline = %s
+        SET state = %s, attempts = attempts + 1, last_error = NULL
         WHERE id = %s AND state = %s
         """,
-        (PUBLISHING, deadline, reply_id, expected),
+        (PUBLISHING, reply_id, expected),
         conn,
     )
 
@@ -184,18 +178,20 @@ def mark_sent(reply_id: int, remote_name: str, expected: str, *, conn=None) -> b
     )
 
 
-def mark_manual(reply_id: int, error_code: str, now, *, conn=None) -> bool:
-    """Hand an unconfirmed publish to an operator instead of sending again.
+def mark_unconfirmed(reply_id: int, error_code: str, *, conn=None) -> bool:
+    """Flag a publishing reply whose final file was not confirmed.
 
-    Only once its publish deadline has passed at ``now``.
+    The reply stays publishing: only an operator, or a later listing that
+    shows the file, settles it. The flag puts it in the summary's
+    ``needs_attention`` list.
     """
     return _transition(
         """
         UPDATE sdat_replies
-        SET state = %s, last_error = %s
-        WHERE id = %s AND state = %s AND publish_deadline <= %s
+        SET last_error = %s
+        WHERE id = %s AND state = %s
         """,
-        (MANUAL, error_code[:64], reply_id, PUBLISHING, now),
+        (error_code[:64], reply_id, PUBLISHING),
         conn,
     )
 
@@ -231,8 +227,8 @@ class PassReplyStore:
     def unsent_replies(self, limit: int = 200) -> list[Reply]:
         return unsent_replies(limit, conn=self._conn)
 
-    def mark_publishing(self, reply_id, expected, deadline) -> bool:
-        return mark_publishing(reply_id, expected, deadline, conn=self._conn)
+    def mark_publishing(self, reply_id, expected) -> bool:
+        return mark_publishing(reply_id, expected, conn=self._conn)
 
     def mark_sent(self, reply_id, remote_name, expected) -> bool:
         return mark_sent(reply_id, remote_name, expected, conn=self._conn)
@@ -240,8 +236,8 @@ class PassReplyStore:
     def mark_failed(self, reply_id, error_code, expected) -> bool:
         return mark_failed(reply_id, error_code, expected, conn=self._conn)
 
-    def mark_manual(self, reply_id, error_code, now) -> bool:
-        return mark_manual(reply_id, error_code, now, conn=self._conn)
+    def mark_unconfirmed(self, reply_id, error_code) -> bool:
+        return mark_unconfirmed(reply_id, error_code, conn=self._conn)
 
 
 @contextlib.contextmanager
@@ -280,7 +276,12 @@ def exclusive_pass():
 
 
 def reply_summary(now) -> dict:
-    """Counts per state, overdue unsent replies, and the oldest overdue ones."""
+    """Counts per state, overdue and unconfirmed replies, and the oldest of each.
+
+    ``needs_attention`` lists publishing replies whose final file a pass
+    could not confirm, whether due or not: no pass will settle them except
+    by finding the file, so an operator checks the server.
+    """
     with _get_connection() as conn, conn.cursor() as cur:
         cur.execute("SELECT state, COUNT(*) AS n FROM sdat_replies GROUP BY state")
         counts = {state: 0 for state in (PENDING, PUBLISHING, SENT, FAILED, MANUAL)}
@@ -305,7 +306,27 @@ def reply_summary(now) -> dict:
             (PENDING, PUBLISHING, FAILED, MANUAL, now),
         )
         counts["overdue"] = cur.fetchone()["n"]
-    return {"counts": counts, "overdue": overdue}
+        cur.execute(
+            """
+            SELECT id, territory, kind, state, original_document_id,
+                   original_sender_eic, due_at, attempts, last_error
+            FROM sdat_replies
+            WHERE state = %s AND last_error IS NOT NULL
+            ORDER BY due_at, id
+            LIMIT 50
+            """,
+            (PUBLISHING,),
+        )
+        attention = [dict(row) for row in cur.fetchall()]
+        cur.execute(
+            """
+            SELECT COUNT(*) AS n FROM sdat_replies
+            WHERE state = %s AND last_error IS NOT NULL
+            """,
+            (PUBLISHING,),
+        )
+        counts["needs_attention"] = cur.fetchone()["n"]
+    return {"counts": counts, "overdue": overdue, "needs_attention": attention}
 
 
 class DatabaseReplyStore:
@@ -316,6 +337,6 @@ class DatabaseReplyStore:
     mark_publishing = staticmethod(mark_publishing)
     mark_sent = staticmethod(mark_sent)
     mark_failed = staticmethod(mark_failed)
-    mark_manual = staticmethod(mark_manual)
+    mark_unconfirmed = staticmethod(mark_unconfirmed)
     exclusive_pass = staticmethod(exclusive_pass)
     reply_summary = staticmethod(reply_summary)

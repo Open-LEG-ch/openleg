@@ -55,25 +55,17 @@ SYNTAX_ERROR = "syntax_error"
 KINDS = (MODEL_ERROR, ACCEPTANCE, SYNTAX_ERROR)
 
 PENDING = "pending"
-# The reply's final file may exist on the server; whether it does decides
-# between sent and manual reconciliation, never a second upload.
+# The reply's final file may exist on the server. It is never uploaded again:
+# a listing that shows the file marks it sent, anything else leaves it for an
+# operator.
 PUBLISHING = "publishing"
 SENT = "sent"
 FAILED = "failed"
 MANUAL = "manual"
 STATES = (PENDING, PUBLISHING, SENT, FAILED, MANUAL)
 
-# last_error of a reply moved to manual because its publish is unconfirmed.
+# last_error of a publishing reply whose final file a listing did not show.
 PUBLISH_UNCONFIRMED = "publish_unconfirmed"
-
-# A pass that marks a reply publishing owns its rename until the recorded
-# deadline, PUBLISH_WINDOW later. It starts the rename only within
-# RENAME_START_LIMIT, which leaves the rest of the window for the rename
-# round trip (each FTP command times out after a minute). Another pass
-# reconciles the reply only once the deadline has passed, so a pass whose
-# lock session died cannot rename a reply that was already handed over.
-PUBLISH_WINDOW = timedelta(minutes=15)
-RENAME_START_LIMIT = timedelta(minutes=5)
 
 # Annex 1, Abbildung 2: E14 "Other reason". A finer reason needs the
 # validation result that a schema-backed renderer will provide.
@@ -90,7 +82,7 @@ class ReplyRenderingUnavailable(RuntimeError):
 
 
 class ListingUnclear(RuntimeError):
-    """The listing names the reply but does not show it as a regular file."""
+    """The listing names the reply but cannot show it as a regular file."""
 
 
 @dataclass(frozen=True)
@@ -304,7 +296,6 @@ class Reply:
     due_at: datetime
     state: str = PENDING
     attempts: int = 0
-    publish_deadline: datetime | None = None
 
 
 def file_name(reply: Reply) -> str:
@@ -329,37 +320,27 @@ def unavailable_renderer(_reply: Reply) -> bytes:
 
 
 Renderer = Callable[[Reply], bytes]
-Clock = Callable[[], datetime]
 
 
-def _now() -> datetime:
-    return datetime.now(UTC)
-
-
-def send_due(
-    store,
-    transport,
-    *,
-    renderer: Renderer = unavailable_renderer,
-    clock: Clock = _now,
-) -> dict:
+def send_due(store, transport, *, renderer: Renderer = unavailable_renderer) -> dict:
     """Send every pending or failed reply once; return per-state counts.
 
     Uploads go to a ``.part`` name first and are renamed, so an interrupted
     send never leaves a partial reply under the final name. The reply is
-    marked publishing, with a publish deadline, before the rename. From then
-    on it is never uploaded again: a retry marks it sent when its final file
-    is present, and moves it to manual only when the deadline has passed and
-    a directory listing shows it absent, because the receiver may already
-    have taken it. A pass renames only early in its own window.
+    marked publishing before the rename. From then on it is never uploaded
+    again and never moved on automatically, except to sent when a listing
+    shows its final file as a regular file. An absent file proves nothing:
+    the receiver may already have taken it, or a rename from a lost session
+    may still land. Such a reply stays publishing, flagged with its error,
+    until an operator settles it.
 
     Callers serialize passes (``send_configured`` holds the store's send
     lock). Every state change is still compare-and-set: when the row has
     moved on since it was read, nothing is renamed and it counts as skipped.
     """
-    counts = {"sent": 0, "failed": 0, "waiting": 0, "manual": 0, "skipped": 0}
+    counts = {"sent": 0, "failed": 0, "waiting": 0, "unconfirmed": 0, "skipped": 0}
     for reply in store.unsent_replies():
-        counts[_send_one(store, transport, reply, renderer, clock)] += 1
+        counts[_send_one(store, transport, reply, renderer)] += 1
     return counts
 
 
@@ -368,10 +349,21 @@ def _skipped(reply: Reply) -> str:
     return "skipped"
 
 
-def _send_one(store, transport, reply: Reply, renderer: Renderer, clock: Clock) -> str:
+def _unconfirmed(store, reply: Reply, error_code: str) -> str:
+    logger.warning(
+        "[SDAT] Reply %s publish unconfirmed: %s; needs an operator",
+        reply.id,
+        error_code,
+    )
+    if not store.mark_unconfirmed(reply.id, error_code):
+        return _skipped(reply)
+    return "unconfirmed"
+
+
+def _send_one(store, transport, reply: Reply, renderer: Renderer) -> str:
     name = file_name(reply)
     if reply.state == PUBLISHING:
-        return _reconcile(store, transport, reply, name, clock)
+        return _reconcile(store, transport, reply, name)
     try:
         content = renderer(reply)
     except ReplyRenderingUnavailable:
@@ -387,56 +379,35 @@ def _send_one(store, transport, reply: Reply, renderer: Renderer, clock: Clock) 
         return "failed"
     expected = reply.state
     if not present:
-        started = clock()
-        if not store.mark_publishing(reply.id, reply.state, started + PUBLISH_WINDOW):
+        if not store.mark_publishing(reply.id, reply.state):
             return _skipped(reply)
         expected = PUBLISHING
-        if clock() >= started + RENAME_START_LIMIT:
-            # Too late to rename safely: another pass may reconcile it soon.
-            logger.warning("[SDAT] Reply %s publish window passed", reply.id)
-            return "failed"
         try:
             transport.rename(name + ".part", name)
         except Exception as exc:
-            logger.warning(
-                "[SDAT] Reply %s publish unconfirmed: %s",
-                reply.id,
-                type(exc).__name__,
-            )
-            return "failed"
+            return _unconfirmed(store, reply, type(exc).__name__)
     if not store.mark_sent(reply.id, name, expected):
         return _skipped(reply)
     logger.info("[SDAT] Reply %s sent as %s", reply.id, reply.kind)
     return "sent"
 
 
-def _reconcile(store, transport, reply: Reply, name: str, clock: Clock) -> str:
-    """Settle a reply whose final rename may or may not have happened.
+def _reconcile(store, transport, reply: Reply, name: str) -> str:
+    """Mark a publishing reply sent once a listing shows its final file.
 
-    A present file marks it sent at once. Only a listing that omits the name
-    after the publish deadline moves it to manual: before that, the pass that
-    marked it may still rename. An unreadable listing leaves it publishing
-    for the next pass.
+    Nothing else moves it: an absent name or an unclear listing leaves it
+    publishing and flagged for an operator.
     """
     try:
         present = transport.exists(name)
     except Exception as exc:
-        logger.warning(
-            "[SDAT] Reply %s still unconfirmed: %s", reply.id, type(exc).__name__
-        )
-        return "failed"
-    if present:
-        if not store.mark_sent(reply.id, name, PUBLISHING):
-            return _skipped(reply)
-        logger.info("[SDAT] Reply %s confirmed sent", reply.id)
-        return "sent"
-    now = clock()
-    if reply.publish_deadline is None or now < reply.publish_deadline:
-        return "waiting"
-    if not store.mark_manual(reply.id, PUBLISH_UNCONFIRMED, now):
+        return _unconfirmed(store, reply, type(exc).__name__)
+    if not present:
+        return _unconfirmed(store, reply, PUBLISH_UNCONFIRMED)
+    if not store.mark_sent(reply.id, name, PUBLISHING):
         return _skipped(reply)
-    logger.warning("[SDAT] Reply %s needs manual reconciliation", reply.id)
-    return "manual"
+    logger.info("[SDAT] Reply %s confirmed sent", reply.id)
+    return "sent"
 
 
 class DatahubTransport:
@@ -454,18 +425,22 @@ class DatahubTransport:
 
         A failed command says nothing about the file: 550 also means
         permission denied, so every error is raised as unknown. MLSD is used
-        where the server has it; NLST only when MLSD is not implemented.
-        An MLSD entry with the name that is not typed as a regular file is
-        unknown too. NLST gives no types, so there a matching name counts as
-        present.
+        where the server has it, without ``OPTS MLST``, so a server that
+        rejects that option still lists. An MLSD entry with the name that is
+        not typed as a regular file, or has no type, is unknown. NLST, used
+        only when MLSD is not implemented, gives no types: a matching name
+        is unknown and only a missing name counts.
         """
         try:
-            entries = list(self._client.mlsd(self._dir, facts=["type"]))
+            # No facts requested: ftplib then sends no OPTS MLST.
+            entries = list(self._client.mlsd(self._dir))
         except ftplib.error_perm as exc:
             if not str(exc).startswith(("500", "502")):
                 raise
             names = self._client.nlst(self._dir)
-            return any(entry.rsplit("/", 1)[-1] == name for entry in names)
+            if any(entry.rsplit("/", 1)[-1] == name for entry in names):
+                raise ListingUnclear from None
+            return False
         for entry, facts in entries:
             if entry.rsplit("/", 1)[-1] != name:
                 continue

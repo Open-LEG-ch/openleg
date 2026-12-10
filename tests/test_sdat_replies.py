@@ -8,7 +8,7 @@ import hashlib
 import logging
 import os
 from dataclasses import replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
@@ -32,8 +32,6 @@ RECEIVER = "00X-TEST-RECV--P"
 SENDER = "00X-TEST-SEN---H"
 CONFIG = sdat_replies.ReplyConfig(frozenset({sdat_replies.Exchange(RECEIVER, "E66")}))
 RECEIVED = datetime(2026, 1, 6, 9, 15, tzinfo=UTC)
-# A publish window that ran out long ago, for rows a dead pass left behind.
-EXPIRED = datetime(2000, 1, 1, tzinfo=UTC)
 
 
 class MemoryStore:
@@ -79,24 +77,23 @@ class MemoryStore:
             r for r in self.rows.values() if r.state in (PENDING, FAILED, PUBLISHING)
         ]
 
-    def mark_publishing(self, reply_id, expected, deadline):
+    def mark_publishing(self, reply_id, expected):
         allowed = {expected} & {PENDING, FAILED}
-        return self._update(
-            reply_id, allowed, state=PUBLISHING, publish_deadline=deadline
-        )
+        self.errors.pop(reply_id, None)
+        return self._update(reply_id, allowed, state=PUBLISHING)
 
     def mark_sent(self, reply_id, name, expected):
         allowed = {expected} & {PENDING, FAILED, PUBLISHING}
-        return self._update(reply_id, allowed, state=SENT)
+        moved = self._update(reply_id, allowed, state=SENT)
+        if moved:
+            self.errors.pop(reply_id, None)
+        return moved
 
     def mark_failed(self, reply_id, code, expected):
         return self._update(reply_id, {expected} & {PENDING, FAILED}, state=FAILED)
 
-    def mark_manual(self, reply_id, code, now):
-        reply = next(r for r in self.rows.values() if r.id == reply_id)
-        if reply.publish_deadline is None or reply.publish_deadline > now:
-            return False
-        moved = self._update(reply_id, {PUBLISHING}, state=MANUAL)
+    def mark_unconfirmed(self, reply_id, code):
+        moved = self._update(reply_id, {PUBLISHING})
         if moved:
             self.errors[reply_id] = code
         return moved
@@ -282,7 +279,13 @@ def test_without_a_renderer_nothing_is_sent():
 
     counts = sdat_replies.send_due(store, transport)
 
-    assert counts == {"sent": 0, "failed": 0, "waiting": 1, "manual": 0, "skipped": 0}
+    assert counts == {
+        "sent": 0,
+        "failed": 0,
+        "waiting": 1,
+        "unconfirmed": 0,
+        "skipped": 0,
+    }
     assert transport.files == {}
     assert store.unsent_replies()[0].state == PENDING
 
@@ -294,11 +297,23 @@ def test_an_interrupted_upload_is_retried_under_the_same_name():
 
     first = sdat_replies.send_due(store, transport, renderer=lambda reply: b"<x/>")
 
-    assert first == {"sent": 0, "failed": 1, "waiting": 0, "manual": 0, "skipped": 0}
+    assert first == {
+        "sent": 0,
+        "failed": 1,
+        "waiting": 0,
+        "unconfirmed": 0,
+        "skipped": 0,
+    }
     assert store.unsent_replies()[0].state == FAILED
     transport.fail_upload = False
     second = sdat_replies.send_due(store, transport, renderer=lambda reply: b"<x/>")
-    assert second == {"sent": 1, "failed": 0, "waiting": 0, "manual": 0, "skipped": 0}
+    assert second == {
+        "sent": 1,
+        "failed": 0,
+        "waiting": 0,
+        "unconfirmed": 0,
+        "skipped": 0,
+    }
     (name,) = transport.files
     assert name == sdat_replies.file_name(next(iter(store.rows.values())))
     assert store.unsent_replies() == []
@@ -331,10 +346,6 @@ def test_a_reply_is_marked_publishing_before_its_final_name_appears():
     assert seen == [PUBLISHING]
 
 
-def _later():
-    return datetime.now(UTC) + sdat_replies.PUBLISH_WINDOW + timedelta(seconds=1)
-
-
 def test_an_uncertain_publish_is_never_sent_twice():
     store = MemoryStore()
     _record(store)
@@ -347,16 +358,21 @@ def test_an_uncertain_publish_is_never_sent_twice():
     (reply,) = store.rows.values()
     assert reply.state == PUBLISHING
 
-    counts = sdat_replies.send_due(
-        store, transport, renderer=lambda reply: b"<x/>", clock=_later
-    )
+    for _ in range(3):
+        counts = sdat_replies.send_due(store, transport, renderer=lambda reply: b"<x/>")
+        assert counts == {
+            "sent": 0,
+            "failed": 0,
+            "waiting": 0,
+            "unconfirmed": 1,
+            "skipped": 0,
+        }
 
-    assert counts == {"sent": 0, "failed": 0, "waiting": 0, "manual": 1, "skipped": 0}
     assert transport.uploads == 1
     (reply,) = store.rows.values()
-    assert reply.state == MANUAL
+    # Absent is never proof the receiver did not take it: an operator decides.
+    assert reply.state == PUBLISHING
     assert store.errors[reply.id] == "publish_unconfirmed"
-    assert store.unsent_replies() == []
 
 
 def test_a_failed_rename_is_reconciled_instead_of_resent():
@@ -366,13 +382,53 @@ def test_a_failed_rename_is_reconciled_instead_of_resent():
 
     first = sdat_replies.send_due(store, transport, renderer=lambda reply: b"<x/>")
 
-    assert first["failed"] == 1
-    assert store.unsent_replies()[0].state == PUBLISHING
+    assert first["unconfirmed"] == 1
+    (reply,) = store.unsent_replies()
+    assert reply.state == PUBLISHING
+    assert store.errors[reply.id] == "ConnectionResetError"
     transport.fail_rename = False
-    second = sdat_replies.send_due(
-        store, transport, renderer=lambda reply: b"<x/>", clock=_later
-    )
-    assert second["manual"] == 1
+    second = sdat_replies.send_due(store, transport, renderer=lambda reply: b"<x/>")
+    assert second["unconfirmed"] == 1
+    assert store.unsent_replies()[0].state == PUBLISHING
+    assert transport.uploads == 1
+
+
+class LateRenameTransport(FakeTransport):
+    """A rename whose RNTO reaches the server only when ``land`` is called."""
+
+    def __init__(self):
+        super().__init__()
+        self.pending = []
+
+    def rename(self, source, target):
+        self.pending.append((source, target))
+        raise TimeoutError("no reply to RNTO")
+
+    def land(self):
+        for source, target in self.pending:
+            self.files[target] = self.files.pop(source)
+        self.pending.clear()
+
+
+def test_a_late_rename_from_a_dead_pass_is_never_handed_to_manual():
+    store = MemoryStore()
+    _record(store)
+    transport = LateRenameTransport()
+
+    first = sdat_replies.send_due(store, transport, renderer=lambda r: b"<x/>")
+    assert first["unconfirmed"] == 1
+
+    # Later passes find nothing yet, however long the rename takes.
+    for _ in range(3):
+        counts = sdat_replies.send_due(store, transport, renderer=lambda r: b"<x/>")
+        assert counts["unconfirmed"] == 1
+        assert {r.state for r in store.rows.values()} == {PUBLISHING}
+
+    transport.land()
+    last = sdat_replies.send_due(store, transport, renderer=lambda r: b"<x/>")
+
+    assert last["sent"] == 1
+    assert {r.state for r in store.rows.values()} == {SENT}
     assert transport.uploads == 1
 
 
@@ -380,7 +436,7 @@ def test_a_published_reply_found_on_the_server_is_marked_sent():
     store = MemoryStore()
     _record(store)
     reply = store.unsent_replies()[0]
-    store.mark_publishing(reply.id, PENDING, EXPIRED)
+    store.mark_publishing(reply.id, PENDING)
     transport = FakeTransport()
     transport.files[sdat_replies.file_name(reply)] = b"<x/>"
 
@@ -609,7 +665,7 @@ def test_sending_writes_due_replies_to_the_reply_directory_and_closes():
         "sent": 1,
         "failed": 0,
         "waiting": 0,
-        "manual": 0,
+        "unconfirmed": 0,
         "skipped": 0,
     }
     (name,) = client.files
@@ -785,7 +841,7 @@ def test_a_reconciled_reply_another_pass_settled_is_not_counted_twice():
     store = MemoryStore()
     _record(store)
     (reply,) = store.unsent_replies()
-    store.mark_publishing(reply.id, PENDING, EXPIRED)
+    store.mark_publishing(reply.id, PENDING)
     store.mark_sent = lambda *_: False
     transport = FakeTransport()
     transport.files[sdat_replies.file_name(reply)] = b"<x/>"
@@ -831,25 +887,123 @@ def test_existence_needs_a_successful_listing(listing, expected):
     assert sdat_replies.DatahubTransport(Client()).exists("A.xml") is expected
 
 
-def test_existence_falls_back_to_nlst_without_mlsd():
-    class Client:
-        def voidcmd(self, command):
-            pass
+class NlstOnly:
+    """A server without MLSD: NLST names entries but not their types."""
 
-        def mlsd(self, path, facts=()):
-            raise ftplib.error_perm("500 Unknown command")
+    def __init__(self, names=()):
+        self.names = list(names)
+        self.uploads = []
 
-        def nlst(self, path):
-            return ["/out/B.xml", "A.xml"]
+    def mlsd(self, path, facts=()):
+        raise ftplib.error_perm("500 Unknown command")
 
-    assert sdat_replies.DatahubTransport(Client()).exists("A.xml") is True
+    def nlst(self, path):
+        return list(self.names)
+
+    def storbinary(self, command, handle):
+        self.uploads.append(command)
+
+    def rename(self, source, target):
+        self.uploads.append(source)
+
+
+def test_nlst_proves_absence_but_never_presence():
+    transport = sdat_replies.DatahubTransport(NlstOnly(["/out/B.xml", "A.xml"]))
+
+    with pytest.raises(sdat_replies.ListingUnclear):
+        transport.exists("A.xml")
+    assert transport.exists("C.xml") is False
+
+
+def test_a_matching_nlst_name_never_marks_a_reply_sent():
+    store = MemoryStore()
+    _record(store)
+    _record(store, content=SAMPLE.replace(b"TESTDOC-1", b"TESTDOC-2"))
+    publishing, pending = store.unsent_replies()
+    store.mark_publishing(publishing.id, PENDING)
+    # Both names exist on the server, perhaps as directories.
+    client = NlstOnly([sdat_replies.file_name(r) for r in (publishing, pending)])
+
+    counts = sdat_replies.send_due(
+        store, sdat_replies.DatahubTransport(client), renderer=lambda r: b"<x/>"
+    )
+
+    assert counts["sent"] == 0
+    assert counts["unconfirmed"] == 1 and counts["failed"] == 1
+    assert client.uploads == []
+    states = {r.id: r.state for r in store.rows.values()}
+    assert states == {publishing.id: PUBLISHING, pending.id: FAILED}
+
+
+def test_an_absent_name_in_nlst_lets_a_pending_reply_upload():
+    store = MemoryStore()
+    _record(store)
+    client = NlstOnly()
+
+    counts = sdat_replies.send_due(
+        store, sdat_replies.DatahubTransport(client), renderer=lambda r: b"<x/>"
+    )
+
+    assert counts["sent"] == 1
+    assert len(client.uploads) == 2
+
+
+class MlsdServer(ftplib.FTP):
+    """ftplib's own MLSD parsing over scripted server replies."""
+
+    def __init__(self, lines, *, opts_reply="502 Command not implemented"):
+        super().__init__()
+        self.lines = lines
+        self.opts_reply = opts_reply
+        self.commands = []
+
+    def sendcmd(self, cmd):
+        self.commands.append(cmd)
+        if cmd.startswith("OPTS"):
+            raise ftplib.error_perm(self.opts_reply)
+        return "200 OK"
+
+    def retrlines(self, cmd, callback=None):
+        self.commands.append(cmd)
+        for line in self.lines:
+            callback(line)
+        return "226 Done"
+
+    def nlst(self, *args):
+        raise AssertionError("must not fall back to NLST")
+
+
+def test_mlsd_runs_without_asking_for_facts():
+    client = MlsdServer(["type=file;size=4; A.xml", "type=dir; B.xml"])
+    transport = sdat_replies.DatahubTransport(client)
+
+    assert transport.exists("A.xml") is True
+    with pytest.raises(sdat_replies.ListingUnclear):
+        transport.exists("B.xml")
+    assert transport.exists("C.xml") is False
+    assert not [c for c in client.commands if c.startswith("OPTS")]
+
+
+def test_an_mlsd_entry_without_a_type_leaves_the_reply_publishing():
+    store = MemoryStore()
+    _record(store)
+    (reply,) = store.unsent_replies()
+    store.mark_publishing(reply.id, PENDING)
+    client = MlsdServer([f"size=4; {sdat_replies.file_name(reply)}"])
+
+    counts = sdat_replies.send_due(
+        store, sdat_replies.DatahubTransport(client), renderer=lambda r: b"<x/>"
+    )
+
+    assert counts["unconfirmed"] == 1 and counts["sent"] == 0
+    assert store.unsent_replies()[0].state == PUBLISHING
 
 
 def test_an_unconfirmed_publish_with_an_unreadable_listing_stays_publishing():
     store = MemoryStore()
     _record(store)
     (reply,) = store.unsent_replies()
-    store.mark_publishing(reply.id, PENDING, EXPIRED)
+    store.mark_publishing(reply.id, PENDING)
     client = FakeClient()
     client.mlsd = lambda *_a, **_k: (_ for _ in ()).throw(
         ftplib.error_perm("550 Permission denied")
@@ -859,8 +1013,9 @@ def test_an_unconfirmed_publish_with_an_unreadable_listing_stays_publishing():
         store, sdat_replies.DatahubTransport(client), renderer=lambda r: b"<x/>"
     )
 
-    assert counts["failed"] == 1 and counts["manual"] == 0
+    assert counts["unconfirmed"] == 1 and counts["sent"] == 0
     assert store.unsent_replies()[0].state == PUBLISHING
+    assert store.errors[reply.id] == "error_perm"
     assert client.uploads == 0
 
 
@@ -877,59 +1032,6 @@ def test_an_uppercase_gz_delivery_that_fails_to_parse_gets_a_model_error(tmp_pat
     assert sdat_replies.record_for_report(store, CONFIG, report, territory="t") == 1
     (reply,) = store.rows.values()
     assert (reply.kind, reply.original.document_id) == (MODEL_ERROR, "TESTDOC-1")
-
-
-class SteppingClock:
-    """A clock that moves forward by ``step`` on every reading."""
-
-    def __init__(self, step):
-        self.now = datetime(2026, 1, 6, 10, 0, tzinfo=UTC)
-        self.step = step
-
-    def __call__(self):
-        current = self.now
-        self.now += self.step
-        return current
-
-
-def test_the_sender_does_not_rename_once_its_publish_window_has_run_out():
-    store = MemoryStore()
-    _record(store)
-    transport = FakeTransport()
-    # Every reading jumps a whole window: the rename check comes too late.
-    clock = SteppingClock(sdat_replies.PUBLISH_WINDOW)
-
-    counts = sdat_replies.send_due(
-        store, transport, renderer=lambda r: b"<x/>", clock=clock
-    )
-
-    assert counts["failed"] == 1 and counts["sent"] == 0
-    (reply,) = store.rows.values()
-    assert reply.state == PUBLISHING
-    assert sdat_replies.file_name(reply) not in transport.files
-
-
-def test_a_publishing_reply_is_not_reconciled_inside_its_publish_window():
-    store = MemoryStore()
-    _record(store)
-    (reply,) = store.unsent_replies()
-    start = datetime(2026, 1, 6, 10, 0, tzinfo=UTC)
-    deadline = start + sdat_replies.PUBLISH_WINDOW
-    store.mark_publishing(reply.id, PENDING, deadline)
-    transport = FakeTransport()
-
-    early = sdat_replies.send_due(
-        store, transport, renderer=lambda r: b"<x/>", clock=lambda: start
-    )
-
-    # The pass that marked it may still be renaming: leave it alone.
-    assert early["waiting"] == 1 and early["manual"] == 0
-    assert store.unsent_replies()[0].state == PUBLISHING
-    late = sdat_replies.send_due(
-        store, transport, renderer=lambda r: b"<x/>", clock=lambda: deadline
-    )
-    assert late["manual"] == 1
-    assert transport.uploads == 0
 
 
 @pytest.mark.parametrize("kind", ["dir", "cdir", "pdir", "OS.unix=slink", None])

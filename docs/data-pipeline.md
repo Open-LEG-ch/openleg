@@ -354,20 +354,20 @@ in `OPENLEG_SDAT_REPLY_HOLIDAYS`.
 `POST /api/cron/import-sdat` then sends pending and failed replies to
 `OPENLEG_SDAT_REPLY_DIR` (default `/out`) on the Datahub FTPES channel. Each
 reply is uploaded under a `.part` name. Before the rename to the final name, the
-reply is marked `publishing` with a publish deadline 15 minutes ahead. The
-pass starts the rename only within the first 5 minutes of that window; later,
-it leaves the reply `publishing` without renaming it. A retry never uploads a
-`publishing` reply again: it marks the reply sent when the final file is
-present. It moves the reply to `manual` with `last_error` `publish_unconfirmed`
-only when the file is absent and the deadline has passed, because the receiver
-may already have taken it; before the deadline it leaves the reply alone. A
-file counts as present or absent only from a successful listing of the reply
-directory (MLSD, or NLST on servers without MLSD). An MLSD entry with the
-reply's name that is not a regular file leaves the answer unknown; NLST shows
-no file types, so there a matching name counts as present. Any error,
+reply is marked `publishing`. From then on it is never uploaded again, and the
+sender moves it only to `sent`: when the rename succeeds, or when a later run
+lists the final file as a regular file. If the rename fails, or a later listing
+does not show the file or is unclear, the reply stays `publishing` with the
+error type in `last_error` (`publish_unconfirmed` when the file is absent).
+Absence proves nothing here: the receiver may already have taken the file, or
+a rename from a lost connection may still arrive. A file counts as present or
+absent only from a successful listing of the reply directory. MLSD is sent
+without `OPTS MLST`; an MLSD entry with the reply's name that is not typed as a
+regular file, or has no type, leaves the answer unknown. NLST is used only when
+the server does not implement MLSD. It shows no file types, so a matching name
+leaves the answer unknown and only a missing name counts as absent. Any error,
 including `550`, also leaves the answer unknown: a pending reply is marked
-failed without an upload, and a `publishing` reply stays `publishing` for the
-next run. One send pass runs at a time: it holds a PostgreSQL advisory lock
+failed without an upload, and a `publishing` reply stays `publishing`. One send pass runs at a time: it holds a PostgreSQL advisory lock
 and does every ledger change on the connection that holds it, so it needs no
 second pooled connection. A run that cannot take the lock does nothing and
 reports `busy`. A connection that may still hold the lock after an error is
@@ -377,10 +377,14 @@ instead of renamed. The reply XML renderer is not configured yet, so
 replies stay pending and the cron response reports `renderer_unavailable`.
 
 `GET /admin/ops` returns `sdat_replies` with counts of pending, publishing,
-sent, failed, manual and overdue replies, plus the oldest overdue ones. Handle
-overdue `manual` syntax-error rows through the syntax-error process with the
-sender. For a `publish_unconfirmed` row, ask the receiver whether the reply
-arrived before sending it again by hand.
+sent, failed, manual and overdue replies, plus the oldest overdue ones. Its
+`needs_attention` count and list show `publishing` replies with a `last_error`,
+due or not. Handle overdue `manual` syntax-error rows through the syntax-error
+process with the sender. For a `needs_attention` row, check the reply directory
+on the server and ask the receiver whether the reply arrived. There is no admin
+action for this yet, so the operator then updates the row in the database: to
+`sent` with `remote_name` and `sent_at` when it arrived, or to `manual` after
+sending it by hand.
 
 ## SDAT Metering Data
 
