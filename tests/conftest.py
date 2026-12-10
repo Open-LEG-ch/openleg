@@ -8,6 +8,13 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from scripts.shard_durations import (
+    JUNIT_NODE_ID_PROPERTY,
+    DurationsFileError,
+    assign_shards,
+    load_durations,
+)
+
 # Ensure project root is on path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -24,11 +31,14 @@ def pytest_addoption(parser):
     parser.addoption(
         "--shard",
         metavar="INDEX/COUNT",
-        help="Run every COUNT-th selected test, starting with test INDEX (1-based).",
+        help=(
+            "Run shard INDEX of COUNT (1-based). Shards balance the seconds"
+            " recorded in tests/shard_durations.json."
+        ),
     )
 
 
-_SHARD = pytest.StashKey[tuple[int, int]]()
+_SHARD = pytest.StashKey[tuple[int, int, dict[str, float]]]()
 
 
 def pytest_configure(config):
@@ -41,21 +51,35 @@ def pytest_configure(config):
     index, count = int(match[1]), int(match[2])
     if not 1 <= index <= count:
         raise pytest.UsageError(f"--shard needs 1 <= INDEX <= COUNT, not {value!r}")
-    config.stash[_SHARD] = index, count
+    try:
+        durations = load_durations()
+    except DurationsFileError as error:
+        raise pytest.UsageError(f"--shard: {error}") from None
+    config.stash[_SHARD] = index, count, durations
 
 
 @pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config, items):
-    """Keep one round-robin slice so slow neighbouring tests spread across shards."""
-    if _SHARD not in config.stash:
-        return
-    index, count = config.stash[_SHARD]
-    selected = items[index - 1 :: count]
-    kept = {id(item) for item in selected}
-    config.hook.pytest_deselected(
-        items=[item for item in items if id(item) not in kept]
-    )
-    items[:] = selected
+    """Keep this shard's tests, in collection order, after other deselection."""
+    if _SHARD in config.stash:
+        index, count, durations = config.stash[_SHARD]
+        shards = assign_shards([item.nodeid for item in items], durations, count)
+        selected = [
+            item
+            for item, shard in zip(items, shards, strict=True)
+            if shard == index - 1
+        ]
+        kept = {id(item) for item in selected}
+        config.hook.pytest_deselected(
+            items=[item for item in items if id(item) not in kept]
+        )
+        items[:] = selected
+    if config.getoption("xmlpath", None):
+        # JUnit XML keeps only a dotted classname and a name, which do not map
+        # back to a node ID reliably. scripts/update_test_durations.py reads
+        # this property instead.
+        for item in items:
+            item.user_properties.append((JUNIT_NODE_ID_PROPERTY, item.nodeid))
 
 
 # === Mock Data ===
