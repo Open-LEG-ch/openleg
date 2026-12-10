@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -104,14 +105,15 @@ def _render_github_context(script, context):
     return rendered
 
 
-@pytest.mark.parametrize("event", ["pull_request", "merge_group", "push"])
-def test_forbidden_path_policy_diffs_each_event_against_its_base(tmp_path, event):
-    """Only paths added since the event's base commit count as changed."""
-    steps = yaml.safe_load((WORKFLOWS_DIR / "secret-scan.yml").read_text())["jobs"][
-        "security"
-    ]["steps"]
-    policy = next(s for s in steps if s.get("name") == "Enforce forbidden path policy")
-    env = {
+def _security_steps():
+    data = yaml.safe_load(
+        (WORKFLOWS_DIR / "secret-scan.yml").read_text(encoding="utf-8")
+    )
+    return {step.get("name"): step for step in data["jobs"]["security"]["steps"]}
+
+
+def _isolated_git_env():
+    return {
         **os.environ,
         "GIT_CONFIG_GLOBAL": os.devnull,
         "GIT_CONFIG_NOSYSTEM": "1",
@@ -121,15 +123,88 @@ def test_forbidden_path_policy_diffs_each_event_against_its_base(tmp_path, event
         "GIT_COMMITTER_EMAIL": "ci@example.invalid",
     }
 
+
+def _git_runner(cwd, env):
     def git(*args):
         return subprocess.run(
             ["git", *args],
-            cwd=tmp_path,
+            cwd=cwd,
             env=env,
             check=True,
             capture_output=True,
             text=True,
         ).stdout.strip()
+
+    return git
+
+
+@pytest.mark.parametrize(
+    ("checked_out", "expected"),
+    [
+        ("pr-1", {"main", "feature", "pr-1"}),
+        ("pr-2", {"main", "feature", "pr-1", "pr-2"}),
+    ],
+)
+def test_secret_scan_history_leaves_out_other_merge_groups(
+    tmp_path, checked_out, expected
+):
+    """A merge group fails only on its own history, never on a later group's.
+
+    Group refs appear and vanish while a scan runs, so the scan covers HEAD and
+    every ordinary ref but no other group. HEAD stays in scope even though its
+    own group ref matches the exclusion.
+    """
+    run = _security_steps()["Run gitleaks"]["run"]
+    match = re.search(r'--log-opts="([^"]+)"', run)
+    assert match, run
+    git = _git_runner(tmp_path, _isolated_git_env())
+
+    git("init", "-q", "-b", "main")
+    commits = {}
+    for name, parent in [
+        ("main", None),
+        ("feature", "main"),
+        ("pr-1", "main"),
+        ("pr-2", "pr-1"),
+    ]:
+        if parent:
+            git("checkout", "-q", "--detach", commits[parent])
+        (tmp_path / f"{name}.txt").write_text(f"{name}\n")
+        git("add", ".")
+        git("commit", "-qm", name)
+        commits[name] = git("rev-parse", "HEAD")
+    remote_refs = {
+        "main": "main",
+        "feature": "feature",
+        "pr-1": "gh-readonly-queue/main/pr-1-aaa",
+        "pr-2": "gh-readonly-queue/main/pr-2-bbb",
+    }
+    for name, ref in remote_refs.items():
+        git("update-ref", f"refs/remotes/origin/{ref}", commits[name])
+    git("checkout", "-q", "--detach", commits[checked_out])
+
+    scanned = git("log", *shlex.split(match.group(1)), "--format=%s").split()
+
+    assert set(scanned) == expected
+
+
+def test_sarif_upload_skips_merge_groups_but_report_artifact_does_not():
+    """The queue deletes a group ref once the group resolves.
+
+    Code scanning rejects uploads for a deleted ref, so merge groups keep their
+    findings only in the report artifact.
+    """
+    steps = _security_steps()
+    assert "github.event_name != 'merge_group'" in steps["Upload SARIF"]["if"]
+    assert "merge_group" not in steps["Upload report artifact"]["if"]
+
+
+@pytest.mark.parametrize("event", ["pull_request", "merge_group", "push"])
+def test_forbidden_path_policy_diffs_each_event_against_its_base(tmp_path, event):
+    """Only paths added since the event's base commit count as changed."""
+    policy = _security_steps()["Enforce forbidden path policy"]
+    env = _isolated_git_env()
+    git = _git_runner(tmp_path, env)
 
     git("init", "-q")
     (tmp_path / ".github").mkdir()
