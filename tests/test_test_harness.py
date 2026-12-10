@@ -76,15 +76,17 @@ def _collected(*args):
     return result, [line for line in result.stdout.splitlines() if "::" in line]
 
 
-def test_shards_partition_the_collected_tests_evenly():
-    """Every collected test runs in exactly one shard, and shards stay balanced."""
+def test_shards_partition_the_collected_tests():
+    """Every collected test runs in exactly one shard, and no shard is empty.
+
+    tests/test_shard_durations.py covers how the shards balance durations.
+    """
     runs = [
         _collected(*args) for args in ([], *([f"--shard={i}/3"] for i in (1, 2, 3)))
     ]
     assert [result.returncode for result, _ in runs] == [pytest.ExitCode.OK] * 4
     everything, *shards = (selected for _, selected in runs)
     assert sorted(node for shard in shards for node in shard) == sorted(everything)
-    assert max(map(len, shards)) - min(map(len, shards)) <= 1
     assert all(shards)
 
 

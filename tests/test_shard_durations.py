@@ -1,0 +1,391 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Contract for duration-balanced test shards (``pytest --shard=INDEX/COUNT``).
+
+``scripts/shard_durations.py`` packs tests onto shards by the seconds in
+``tests/shard_durations.json``; ``scripts/update_test_durations.py`` rewrites
+that file from the JUnit XML each CI shard uploads.
+"""
+
+import json
+import os
+import random
+import statistics
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from scripts import update_test_durations
+from scripts.shard_durations import (
+    DEFAULT_SECONDS,
+    DURATIONS_PATH,
+    DurationsFileError,
+    assign_shards,
+    format_durations,
+    load_durations,
+)
+
+ROOT = Path(__file__).resolve().parent.parent
+
+COLLECTION = [
+    *(f"tests/test_alpha.py::test_case_{number:02d}" for number in range(25)),
+    *(f"tests/test_beta.py::TestGroup::test_param[{value}]" for value in range(15)),
+    "tests/test_beta.py::test_param[a b-1.5]",
+    "tests/test_gamma.py::test_slow",
+]
+
+
+def _shards(node_ids, durations, count):
+    assignment = assign_shards(node_ids, durations, count)
+    return [
+        [
+            node
+            for node, shard in zip(node_ids, assignment, strict=True)
+            if shard == index
+        ]
+        for index in range(count)
+    ]
+
+
+def _makespan(shards, weights):
+    return max(sum(weights[node] for node in shard) for shard in shards)
+
+
+@pytest.mark.parametrize("count", [1, 2, 3, 6, 7, len(COLLECTION) + 3])
+@pytest.mark.parametrize("durations", [{}, {"tests/test_gamma.py::test_slow": 40.0}])
+def test_shards_select_every_test_exactly_once(count, durations):
+    shards = _shards(COLLECTION, durations, count)
+    assert sorted(node for shard in shards for node in shard) == sorted(COLLECTION)
+    assert sum(map(len, shards)) == len(COLLECTION)
+    if count <= len(COLLECTION):
+        assert all(shards)
+
+
+def test_assignment_is_deterministic():
+    rng = random.Random(1179)
+    durations = {node: round(rng.uniform(0, 30), 2) for node in COLLECTION[::2]}
+    reordered = dict(reversed(list(durations.items())))
+    first = assign_shards(COLLECTION, durations, 6)
+    assert assign_shards(COLLECTION, durations, 6) == first
+    assert assign_shards(COLLECTION, reordered, 6) == first
+
+    # A test's shard depends on the node IDs, not on the collection order.
+    shuffled = COLLECTION[:]
+    rng.shuffle(shuffled)
+    by_node = dict(zip(COLLECTION, first, strict=True))
+    assert assign_shards(shuffled, durations, 6) == [by_node[n] for n in shuffled]
+
+
+def test_unknown_tests_weigh_the_median_known_duration():
+    durations = {
+        COLLECTION[0]: 2.0,
+        COLLECTION[1]: 9.0,
+        COLLECTION[2]: 30.0,
+        "tests/test_removed.py::test_gone": 50.0,
+    }
+    median = statistics.median(durations.values())
+    filled = durations | {node: median for node in COLLECTION if node not in durations}
+    assert assign_shards(COLLECTION, durations, 4) == assign_shards(
+        COLLECTION, filled, 4
+    )
+
+
+def test_without_durations_every_test_weighs_the_default():
+    uniform = dict.fromkeys(COLLECTION, DEFAULT_SECONDS)
+    assignment = assign_shards(COLLECTION, {}, 6)
+    assert assignment == assign_shards(COLLECTION, uniform, 6)
+    sizes = [assignment.count(index) for index in range(6)]
+    assert max(sizes) - min(sizes) <= 1
+
+
+def test_tests_without_seconds_still_spread_across_shards():
+    zeros = dict.fromkeys(COLLECTION, 0.0)
+    sizes = [assign_shards(COLLECTION, zeros, 4).count(index) for index in range(4)]
+    assert max(sizes) - min(sizes) <= 1
+
+
+def test_packing_beats_round_robin_on_skewed_durations():
+    # The slow tests sit six apart, so a round-robin slice puts them together.
+    node_ids = [f"tests/test_skew.py::test_{number:02d}" for number in range(60)]
+    weights = {node: 1.0 for node in node_ids}
+    for node in node_ids[::6][:5]:
+        weights[node] = 100.0
+    round_robin = [node_ids[index::6] for index in range(6)]
+    packed = _shards(node_ids, weights, 6)
+
+    assert _makespan(packed, weights) < _makespan(round_robin, weights)
+    loads = [sum(weights[node] for node in shard) for shard in packed]
+    # Greedy packing never leaves two shards further apart than one test.
+    assert max(loads) - min(loads) <= max(weights.values())
+
+
+def test_duplicate_node_ids_each_get_a_shard():
+    node_ids = ["tests/test_x.py::test_a", "tests/test_x.py::test_a"]
+    assert sorted(assign_shards(node_ids, {}, 2)) == [0, 1]
+
+
+def test_count_must_be_positive():
+    with pytest.raises(ValueError, match="count"):
+        assign_shards(COLLECTION, {}, 0)
+
+
+def test_committed_durations_file_is_valid_and_canonical():
+    durations = load_durations(DURATIONS_PATH)
+    assert DURATIONS_PATH.read_text(encoding="utf-8") == format_durations(durations)
+
+
+def test_durations_file_round_trips_sorted_and_rounded(tmp_path):
+    durations = {
+        "tests/test_b.py::test_two[x-y]": 1.23456,
+        "tests/test_a.py::TestOne::test_one[a b]": 0.004,
+        'tests/test_a.py::test_odd["quote"ü]': 12.0,
+    }
+    text = format_durations(durations)
+    assert text == format_durations(dict(reversed(list(durations.items()))))
+    assert list(json.loads(text)) == sorted(durations)
+    path = tmp_path / "durations.json"
+    path.write_text(text, encoding="utf-8")
+    assert load_durations(path) == {
+        "tests/test_a.py::TestOne::test_one[a b]": 0.0,
+        'tests/test_a.py::test_odd["quote"ü]': 12.0,
+        "tests/test_b.py::test_two[x-y]": 1.23,
+    }
+
+
+def test_missing_durations_file_has_no_entries(tmp_path):
+    assert load_durations(tmp_path / "absent.json") == {}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "[]",
+        '{"t": -1}',
+        '{"t": NaN}',
+        '{"t": Infinity}',
+        '{"t": true}',
+        '{"t": "1"}',
+    ],
+)
+def test_malformed_durations_file_is_rejected(tmp_path, text):
+    path = tmp_path / "durations.json"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(DurationsFileError, match=str(path)):
+        load_durations(path)
+
+
+# === Measurement: JUnit XML from a sharded run ===
+
+SAMPLE_IDS = [
+    "plain",
+    "with space",
+    "a::b",
+    "[x]",
+    "slash/dot.name",
+    "quote\"'&<>",
+    "ü",
+]
+
+
+class TestJunitNodeIdSample:
+    """Collected by the child runs below; each case passes trivially."""
+
+    @pytest.mark.parametrize("value", SAMPLE_IDS, ids=SAMPLE_IDS)
+    def test_sample(self, value):
+        assert value
+
+
+def _child_pytest(*args):
+    return subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "-o",
+            "addopts=",
+            "-p",
+            "no:cacheprovider",
+            f"{Path(__file__).relative_to(ROOT)}::TestJunitNodeIdSample",
+            *args,
+        ],
+        check=False,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env={**os.environ, "PYTEST_ADDOPTS": ""},
+    )
+
+
+def test_sharded_junit_reports_round_trip_the_collected_node_ids(tmp_path):
+    collected = _child_pytest("--collect-only")
+    assert collected.returncode == pytest.ExitCode.OK, collected.stdout
+    node_ids = [line for line in collected.stdout.splitlines() if "::" in line]
+    assert len(node_ids) == len(SAMPLE_IDS)
+
+    shards = {}
+    for index in (1, 2):
+        report = tmp_path / f"junit-shard-{index}" / "report.xml"
+        run = _child_pytest(f"--shard={index}/2", f"--junitxml={report}")
+        assert run.returncode == pytest.ExitCode.OK, run.stdout
+        shards[f"shard {index}"] = update_test_durations.read_junit(report)
+
+    assert all(shards.values())
+    merged = update_test_durations.merge_shards(shards)
+    assert sorted(merged) == sorted(node_ids)
+    assert update_test_durations.find_shards(tmp_path) == {
+        "shard 1": tmp_path / "junit-shard-1" / "report.xml",
+        "shard 2": tmp_path / "junit-shard-2" / "report.xml",
+    }
+
+
+# === Refresh script ===
+
+
+def _junit(*cases):
+    testcases = "".join(
+        f'<testcase classname="ignored" name="ignored" time="{seconds}">'
+        + (
+            f'<properties><property name="nodeid" value="{node_id}"/></properties>'
+            if node_id
+            else ""
+        )
+        + "</testcase>"
+        for node_id, seconds in cases
+    )
+    return f'<?xml version="1.0"?><testsuites><testsuite>{testcases}</testsuite></testsuites>'
+
+
+def test_read_junit_sums_repeated_cases_and_skips_cases_without_node_id(tmp_path):
+    path = tmp_path / "report.xml"
+    path.write_text(
+        _junit(
+            ("tests/test_a.py::test_one[a&amp;b]", "1.250"),
+            ("tests/test_a.py::test_one[a&amp;b]", "0.500"),
+            (None, "3.000"),
+            ("tests/test_a.py::test_two", "0.010"),
+        ),
+        encoding="utf-8",
+    )
+    assert update_test_durations.read_junit(path) == {
+        "tests/test_a.py::test_one[a&b]": 1.75,
+        "tests/test_a.py::test_two": 0.01,
+    }
+
+
+def test_merge_rejects_a_test_in_two_shards():
+    with pytest.raises(ValueError, match="shard 1 and shard 2"):
+        update_test_durations.merge_shards(
+            {"shard 1": {"t::a": 1.0}, "shard 2": {"t::a": 2.0}}
+        )
+
+
+def test_find_shards_requires_consecutive_shards(tmp_path):
+    for index in (1, 3):
+        (tmp_path / f"junit-shard-{index}").mkdir()
+        (tmp_path / f"junit-shard-{index}" / "report.xml").write_text("")
+    with pytest.raises(ValueError, match=r"found shards \[1, 3\]"):
+        update_test_durations.find_shards(tmp_path)
+
+
+FAKE_GH = """\
+import json, os, shutil, sys
+from pathlib import Path
+
+with open(os.environ["GH_CALLS"], "a") as calls:
+    calls.write(json.dumps(sys.argv[1:]) + "\\n")
+if sys.argv[1:3] == ["run", "view"]:
+    print(os.environ["GH_RUN"])
+elif sys.argv[1:3] == ["run", "download"]:
+    target = Path(sys.argv[sys.argv.index("--dir") + 1])
+    for artifact in Path(os.environ["GH_ARTIFACTS"]).iterdir():
+        shutil.copytree(artifact, target / artifact.name)
+"""
+
+
+@pytest.fixture
+def fake_gh(tmp_path, monkeypatch):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    gh = bin_dir / "gh"
+    gh.write_text(f"#!{sys.executable}\n{FAKE_GH}", encoding="utf-8")
+    gh.chmod(0o755)
+    artifacts = tmp_path / "artifacts"
+    for index, cases in enumerate(
+        [
+            [
+                ("tests/test_b.py::test_slow", "12.3456"),
+                ("tests/test_a.py::test_x[1]", "0.2"),
+            ],
+            [("tests/test_a.py::test_x[2]", "0.004")],
+        ],
+        start=1,
+    ):
+        shard = artifacts / f"junit-shard-{index}"
+        shard.mkdir(parents=True)
+        (shard / f"junit-shard-{index}.xml").write_text(
+            _junit(*cases), encoding="utf-8"
+        )
+    calls = tmp_path / "gh-calls"
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setenv("GH_ARTIFACTS", str(artifacts))
+    monkeypatch.setenv("GH_CALLS", str(calls))
+    monkeypatch.setenv(
+        "GH_RUN", json.dumps({"workflowName": "CI Test", "conclusion": "success"})
+    )
+    return calls
+
+
+def test_refresh_rewrites_the_durations_file_from_a_run(tmp_path, fake_gh, capsys):
+    output = tmp_path / "durations.json"
+    output.write_text('{"tests/test_old.py::test_gone": 5.0}\n', encoding="utf-8")
+
+    assert update_test_durations.main(["--run-id", "123", "--output", str(output)]) == 0
+
+    assert output.read_text(encoding="utf-8") == (
+        "{\n"
+        '  "tests/test_a.py::test_x[1]": 0.2,\n'
+        '  "tests/test_a.py::test_x[2]": 0.0,\n'
+        '  "tests/test_b.py::test_slow": 12.35\n'
+        "}\n"
+    )
+    calls = [json.loads(line) for line in fake_gh.read_text().splitlines()]
+    assert calls[0] == [
+        "run", "view", "123", "--repo", "Open-LEG-ch/openleg",
+        "--json", "workflowName,conclusion",
+    ]  # fmt: skip
+    assert calls[1][:7] == [
+        "run", "download", "123", "--repo", "Open-LEG-ch/openleg",
+        "--pattern", "junit-shard-*",
+    ]  # fmt: skip
+    assert "shard 1: 2 tests" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        {"workflowName": "CI Test", "conclusion": "failure"},
+        {"workflowName": "CI Lint", "conclusion": "success"},
+    ],
+)
+def test_refresh_refuses_a_run_that_is_not_a_successful_ci_test(
+    tmp_path, fake_gh, monkeypatch, capsys, run
+):
+    monkeypatch.setenv("GH_RUN", json.dumps(run))
+    output = tmp_path / "durations.json"
+    output.write_text("{}\n", encoding="utf-8")
+
+    assert update_test_durations.main(["--run-id", "123", "--output", str(output)]) == 1
+
+    assert output.read_text(encoding="utf-8") == "{}\n"
+    assert "successful 'CI Test' run" in capsys.readouterr().err
+
+
+def test_refresh_needs_a_numeric_run_id(capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        update_test_durations.main(["--run-id", "12a"])
+    assert exit_info.value.code == 2
+    assert "--run-id must be a number" in capsys.readouterr().err
