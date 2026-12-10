@@ -53,6 +53,10 @@ def test_agent_cannot_reach_vnb(path, message):
         patch.object(
             operator_api.db, "operator_creator_is_confirmed_admin", return_value=True
         ),
+        # No admin has rejected or let this membership request expire yet.
+        patch.object(
+            operator_api.db, "find_settled_agent_mutation_request", return_value=None
+        ),
         patch.object(
             operator_api.db,
             "create_agent_confirmation_request",

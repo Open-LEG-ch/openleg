@@ -2651,15 +2651,38 @@ def _create_base_schema(connection=None):
                     preview JSONB NOT NULL,
                     actor JSONB NOT NULL,
                     state TEXT NOT NULL DEFAULT 'awaiting_confirmation'
-                        CHECK (state IN ('awaiting_confirmation','confirmed','expired')),
+                        CHECK (state IN ('awaiting_confirmation','confirmed','expired','rejected')),
                     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
                     expires_at TIMESTAMPTZ NOT NULL DEFAULT now() + interval '72 hours',
                     confirmed_by TEXT,
                     result JSONB,
+                    rejected_by TEXT,
+                    rejected_at TIMESTAMPTZ,
                     UNIQUE (community_id,kind,identity),
                     CHECK ((state='confirmed') = (confirmed_by IS NOT NULL AND result IS NOT NULL))
                 )
             """)
+            # #1065: an administrator can reject a pending request. The
+            # rejection keeps the identity bound, like an expired request.
+            # Tables created before it get the columns and constraints here.
+            cur.execute(
+                "ALTER TABLE agent_confirmation_requests ADD COLUMN IF NOT EXISTS rejected_by TEXT"
+            )
+            cur.execute(
+                "ALTER TABLE agent_confirmation_requests ADD COLUMN IF NOT EXISTS rejected_at TIMESTAMPTZ"
+            )
+            cur.execute(
+                "ALTER TABLE agent_confirmation_requests DROP CONSTRAINT IF EXISTS agent_confirmation_requests_state_check"
+            )
+            cur.execute(
+                "ALTER TABLE agent_confirmation_requests ADD CONSTRAINT agent_confirmation_requests_state_check CHECK (state IN ('awaiting_confirmation','confirmed','expired','rejected'))"
+            )
+            cur.execute(
+                "ALTER TABLE agent_confirmation_requests DROP CONSTRAINT IF EXISTS agent_confirmation_requests_rejection_check"
+            )
+            cur.execute(
+                "ALTER TABLE agent_confirmation_requests ADD CONSTRAINT agent_confirmation_requests_rejection_check CHECK ((state='rejected') = (rejected_by IS NOT NULL AND rejected_at IS NOT NULL))"
+            )
 
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS oauth_codes (

@@ -206,7 +206,8 @@ paths:
         An agent credential with dry_run false gets 202 with state awaiting_confirmation,
         a request_id and a confirmation_url; nothing reaches the VNB until a LEG
         administrator confirms the request in the dashboard. A replay can return
-        confirmed or expired.
+        confirmed, expired or rejected. An expired or rejected request keeps its
+        mutation_id; send the change again under a new mutation_id.
         mutation_id identifies replays within the community. Idempotency-Key is not
         consumed. For change, after accepts only status, role and access_roles; join
         and exit derive facts from the LEG record.
@@ -483,7 +484,7 @@ paths:
         An agent credential with dry_run false gets 202 with state awaiting_confirmation,
         a request_id and a confirmation_url; nothing reaches the VNB until a LEG
         administrator confirms the request in the dashboard. A replay can return
-        confirmed or expired.
+        confirmed, expired or rejected.
   /api/operator/v1/communities/{community_id}/metering/jobs/{job_id}/retry:
     post:
       summary: Retry a metering job
@@ -1274,7 +1275,11 @@ components:
         schema_version:
           const: operator-api/1
         state:
-          enum: [awaiting_confirmation, confirmed, expired]
+          enum: [awaiting_confirmation, confirmed, expired, rejected]
+          description: >-
+            rejected means a LEG administrator turned the request down in the
+            dashboard. Like expired, it is final, and this request sends
+            nothing to the VNB.
         request_id:
           type: string
         confirmation_url:

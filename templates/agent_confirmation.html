@@ -45,13 +45,24 @@
     {% endif %}
   </dl>
   {% if pending.state == 'confirmed' %}<p class="mt-6">{{ _('Diese Anfrage wurde bestätigt.') }}</p>
-  {% elif pending.state != 'awaiting_confirmation' %}<p class="mt-6">{{ _('Diese Anfrage ist abgelaufen. Erstellen Sie eine neue Vorschau.') }}</p>
-  {% elif not payload %}<p class="mt-6">{{ _('Diese Anfrage enthält keine Angaben, die Sie prüfen können, und kann nicht bestätigt werden. Die Mitgliedermutation ist bereits erfasst.') }}</p>
+  {# A settled membership request keeps its mutation ID bound (#1065). #}
+  {% elif pending.state == 'rejected' %}<p class="mt-6">{{ _('Diese Anfrage wurde abgelehnt.') }}{% if pending.kind == 'membership' %} {{ _('Für eine neue Anfrage braucht der Agent eine neue Mutations-ID.') }}{% endif %}</p>
+  {% elif pending.state != 'awaiting_confirmation' %}<p class="mt-6">{% if pending.kind == 'membership' %}{{ _('Diese Anfrage ist abgelaufen.') }} {{ _('Für eine neue Anfrage braucht der Agent eine neue Mutations-ID.') }}{% else %}{{ _('Diese Anfrage ist abgelaufen. Erstellen Sie eine neue Vorschau.') }}{% endif %}</p>
   {% else %}
-  <form method="post" class="mt-6">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button type="submit" class="rounded bg-ink px-4 py-2 text-white">{{ _('Anfrage bestätigen') }}</button>
-  </form>
+  {# Rejecting needs no facts, so a request stored without them can still be turned down. #}
+  {% if not payload %}<p class="mt-6">{{ _('Diese Anfrage enthält keine Angaben, die Sie prüfen können, und kann nicht bestätigt werden. Die Mitgliedermutation ist bereits erfasst.') }}</p>{% endif %}
+  <div class="mt-6 flex flex-wrap gap-3">
+    {% if payload %}
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="rounded bg-ink px-4 py-2 text-white">{{ _('Anfrage bestätigen') }}</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{{ url_for('operator_api.reject_agent_request', community_id=pending.community_id, request_id=pending.request_id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="rounded border border-ink px-4 py-2">{{ _('Anfrage ablehnen') }}</button>
+    </form>
+  </div>
   {% endif %}
 </section>
 {% endblock %}

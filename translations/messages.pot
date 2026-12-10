@@ -896,7 +896,7 @@ msgstr ""
 msgid "Abrechnungen %(year)s"
 msgstr ""
 
-#: oauth_server.py:398
+#: oauth_server.py:430
 msgid "Abrechnungen lesen"
 msgstr ""
 
@@ -1390,11 +1390,15 @@ msgstr ""
 msgid "Anfangseinlage"
 msgstr ""
 
+#: templates/agent_confirmation.html:63
+msgid "Anfrage ablehnen"
+msgstr ""
+
 #: templates/api_docs.html:105 templates/sandbox/operator.html:30
 msgid "Anfrage ausführen"
 msgstr ""
 
-#: templates/agent_confirmation.html:53
+#: templates/agent_confirmation.html:58
 msgid "Anfrage bestätigen"
 msgstr ""
 
@@ -4722,7 +4726,7 @@ msgid ""
 "          (Verbrauchsprofil, Produktionsprofil, LEG-Grösse, Verteilschlüssel)."
 msgstr ""
 
-#: templates/agent_confirmation.html:49
+#: templates/agent_confirmation.html:53
 msgid ""
 "Diese Anfrage enthält keine Angaben, die Sie prüfen können, und kann nicht bestätigt werden. Die "
 "Mitgliedermutation ist bereits erfasst."
@@ -4732,7 +4736,11 @@ msgstr ""
 msgid "Diese Anfrage hat eine ungültige E-Mail-Adresse."
 msgstr ""
 
-#: templates/agent_confirmation.html:48
+#: templates/agent_confirmation.html:50
+msgid "Diese Anfrage ist abgelaufen."
+msgstr ""
+
+#: templates/agent_confirmation.html:50
 msgid "Diese Anfrage ist abgelaufen. Erstellen Sie eine neue Vorschau."
 msgstr ""
 
@@ -4740,6 +4748,10 @@ msgstr ""
 msgid ""
 "Diese Anfrage konnte nicht ausgeführt werden. Prüfen Sie Ihre Angaben und Ihren Zugang oder "
 "versuchen Sie es später erneut."
+msgstr ""
+
+#: templates/agent_confirmation.html:49
+msgid "Diese Anfrage wurde abgelehnt."
 msgstr ""
 
 #: templates/agent_confirmation.html:47
@@ -6994,6 +7006,10 @@ msgid ""
 " Recht nach Art. 17e StromVG."
 msgstr ""
 
+#: templates/agent_confirmation.html:49 templates/agent_confirmation.html:50
+msgid "Für eine neue Anfrage braucht der Agent eine neue Mutations-ID."
+msgstr ""
+
 #: templates/partials/install_console.html:39
 msgid "Für einen festen Checkout, den Sie vor Installation und Updates selbst prüfen."
 msgstr ""
@@ -7818,11 +7834,11 @@ msgstr ""
 msgid "Gründungsanmeldung"
 msgstr ""
 
-#: oauth_server.py:393
+#: oauth_server.py:425
 msgid "Gründungsanmeldungen einreichen"
 msgstr ""
 
-#: oauth_server.py:392
+#: oauth_server.py:424
 msgid "Gründungsanmeldungen lesen"
 msgstr ""
 
@@ -10605,11 +10621,11 @@ msgstr ""
 msgid "Messdaten, Tarifversionen, Rechnungsprüfung und die Voraussetzungen für den Betrieb."
 msgstr ""
 
-#: oauth_server.py:396
+#: oauth_server.py:428
 msgid "Messdatenläufe lesen"
 msgstr ""
 
-#: oauth_server.py:397
+#: oauth_server.py:429
 msgid "Messdatenläufe wiederholen"
 msgstr ""
 
@@ -10841,11 +10857,11 @@ msgstr ""
 msgid "Mitgliedermutation"
 msgstr ""
 
-#: oauth_server.py:395
+#: oauth_server.py:427
 msgid "Mitgliedermutationen einreichen"
 msgstr ""
 
-#: oauth_server.py:394
+#: oauth_server.py:426
 msgid "Mitgliedermutationen lesen"
 msgstr ""
 
@@ -13250,11 +13266,11 @@ msgstr ""
 msgid "Rechnungen öffnen"
 msgstr ""
 
-#: oauth_server.py:400
+#: oauth_server.py:432
 msgid "Rechnungsanfragen beantworten"
 msgstr ""
 
-#: oauth_server.py:399
+#: oauth_server.py:431
 msgid "Rechnungsanfragen lesen"
 msgstr ""
 
@@ -16609,11 +16625,11 @@ msgstr ""
 msgid "Zahlungsabgleich prüfen"
 msgstr ""
 
-#: oauth_server.py:402
+#: oauth_server.py:434
 msgid "Zahlungsabgleiche bestätigen"
 msgstr ""
 
-#: oauth_server.py:401
+#: oauth_server.py:433
 msgid "Zahlungsabgleiche lesen"
 msgstr ""
 
