@@ -1276,8 +1276,10 @@ def agent_confirmation_page(community_id, request_id):
         return _error("Confirmation changed; preview again", 409)
     except db.VnbExchangeStoreError:
         return _error("Confirmation unavailable", 503)
-    if request.form and result["state"] == "confirmed":
-        # Build the location from the stored request, not the request URL.
+    if request.form:
+        # The page shows whatever settled the request, also when a rejection
+        # or the deadline came first. Build the location from the stored
+        # request, not the request URL.
         return redirect(
             url_for(
                 "operator_api.agent_confirmation_page",
@@ -1329,7 +1331,8 @@ def reject_agent_request(community_id, request_id):
         return _error("Not found", 404)
     except PermissionError:
         return _error("Confirmation denied", 403)
-    if request.form and result["state"] == "rejected":
+    if request.form:
+        # As for confirmation: the page shows a confirmation or expiry too.
         return redirect(
             url_for(
                 "operator_api.agent_confirmation_page",

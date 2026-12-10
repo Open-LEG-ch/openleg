@@ -302,16 +302,26 @@ def test_stored_request_without_facts_cannot_be_confirmed(operator_http):
     page = http.client.get(url)
     assert page.status_code == 200
     parser = Facts()
-    parser.feed(page.get_data(as_text=True))
-    assert parser.forms == 0
+    html = page.get_data(as_text=True)
+    parser.feed(html)
+    # Rejecting needs no facts (CodeRabbit on #1116): only that form remains.
+    assert parser.forms == 1
+    assert f'action="{url}/reject"' in html
+    assert "Anfrage bestätigen</button>" not in html
     assert parser.fields == {}
-    assert "kann nicht bestätigt werden" in page.get_data(as_text=True)
+    assert "kann nicht bestätigt werden" in html
     confirmed = http.client.post(url, headers={"X-CSRF-Token": "csrf"})
     assert confirmed.status_code == 409
     assert _business_rows(http) == before
     with http.db.get_connection() as conn, conn.cursor() as cur:
         cur.execute("SELECT state FROM agent_confirmation_requests")
         assert cur.fetchone()["state"] == "awaiting_confirmation"
+    rejected = http.client.post(url + "/reject", data={"csrf_token": "csrf"})
+    assert rejected.status_code == 303
+    assert _business_rows(http) == before
+    with http.db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT state FROM agent_confirmation_requests")
+        assert cur.fetchone()["state"] == "rejected"
 
 
 @pytest.mark.parametrize("roles", [["operations", "billing"], ["operations, billing"]])

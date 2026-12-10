@@ -277,6 +277,37 @@ def test_a_settled_request_cannot_be_rejected(operator_http, prior):
         assert len(_events(http, "formation.confirmation.expired")) == 1
 
 
+@pytest.mark.parametrize("prior", ["confirmed", "expired", "rejected"])
+@pytest.mark.parametrize("action", ["confirm", "reject"])
+def test_a_form_post_returns_to_the_page_whatever_settled_it(
+    operator_http, action, prior
+):
+    # CodeRabbit on #1116: an admin whose page went stale got raw JSON.
+    http = operator_http
+    prepare(http)
+    pending = http.request("POST", "/formation/submissions", json={}).json
+    url = pending["confirmation_url"]
+    if prior == "confirmed":
+        assert http.client.post(url, headers=CSRF).status_code == 200
+    elif prior == "rejected":
+        assert http.client.post(url + "/reject", headers=CSRF).status_code == 200
+    else:
+        with http.db.get_connection() as conn, conn.cursor() as cur:
+            # Past the deadline but not yet swept: the lock decides.
+            cur.execute(
+                "UPDATE agent_confirmation_requests SET expires_at=now()-interval '1 second'"
+            )
+
+    target = url if action == "confirm" else url + "/reject"
+    response = http.client.post(target, data={"csrf_token": "csrf"})
+
+    assert response.status_code == 303
+    assert response.headers["Location"] == url
+    with http.db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT state FROM agent_confirmation_requests")
+        assert cur.fetchone()["state"] == prior
+
+
 def test_only_a_confirmed_admin_can_reject(operator_http):
     http = operator_http
     prepare(http)

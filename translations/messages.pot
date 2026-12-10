@@ -1390,7 +1390,7 @@ msgstr ""
 msgid "Anfangseinlage"
 msgstr ""
 
-#: templates/agent_confirmation.html:60
+#: templates/agent_confirmation.html:63
 msgid "Anfrage ablehnen"
 msgstr ""
 
@@ -1398,7 +1398,7 @@ msgstr ""
 msgid "Anfrage ausführen"
 msgstr ""
 
-#: templates/agent_confirmation.html:56
+#: templates/agent_confirmation.html:58
 msgid "Anfrage bestätigen"
 msgstr ""
 
@@ -4726,7 +4726,7 @@ msgid ""
 "          (Verbrauchsprofil, Produktionsprofil, LEG-Grösse, Verteilschlüssel)."
 msgstr ""
 
-#: templates/agent_confirmation.html:51
+#: templates/agent_confirmation.html:53
 msgid ""
 "Diese Anfrage enthält keine Angaben, die Sie prüfen können, und kann nicht bestätigt werden. Die "
 "Mitgliedermutation ist bereits erfasst."
