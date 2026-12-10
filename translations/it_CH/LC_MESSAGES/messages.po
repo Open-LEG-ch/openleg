@@ -24623,3 +24623,10 @@ msgstr ""
 #: templates/admin/contact_case.html:14 templates/admin/contact_cases.html:47
 msgid "Nachrichtentext fehlt"
 msgstr "Testo del messaggio mancante"
+
+#. Draft translation; native language and domain review pending.
+#: templates/contact/topic_form.html:29
+msgid ""
+"Das Formular ist abgelaufen. Ihre Angaben sind noch da. Prüfen Sie sie und senden Sie die Meldung"
+" erneut."
+msgstr "Il modulo è scaduto. I vostri dati sono ancora presenti. Controllateli e inviate di nuovo la segnalazione."

@@ -169,3 +169,10 @@ def test_an_omitted_body_is_none_and_html_becomes_text():
         "Hallo & Welt\nZwei"
     )
     assert agentmail_event.body_text({"extracted_html": "<div>Neu</div>"}) == "Neu"
+
+
+def test_html_truncated_before_any_visible_text_counts_as_unavailable():
+    image = '<img src="data:image/png;base64,' + "A" * agentmail_event.HTML_MAX_CHARS
+    message = {"html": "<p>" + image + '"><p>Antwort</p>'}
+
+    assert agentmail_event.body_text(message) is None

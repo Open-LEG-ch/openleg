@@ -183,10 +183,11 @@ workspace reset or expiry; they do not enter regulated meter or billing tables.
   (`open`, `answered`, `closed`), `submitter_name`, `submitter_email`, `locale`,
   the topic's structured `fields`, the AgentMail `thread_id`, the confirmation
   delivery state and timestamps, and `form_nonce`, the random one-time value
-  from the signed form token that stops a token opening a second case, and
-  `attention` (`body_unavailable` when an inbound body above the webhook's
-  inline limit could not be loaded from AgentMail and a placeholder was
-  stored). The append-only message log holds each
+  from the signed form token that stops a token opening a second case,
+  `answered_through_id`, the newest message log entry a team reply has
+  answered, and `attention` (`body_unavailable` when an inbound body above the
+  webhook's inline limit could not be loaded from AgentMail, or its HTML held
+  no readable text within the cap, and a placeholder was stored). The append-only message log holds each
   entry's `direction`, `sender`, `body` (capped at `MESSAGE_MAX_CHARS`) and
   time. The submission is the first entry.
 - **Purpose:** answer the submitter and record what OpenLEG learns about VNB

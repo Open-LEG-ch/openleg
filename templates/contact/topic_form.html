@@ -25,6 +25,10 @@
     </div>
     {% else %}
 
+    {% if expired %}
+    <div role="alert" class="border-l-2 border-brand pl-3 py-2 mb-6 text-sm">{{ _("Das Formular ist abgelaufen. Ihre Angaben sind noch da. Prüfen Sie sie und senden Sie die Meldung erneut.") }}</div>
+    {% endif %}
+
     {% if errors %}
     <div role="alert" class="border-l-2 border-brand pl-3 py-2 mb-6 text-sm">{{ _("Prüfen Sie die markierten Felder.") }}</div>
     {% endif %}

@@ -537,22 +537,26 @@ def api_internal_agentmail():
         "inbound_email.received",
     }:
         return jsonify({"ok": True, "ignored": True})
+    store_failed = False
     try:
         threaded = contact_cases.thread_inbound(event, event["body_text"])
     except contact_case.ContactCaseStoreError:
         # Keep the mail visible in the ops inbox when case storage fails.
-        threaded = False
+        threaded, store_failed = False, True
     if threaded:
         return jsonify({"ok": True})
     event = agentmail_event.snapshot_payload(event)
     summary = event.get("subject") or event.get("from_email") or "Inbound LEA mail"
-    db.save_ops_snapshot(
+    saved = db.save_ops_snapshot(
         source="agentmail",
         category="lea_inbox",
         summary_text=summary,
         status="received",
         payload=event,
     )
+    if store_failed and not saved:
+        # Neither store kept the mail; a 503 makes AgentMail deliver it again.
+        return jsonify({"ok": False}), 503
     return jsonify({"ok": True})
 
 

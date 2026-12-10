@@ -24350,3 +24350,10 @@ msgstr ""
 #: templates/admin/contact_case.html:14 templates/admin/contact_cases.html:47
 msgid "Nachrichtentext fehlt"
 msgstr "Message text missing"
+
+#. Draft translation; native language and domain review pending.
+#: templates/contact/topic_form.html:29
+msgid ""
+"Das Formular ist abgelaufen. Ihre Angaben sind noch da. Prüfen Sie sie und senden Sie die Meldung"
+" erneut."
+msgstr "This form has expired. Your entries are still here. Check them and send your report again."

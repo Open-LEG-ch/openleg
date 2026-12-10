@@ -165,13 +165,11 @@ def issue_form_token():
     )
 
 
-def accepted_form_nonce(form):
-    """The token's one-time nonce, or None when the submit looks automated.
+def _session_token(form):
+    """``(issued, nonce)`` from a signed token of this browser session.
 
-    A submit looks automated with a filled honeypot, a missing, forged or
-    expired token, a token from another browser session, or a fill time
-    under ``MIN_FILL_SECONDS``. Saving the nonce with the case makes the
-    token single-use.
+    None with a filled honeypot or a missing, forged, malformed or foreign
+    token.
     """
     if form.get(HONEYPOT_FIELD, ""):
         return None
@@ -188,10 +186,38 @@ def accepted_form_nonce(form):
         return None
     if key != session.get(_SESSION_KEY):
         return None
+    return issued, nonce
+
+
+def accepted_form_nonce(form):
+    """The token's one-time nonce, or None when the submit looks automated.
+
+    A submit looks automated with a filled honeypot, a missing, forged or
+    expired token, a token from another browser session, or a fill time
+    under ``MIN_FILL_SECONDS``. Saving the nonce with the case makes the
+    token single-use.
+    """
+    token = _session_token(form)
+    if token is None:
+        return None
+    issued, nonce = token
     elapsed = _clock() - issued
     if elapsed < MIN_FILL_SECONDS or elapsed > MAX_FORM_AGE_SECONDS:
         return None
     return nonce
+
+
+def form_expired(form):
+    """True when this session's unused token is older than the form allows.
+
+    The submitter gets the form back with their draft instead of the
+    success page. A token that already opened a case is a replay, not an
+    expiry.
+    """
+    token = _session_token(form)
+    if token is None or _clock() - token[0] <= MAX_FORM_AGE_SECONDS:
+        return False
+    return not contact_case.form_nonce_used(token[1])
 
 
 # --- Validation ----------------------------------------------------------------

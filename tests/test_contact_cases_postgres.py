@@ -794,3 +794,151 @@ def test_an_unfetchable_large_body_is_flagged_for_an_admin(contact, configured):
         assert "Nachrichtentext fehlt" in operator.get("/admin/contact-cases").text
         page = operator.get(f"/admin/contact-cases/{case['id']}")
         assert "Nachrichtentext fehlt" in page.text
+
+
+def _wait_for_lock_waiter(timeout=10):
+    import time
+
+    import database
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        with database.get_connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT count(*) AS waiting FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                """
+            )
+            if cur.fetchone()["waiting"]:
+                return
+        time.sleep(0.02)
+    raise AssertionError("the reply never waited for the case lock")
+
+
+def test_inbound_committed_while_a_reply_waits_for_the_case_stays_unanswered(
+    contact,
+):
+    import threading
+
+    import database
+
+    _submit(contact.web.test_client())
+    case = _only_case()
+    through = contact_case.list_messages(case["id"])[-1]["id"]
+    outcome = {}
+
+    def reply():
+        outcome["recorded"] = contact_case.record_reply(
+            case["id"],
+            sender="OpenLEG",
+            body="Danke",
+            provider_message_id="reply-late",
+            answered_through=through,
+        )
+
+    worker = threading.Thread(target=reply, daemon=True)
+    with database.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT id FROM contact_cases WHERE id = %s FOR UPDATE", (case["id"],)
+        )
+        cur.execute(
+            """
+            INSERT INTO contact_case_messages
+                (case_id, direction, sender, body, provider_message_id, occurred_at)
+            VALUES (%s, 'inbound', %s, 'Noch etwas', 'in-race',
+                    '2026-12-10T09:30:00Z')
+            """,
+            (case["id"], SUBMITTER),
+        )
+        cur.execute(
+            """
+            UPDATE contact_cases
+            SET status = 'open', attention = 'body_unavailable',
+                awaiting_since = COALESCE(awaiting_since, '2026-12-10T09:30:00Z')
+            WHERE id = %s
+            """,
+            (case["id"],),
+        )
+        worker.start()
+        _wait_for_lock_waiter()
+    worker.join(10)
+
+    assert outcome["recorded"] is True
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "open"
+    assert case["attention"] == "body_unavailable"
+    assert case["awaiting_since"] is not None
+
+
+def test_a_reply_from_an_older_page_keeps_a_newer_answer(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    path = f"/admin/contact-cases/{case['id']}"
+    operator, csrf = _operator(contact.web)
+    old = re.search(r'name="answers" value="(\d+)"', operator.get(path).text)[1]
+    _post_event(client, _inbound("thread-1", message_id="in-new"))
+    new = re.search(r'name="answers" value="(\d+)"', operator.get(path).text)[1]
+
+    operator.post(
+        f"{path}/reply", data={"body": "Neu", "csrf_token": csrf, "answers": new}
+    )
+    operator.post(
+        f"{path}/reply", data={"body": "Alt", "csrf_token": csrf, "answers": old}
+    )
+
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "answered"
+    assert case["awaiting_since"] is None
+
+
+def test_html_truncated_before_any_text_is_flagged_for_an_admin(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    image = '<img src="data:image/png;base64,' + "A" * 1_000_000
+    payload = _inbound("thread-1", message_id="in-image")
+    del payload["message"]["text"]
+    payload["message"]["html"] = "<p>" + image + '"><p>Antwort</p>'
+    contact.sender.stored["in-image"] = {"html": payload["message"]["html"]}
+
+    _post_event(client, payload)
+
+    body = contact_case.list_messages(case["id"])[-1]["body"]
+    assert body == contact_cases.BODY_UNAVAILABLE
+    assert contact_case.get_case(case["id"])["attention"] == "body_unavailable"
+
+
+def test_an_expired_form_keeps_the_draft_and_asks_to_send_again(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += contact_cases.MAX_FORM_AGE_SECONDS + 1
+
+    response = _post_form(client, token, message="Mein langer Entwurf")
+
+    assert "Vielen Dank für Ihre Meldung" not in response.text
+    assert "Das Formular ist abgelaufen" in response.text
+    assert "Mein langer Entwurf" in response.text
+    fresh = re.search(r'name="form_token" value="([^"]+)"', response.text)[1]
+    assert fresh != token
+    assert contact_case.list_cases() == []
+    assert contact.sender.sent == []
+
+    clock.value += 5
+    _post_form(client, fresh, message="Mein langer Entwurf")
+    assert len(contact_case.list_cases()) == 1
+
+
+def test_a_consumed_token_replayed_after_expiry_stays_silent(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += 5
+    _post_form(client, token)
+    clock.value += contact_cases.MAX_FORM_AGE_SECONDS
+
+    replay = _post_form(client, token, message="Noch einmal")
+
+    assert "Vielen Dank für Ihre Meldung" in replay.text
+    assert len(contact_case.list_cases()) == 1
+    assert len(contact.sender.sent) == 1

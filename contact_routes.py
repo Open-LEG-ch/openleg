@@ -29,13 +29,16 @@ def _contact_case_context():
     }
 
 
-def _page(topic, *, values=None, errors=None, submitted=False, status=200):
+def _page(
+    topic, *, values=None, errors=None, submitted=False, expired=False, status=200
+):
     return render_template(
         "contact/topic_form.html",
         topic=topic,
         values=values or {},
         errors=errors or {},
         submitted=submitted,
+        expired=expired,
         form_token=contact_cases.issue_form_token(),
         honeypot_field=contact_cases.HONEYPOT_FIELD,
         timing_field=contact_cases.TIMING_FIELD,
@@ -53,9 +56,16 @@ def topic_form(slug):
         # Flask answers HEAD through this view too; only POST may write.
         return _page(topic)
     form_nonce = contact_cases.accepted_form_nonce(request.form)
-    if form_nonce is None:
-        return _page(topic, submitted=True)
     values, errors = contact_cases.validate(topic, request.form)
+    if form_nonce is None:
+        try:
+            expired = contact_cases.form_expired(request.form)
+        except contact_case.ContactCaseStoreError:
+            raise ServiceUnavailable from None
+        if expired:
+            # Keep the draft; the fresh token in the page allows a new send.
+            return _page(topic, values=values, expired=True)
+        return _page(topic, submitted=True)
     if errors:
         return _page(topic, values=values, errors=errors, status=422)
     try:

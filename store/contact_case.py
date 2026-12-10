@@ -63,6 +63,7 @@ def create_tables(cur):
             confirmation_attempted_at TIMESTAMPTZ,
             awaiting_since TIMESTAMPTZ,
             attention TEXT CHECK (attention IN ('body_unavailable')),
+            answered_through_id BIGINT NOT NULL DEFAULT 0,
             created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
             closed_at TIMESTAMPTZ,
@@ -134,6 +135,13 @@ def create_case(
             (case["id"], submitter_email, _cap(message)),
         )
     return case
+
+
+def form_nonce_used(form_nonce):
+    """True when a case was opened with this form token nonce."""
+    with _cursor() as cur:
+        cur.execute("SELECT 1 FROM contact_cases WHERE form_nonce = %s", (form_nonce,))
+        return cur.fetchone() is not None
 
 
 def get_case(case_id):
@@ -261,28 +269,46 @@ def reply_target(case_id, answering=None):
 def record_reply(case_id, *, sender, body, provider_message_id, answered_through):
     """Log a sent team reply; mark the case answered up to ``answered_through``.
 
-    Inbound entries logged after that id stay unanswered: the case remains
-    open and waits since the oldest of them.
+    Inbound entries logged after the highest id any reply answered stay
+    unanswered: the case remains open and waits since the oldest of them. A
+    reply from an older page never lowers that id.
     """
     with _cursor() as cur:
+        # Lock first: the pending query below then sees every inbound entry
+        # committed before the lock was granted.
         cur.execute(
             """
-            UPDATE contact_cases c
-            SET status = CASE WHEN pending.oldest IS NULL
-                              THEN 'answered' ELSE 'open' END,
-                awaiting_since = pending.oldest,
-                attention = CASE WHEN pending.oldest IS NULL
-                                 THEN NULL ELSE c.attention END,
-                updated_at = CURRENT_TIMESTAMP
-            FROM (SELECT min(occurred_at) AS oldest FROM contact_case_messages
-                  WHERE case_id = %(case)s AND direction = 'inbound'
-                    AND id > %(through)s) AS pending
-            WHERE c.id = %(case)s AND c.status <> 'closed'
+            SELECT GREATEST(answered_through_id, %s) AS through
+            FROM contact_cases WHERE id = %s AND status <> 'closed' FOR UPDATE
             """,
-            {"case": case_id, "through": answered_through},
+            (answered_through, case_id),
         )
-        if cur.rowcount != 1:
+        row = cur.fetchone()
+        if row is None:
             return False
+        through = row["through"]
+        cur.execute(
+            """
+            SELECT min(occurred_at) AS oldest FROM contact_case_messages
+            WHERE case_id = %s AND direction = 'inbound' AND id > %s
+            """,
+            (case_id, through),
+        )
+        oldest = cur.fetchone()["oldest"]
+        cur.execute(
+            """
+            UPDATE contact_cases
+            SET status = CASE WHEN %(oldest)s::timestamptz IS NULL
+                              THEN 'answered' ELSE 'open' END,
+                awaiting_since = %(oldest)s,
+                attention = CASE WHEN %(oldest)s::timestamptz IS NULL
+                                 THEN NULL ELSE attention END,
+                answered_through_id = %(through)s,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = %(case)s
+            """,
+            {"case": case_id, "through": through, "oldest": oldest},
+        )
         cur.execute(
             """
             INSERT INTO contact_case_messages

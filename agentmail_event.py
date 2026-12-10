@@ -145,7 +145,9 @@ def body_text(message):
     """The new reply text from a message object, capped; None when omitted.
 
     Plain text wins over HTML, and extracted text (without the quoted
-    history) wins over the full body.
+    history) wins over the full body. HTML that yields no visible text, for
+    example because the cap cut it inside a large inline image, also counts
+    as omitted.
     """
     message = _mapping(message)
     if not any(isinstance(message.get(name), str) for name in BODY_FIELDS):
@@ -154,6 +156,8 @@ def body_text(message):
     if not text:
         html = message.get("extracted_html") or message.get("html")
         text = html_to_text(html) if html else ""
+        if html and not text:
+            return None
     return str(text)[:BODY_MAX_CHARS]
 
 

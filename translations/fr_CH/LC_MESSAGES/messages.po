@@ -22008,3 +22008,10 @@ msgstr ""
 #: templates/admin/contact_case.html:14 templates/admin/contact_cases.html:47
 msgid "Nachrichtentext fehlt"
 msgstr "Texte du message manquant"
+
+#. Draft translation; native language and domain review pending.
+#: templates/contact/topic_form.html:29
+msgid ""
+"Das Formular ist abgelaufen. Ihre Angaben sind noch da. Prüfen Sie sie und senden Sie die Meldung"
+" erneut."
+msgstr "Le formulaire a expiré. Vos indications sont conservées. Vérifiez-les et envoyez de nouveau votre message."
