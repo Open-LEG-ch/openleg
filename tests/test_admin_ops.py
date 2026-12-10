@@ -144,7 +144,14 @@ class TestAdminOpsRoutes:
     @pytest.mark.parametrize("fails", [False, True])
     def test_admin_ops_surfaces_sdat_reply_states(self, fails):
         summary = {
-            "counts": {"pending": 1, "sent": 2, "failed": 1, "manual": 0, "overdue": 1},
+            "counts": {
+                "pending": 1,
+                "publishing": 0,
+                "sent": 2,
+                "failed": 1,
+                "manual": 0,
+                "overdue": 1,
+            },
             "overdue": [{"id": 3, "kind": "313", "state": "failed"}],
         }
         reader = (

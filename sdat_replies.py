@@ -9,12 +9,18 @@ Where OpenLEG is the SDAT receiver of an exchange, it owes the sender:
   the sender asked for one,
 - nothing for an accepted message without such a request.
 
-A message whose envelope or header cannot be interpreted goes to the separate
+No schema validation runs yet, so a 313 is recorded only for the structural
+failures the E66 parser itself reports. Detecting a 312 request is deferred
+to the renderer follow-up, so current imports never record a 312.
+
+A delivery whose envelope or header cannot be interpreted goes to the separate
 syntax-error process: the sender is told by e-mail or phone, so the ledger
 records it for manual handling and sends nothing.
 
-Every reply is due promptly, at the latest one working day after receipt.
-Weekends and the configured holidays at OpenLEG's seat do not count.
+A reply is due one working day after receipt: at the same local time on the
+next working day at OpenLEG's seat. A delivery received on a weekend or
+holiday is due at the end of the next working day. Weekends and the
+configured holidays do not count as working days.
 
 This module decides, records and sends. The reply XML comes from a renderer
 seam. Until a renderer validated against the SDAT-CH schemas is configured,
@@ -26,11 +32,13 @@ Logs and stored rows hold header identifiers only, never meter data.
 from __future__ import annotations
 
 import contextlib
+import ftplib
 import hashlib
 import io
 import logging
 import os
 import xml.etree.ElementTree as ET
+import zlib
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
@@ -47,10 +55,16 @@ SYNTAX_ERROR = "syntax_error"
 KINDS = (MODEL_ERROR, ACCEPTANCE, SYNTAX_ERROR)
 
 PENDING = "pending"
+# The reply's final file may exist on the server; whether it does decides
+# between sent and manual reconciliation, never a second upload.
+PUBLISHING = "publishing"
 SENT = "sent"
 FAILED = "failed"
 MANUAL = "manual"
-STATES = (PENDING, SENT, FAILED, MANUAL)
+STATES = (PENDING, PUBLISHING, SENT, FAILED, MANUAL)
+
+# last_error of a reply moved to manual because its publish is unconfirmed.
+PUBLISH_UNCONFIRMED = "publish_unconfirmed"
 
 # Annex 1, Abbildung 2: E14 "Other reason". A finer reason needs the
 # validation result that a schema-backed renderer will provide.
@@ -125,7 +139,8 @@ class ReceivedHeader:
     created_at: datetime
     business_domain: str | None = None
     # How a sender asks for a 312 is defined by the message schema, which the
-    # renderer follow-up will read. Until then no request is recognised.
+    # renderer follow-up will read. Until then no request is recognised, so
+    # no 312 is ever recorded.
     acceptance_requested: bool = False
 
 
@@ -171,9 +186,13 @@ def _header_from(header) -> ReceivedHeader | None:
         return None
     if created.tzinfo is None:
         created = created.replace(tzinfo=UTC)
+    try:
+        created = created.astimezone(UTC)
+    except (OverflowError, ValueError, OSError):
+        return None
     return ReceivedHeader(
         **values,
-        created_at=created.astimezone(UTC),
+        created_at=created,
         business_domain=_code(header, "BusinessScopeProcess", "BusinessDomainType"),
     )
 
@@ -201,7 +220,13 @@ def read_header(content: bytes | str) -> ReceivedHeader | None:
                 if _local(element.tag).endswith("HeaderInformation"):
                     return _header_from(element)
                 element.clear()
-    except (ET.ParseError, DefusedXmlException, LookupError, ValueError):
+    except (
+        ET.ParseError,
+        DefusedXmlException,
+        LookupError,
+        ValueError,
+        OverflowError,
+    ):
         return None
     return None
 
@@ -215,8 +240,9 @@ class Decision:
 def decide(header: ReceivedHeader | None, *, structurally_valid: bool) -> Decision:
     """Choose the reply Annex 1 requires for one received message.
 
-    ``structurally_valid`` is False when the message failed schema or model
-    checks. Errors on OpenLEG's side, such as unavailable storage, are not
+    ``structurally_valid`` is False when the message failed structural
+    checks; today that means the E66 parser rejected it, since no schema
+    validation runs yet. Errors on OpenLEG's side, such as unavailable storage, are not
     the sender's and must not be reported as a model error; callers decide
     again once the message has been read.
     """
@@ -236,9 +262,9 @@ def is_working_day(day: date, holidays: Iterable[date] = ()) -> bool:
 def due_at(received_at: datetime, holidays: Iterable[date] = ()) -> datetime:
     """Deadline one working day after receipt at OpenLEG's seat.
 
-    A message received on a working day is due at the same time on the next
-    working day. One received on a weekend or holiday is due at the end of
-    the next working day.
+    A message received on a working day is due at the same local time on the
+    next working day, not at the end of that day. One received on a weekend
+    or holiday is due at the end of the next working day.
     """
     holidays = frozenset(holidays)
     local = received_at.astimezone(SEAT_TIMEZONE)
@@ -294,33 +320,66 @@ Renderer = Callable[[Reply], bytes]
 def send_due(store, transport, *, renderer: Renderer = unavailable_renderer) -> dict:
     """Send every pending or failed reply once; return per-state counts.
 
-    A reply is marked sent only after its file exists under its final name.
     Uploads go to a ``.part`` name first and are renamed, so an interrupted
-    send never leaves a partial reply under the final name. A retry that
-    finds the final name already present marks the reply sent without a
-    second upload.
+    send never leaves a partial reply under the final name. The reply is
+    marked publishing before the rename. From then on it is never uploaded
+    again: a retry marks it sent when its final file is present, and moves it
+    to manual otherwise, because the receiver may already have taken it.
     """
-    counts = {"sent": 0, "failed": 0, "waiting": 0}
+    counts = {"sent": 0, "failed": 0, "waiting": 0, "manual": 0}
     for reply in store.unsent_replies():
+        name = file_name(reply)
+        if reply.state == PUBLISHING:
+            counts[_reconcile(store, transport, reply, name)] += 1
+            continue
         try:
             content = renderer(reply)
         except ReplyRenderingUnavailable:
             counts["waiting"] += 1
             continue
-        name = file_name(reply)
         try:
-            if not transport.exists(name):
+            present = transport.exists(name)
+            if not present:
                 transport.upload(name + ".part", content)
-                transport.rename(name + ".part", name)
         except Exception as exc:
             store.mark_failed(reply.id, type(exc).__name__)
             counts["failed"] += 1
             logger.warning("[SDAT] Reply %s not sent: %s", reply.id, type(exc).__name__)
             continue
+        if not present:
+            store.mark_publishing(reply.id)
+            try:
+                transport.rename(name + ".part", name)
+            except Exception as exc:
+                counts["failed"] += 1
+                logger.warning(
+                    "[SDAT] Reply %s publish unconfirmed: %s",
+                    reply.id,
+                    type(exc).__name__,
+                )
+                continue
         store.mark_sent(reply.id, name)
         counts["sent"] += 1
         logger.info("[SDAT] Reply %s sent as %s", reply.id, reply.kind)
     return counts
+
+
+def _reconcile(store, transport, reply: Reply, name: str) -> str:
+    """Settle a reply whose final rename may or may not have happened."""
+    try:
+        present = transport.exists(name)
+    except Exception as exc:
+        logger.warning(
+            "[SDAT] Reply %s still unconfirmed: %s", reply.id, type(exc).__name__
+        )
+        return "failed"
+    if present:
+        store.mark_sent(reply.id, name)
+        logger.info("[SDAT] Reply %s confirmed sent", reply.id)
+        return "sent"
+    store.mark_manual(reply.id, PUBLISH_UNCONFIRMED)
+    logger.warning("[SDAT] Reply %s needs manual reconciliation", reply.id)
+    return "manual"
 
 
 class DatahubTransport:
@@ -334,10 +393,18 @@ class DatahubTransport:
         return f"{self._dir}/{name}" if self._dir != "/" else f"/{name}"
 
     def exists(self, name: str) -> bool:
+        """True or False only when the server says so; raise otherwise.
+
+        SIZE needs binary mode: in ASCII mode a server may answer 550 for a
+        file that exists. Only a 550 in binary mode counts as absent.
+        """
+        self._client.voidcmd("TYPE I")
         try:
             self._client.size(self._path(name))
-        except Exception:
-            return False
+        except ftplib.error_perm as exc:
+            if str(exc).startswith("550"):
+                return False
+            raise
         return True
 
     def upload(self, name: str, content: bytes) -> None:
@@ -355,30 +422,60 @@ def record_for_file(
     content: bytes | str | None,
     structurally_valid: bool,
     received_at: datetime,
+    fingerprint: str | None = None,
 ) -> str | None:
     """Record the reply one received file requires; return its kind or None.
 
     Files for exchanges OpenLEG does not answer record nothing. Unreadable
     envelopes record a manual syntax-error case only when OpenLEG answers
-    some exchange, because the sender cannot be read from them.
+    some exchange, because the sender cannot be read from them. Such a case
+    is keyed by ``fingerprint``, the SHA-256 of the delivered bytes, which
+    defaults to the hash of ``content``.
     """
     if not config.exchanges:
         return None
     header = read_header(content) if content is not None else None
+    if header is None and fingerprint is None:
+        raw = content.encode("utf-8") if isinstance(content, str) else content
+        fingerprint = hashlib.sha256(raw or b"").hexdigest()
+    kind, _new = _record_header(
+        store,
+        config,
+        header,
+        territory=territory,
+        structurally_valid=structurally_valid,
+        received_at=received_at,
+        fingerprint=fingerprint,
+    )
+    return kind
+
+
+def _record_header(
+    store,
+    config: ReplyConfig,
+    header: ReceivedHeader | None,
+    *,
+    territory: str,
+    structurally_valid: bool,
+    received_at: datetime,
+    fingerprint: str | None,
+) -> tuple[str | None, bool]:
+    """Record the decided reply; return its kind and whether the row is new."""
     if header is not None and not config.responsible_for(header):
-        return None
+        return None, False
     decision = decide(header, structurally_valid=structurally_valid)
     if decision.kind is None:
-        return None
-    store.record_reply(
+        return None, False
+    new = store.record_reply(
         territory=territory,
         kind=decision.kind,
         reason=decision.reason,
         original=header,
         received_at=received_at,
         due_at=due_at(received_at, config.holidays),
+        fingerprint=fingerprint if header is None else None,
     )
-    return decision.kind
+    return decision.kind, bool(new)
 
 
 def summary(store, now: datetime | None = None) -> dict:
@@ -430,66 +527,127 @@ def send_configured(store=None, *, renderer=None, connect=None, env=None) -> dic
 
 
 _STRUCTURAL_FAILURES = frozenset({"invalid_document", "unreadable"})
+_DELIVERY_SUFFIXES = (".xml", ".xml.gz")
+_BOM_AND_SPACE = b"\xef\xbb\xbf \t\r\n"
+
+
+def _stored(path: str):
+    """The file as stored: the path itself, or its packed ``.gz`` sibling."""
+    from pathlib import Path
+
+    for candidate in (Path(path), Path(path + ".gz")):
+        if candidate.is_file():
+            return candidate
+    return None
 
 
 def _read_received(path: str) -> bytes | None:
     import gzip
-    from pathlib import Path
 
-    for candidate in (Path(path), Path(path + ".gz")):
-        try:
-            if candidate.suffix == ".gz":
-                with gzip.open(candidate, "rb") as handle:
-                    return handle.read(HEADER_SCAN_BYTES)
-            with candidate.open("rb") as handle:
+    stored = _stored(path)
+    if stored is None:
+        return None
+    try:
+        if stored.suffix == ".gz":
+            with gzip.open(stored, "rb") as handle:
                 return handle.read(HEADER_SCAN_BYTES)
-        except (OSError, EOFError):
-            continue
-    return None
+        with stored.open("rb") as handle:
+            return handle.read(HEADER_SCAN_BYTES)
+    except (OSError, EOFError, zlib.error):
+        return None
+
+
+def _fingerprint(path: str) -> str | None:
+    """SHA-256 of the delivered bytes as stored; nothing of them is kept."""
+    stored = _stored(path)
+    if stored is None:
+        return None
+    digest = hashlib.sha256()
+    try:
+        with stored.open("rb") as handle:
+            while chunk := handle.read(1024 * 1024):
+                digest.update(chunk)
+    except OSError:
+        return None
+    return digest.hexdigest()
 
 
 def _received_at(path: str) -> datetime:
-    from pathlib import Path
-
-    for candidate in (Path(path), Path(path + ".gz")):
-        try:
-            return datetime.fromtimestamp(candidate.stat().st_mtime, UTC)
-        except OSError:
-            continue
+    stored = _stored(path)
+    if stored is not None:
+        with contextlib.suppress(OSError):
+            return datetime.fromtimestamp(stored.stat().st_mtime, UTC)
     return datetime.now(UTC)
+
+
+def _record_outcome(store, config: ReplyConfig, outcome, *, territory: str) -> bool:
+    import sdat_import
+
+    codes = {diagnostic.code for diagnostic in outcome.diagnostics}
+    if outcome.status in (sdat_import.IMPORTED, sdat_import.ALREADY):
+        valid = True
+    elif outcome.status == sdat_import.FAILED and codes & _STRUCTURAL_FAILURES:
+        valid = False
+    elif outcome.status == sdat_import.SKIPPED:
+        # The importer skips XML it cannot recognise as E66, including an
+        # envelope cut off before its type. Only an unreadable header counts.
+        valid = None
+    else:
+        return False
+    content = _read_received(outcome.path)
+    if content is None:
+        # A packed delivery that cannot be unpacked is still a delivery.
+        unreadable = sdat_import.UNREADABLE in codes and outcome.status == (
+            sdat_import.FAILED
+        )
+        if not (unreadable and outcome.path.lower().endswith(_DELIVERY_SUFFIXES)):
+            return False
+        header = None
+    elif content.lstrip(_BOM_AND_SPACE).startswith(b"<"):
+        header = read_header(content)
+    else:
+        # Non-XML files get no reply (Annex 1, section 2.2 (4)).
+        return False
+    if valid is None and header is not None:
+        return False
+    fingerprint = None
+    if header is None:
+        fingerprint = _fingerprint(outcome.path)
+        if fingerprint is None:
+            return False
+    _kind, new = _record_header(
+        store,
+        config,
+        header,
+        territory=territory,
+        structurally_valid=bool(valid),
+        received_at=_received_at(outcome.path),
+        fingerprint=fingerprint,
+    )
+    return new
 
 
 def record_for_report(store, config: ReplyConfig, report, *, territory: str) -> int:
     """Record the replies an import report requires; return how many were new.
 
-    Imported files are structurally accepted. Files rejected as unreadable or
-    invalid are structural failures. Non-XML files get no reply (Annex 1,
-    section 2.2 (4)). Other outcomes, such as unavailable storage, are
-    OpenLEG's problem and are decided again on the next run.
+    Imported files are structurally accepted. Files the E66 parser rejected,
+    or could not read, are structural failures. A skipped or unreadable SDAT
+    delivery candidate (XML content, or a ``.xml``/``.xml.gz`` file that
+    cannot be unpacked) whose header cannot be read becomes a manual
+    syntax-error case. Non-XML files get no reply (Annex 1, section 2.2 (4)).
+    Other outcomes, such as unavailable storage, are OpenLEG's problem and are
+    decided again on the next run. A fault on one file is logged by type and
+    the next file still gets its reply.
     """
     if not config.exchanges:
         return 0
     recorded = 0
     for outcome in report.files:
-        codes = {diagnostic.code for diagnostic in outcome.diagnostics}
-        if outcome.status in ("imported", "already"):
-            valid = True
-        elif outcome.status == "failed" and codes & _STRUCTURAL_FAILURES:
-            valid = False
-        else:
-            continue
-        content = _read_received(outcome.path)
-        if content is None or not content.lstrip(b"\xef\xbb\xbf \t\r\n").startswith(
-            b"<"
-        ):
-            continue
-        if record_for_file(
-            store,
-            config,
-            territory=territory,
-            content=content,
-            structurally_valid=valid,
-            received_at=_received_at(outcome.path),
-        ):
-            recorded += 1
+        try:
+            if _record_outcome(store, config, outcome, territory=territory):
+                recorded += 1
+        except Exception as exc:
+            logger.warning(
+                "[SDAT] Reply not recorded for one file: %s", type(exc).__name__
+            )
     return recorded

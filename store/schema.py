@@ -493,7 +493,7 @@ def _create_base_schema(connection=None):
                     kind VARCHAR(16) NOT NULL CHECK (kind IN ('313', '312', 'syntax_error')),
                     reason VARCHAR(8),
                     state VARCHAR(16) NOT NULL DEFAULT 'pending'
-                        CHECK (state IN ('pending', 'sent', 'failed', 'manual')),
+                        CHECK (state IN ('pending', 'publishing', 'sent', 'failed', 'manual')),
                     original_document_id TEXT NOT NULL,
                     original_sender_eic TEXT,
                     original_sender_role TEXT,
@@ -521,7 +521,8 @@ def _create_base_schema(connection=None):
             """)
             cur.execute("""
                 CREATE INDEX IF NOT EXISTS idx_sdat_replies_unsent
-                ON sdat_replies(due_at, id) WHERE state IN ('pending', 'failed', 'manual')
+                ON sdat_replies(due_at, id)
+                WHERE state IN ('pending', 'publishing', 'failed', 'manual')
             """)
 
             # Scheduled emails table

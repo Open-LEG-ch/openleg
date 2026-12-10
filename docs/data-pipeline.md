@@ -318,7 +318,7 @@ readings. Do not use `--force` for routine recovery.
 ### SDAT replies
 
 Where OpenLEG is the responsible SDAT receiver, it owes the sender a reply
-within one working day of receipt (SDAT-CH Annex 1):
+(SDAT-CH Annex 1):
 
 - a 313 Model Error Report for a structurally invalid message whose header can
   be read;
@@ -326,26 +326,47 @@ within one working day of receipt (SDAT-CH Annex 1):
   requested one;
 - nothing for an accepted message without such a request.
 
-An envelope that cannot be read goes to the manual syntax-error process, since
-the sender cannot be identified from it.
+Two limits apply today. No schema validation runs yet, so a 313 is recorded
+only when the E66 parser itself rejects or cannot read a file. Detecting a 312
+request is deferred to the renderer follow-up, so current imports never record
+a 312.
+
+A delivery whose envelope or header cannot be read goes to the manual
+syntax-error process, since the sender cannot be identified from it. This
+covers XML files the importer skips because they are cut off before their
+type, and `.xml.gz` files that cannot be unpacked. Non-XML files get no reply.
+Such a case is identified by the SHA-256 of the file as stored, so a second
+download of the same file adds no row.
+
+A reply is due one working day after receipt: at the same local time on the
+next working day at OpenLEG's seat, not at the end of that day. A file
+received on a weekend or holiday is due at the end of the next working day.
+Receipt time is the file's modification time in the download directory.
 
 `OPENLEG_SDAT_REPLY_EXCHANGES` lists the exchanges OpenLEG answers as
 `RECEIVER_EIC:DOCUMENT_TYPE` pairs. While it is empty, the import records no
 replies. Each scheduled import records owed replies in `sdat_replies`, keyed by
 territory, original sender, original document ID and reply type, so a replayed
-file adds no second reply. The deadline skips weekends and the dates in
-`OPENLEG_SDAT_REPLY_HOLIDAYS`.
+file adds no second reply. A fault on one file is logged by error type and the
+rest of the batch is still recorded. The deadline skips weekends and the dates
+in `OPENLEG_SDAT_REPLY_HOLIDAYS`.
 
 `POST /api/cron/import-sdat` then sends pending and failed replies to
 `OPENLEG_SDAT_REPLY_DIR` (default `/out`) on the Datahub FTPES channel. Each
-reply is uploaded under a `.part` name and renamed. A retry that finds the
-final name already present marks the reply sent without uploading it again.
-The reply XML renderer is not configured yet, so replies stay pending and the
-cron response reports `renderer_unavailable`.
+reply is uploaded under a `.part` name. Before the rename to the final name, the
+reply is marked `publishing`. A retry never uploads a `publishing` reply again:
+it marks the reply sent when the final file is present, and moves it to
+`manual` with `last_error` `publish_unconfirmed` when it is absent, because the
+receiver may already have taken it. Existence checks run in binary mode; only
+a definite "not found" counts as absent, and any other answer leaves the reply
+failed without an upload. The reply XML renderer is not configured yet, so
+replies stay pending and the cron response reports `renderer_unavailable`.
 
-`GET /admin/ops` returns `sdat_replies` with counts of pending, sent, failed,
-manual and overdue replies, plus the oldest overdue ones. Handle overdue
-`manual` rows through the syntax-error process with the sender.
+`GET /admin/ops` returns `sdat_replies` with counts of pending, publishing,
+sent, failed, manual and overdue replies, plus the oldest overdue ones. Handle
+overdue `manual` syntax-error rows through the syntax-error process with the
+sender. For a `publish_unconfirmed` row, ask the receiver whether the reply
+arrived before sending it again by hand.
 
 ## SDAT Metering Data
 
