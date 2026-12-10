@@ -95,6 +95,7 @@ also_copy = [
     "advisory_routes.py",
     "agent_confirmation.py",
     "agentmail_event.py",
+    "api_errors.py",
     "api_public.py",
     "app.py",
     "app_config.py",
