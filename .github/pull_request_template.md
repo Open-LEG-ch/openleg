@@ -14,9 +14,10 @@ Closes #
 ## Review and QA
 
 - [ ] I reviewed every changed hunk
-- [ ] CodeRabbit reviewed the latest commit and has no unresolved findings;
-      a "Review limit reached" comment is not a review, so request one later
-      or link an independent AI review (Copilot or `codex review`) of that commit
+- [ ] An AI review covers the whole diff at the latest commit and has no
+      unresolved findings: either CodeRabbit, or a linked independent review
+      (Copilot or `codex review`). A CodeRabbit "Review limit reached" comment
+      is not a review
 - [ ] I tested user-facing changes in a real browser on desktop and mobile
 - [ ] I checked keyboard focus, reduced motion and horizontal overflow where relevant
 
