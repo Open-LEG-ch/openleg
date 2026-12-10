@@ -114,7 +114,8 @@ def get_connection():
         yield conn
         conn.commit()
     except Exception:
-        if conn:
+        # A caller may close a connection it cannot return safely.
+        if conn and not conn.closed:
             conn.rollback()
         raise
     finally:

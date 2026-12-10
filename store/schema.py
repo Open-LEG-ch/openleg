@@ -509,7 +509,9 @@ def _create_base_schema(connection=None):
                     last_error VARCHAR(64),
                     remote_name TEXT,
                     sent_at TIMESTAMPTZ,
-                    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+                    publish_deadline TIMESTAMPTZ,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+                    CHECK (state <> 'publishing' OR publish_deadline IS NOT NULL)
                 )
             """)
             cur.execute("""

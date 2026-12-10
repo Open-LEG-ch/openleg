@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The SDAT reply ledger on PostgreSQL: one row per reply, overdue surfaced."""
 
+import contextlib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import psycopg2.extras
+import psycopg2.pool
 import pytest
 
 import sdat_replies
@@ -16,6 +19,7 @@ pytestmark = pytest.mark.integration
 SAMPLE = (Path(__file__).parent / "fixtures/sdat_e66_sample.xml").read_bytes()
 RECEIVED = datetime(2026, 1, 6, 9, 15, tzinfo=UTC)
 RECEIVER = "00X-TEST-RECV--P"
+DEADLINE = RECEIVED + sdat_replies.PUBLISH_WINDOW
 
 
 def _record(original, kind=sdat_replies.MODEL_ERROR, fingerprint=None):
@@ -70,13 +74,17 @@ def test_an_unconfirmed_publish_moves_to_manual(interest_database):
     _record(sdat_replies.read_header(SAMPLE))
     (reply,) = ledger.unsent_replies()
 
-    assert ledger.mark_publishing(reply.id, sdat_replies.PENDING)
+    assert ledger.mark_publishing(reply.id, sdat_replies.PENDING, DEADLINE)
     (publishing,) = ledger.unsent_replies()
     assert (publishing.state, publishing.attempts) == (sdat_replies.PUBLISHING, 1)
     assert not ledger.mark_failed(reply.id, "late", sdat_replies.PENDING)
     assert ledger.unsent_replies()[0].state == sdat_replies.PUBLISHING
 
-    assert ledger.mark_manual(reply.id, sdat_replies.PUBLISH_UNCONFIRMED)
+    assert ledger.unsent_replies()[0].publish_deadline == DEADLINE
+    early = DEADLINE - timedelta(seconds=1)
+    assert not ledger.mark_manual(reply.id, sdat_replies.PUBLISH_UNCONFIRMED, early)
+    assert ledger.unsent_replies()[0].state == sdat_replies.PUBLISHING
+    assert ledger.mark_manual(reply.id, sdat_replies.PUBLISH_UNCONFIRMED, DEADLINE)
     assert ledger.unsent_replies() == []
     summary = ledger.reply_summary(RECEIVED + timedelta(days=2))
     assert summary["counts"]["manual"] == 1
@@ -88,7 +96,7 @@ def test_a_confirmed_publish_counts_one_attempt(interest_database):
     _record(sdat_replies.read_header(SAMPLE))
     (reply,) = ledger.unsent_replies()
 
-    assert ledger.mark_publishing(reply.id, sdat_replies.PENDING)
+    assert ledger.mark_publishing(reply.id, sdat_replies.PENDING, DEADLINE)
     assert ledger.mark_sent(reply.id, "NAME.xml", sdat_replies.PUBLISHING)
 
     assert ledger.unsent_replies() == []
@@ -101,9 +109,9 @@ def test_a_transition_from_a_stale_state_changes_nothing(interest_database):
     _record(sdat_replies.read_header(SAMPLE))
     (reply,) = ledger.unsent_replies()
 
-    assert ledger.mark_publishing(reply.id, sdat_replies.PENDING)
+    assert ledger.mark_publishing(reply.id, sdat_replies.PENDING, DEADLINE)
     # A second pass that still holds the pending row loses every transition.
-    assert not ledger.mark_publishing(reply.id, sdat_replies.PENDING)
+    assert not ledger.mark_publishing(reply.id, sdat_replies.PENDING, DEADLINE)
     assert not ledger.mark_sent(reply.id, "NAME.xml", sdat_replies.PENDING)
     assert not ledger.mark_failed(reply.id, "late", sdat_replies.PENDING)
     (publishing,) = ledger.unsent_replies()
@@ -119,13 +127,100 @@ def test_a_second_concurrent_send_pass_is_skipped(interest_database):
         raise AssertionError("a busy pass must not connect")
 
     with ledger.exclusive_pass() as first:
-        assert first is True
+        assert first is not None
         with ledger.exclusive_pass() as second:
-            assert second is False
+            assert second is None
         result = sdat_replies.send_configured(
             renderer=lambda reply: b"<x/>", connect=refuse, env=env
         )
     assert result == {"status": "busy"}
     assert ledger.unsent_replies()[0].state == sdat_replies.PENDING
     with ledger.exclusive_pass() as again:
-        assert again is True
+        assert again is not None
+
+
+class _FailingCommit:
+    """A pooled connection whose first commit fails after the lock is taken."""
+
+    def __init__(self, conn):
+        self._conn = conn
+        self.failed = False
+
+    def commit(self):
+        if not self.failed:
+            self.failed = True
+            raise psycopg2.OperationalError("commit lost")
+        self._conn.commit()
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+
+def test_a_failure_right_after_taking_the_lock_does_not_pool_it(
+    interest_database, monkeypatch
+):
+    pool = interest_database._connection_pool
+    raw = []
+
+    @contextlib.contextmanager
+    def failing_connection():
+        with interest_database.get_connection() as conn:
+            raw.append(conn)
+            yield _FailingCommit(conn)
+
+    original = ledger._get_connection
+    monkeypatch.setattr(ledger, "_get_connection", failing_connection)
+    with pytest.raises(psycopg2.OperationalError), ledger.exclusive_pass():
+        pass
+    monkeypatch.setattr(ledger, "_get_connection", original)
+
+    # The connection that may hold the lock was closed, not pooled.
+    assert raw[0].closed
+    assert all(conn is not raw[0] for conn in pool._pool)
+    with ledger.exclusive_pass() as again:
+        assert again is not None
+
+
+class _Client:
+    def __init__(self):
+        self.files = {}
+
+    def mlsd(self, path, facts=()):
+        prefix = path.rstrip("/") + "/"
+        for name in list(self.files):
+            if name.startswith(prefix):
+                yield name[len(prefix) :], {"type": "file"}
+
+    def storbinary(self, command, handle):
+        self.files[command.removeprefix("STOR ")] = handle.read()
+
+    def rename(self, source, target):
+        self.files[target] = self.files.pop(source)
+
+    def quit(self):
+        pass
+
+
+def test_a_send_pass_runs_on_a_pool_of_one_connection(interest_database, monkeypatch):
+    assert interest_database.upsert_tenant("dietikon", {})
+    _record(sdat_replies.read_header(SAMPLE))
+    dsn = (
+        interest_database._connection_pool._kwargs.get("dsn")
+        or interest_database._connection_pool._args[0]
+    )
+    single = psycopg2.pool.ThreadedConnectionPool(
+        1, 1, dsn, cursor_factory=psycopg2.extras.RealDictCursor
+    )
+    monkeypatch.setattr(interest_database, "_connection_pool", single)
+    client = _Client()
+    try:
+        result = sdat_replies.send_configured(
+            renderer=lambda reply: b"<x/>",
+            connect=lambda: client,
+            env={"OPENLEG_SDAT_REPLY_EXCHANGES": f"{RECEIVER}:E66"},
+        )
+        assert result["status"] == "ran" and result["sent"] == 1
+        assert ledger.unsent_replies() == []
+    finally:
+        single.closeall()
+    assert [name for name in client.files if name.endswith(".xml")]

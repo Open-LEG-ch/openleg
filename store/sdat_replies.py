@@ -26,8 +26,32 @@ def _get_connection():
     return database.get_connection()
 
 
+@contextlib.contextmanager
+def _connection(conn=None):
+    """A pooled connection, or ``conn`` with its own commit per call."""
+    if conn is None:
+        with _get_connection() as pooled:
+            yield pooled
+        return
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        if not conn.closed:
+            conn.rollback()
+        raise
+
+
 def record_reply(
-    *, territory, kind, reason, original, received_at, due_at, fingerprint=None
+    *,
+    territory,
+    kind,
+    reason,
+    original,
+    received_at,
+    due_at,
+    fingerprint=None,
+    conn=None,
 ) -> bool:
     """Insert one owed reply. Return False when it was already recorded.
 
@@ -54,7 +78,7 @@ def record_reply(
         )
         identity = original.document_id
     state = MANUAL if kind == SYNTAX_ERROR else PENDING
-    with _get_connection() as conn, conn.cursor() as cur:
+    with _connection(conn) as db, db.cursor() as cur:
         cur.execute(
             """
             INSERT INTO sdat_replies
@@ -93,12 +117,13 @@ def _reply(row) -> Reply:
         due_at=row["due_at"],
         state=row["state"],
         attempts=row["attempts"],
+        publish_deadline=row["publish_deadline"],
     )
 
 
-def unsent_replies(limit: int = 200) -> list[Reply]:
+def unsent_replies(limit: int = 200, *, conn=None) -> list[Reply]:
     """Pending, failed and publishing replies, oldest deadline first."""
-    with _get_connection() as conn, conn.cursor() as cur:
+    with _connection(conn) as db, db.cursor() as cur:
         cur.execute(
             """
             SELECT * FROM sdat_replies
@@ -116,27 +141,33 @@ def unsent_replies(limit: int = 200) -> list[Reply]:
 # before touching the server.
 
 
-def _transition(sql: str, params: tuple) -> bool:
-    with _get_connection() as conn, conn.cursor() as cur:
+def _transition(sql: str, params: tuple, conn=None) -> bool:
+    with _connection(conn) as db, db.cursor() as cur:
         cur.execute(sql, params)
         return cur.rowcount == 1
 
 
-def mark_publishing(reply_id: int, expected: str) -> bool:
-    """Commit, before the final rename, that the reply may now be delivered."""
+def mark_publishing(reply_id: int, expected: str, deadline, *, conn=None) -> bool:
+    """Commit, before the final rename, that the reply may now be delivered.
+
+    ``deadline`` ends the publish window of the marking pass; no other pass
+    moves the reply to manual before it.
+    """
     if expected not in (PENDING, FAILED):
         return False
     return _transition(
         """
         UPDATE sdat_replies
-        SET state = %s, attempts = attempts + 1, last_error = NULL
+        SET state = %s, attempts = attempts + 1, last_error = NULL,
+            publish_deadline = %s
         WHERE id = %s AND state = %s
         """,
-        (PUBLISHING, reply_id, expected),
+        (PUBLISHING, deadline, reply_id, expected),
+        conn,
     )
 
 
-def mark_sent(reply_id: int, remote_name: str, expected: str) -> bool:
+def mark_sent(reply_id: int, remote_name: str, expected: str, *, conn=None) -> bool:
     if expected not in (PENDING, FAILED, PUBLISHING):
         return False
     return _transition(
@@ -149,22 +180,27 @@ def mark_sent(reply_id: int, remote_name: str, expected: str) -> bool:
         WHERE id = %s AND state = %s
         """,
         (SENT, remote_name, PUBLISHING, reply_id, expected),
+        conn,
     )
 
 
-def mark_manual(reply_id: int, error_code: str) -> bool:
-    """Hand an unconfirmed publish to an operator instead of sending again."""
+def mark_manual(reply_id: int, error_code: str, now, *, conn=None) -> bool:
+    """Hand an unconfirmed publish to an operator instead of sending again.
+
+    Only once its publish deadline has passed at ``now``.
+    """
     return _transition(
         """
         UPDATE sdat_replies
         SET state = %s, last_error = %s
-        WHERE id = %s AND state = %s
+        WHERE id = %s AND state = %s AND publish_deadline <= %s
         """,
-        (MANUAL, error_code[:64], reply_id, PUBLISHING),
+        (MANUAL, error_code[:64], reply_id, PUBLISHING, now),
+        conn,
     )
 
 
-def mark_failed(reply_id: int, error_code: str, expected: str) -> bool:
+def mark_failed(reply_id: int, error_code: str, expected: str, *, conn=None) -> bool:
     if expected not in (PENDING, FAILED):
         return False
     return _transition(
@@ -174,6 +210,7 @@ def mark_failed(reply_id: int, error_code: str, expected: str) -> bool:
         WHERE id = %s AND state = %s
         """,
         (FAILED, error_code[:64], reply_id, expected),
+        conn,
     )
 
 
@@ -181,31 +218,65 @@ def mark_failed(reply_id: int, error_code: str, expected: str) -> bool:
 SEND_LOCK_KEY = 0x5D470313
 
 
+class PassReplyStore:
+    """The ledger on the connection that holds the send lock.
+
+    Every call commits on that connection, so a pass needs no second pooled
+    connection and no transaction stays open while the FTP channel is used.
+    """
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def unsent_replies(self, limit: int = 200) -> list[Reply]:
+        return unsent_replies(limit, conn=self._conn)
+
+    def mark_publishing(self, reply_id, expected, deadline) -> bool:
+        return mark_publishing(reply_id, expected, deadline, conn=self._conn)
+
+    def mark_sent(self, reply_id, remote_name, expected) -> bool:
+        return mark_sent(reply_id, remote_name, expected, conn=self._conn)
+
+    def mark_failed(self, reply_id, error_code, expected) -> bool:
+        return mark_failed(reply_id, error_code, expected, conn=self._conn)
+
+    def mark_manual(self, reply_id, error_code, now) -> bool:
+        return mark_manual(reply_id, error_code, now, conn=self._conn)
+
+
 @contextlib.contextmanager
 def exclusive_pass():
-    """Yield True while this session holds the send lock, False if it is taken.
+    """Yield a ``PassReplyStore`` while this session holds the send lock.
 
-    A session advisory lock on a connection kept out of the pool for the
-    pass, so no transaction stays open while the FTP channel is in use. A
-    lost connection releases the lock.
+    Yield None when another session holds it. The lock is a session advisory
+    lock; a lost connection releases it. A connection that may still hold
+    the lock after an error is closed, never returned to the pool.
     """
     with _get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT pg_try_advisory_lock(%s) AS held", (SEND_LOCK_KEY,))
-            held = bool(cur.fetchone()["held"])
-        conn.commit()
+        held = None
         try:
-            yield held
+            with conn.cursor() as cur:
+                cur.execute("SELECT pg_try_advisory_lock(%s) AS held", (SEND_LOCK_KEY,))
+                held = bool(cur.fetchone()["held"])
+            conn.commit()
+        except BaseException:
+            if held is not False:
+                conn.close()
+            raise
+        if not held:
+            yield None
+            return
+        try:
+            yield PassReplyStore(conn)
         finally:
-            if held:
-                try:
-                    with conn.cursor() as cur:
-                        cur.execute("SELECT pg_advisory_unlock(%s)", (SEND_LOCK_KEY,))
-                    conn.commit()
-                except Exception:
-                    # Never return a connection that may still hold the lock.
-                    conn.close()
-                    raise
+            try:
+                conn.rollback()
+                with conn.cursor() as cur:
+                    cur.execute("SELECT pg_advisory_unlock(%s)", (SEND_LOCK_KEY,))
+                conn.commit()
+            except BaseException:
+                conn.close()
+                raise
 
 
 def reply_summary(now) -> dict:

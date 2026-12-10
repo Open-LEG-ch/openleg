@@ -8,7 +8,7 @@ import hashlib
 import logging
 import os
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -32,6 +32,8 @@ RECEIVER = "00X-TEST-RECV--P"
 SENDER = "00X-TEST-SEN---H"
 CONFIG = sdat_replies.ReplyConfig(frozenset({sdat_replies.Exchange(RECEIVER, "E66")}))
 RECEIVED = datetime(2026, 1, 6, 9, 15, tzinfo=UTC)
+# A publish window that ran out long ago, for rows a dead pass left behind.
+EXPIRED = datetime(2000, 1, 1, tzinfo=UTC)
 
 
 class MemoryStore:
@@ -77,9 +79,11 @@ class MemoryStore:
             r for r in self.rows.values() if r.state in (PENDING, FAILED, PUBLISHING)
         ]
 
-    def mark_publishing(self, reply_id, expected):
+    def mark_publishing(self, reply_id, expected, deadline):
         allowed = {expected} & {PENDING, FAILED}
-        return self._update(reply_id, allowed, state=PUBLISHING)
+        return self._update(
+            reply_id, allowed, state=PUBLISHING, publish_deadline=deadline
+        )
 
     def mark_sent(self, reply_id, name, expected):
         allowed = {expected} & {PENDING, FAILED, PUBLISHING}
@@ -88,7 +92,10 @@ class MemoryStore:
     def mark_failed(self, reply_id, code, expected):
         return self._update(reply_id, {expected} & {PENDING, FAILED}, state=FAILED)
 
-    def mark_manual(self, reply_id, code):
+    def mark_manual(self, reply_id, code, now):
+        reply = next(r for r in self.rows.values() if r.id == reply_id)
+        if reply.publish_deadline is None or reply.publish_deadline > now:
+            return False
         moved = self._update(reply_id, {PUBLISHING}, state=MANUAL)
         if moved:
             self.errors[reply_id] = code
@@ -96,7 +103,7 @@ class MemoryStore:
 
     @contextlib.contextmanager
     def exclusive_pass(self):
-        yield not self.busy
+        yield None if self.busy else self
 
 
 class FakeTransport:
@@ -324,6 +331,10 @@ def test_a_reply_is_marked_publishing_before_its_final_name_appears():
     assert seen == [PUBLISHING]
 
 
+def _later():
+    return datetime.now(UTC) + sdat_replies.PUBLISH_WINDOW + timedelta(seconds=1)
+
+
 def test_an_uncertain_publish_is_never_sent_twice():
     store = MemoryStore()
     _record(store)
@@ -336,7 +347,9 @@ def test_an_uncertain_publish_is_never_sent_twice():
     (reply,) = store.rows.values()
     assert reply.state == PUBLISHING
 
-    counts = sdat_replies.send_due(store, transport, renderer=lambda reply: b"<x/>")
+    counts = sdat_replies.send_due(
+        store, transport, renderer=lambda reply: b"<x/>", clock=_later
+    )
 
     assert counts == {"sent": 0, "failed": 0, "waiting": 0, "manual": 1, "skipped": 0}
     assert transport.uploads == 1
@@ -356,7 +369,9 @@ def test_a_failed_rename_is_reconciled_instead_of_resent():
     assert first["failed"] == 1
     assert store.unsent_replies()[0].state == PUBLISHING
     transport.fail_rename = False
-    second = sdat_replies.send_due(store, transport, renderer=lambda reply: b"<x/>")
+    second = sdat_replies.send_due(
+        store, transport, renderer=lambda reply: b"<x/>", clock=_later
+    )
     assert second["manual"] == 1
     assert transport.uploads == 1
 
@@ -365,7 +380,7 @@ def test_a_published_reply_found_on_the_server_is_marked_sent():
     store = MemoryStore()
     _record(store)
     reply = store.unsent_replies()[0]
-    store.mark_publishing(reply.id, PENDING)
+    store.mark_publishing(reply.id, PENDING, EXPIRED)
     transport = FakeTransport()
     transport.files[sdat_replies.file_name(reply)] = b"<x/>"
 
@@ -770,7 +785,7 @@ def test_a_reconciled_reply_another_pass_settled_is_not_counted_twice():
     store = MemoryStore()
     _record(store)
     (reply,) = store.unsent_replies()
-    store.mark_publishing(reply.id, PENDING)
+    store.mark_publishing(reply.id, PENDING, EXPIRED)
     store.mark_sent = lambda *_: False
     transport = FakeTransport()
     transport.files[sdat_replies.file_name(reply)] = b"<x/>"
@@ -834,7 +849,7 @@ def test_an_unconfirmed_publish_with_an_unreadable_listing_stays_publishing():
     store = MemoryStore()
     _record(store)
     (reply,) = store.unsent_replies()
-    store.mark_publishing(reply.id, PENDING)
+    store.mark_publishing(reply.id, PENDING, EXPIRED)
     client = FakeClient()
     client.mlsd = lambda *_a, **_k: (_ for _ in ()).throw(
         ftplib.error_perm("550 Permission denied")
@@ -862,3 +877,89 @@ def test_an_uppercase_gz_delivery_that_fails_to_parse_gets_a_model_error(tmp_pat
     assert sdat_replies.record_for_report(store, CONFIG, report, territory="t") == 1
     (reply,) = store.rows.values()
     assert (reply.kind, reply.original.document_id) == (MODEL_ERROR, "TESTDOC-1")
+
+
+class SteppingClock:
+    """A clock that moves forward by ``step`` on every reading."""
+
+    def __init__(self, step):
+        self.now = datetime(2026, 1, 6, 10, 0, tzinfo=UTC)
+        self.step = step
+
+    def __call__(self):
+        current = self.now
+        self.now += self.step
+        return current
+
+
+def test_the_sender_does_not_rename_once_its_publish_window_has_run_out():
+    store = MemoryStore()
+    _record(store)
+    transport = FakeTransport()
+    # Every reading jumps a whole window: the rename check comes too late.
+    clock = SteppingClock(sdat_replies.PUBLISH_WINDOW)
+
+    counts = sdat_replies.send_due(
+        store, transport, renderer=lambda r: b"<x/>", clock=clock
+    )
+
+    assert counts["failed"] == 1 and counts["sent"] == 0
+    (reply,) = store.rows.values()
+    assert reply.state == PUBLISHING
+    assert sdat_replies.file_name(reply) not in transport.files
+
+
+def test_a_publishing_reply_is_not_reconciled_inside_its_publish_window():
+    store = MemoryStore()
+    _record(store)
+    (reply,) = store.unsent_replies()
+    start = datetime(2026, 1, 6, 10, 0, tzinfo=UTC)
+    deadline = start + sdat_replies.PUBLISH_WINDOW
+    store.mark_publishing(reply.id, PENDING, deadline)
+    transport = FakeTransport()
+
+    early = sdat_replies.send_due(
+        store, transport, renderer=lambda r: b"<x/>", clock=lambda: start
+    )
+
+    # The pass that marked it may still be renaming: leave it alone.
+    assert early["waiting"] == 1 and early["manual"] == 0
+    assert store.unsent_replies()[0].state == PUBLISHING
+    late = sdat_replies.send_due(
+        store, transport, renderer=lambda r: b"<x/>", clock=lambda: deadline
+    )
+    assert late["manual"] == 1
+    assert transport.uploads == 0
+
+
+@pytest.mark.parametrize("kind", ["dir", "cdir", "pdir", "OS.unix=slink", None])
+def test_a_matching_entry_that_is_not_a_file_leaves_existence_unknown(kind):
+    listed = {} if kind is None else {"type": kind}
+
+    class Client:
+        def mlsd(self, path, facts=()):
+            return iter([("A.xml", listed), ("B.xml", {"type": "file"})])
+
+        def storbinary(self, command, handle):
+            raise AssertionError("must not upload")
+
+    transport = sdat_replies.DatahubTransport(Client())
+    with pytest.raises(sdat_replies.ListingUnclear):
+        transport.exists("A.xml")
+    assert transport.exists("B.xml") is True
+    assert transport.exists("C.xml") is False
+
+    store = MemoryStore()
+    _record(store)
+    (reply,) = store.unsent_replies()
+    name = sdat_replies.file_name(reply)
+
+    class Directory(Client):
+        def mlsd(self, path, facts=()):
+            return iter([(name, listed)])
+
+    counts = sdat_replies.send_due(
+        store, sdat_replies.DatahubTransport(Directory()), renderer=lambda r: b"<x/>"
+    )
+    assert counts["failed"] == 1 and counts["sent"] == 0
+    assert store.unsent_replies()[0].state == FAILED

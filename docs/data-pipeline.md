@@ -354,17 +354,26 @@ in `OPENLEG_SDAT_REPLY_HOLIDAYS`.
 `POST /api/cron/import-sdat` then sends pending and failed replies to
 `OPENLEG_SDAT_REPLY_DIR` (default `/out`) on the Datahub FTPES channel. Each
 reply is uploaded under a `.part` name. Before the rename to the final name, the
-reply is marked `publishing`. A retry never uploads a `publishing` reply again:
-it marks the reply sent when the final file is present, and moves it to
-`manual` with `last_error` `publish_unconfirmed` when it is absent, because the
-receiver may already have taken it. A file counts as present or absent only
-from a successful listing of the reply directory (MLSD, or NLST on servers
-without MLSD). Any error, including `550`, leaves the answer unknown: a pending
-reply is marked failed without an upload, and a `publishing` reply stays
-`publishing` for the next run. One send pass runs at a time: it holds a
-PostgreSQL advisory lock, and a run that cannot take it does nothing and reports
-`busy`. Every state change also checks the state the pass read, so a reply that
-changed in the meantime is skipped instead of renamed. The reply XML renderer is not configured yet, so
+reply is marked `publishing` with a publish deadline 15 minutes ahead. The
+pass starts the rename only within the first 5 minutes of that window; later,
+it leaves the reply `publishing` without renaming it. A retry never uploads a
+`publishing` reply again: it marks the reply sent when the final file is
+present. It moves the reply to `manual` with `last_error` `publish_unconfirmed`
+only when the file is absent and the deadline has passed, because the receiver
+may already have taken it; before the deadline it leaves the reply alone. A
+file counts as present or absent only from a successful listing of the reply
+directory (MLSD, or NLST on servers without MLSD). An MLSD entry with the
+reply's name that is not a regular file leaves the answer unknown; NLST shows
+no file types, so there a matching name counts as present. Any error,
+including `550`, also leaves the answer unknown: a pending reply is marked
+failed without an upload, and a `publishing` reply stays `publishing` for the
+next run. One send pass runs at a time: it holds a PostgreSQL advisory lock
+and does every ledger change on the connection that holds it, so it needs no
+second pooled connection. A run that cannot take the lock does nothing and
+reports `busy`. A connection that may still hold the lock after an error is
+closed instead of returned to the pool. Every state change also checks the
+state the pass read, so a reply that changed in the meantime is skipped
+instead of renamed. The reply XML renderer is not configured yet, so
 replies stay pending and the cron response reports `renderer_unavailable`.
 
 `GET /admin/ops` returns `sdat_replies` with counts of pending, publishing,
