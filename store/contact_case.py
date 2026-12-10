@@ -51,6 +51,7 @@ def create_tables(cur):
             submitter_email TEXT NOT NULL,
             locale TEXT NOT NULL,
             fields JSONB NOT NULL DEFAULT '{}',
+            form_nonce TEXT UNIQUE,
             thread_id TEXT,
             confirmation_state TEXT NOT NULL DEFAULT 'pending'
                 CHECK (confirmation_state IN
@@ -90,15 +91,22 @@ def _new_reference():
     return _REFERENCE_PREFIX + secrets.token_hex(5).upper()
 
 
-def create_case(*, topic, submitter_name, submitter_email, locale, fields, message):
-    """Save a new open case with the submission as its first log entry."""
+def create_case(
+    *, topic, submitter_name, submitter_email, locale, fields, message, form_nonce
+):
+    """Save a new open case with the submission as its first log entry.
+
+    ``form_nonce`` makes a form token single-use: a second case with the same
+    nonce is not saved, and the call returns None.
+    """
     with _cursor() as cur:
         cur.execute(
             """
             INSERT INTO contact_cases
                 (reference, topic, submitter_name, submitter_email, locale,
-                 fields, awaiting_since)
-            VALUES (%s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
+                 fields, form_nonce, awaiting_since)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
+            ON CONFLICT (form_nonce) DO NOTHING
             RETURNING *
             """,
             (
@@ -108,9 +116,13 @@ def create_case(*, topic, submitter_name, submitter_email, locale, fields, messa
                 submitter_email,
                 locale,
                 json.dumps(fields),
+                form_nonce,
             ),
         )
-        case = dict(cur.fetchone())
+        row = cur.fetchone()
+        if row is None:
+            return None
+        case = dict(row)
         cur.execute(
             """
             INSERT INTO contact_case_messages (case_id, direction, sender, body)

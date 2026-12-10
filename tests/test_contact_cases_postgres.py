@@ -331,10 +331,11 @@ def test_submits_are_rate_limited_per_client_address(limited):
 def test_confirmation_mail_is_capped_per_recipient(limited):
     for number in range(4):
         # Separate client addresses keep the per-address submit limit apart.
-        limited.web.test_client().post(
+        client = limited.web.test_client()
+        client.post(
             FORM,
             data={
-                "form_token": _form_token(limited.web.test_client()),
+                "form_token": _form_token(client),
                 "website": "",
                 **_fields(message=f"Meldung {number}"),
             },
@@ -680,3 +681,65 @@ def test_reply_from_a_stale_page_answers_only_what_the_page_showed(contact):
     case = contact_case.get_case(case["id"])
     assert case["status"] == "open"
     assert case["awaiting_since"] is not None
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    now = SimpleNamespace(value=1_000_000.9)
+    monkeypatch.setattr(contact_cases, "_clock", lambda: now.value)
+    monkeypatch.setattr(contact_cases, "MIN_FILL_SECONDS", 4)
+    return now
+
+
+def _post_form(client, token, **overrides):
+    return client.post(
+        FORM, data={"form_token": token, "website": "", **_fields(**overrides)}
+    )
+
+
+def test_minimum_fill_time_keeps_fractions(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += 3.1
+    response = _post_form(client, token)
+
+    assert response.status_code == 200
+    assert contact_case.list_cases() == []
+    clock.value += 1
+    _post_form(client, token)
+    assert len(contact_case.list_cases()) == 1
+
+
+def test_form_token_is_single_use(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += 5
+
+    first = _post_form(client, token)
+    replay = _post_form(client, token, message="Noch einmal")
+
+    assert first.status_code == replay.status_code == 200
+    assert "Vielen Dank für Ihre Meldung" in replay.text
+    assert len(contact_case.list_cases()) == 1
+    assert len(contact.sender.sent) == 1
+
+
+def test_form_token_is_bound_to_the_browser_session(contact, clock):
+    token = _form_token(contact.web.test_client())
+    clock.value += 5
+
+    response = _post_form(contact.web.test_client(), token)
+
+    assert response.status_code == 200
+    assert contact_case.list_cases() == []
+    assert contact.sender.sent == []
+
+
+def test_form_token_expires(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += contact_cases.MAX_FORM_AGE_SECONDS + 1
+
+    _post_form(client, token)
+
+    assert contact_case.list_cases() == []

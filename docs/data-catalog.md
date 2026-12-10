@@ -182,7 +182,8 @@ workspace reset or expiry; they do not enter regulated meter or billing tables.
 - **Holds:** one case per public topic-form submission: `topic`, `status`
   (`open`, `answered`, `closed`), `submitter_name`, `submitter_email`, `locale`,
   the topic's structured `fields`, the AgentMail `thread_id`, the confirmation
-  delivery state and timestamps. The append-only message log holds each
+  delivery state and timestamps, and `form_nonce`, the random one-time value
+  from the signed form token that stops a token opening a second case. The append-only message log holds each
   entry's `direction`, `sender`, `body` (capped at `MESSAGE_MAX_CHARS`) and
   time. The submission is the first entry.
 - **Purpose:** answer the submitter and record what OpenLEG learns about VNB

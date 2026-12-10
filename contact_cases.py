@@ -14,10 +14,11 @@ used to send arbitrary content to a third party.
 
 import logging
 import re
+import secrets
 import time
 from dataclasses import dataclass, field
 
-from flask import current_app
+from flask import current_app, session
 from itsdangerous import BadSignature, URLSafeSerializer
 
 import agentmail_sender
@@ -31,11 +32,13 @@ from translation_markers import gettext_noop
 logger = logging.getLogger(__name__)
 
 MIN_FILL_SECONDS = 4
+MAX_FORM_AGE_SECONDS = 2 * 60 * 60
 HONEYPOT_FIELD = "website"
 TIMING_FIELD = "form_token"
 PRIVACY_ANCHOR = "/datenschutz#kontaktformulare"
 TEAM_SENDER = "OpenLEG"
 _TOKEN_SALT = "contact-case-form"
+_SESSION_KEY = "contact_form_key"
 _URL = re.compile(r"https?://[^\s<>\"']{1,490}", re.IGNORECASE)
 
 
@@ -145,22 +148,49 @@ def _serializer():
     return URLSafeSerializer(current_app.secret_key, salt=_TOKEN_SALT)
 
 
+def _session_key():
+    """A random key that binds issued form tokens to this browser session."""
+    key = session.get(_SESSION_KEY)
+    if not isinstance(key, str) or not key:
+        key = secrets.token_urlsafe(16)
+        session[_SESSION_KEY] = key
+    return key
+
+
 def issue_form_token():
-    """Sign the time the form was rendered."""
-    return _serializer().dumps(int(_clock()))
+    """Sign the render time, a one-time nonce and the browser session key."""
+    return _serializer().dumps(
+        {"t": _clock(), "n": secrets.token_urlsafe(16), "k": _session_key()}
+    )
 
 
-def looks_automated(form):
-    """True for a filled honeypot, a missing timing token or a too-fast submit."""
+def accepted_form_nonce(form):
+    """The token's one-time nonce, or None when the submit looks automated.
+
+    A submit looks automated with a filled honeypot, a missing, forged or
+    expired token, a token from another browser session, or a fill time
+    under ``MIN_FILL_SECONDS``. Saving the nonce with the case makes the
+    token single-use.
+    """
     if form.get(HONEYPOT_FIELD, ""):
-        return True
+        return None
     try:
-        issued = _serializer().loads(form.get(TIMING_FIELD, ""))
+        token = _serializer().loads(form.get(TIMING_FIELD, ""))
     except BadSignature:
-        return True
-    if not isinstance(issued, int):
-        return True
-    return _clock() - issued < MIN_FILL_SECONDS
+        return None
+    if not isinstance(token, dict):
+        return None
+    issued, nonce, key = token.get("t"), token.get("n"), token.get("k")
+    if not isinstance(issued, int | float) or isinstance(issued, bool):
+        return None
+    if not isinstance(nonce, str) or not nonce or not isinstance(key, str):
+        return None
+    if key != session.get(_SESSION_KEY):
+        return None
+    elapsed = _clock() - issued
+    if elapsed < MIN_FILL_SECONDS or elapsed > MAX_FORM_AGE_SECONDS:
+        return None
+    return nonce
 
 
 # --- Validation ----------------------------------------------------------------
@@ -203,8 +233,11 @@ def validate(topic, form):
     return values, errors
 
 
-def open_case(topic, values, *, locale):
-    """Save the case with the submission as its first message log entry."""
+def open_case(topic, values, *, locale, form_nonce):
+    """Save the case with the submission as its first message log entry.
+
+    Returns None when the form token's nonce already opened a case.
+    """
     structured = {
         key: value
         for key, value in values.items()
@@ -217,6 +250,7 @@ def open_case(topic, values, *, locale):
         locale=locale,
         fields=structured,
         message=values["message"],
+        form_nonce=form_nonce,
     )
 
 

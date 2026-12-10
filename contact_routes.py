@@ -52,15 +52,21 @@ def topic_form(slug):
     if request.method != "POST":
         # Flask answers HEAD through this view too; only POST may write.
         return _page(topic)
-    if contact_cases.looks_automated(request.form):
+    form_nonce = contact_cases.accepted_form_nonce(request.form)
+    if form_nonce is None:
         return _page(topic, submitted=True)
     values, errors = contact_cases.validate(topic, request.form)
     if errors:
         return _page(topic, values=values, errors=errors, status=422)
     try:
-        case = contact_cases.open_case(topic, values, locale=select_locale())
+        case = contact_cases.open_case(
+            topic, values, locale=select_locale(), form_nonce=form_nonce
+        )
     except contact_case.ContactCaseStoreError:
         raise ServiceUnavailable from None
+    if case is None:
+        # A replayed token: same page as a first submit, no case, no mail.
+        return _page(topic, submitted=True)
     try:
         contact_cases.send_confirmation(case)
     except contact_case.ContactCaseStoreError:
