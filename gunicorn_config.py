@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Keep URL credentials and typed addresses out of Gunicorn access and error records."""
 
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
 from gunicorn.glogging import Logger
 
@@ -13,6 +13,15 @@ from private_http import (
 )
 
 
+def _access_path(req, environ):
+    # Gunicorn's own error responses build an environ without PATH_INFO. Its
+    # parsed request path also covers absolute-form targets (http://host/path).
+    if environ.get("PATH_INFO"):
+        return environ["PATH_INFO"]
+    path = getattr(req, "path", None) or urlsplit(environ.get("RAW_URI") or "").path
+    return unquote(path)
+
+
 class PrivateAccessLogger(Logger):
     def setup(self, cfg):
         super().setup(cfg)
@@ -20,10 +29,7 @@ class PrivateAccessLogger(Logger):
 
     def atoms(self, resp, req, environ, request_time):
         atoms = super().atoms(resp, req, environ, request_time)
-        # Gunicorn's own error responses build an environ without PATH_INFO.
-        path = environ.get("PATH_INFO") or unquote(
-            (environ.get("RAW_URI") or "").partition("?")[0]
-        )
+        path = _access_path(req, environ)
         private_parameters = (
             ADDRESS_QUERY_PARAMETERS if is_address_query_route(path) else frozenset()
         )

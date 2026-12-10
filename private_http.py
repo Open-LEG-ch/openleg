@@ -208,6 +208,39 @@ def _mentions_address_route(text: str) -> bool:
     return any(_ADDRESS_ROUTE_MENTION.search(view) for view in (text, unquote(text)))
 
 
+# A decoded address can contain spaces, so its value runs to the end of the
+# line, or to the protocol of a request line.
+_DECODED_ADDRESS_QUERY = re.compile(
+    r"(?<![^?&\s\"'])((?:"
+    + "|".join(map(re.escape, sorted(ADDRESS_QUERY_PARAMETERS)))
+    + r")=)[^\n]*?(?=\s+HTTP/\d|$)",
+    re.MULTILINE,
+)
+_TRACEBACK_FIXED_LINES = frozenset(
+    {
+        "Traceback (most recent call last):",
+        "The above exception was the direct cause of the following exception:",
+        "During handling of the above exception, another exception occurred:",
+    }
+)
+
+
+def _drop_exception_messages(traceback_text: str) -> str:
+    """Keep frames and exception types; drop each exception's message text."""
+    lines = []
+    in_message = False
+    for line in traceback_text.split("\n"):
+        if line in _TRACEBACK_FIXED_LINES:
+            in_message = False
+        elif in_message and line:
+            continue
+        elif line and not line[0].isspace():
+            line = line.partition(":")[0]
+            in_message = True
+        lines.append(line)
+    return "\n".join(lines)
+
+
 class _RequestURLFilter(logging.Filter):
     _formatter = logging.Formatter()
 
@@ -224,9 +257,13 @@ class _RequestURLFilter(logging.Filter):
             else frozenset()
         )
         redacted = redact_url_credentials(message, private_parameters)
+        if private_parameters:
+            redacted = _DECODED_ADDRESS_QUERY.sub(r"\1[redacted]", redacted)
         if redacted != message:
             record.msg, record.args = redacted, ()
         if record.exc_text:
+            if private_parameters:
+                record.exc_text = _drop_exception_messages(record.exc_text)
             record.exc_text = "\n".join(
                 redact_url_credentials(line, private_parameters)
                 for line in record.exc_text.split("\n")

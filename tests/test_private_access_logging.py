@@ -20,8 +20,8 @@ from gunicorn.workers.base import Worker
 from werkzeug.serving import make_server
 
 from app import create_app
-from gunicorn_config import logger_class
-from private_http import TOKEN_PATH_PREFIXES
+from gunicorn_config import _access_path, logger_class
+from private_http import TOKEN_PATH_PREFIXES, protect_request_logs
 from sandbox_runtime import create_gateway
 from scripts import sandbox
 
@@ -448,9 +448,13 @@ def test_gunicorn_worker_error_redacts_address_queries_in_both_records(capsys):
     records = captured.out + captured.err
     sanitized = "/api/v1/address/suggest?q=[redacted]&lang=de"
     assert "Bundesgasse" not in records
-    assert f"Error handling request GET {sanitized}" in records
-    assert f"ValueError: Failed to parse {sanitized}" in records
-    assert f"RuntimeError: Failed to serve {sanitized}" in records
+    # The error record cannot tell where a decoded address ends.
+    assert (
+        "Error handling request GET /api/v1/address/suggest?q=[redacted]\n" in records
+    )
+    assert "ValueError: " not in records
+    assert "ValueError\n" in records
+    assert "RuntimeError\n" in records
     assert f'"GET {sanitized} HTTP/1.1" 500' in records
 
 
@@ -458,3 +462,68 @@ def test_gunicorn_error_record_keeps_query_values_on_other_routes(capsys):
     logger = logger_class(Config())
     logger.error("Error handling request GET %s", "/api/v1/municipalities?q=Baden")
     assert "/api/v1/municipalities?q=Baden" in capsys.readouterr().err
+
+
+def test_gunicorn_worker_error_redacts_an_absolute_form_address_target(capsys):
+    config = Config()
+    config.set("accesslog", "-")
+    logger = logger_class(config)
+    worker = SimpleNamespace(cfg=config, log=logger)
+    uri = "http://example.invalid/api/v1/address/profile?address=Example+Street+1"
+    request = SimpleNamespace(
+        uri=uri,
+        path="/api/v1/address/profile",
+        method="GET",
+        body=None,
+        query="address=Example+Street+1",
+        version=(1, 1),
+        headers=[],
+        scheme="http",
+    )
+
+    try:
+        raise RuntimeError("worker failed")
+    except RuntimeError as error:
+        Worker.handle_error(worker, request, Mock(), ("127.0.0.1", 1234), error)
+
+    captured = capsys.readouterr()
+    records = captured.out + captured.err
+    assert "Example" not in records
+    assert "address=[redacted]" in records
+    assert '" 500 ' in captured.out
+
+
+def test_access_path_falls_back_to_the_raw_uri_without_a_parsed_path():
+    assert (
+        _access_path(
+            SimpleNamespace(),
+            {"RAW_URI": "http://example.invalid/api/v1/address/profile?address=x"},
+        )
+        == "/api/v1/address/profile"
+    )
+
+
+def test_address_record_drops_decoded_address_from_message_and_traceback(caplog):
+    logger = logging.getLogger("test.private_http.decoded_address")
+    protect_request_logs(logger.name)
+    decoded = "/api/v1/address/profile?address=Example Street 1"
+    parse_error = f"Failed to parse {decoded}\nsecond line Street 1"
+    try:
+        try:
+            raise ValueError(parse_error)
+        except ValueError as cause:
+            raise RuntimeError(f"Failed to serve {decoded}") from cause
+    except RuntimeError:
+        with caplog.at_level(logging.ERROR, logger=logger.name):
+            logger.exception("Error handling request GET %s", decoded)
+
+    text = caplog.text
+    assert "Street" not in text
+    assert "Example" not in text
+    assert (
+        "Error handling request GET /api/v1/address/profile?address=[redacted]" in text
+    )
+    assert "ValueError\n" in text
+    assert "RuntimeError\n" in text or text.rstrip().endswith("RuntimeError")
+    assert "the direct cause of the following exception" in text
+    assert "in test_address_record_drops_decoded_address" in text
