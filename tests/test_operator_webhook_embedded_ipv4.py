@@ -246,3 +246,20 @@ def test_local_use_nat64_is_rejected_whatever_the_interpreter_policy(
     """Older 3.11 patch releases report 64:ff9b:1::/48 as global."""
     monkeypatch.setattr(ipaddress.IPv6Address, "is_global", property(lambda self: True))
     assert operator_api._is_public_webhook_address(address) is False
+
+
+@pytest.mark.parametrize(
+    "address, accepted",
+    [
+        ("::ffff:100.64.0.1", False),
+        ("::ffff:10.0.0.1", False),
+        ("::ffff:127.0.0.1", False),
+        ("::ffff:93.184.215.14", True),
+    ],
+)
+def test_mapped_ipv4_uses_embedded_address_whatever_the_interpreter_policy(
+    monkeypatch, address, accepted
+):
+    """Python 3.12.3 reports ::ffff:100.64.0.1 as global."""
+    monkeypatch.setattr(ipaddress.IPv6Address, "is_global", property(lambda self: True))
+    assert operator_api._is_public_webhook_address(address) is accepted
