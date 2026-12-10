@@ -984,6 +984,9 @@ def _is_public_webhook_address(value):
             return all(ipv4.is_global for ipv4 in address.teredo)
         if address.sixtofour is not None:
             return address.sixtofour.is_global
+        # Python 3.12.3 reports ::ffff:100.64.0.1 as global.
+        if address.ipv4_mapped is not None:
+            return address.ipv4_mapped.is_global
         if address.is_site_local:
             return False
         if address in ip_network("::/96") or address in ip_network("64:ff9b::/96"):
@@ -992,7 +995,6 @@ def _is_public_webhook_address(value):
         # does not reveal. Older 3.11 patch releases report it as global.
         if address in ip_network("64:ff9b:1::/48"):
             return False
-    # Python's is_global already checks mapped IPv4.
     return address.is_global
 
 
