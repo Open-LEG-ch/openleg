@@ -74,6 +74,7 @@ from self_host import self_host_bp
 from site_search_routes import site_search_bp
 from telemetry_routes import telemetry_bp
 from translation_markers import gettext_noop
+from utility_intake import utility_intake_bp
 from utility_portal import utility_bp
 from verein_event_routes import events_bp
 from verein_finance_routes import finance_bp
@@ -1110,6 +1111,7 @@ def create_app(config=None, *, load_environment=True, check_database=True):
         public_api_bp,
         health_bp,
         utility_bp,
+        utility_intake_bp,
         rangliste_bp,
         self_host_bp,
         admin_bp,

@@ -391,20 +391,34 @@ def test_real_foreign_invoice_equipment_attachment_and_community_stay_private(vi
     )
 
 
+def _intake_state(page, key_id):
+    item = page.text.split(f'data-key-id="{key_id}"', 1)[1].split("</li>", 1)[0]
+    return re.search(r'class="intake-status[^"]*">([^<]+)<', item)[1]
+
+
 def test_utility_demo_credentials_are_private_persistent_and_revocable(village):
     client = village.test_client()
     prefix, utility = _start(client, "utility")
     old_token = _csrf(utility)
-    created = client.post(
-        prefix + "/utility/api-key", headers={"X-CSRF-Token": old_token}
+    key_id = re.search(r'data-key-id="([0-9a-f]{16})"', utility.text)[1]
+    assert _intake_state(utility, key_id) == "Aktiv"
+    rotated = client.post(
+        prefix + f"/utility/intake-credentials/{key_id}/rotate",
+        headers={"X-CSRF-Token": old_token},
     )
-    assert created.status_code == 200
-    raw_key = created.json["api_key"]
-    assert raw_key not in client.get(prefix + "/utility/dashboard").text
+    assert rotated.status_code == 200
+    assert rotated.headers["Cache-Control"] == "no-store"
+    raw_token = rotated.json["token"]
+    new_key = rotated.json["credential"]["key_id"]
+    assert rotated.json["credential"]["territory"] == "zurich"
+    page = client.get(prefix + "/utility/dashboard")
+    assert raw_token not in page.text
+    assert _intake_state(page, key_id) == "Nicht mehr gültig"
     member = _switch(client, prefix, "resident")
     assert (
         client.post(
-            prefix + "/utility/api-key/revoke", data={"csrf_token": old_token}
+            prefix + f"/utility/intake-credentials/{new_key}/revoke",
+            data={"csrf_token": old_token},
         ).status_code
         == 302
     )
@@ -412,22 +426,13 @@ def test_utility_demo_credentials_are_private_persistent_and_revocable(village):
     utility = _switch(client, prefix, "utility")
     token = _csrf(utility)
     assert token != old_token
-    assert "✓ API-Schlüssel aktiv" in utility.text
+    assert _intake_state(utility, new_key) == "Aktiv"
+    revoke = prefix + f"/utility/intake-credentials/{new_key}/revoke"
+    assert client.post(revoke, data={"csrf_token": old_token}).status_code == 403
+    assert client.post(revoke, data={"csrf_token": token}).status_code == 302
     assert (
-        client.post(
-            prefix + "/utility/api-key/revoke", data={"csrf_token": old_token}
-        ).status_code
-        == 403
-    )
-    assert (
-        client.post(
-            prefix + "/utility/api-key/revoke", data={"csrf_token": token}
-        ).status_code
-        == 302
-    )
-    assert (
-        "Noch kein API-Schlüssel vorhanden."
-        in client.get(prefix + "/utility/dashboard").text
+        _intake_state(client.get(prefix + "/utility/dashboard"), new_key)
+        == "Nicht mehr gültig"
     )
 
 

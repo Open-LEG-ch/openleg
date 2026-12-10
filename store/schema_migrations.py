@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 # Increment when changing schema DDL or a migration backfill, including in
 # create_tables helpers. A revision is recorded in the same transaction as DDL.
-SCHEMA_REVISION = 4
+SCHEMA_REVISION = 5
 REVISION_TABLE = "openleg_schema_revision"
 MIGRATION_REQUIRED = (
     "OpenLEG database schema is missing or behind. "
@@ -59,6 +59,7 @@ _DENIED_TABLE_PRIVILEGES = {
         "sdat_e66_rejections",
         "sdat_e66_sender_changes",
         "sdat_ingestion_runs",
+        "utility_intake_events",
         "verein_dues_receipts",
         "verein_events",
         "verein_finance_sources",
@@ -120,6 +121,7 @@ _DENIED_TABLE_PRIVILEGES = {
         "sdat_ingestion_schedules",
         "sonnendach_municipal",
         "utility_clients",
+        "utility_intake_credentials",
         "verein_applications",
         "verein_dues",
         "verein_finance_reports",

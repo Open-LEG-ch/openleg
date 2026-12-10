@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Metering intake for a Netzbetreiber with a territory-scoped credential.
+
+A token has the form ``olui_<key id>_<secret>``. The key ID is public and
+selects the stored credential; only a SHA-256 digest of the secret is stored.
+Clients send ``Authorization: Bearer <token>``. A credential works for one
+territory and only for the intake capabilities it names. It grants no session,
+no read access and no admin action.
+"""
+
+import hashlib
+import hmac
+import logging
+import re
+import secrets
+
+import psycopg2
+from flask import Blueprint, jsonify, request
+
+import calculated_values_intake
+import database as db
+from security_extensions import limiter
+
+logger = logging.getLogger(__name__)
+
+TOKEN_PREFIX = "olui_"
+CAPABILITY_E66 = "metering:e66"
+CAPABILITY_CALCULATED_VALUES = "metering:calculated_values"
+RATE_LIMIT = "120 per minute"
+_TOKEN_RE = re.compile(r"^olui_([0-9a-f]{16})_([A-Za-z0-9_-]{43})$")
+_REALM = 'Bearer realm="openleg-utility-intake"'
+
+utility_intake_bp = Blueprint("utility_intake", __name__)
+
+
+def secret_hash(secret: str) -> str:
+    return hashlib.sha256(secret.encode("utf-8")).hexdigest()
+
+
+def new_token() -> tuple[str, str, str]:
+    """Return a fresh token, its public key ID and the secret digest to store."""
+    key_id = secrets.token_hex(8)
+    secret = secrets.token_urlsafe(32)
+    return f"{TOKEN_PREFIX}{key_id}_{secret}", key_id, secret_hash(secret)
+
+
+def parse_token(token: str) -> tuple[str, str] | None:
+    match = _TOKEN_RE.fullmatch(token)
+    return (match[1], match[2]) if match else None
+
+
+def public_credential(row: dict) -> dict:
+    """Return the fields a client or admin may see; never the secret digest."""
+    return {
+        "key_id": row["key_id"],
+        "client_id": row["client_id"],
+        "territory": row["territory"],
+        "capabilities": list(row["capabilities"]),
+        "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+        "created_by": row["created_by"],
+        "rotated_from": row.get("rotated_from"),
+        "revoked_at": row["revoked_at"].isoformat() if row["revoked_at"] else None,
+        "last_used_at": (
+            row["last_used_at"].isoformat() if row["last_used_at"] else None
+        ),
+        "active": row["revoked_at"] is None,
+    }
+
+
+def _denied(status, error, *, challenge=None):
+    response = jsonify(error=error)
+    response.status_code = status
+    if status == 401:
+        response.headers["WWW-Authenticate"] = challenge or _REALM
+    return response
+
+
+def _authenticate():
+    """Return (credential, None) or (None, error response)."""
+    header = request.headers.get("Authorization", "")
+    if not header.startswith("Bearer "):
+        return None, _denied(401, "authentication_required")
+    parsed = parse_token(header.removeprefix("Bearer ").strip())
+    invalid = _denied(
+        401, "invalid_credential", challenge=_REALM + ', error="invalid_token"'
+    )
+    if parsed is None:
+        logger.warning("[UTILITY_INTAKE] malformed bearer token")
+        return None, invalid
+    key_id, secret = parsed
+    credential = db.get_utility_intake_credential(key_id)
+    if credential is None or not hmac.compare_digest(
+        credential["secret_hash"].encode("ascii"),
+        secret_hash(secret).encode("ascii"),
+    ):
+        logger.warning("[UTILITY_INTAKE] unknown credential key_id=%s", key_id)
+        return None, invalid
+    if credential["revoked_at"] is not None:
+        logger.warning("[UTILITY_INTAKE] revoked credential key_id=%s", key_id)
+        return None, invalid
+    return credential, None
+
+
+def _audit(credential, capability, status):
+    evidence_sha256 = hashlib.sha256(request.get_data(cache=True)).hexdigest()
+    try:
+        db.record_utility_intake(credential, capability, status, evidence_sha256)
+    except psycopg2.Error:
+        logger.error(
+            "[UTILITY_INTAKE] audit write failed key_id=%s", credential["key_id"]
+        )
+    logger.info(
+        "[UTILITY_INTAKE] key_id=%s client_id=%s territory=%s capability=%s status=%s",
+        credential["key_id"],
+        credential["client_id"],
+        credential["territory"],
+        capability,
+        status,
+    )
+
+
+def _intake(territory, capability, receive):
+    try:
+        credential, error = _authenticate()
+    except psycopg2.Error:
+        return _denied(503, "calculated_values_unavailable")
+    if error is not None:
+        return error
+    if territory != credential["territory"]:
+        _audit(credential, capability, 403)
+        return _denied(403, "territory_denied")
+    if capability not in credential["capabilities"]:
+        _audit(credential, capability, 403)
+        return _denied(403, "capability_denied")
+    try:
+        response, status = receive(territory)
+    except Exception:
+        _audit(credential, capability, 500)
+        raise
+    _audit(credential, capability, status)
+    return response, status
+
+
+@utility_intake_bp.after_request
+def private_intake_headers(response):
+    response.headers.update(
+        {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+    )
+    return response
+
+
+@utility_intake_bp.post("/api/utility/v1/territories/<territory>/e66")
+@limiter.limit(RATE_LIMIT)
+def e66(territory):
+    return _intake(territory, CAPABILITY_E66, calculated_values_intake.receive_e66)
+
+
+@utility_intake_bp.post("/api/utility/v1/territories/<territory>/calculated-values")
+@limiter.limit(RATE_LIMIT)
+def calculated_values(territory):
+    return _intake(
+        territory,
+        CAPABILITY_CALCULATED_VALUES,
+        calculated_values_intake.receive_json,
+    )

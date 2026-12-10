@@ -2,6 +2,8 @@ factories	endpoint	rule	methods	policy	reason
 default,oauth,worker	admin.admin_billing_workspace	/admin/abrechnungen	GET HEAD OPTIONS POST	session_csrf	Read-only billing form uses the admin session and CSRF, or X-Admin-Token.
 default,oauth,worker	admin.admin_calculated_meter_assignment	/admin/vnb-calculated-values/<territory>/mappings/<metering_point_id>	OPTIONS POST	token	X-Admin-Token required by require_admin for machine endpoints.
 default,oauth,worker	admin.admin_e66_calculated_values	/admin/vnb-calculated-values/<territory>/e66	OPTIONS POST	token	X-Admin-Token required by require_admin for machine endpoints.
+default,oauth,worker	admin.admin_utility_intake_credentials	/admin/utility-intake-credentials	GET HEAD OPTIONS POST	token	X-Admin-Token required by require_admin for machine endpoints.
+default,oauth,worker	admin.admin_revoke_utility_intake_credential	/admin/utility-intake-credentials/<key_id>/revoke	OPTIONS POST	token	X-Admin-Token required by require_admin for machine endpoints.
 default,oauth,worker	admin.admin_logout	/admin/logout	OPTIONS POST	session_csrf	Admin session and CSRF, or X-Admin-Token, through require_admin.
 default,oauth,worker	admin.admin_review_public_data	/admin/public-data/<int:batch_id>/<any(release,discard):action>	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
 default,oauth,worker	admin.admin_resend_municipality_access	/admin/municipality-claims/<int:claim_id>/resend	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
@@ -144,12 +146,14 @@ default,oauth,worker	telemetry.delete	/api/telemetry/v1/communities/<community>/
 default,oauth,worker	telemetry.installations	/api/telemetry/v1/communities/<community>/installations	GET HEAD OPTIONS POST	session_csrf	Dashboard session and telemetry _actor CSRF check.
 default,oauth,worker	telemetry.samples	/api/telemetry/v1/communities/<community>/installations/<uuid:installation>/samples	GET HEAD OPTIONS POST	token	Installation bearer credential for POST ingestion.
 gateway	unscoped	/<path:path>	DELETE GET HEAD OPTIONS PATCH POST PUT	public	Unscoped catch-all redirects or returns an expired page without dispatching a write.
-default,oauth,worker	utility.generate_api_key	/utility/api-key	OPTIONS POST	session_csrf	Utility session and client-bound _require_credential_csrf check.
 default,oauth,worker	utility.login_submit	/utility/login	OPTIONS POST	public	Public request to send a utility login link.
 default,oauth,worker	utility.logout	/utility/logout	OPTIONS POST	session_csrf	Utility session and client-bound _require_credential_csrf check.
 default,oauth,worker	utility.register	/utility/register	OPTIONS POST	public	Public utility registration intake.
-default,oauth,worker	utility.revoke_api_key	/utility/api-key/revoke	OPTIONS POST	session_csrf	Utility session and client-bound _require_credential_csrf check.
+default,oauth,worker	utility.rotate_intake_credential	/utility/intake-credentials/<key_id>/rotate	OPTIONS POST	session_csrf	Utility session and client-bound _require_credential_csrf check.
+default,oauth,worker	utility.revoke_intake_credential	/utility/intake-credentials/<key_id>/revoke	OPTIONS POST	session_csrf	Utility session and client-bound _require_credential_csrf check.
 default,oauth,worker	utility.settings_page	/utility/settings	GET HEAD OPTIONS POST	session_csrf	Utility session and separate settings form CSRF token.
+default,oauth,worker	utility_intake.e66	/api/utility/v1/territories/<territory>/e66	OPTIONS POST	token	Territory-scoped utility intake bearer credential with the metering:e66 capability.
+default,oauth,worker	utility_intake.calculated_values	/api/utility/v1/territories/<territory>/calculated-values	OPTIONS POST	token	Territory-scoped utility intake bearer credential with the metering:calculated_values capability.
 default,oauth,worker	verein.appeal	/verein/mitglied/beschwerde	OPTIONS POST	session_csrf	Verein session and require_csrf form check.
 default,oauth,worker	verein.applicant_logout	/verein/mitglied/logout	OPTIONS POST	session_csrf	Verein session and require_csrf form check.
 default,oauth,worker	verein.application_detail	/verein/vorstand/antraege/<identifier>	GET HEAD OPTIONS POST	session_csrf	Verein session and require_csrf form check.

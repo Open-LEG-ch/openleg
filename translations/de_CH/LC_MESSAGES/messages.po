@@ -592,25 +592,9 @@ msgstr "API-Dokumentation"
 msgid "API-Dokumentation öffnen"
 msgstr "API-Dokumentation öffnen"
 
-#: templates/utility/dashboard.html:82 templates/utility/dashboard.html:106
-msgid "API-Schlüssel erstellen"
-msgstr "API-Schlüssel erstellen"
-
-#: utility_portal.py:297
-msgid "API-Schlüssel generiert. Bitte sicher aufbewahren, er wird nur einmal angezeigt."
-msgstr "API-Schlüssel generiert. Bitte sicher aufbewahren, er wird nur einmal angezeigt."
-
 #: templates/utility/dashboard.html:86
 msgid "API-Schlüssel widerrufen"
 msgstr "API-Schlüssel widerrufen"
-
-#: templates/utility/dashboard.html:181
-msgid "API-Schlüssel widerrufen?"
-msgstr "API-Schlüssel widerrufen?"
-
-#: templates/utility/dashboard.html:73
-msgid "API-Zugang"
-msgstr "API-Zugang"
 
 #: templates/utility/register.html:46
 msgid "Aargau"
@@ -3097,10 +3081,6 @@ msgstr "Den Verein unterstützen"
 msgid "Deployment-Runbooks und Hostnamen"
 msgstr "Deployment-Runbooks und Hostnamen"
 
-#: utility_portal.py:285 utility_portal.py:315
-msgid "Der API-Schlüssel konnte nicht geändert werden."
-msgstr "Der API-Schlüssel konnte nicht geändert werden."
-
 #: templates/how-it-works.html:10
 msgid "Der Ablauf von der Adresse bis zur aktiven Lokalen Elektrizitätsgemeinschaft."
 msgstr "Der Ablauf von der Adresse bis zur aktiven Lokalen Elektrizitätsgemeinschaft."
@@ -4226,14 +4206,6 @@ msgstr ""
 #: member_savings.py:348
 msgid "Die gemessene lokale Energiemenge stimmt nicht mit der Rechnung überein."
 msgstr "Die gemessene lokale Energiemenge stimmt nicht mit der Rechnung überein."
-
-#: sandbox_seed.py:123
-msgid ""
-"Die gespeicherte E-Mail-Sprache und der Schlüsselstatus bleiben beim Kontowechsel "
-"erhalten."
-msgstr ""
-"Die gespeicherte E-Mail-Sprache und der Schlüsselstatus bleiben beim Kontowechsel "
-"erhalten."
 
 #: sandbox_seed.py:45 sandbox_worker.py:87 sandbox_worker.py:88
 msgid "Die gespeicherten Angaben erscheinen nach dem Neuladen."
@@ -5894,10 +5866,6 @@ msgstr "Fehler bei der Berechnung. Bitte versuchen Sie es erneut."
 #: templates/gemeinde/onboarding.html:164
 msgid "Fehler bei der Registrierung."
 msgstr "Fehler bei der Registrierung."
-
-#: templates/utility/dashboard.html:174
-msgid "Fehler beim Erstellen des Schlüssels."
-msgstr "Fehler beim Erstellen des Schlüssels."
 
 #: templates/utility/login.html:73
 msgid "Fehler beim Login."
@@ -7565,10 +7533,6 @@ msgstr "Ihr Stromverbrauch"
 #: templates/sandbox/entry.html:3 templates/sandbox/entry.html:7
 msgid "Ihr eigenes Demodorf"
 msgstr "Ihr eigenes Demodorf"
-
-#: sandbox_seed.py:117
-msgid "Ihr fiktiver Netzbetreiber ist aktiv und hat noch keinen API-Schlüssel."
-msgstr "Ihr fiktiver Netzbetreiber ist aktiv und hat noch keinen API-Schlüssel."
 
 #: sandbox_worker.py:82 sandbox_worker.py:83
 msgid "Ihr neuer Haushalt ist bestätigt."
@@ -10296,17 +10260,9 @@ msgstr "Neue Version erfassen"
 msgid "Neue Version gespeichert."
 msgstr "Neue Version gespeichert."
 
-#: templates/utility/dashboard.html:161
-msgid "Neuen API-Schlüssel erstellen? Der alte wird ungültig."
-msgstr "Neuen API-Schlüssel erstellen? Der alte wird ungültig."
-
 #: templates/dashboard.html:22 templates/dashboard.html:63
 msgid "Neuen Link anfordern"
 msgstr "Neuen Link anfordern"
-
-#: templates/utility/dashboard.html:82
-msgid "Neuen Schlüssel erstellen"
-msgstr "Neuen Schlüssel erstellen"
 
 #: templates/utility/register.html:59
 msgid "Neuenburg"
@@ -10406,10 +10362,6 @@ msgstr "Noch kein Statusbericht gespeichert."
 #: templates/admin/ops.html:181
 msgid "No summary"
 msgstr "Keine Zusammenfassung"
-
-#: templates/utility/dashboard.html:79
-msgid "Noch kein API-Schlüssel vorhanden."
-msgstr "Noch kein API-Schlüssel vorhanden."
 
 #: templates/utility/login.html:47
 msgid "Noch kein Konto?"
@@ -10650,10 +10602,6 @@ msgstr ""
 #: templates/utility/dashboard.html:154
 msgid "Nutzen Sie LEG-Daten in Ihren bestehenden Systemen."
 msgstr "Nutzen Sie LEG-Daten in Ihren bestehenden Systemen."
-
-#: templates/utility/dashboard.html:77
-msgid "Nutzen Sie den Header"
-msgstr "Nutzen Sie den Header"
 
 #: templates/impressum.html:49
 msgid "Nutzungshinweis"
@@ -15034,10 +14982,6 @@ msgstr "Wählt das Betriebsmodell."
 msgid "Währung"
 msgstr "Währung"
 
-#: templates/utility/dashboard.html:77
-msgid "X-API-Key"
-msgstr "X-API-Key"
-
 #: templates/release/donations.html:6
 msgid "Zahlteil für E-Banking und Mobile Banking"
 msgstr "Zahlteil für E-Banking und Mobile Banking"
@@ -15549,10 +15493,6 @@ msgstr "kostenlos"
 msgid "für \"%(query)s\""
 msgstr "für \"%(query)s\""
 
-#: templates/utility/dashboard.html:77
-msgid "für B2B-API-Anfragen."
-msgstr "für B2B-API-Anfragen."
-
 #: templates/gemeinde/methodik.html:77
 msgid "geschätztes Dachpotenzial minus installierte Leistung."
 msgstr "geschätztes Dachpotenzial minus installierte Leistung."
@@ -15981,10 +15921,6 @@ msgstr "Ändern Sie Verbrauch oder PV-Leistung im Energieprofil."
 msgid "Ändern Sie den Jahresverbrauch im Energieprofil und speichern Sie."
 msgstr "Ändern Sie den Jahresverbrauch im Energieprofil und speichern Sie."
 
-#: sandbox_seed.py:120
-msgid "Ändern Sie die E-Mail-Sprache oder erstellen und widerrufen Sie einen API-Schlüssel."
-msgstr "Ändern Sie die E-Mail-Sprache oder erstellen und widerrufen Sie einen API-Schlüssel."
-
 #: sandbox_seed.py:73
 msgid "Ändern Sie die Regel für die gemeinsame Freigabe von Abrechnungen."
 msgstr "Ändern Sie die Regel für die gemeinsame Freigabe von Abrechnungen."
@@ -16207,10 +16143,6 @@ msgstr "→"
 #: templates/gemeinde/dashboard.html:108
 msgid "↓"
 msgstr "↓"
-
-#: templates/utility/dashboard.html:76 templates/utility/dashboard.html:172
-msgid "✓ API-Schlüssel aktiv"
-msgstr "✓ API-Schlüssel aktiv"
 
 #: templates/utility/register.html:97
 msgid "✓ API-Zugang für Ihre bestehenden Systeme"
@@ -20075,3 +20007,95 @@ msgstr "Diese Anfrage ist abgelaufen."
 #: templates/agent_confirmation.html:60
 msgid "Anfrage ablehnen"
 msgstr "Anfrage ablehnen"
+
+#: sandbox_seed.py:115
+msgid "E-Mail-Sprache und Zugang für Messdaten verwalten"
+msgstr "E-Mail-Sprache und Zugang für Messdaten verwalten"
+
+#: sandbox_seed.py:117
+msgid "Ihr fiktiver Netzbetreiber ist aktiv und hat einen Zugang für Messdaten im Netzgebiet Sonnwil."
+msgstr "Ihr fiktiver Netzbetreiber ist aktiv und hat einen Zugang für Messdaten im Netzgebiet Sonnwil."
+
+#: sandbox_seed.py:120
+msgid "Ändern Sie die E-Mail-Sprache oder erneuern und widerrufen Sie den Zugang für Messdaten."
+msgstr "Ändern Sie die E-Mail-Sprache oder erneuern und widerrufen Sie den Zugang für Messdaten."
+
+#: sandbox_seed.py:123
+msgid "Die gespeicherte E-Mail-Sprache und der Zugangsstatus bleiben beim Kontowechsel erhalten."
+msgstr "Die gespeicherte E-Mail-Sprache und der Zugangsstatus bleiben beim Kontowechsel erhalten."
+
+#: templates/utility/dashboard.html:208 utility_portal.py:317 utility_portal.py:350
+msgid "Der Zugang konnte nicht geändert werden."
+msgstr "Der Zugang konnte nicht geändert werden."
+
+#: utility_portal.py:319
+msgid "Dieser Zugang ist nicht aktiv."
+msgstr "Dieser Zugang ist nicht aktiv."
+
+#: utility_portal.py:328
+msgid "Neuer Zugang erstellt. Speichern Sie ihn sicher, er wird nur einmal angezeigt."
+msgstr "Neuer Zugang erstellt. Speichern Sie ihn sicher, er wird nur einmal angezeigt."
+
+#: templates/utility/dashboard.html:76
+msgid "E66-Dokumente (XML)"
+msgstr "E66-Dokumente (XML)"
+
+#: templates/utility/dashboard.html:77
+msgid "Berechnete Werte (JSON)"
+msgstr "Berechnete Werte (JSON)"
+
+#: templates/utility/dashboard.html:84
+msgid "Zugang für Messdaten"
+msgstr "Zugang für Messdaten"
+
+#: templates/utility/dashboard.html:86
+msgid ""
+"OpenLEG richtet jeden Zugang für ein Netzgebiet und bestimmte Datenlieferungen ein. Hier erneuern"
+" oder widerrufen Sie Ihre Zugänge."
+msgstr ""
+"OpenLEG richtet jeden Zugang für ein Netzgebiet und bestimmte Datenlieferungen ein. Hier erneuern"
+" oder widerrufen Sie Ihre Zugänge."
+
+#: templates/utility/dashboard.html:88
+msgid "Die Zugänge können gerade nicht geladen werden."
+msgstr "Die Zugänge können gerade nicht geladen werden."
+
+#: templates/utility/dashboard.html:90
+msgid "Noch kein Zugang für Messdaten vorhanden."
+msgstr "Noch kein Zugang für Messdaten vorhanden."
+
+#: templates/utility/dashboard.html:95
+msgid "Zugang"
+msgstr "Zugang"
+
+#: templates/utility/dashboard.html:95
+msgid "Netzgebiet"
+msgstr "Netzgebiet"
+
+#: templates/utility/dashboard.html:104
+msgid "Zugang erneuern"
+msgstr "Zugang erneuern"
+
+#: templates/utility/dashboard.html:107
+msgid "Zugang widerrufen"
+msgstr "Zugang widerrufen"
+
+#: templates/utility/dashboard.html:121
+msgid "Senden Sie den Zugang im Header"
+msgstr "Senden Sie den Zugang im Header"
+
+#: templates/utility/dashboard.html:137
+msgid "Zugang für Messdaten erhalten"
+msgstr "Zugang für Messdaten erhalten"
+
+#: templates/utility/dashboard.html:194
+msgid "Zugang erneuern? Der bisherige Zugang wird sofort ungültig."
+msgstr "Zugang erneuern? Der bisherige Zugang wird sofort ungültig."
+
+#: templates/utility/dashboard.html:217
+msgid "Zugang widerrufen?"
+msgstr "Zugang widerrufen?"
+
+#: templates/utility/dashboard.html:111 templates/utility/dashboard.html:205
+msgid "Nicht mehr gültig"
+msgstr "Nicht mehr gültig"

@@ -22,7 +22,6 @@ _REEXPORTED = (
     "set_utility_magic_token",
     "clear_utility_magic_token",
     "update_utility_client_status",
-    "update_utility_client_api_key",
     "get_all_utility_clients",
     "get_utility_client_stats",
 )

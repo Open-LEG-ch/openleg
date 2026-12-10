@@ -94,6 +94,7 @@ Store modules
 - store/billing: LEG communities, billing periods, versioned billing policies, atomic invoice approval snapshots, append-only invoice lifecycle audit
 - store/email_queue: Outbound mail queue
 - store/utility: EVU/VNB utility clients
+- store/utility_intake: territory-scoped utility intake credentials and audit
 - store/metering: Messpunkte, 15-minute E66 readings, SDAT import ledger
 - store/meter: Per-building meter readings from the upload path
 - store/registry: LEG registry entries and verification

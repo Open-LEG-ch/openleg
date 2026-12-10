@@ -665,6 +665,48 @@ def test_runtime_can_write_e66_configuration_and_rejections(split_database):
             cur.execute(sql.SQL("DELETE FROM {}").format(sql.Identifier(table)))
 
 
+def test_runtime_can_issue_rotate_and_audit_utility_intake(split_database):
+    result = migrate()
+    assert result.returncode == 0, result.stderr
+    assert db.init_db()
+    assert db.seed_default_tenant()
+    assert db.save_utility_client("grid", "Synthetic grid", "grid@example.org")
+    credential = db.create_utility_intake_credential(
+        "grid",
+        "zurich",
+        ["metering:e66"],
+        key_id="1" * 16,
+        secret_hash="a" * 64,
+        created_by="synthetic-admin",
+    )
+    replacement = db.rotate_utility_intake_credential(
+        "1" * 16,
+        client_id="grid",
+        new_key_id="2" * 16,
+        new_secret_hash="b" * 64,
+        actor="utility:grid",
+    )
+    assert replacement["rotated_from"] == credential["id"]
+    db.record_utility_intake(replacement, "metering:e66", 201, "c" * 64)
+    assert db.revoke_utility_intake_credential("2" * 16, revoked_by="test")
+    assert [
+        event["outcome_status"]
+        for event in db.list_utility_intake_events(replacement["id"])
+    ] == [201]
+
+    for statement in (
+        "DELETE FROM utility_intake_credentials",
+        "DELETE FROM utility_intake_events",
+        "UPDATE utility_intake_events SET outcome_status = 200",
+    ):
+        with (
+            pytest.raises(errors.InsufficientPrivilege),
+            db.get_connection() as conn,
+            conn.cursor() as cur,
+        ):
+            cur.execute(statement)
+
+
 def test_owner_can_reapply_release_schema_and_runtime_can_review_claims(split_database):
     from store.schema_migrations import SCHEMA_REVISION
 

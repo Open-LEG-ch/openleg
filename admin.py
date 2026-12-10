@@ -8,8 +8,6 @@ import os
 import re
 import secrets
 import time
-from decimal import Decimal
-from math import isfinite
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import psycopg2
@@ -29,13 +27,14 @@ from redis.exceptions import RedisError
 
 import agentmail_event
 import billing_workspace
+import calculated_values_intake
 import database as db
-import e66_evidence
 import leg_registry
 import municipality
 import public_data
 import sdat_eic
 import sdat_ingestion
+import utility_intake
 import vnb_calculated_values
 from i18n import gettext as _
 from security_extensions import limiter
@@ -60,27 +59,6 @@ _ASSIGNMENT_ERROR_CODES = {
     "membership_attestation_required": "membership_attestation_required",
     "invalid_source_reference": "invalid_source_reference",
     "invalid_assignment_period": "invalid_assignment_period",
-}
-_E66_ERROR_CODES = {
-    "invalid_e66": "invalid_e66",
-    "ambiguous_e66_identity": "ambiguous_e66_identity",
-    "e66_function_requires_operator_review": "e66_function_requires_operator_review",
-    "missing_e66_provenance": "missing_e66_provenance",
-    "invalid_e66_period": "invalid_e66_period",
-    "incomplete_e66_channels": "incomplete_e66_channels",
-    "duplicate_e66_channel": "duplicate_e66_channel",
-    "incomplete_e66_period": "incomplete_e66_period",
-    "ambiguous_e66_observation": "ambiguous_e66_observation",
-    "unsupported_e66_quality": "unsupported_e66_quality",
-    "invalid_e66_precision": "invalid_e66_precision",
-    "e66_value_out_of_range": "e66_value_out_of_range",
-    "unbalanced_e66_channels": "unbalanced_e66_channels",
-    "e66_mapping_unavailable": "e66_mapping_unavailable",
-    "ambiguous_e66_community": "ambiguous_e66_community",
-    "e66_mapping_outside_validity": "e66_mapping_outside_validity",
-    "e66_mapping_direction_mismatch": "e66_mapping_direction_mismatch",
-    "e66_document_identity_conflict": "e66_document_identity_conflict",
-    "e66_replacement_requires_withdrawal": "e66_replacement_requires_withdrawal",
 }
 
 
@@ -235,55 +213,73 @@ def admin_vnb_calculated_values(territory):
         return jsonify({"error": "invalid_territory"}), 400
     if request.method == "GET":
         return jsonify({"deliveries": db.list_calculated_values_deliveries(territory)})
-    payload = request.get_json(silent=True)
-    if not isinstance(payload, dict):
-        return jsonify({"error": "invalid_payload"}), 400
-    delivery = payload.get("delivery")
-    if not isinstance(delivery, dict):
-        return jsonify({"error": "invalid_delivery"}), 400
-    if isinstance(delivery.get("records"), list):
-        # Decode original quantity digits for validation. Other fields retain
-        # their existing JSON types so Decimal cannot enter persisted metadata.
-        exact_payload = json.loads(request.get_data(cache=True), parse_float=Decimal)
-        for record, exact_record in zip(
-            delivery["records"], exact_payload["delivery"]["records"]
-        ):
-            if isinstance(record, dict) and "value" in record:
-                exact = exact_record["value"]
-                # Keep overflowed JSON numbers non-finite so validation refuses them.
-                if not isinstance(exact, Decimal) or isfinite(float(exact)):
-                    record["value"] = exact
-    # The path is the authenticated tenant scope; clients cannot select another.
-    delivery["territory"] = territory
-    transport = payload.get("transport", "manual")
-    result = vnb_calculated_values.accept_delivery(
-        delivery,
-        transport=transport,
-        evidence=request.get_data(cache=True),
-    )
-    return jsonify(result), 201 if result["status"] == "accepted" else 422
+    return calculated_values_intake.receive_json(territory)
 
 
 @admin_bp.route("/admin/vnb-calculated-values/<territory>/e66", methods=["POST"])
 def admin_e66_calculated_values(territory):
     require_admin()
-    if not _TERRITORY_RE.fullmatch(territory):
+    return calculated_values_intake.receive_e66(territory)
+
+
+@admin_bp.route("/admin/utility-intake-credentials", methods=["GET", "POST"])
+def admin_utility_intake_credentials():
+    """Issue or list territory-scoped Netzbetreiber intake credentials."""
+    require_admin()
+    if request.method == "GET":
+        client_id = request.args.get("client_id") or None
+        return jsonify(
+            credentials=[
+                utility_intake.public_credential(row)
+                for row in db.list_utility_intake_credentials(client_id)
+            ]
+        )
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify(error="invalid_payload"), 400
+    client_id = payload.get("client_id")
+    territory = payload.get("territory")
+    capabilities = payload.get("capabilities")
+    if not isinstance(client_id, str) or not 0 < len(client_id) <= 64:
+        return jsonify(error="invalid_client"), 400
+    if not isinstance(territory, str) or not _TERRITORY_RE.fullmatch(territory):
         return jsonify(error="invalid_territory"), 400
-    if request.mimetype not in {"application/xml", "text/xml"}:
-        return jsonify(error="e66_xml_required"), 415
-    evidence = request.get_data(cache=True)
+    if (
+        not isinstance(capabilities, list)
+        or not capabilities
+        or not all(isinstance(item, str) for item in capabilities)
+        or not set(capabilities) <= set(db.UTILITY_INTAKE_CAPABILITIES)
+    ):
+        return jsonify(error="invalid_capabilities"), 400
+    token, key_id, digest = utility_intake.new_token()
     try:
-        document = e66_evidence.parse_source(evidence)
-        result = db.ingest_e66_calculated_values(territory, document, evidence)
-    except e66_evidence.E66EvidenceError as error:
-        return jsonify(error=_E66_ERROR_CODES.get(str(error), "invalid_e66")), 422
+        row = db.create_utility_intake_credential(
+            client_id,
+            territory,
+            capabilities,
+            key_id=key_id,
+            secret_hash=digest,
+            created_by="admin-token",
+        )
+    except db.UtilityIntakeScopeInvalid:
+        return jsonify(error="unknown_client_or_territory"), 404
     except psycopg2.Error:
-        return jsonify(error="calculated_values_unavailable"), 503
-    if result["status"] in sdat_eic.NON_RETRYABLE:
-        return jsonify(**result, message=sdat_eic.message(result["error"])), 422
-    if result["status"] != "accepted":
-        return jsonify(result), 422
-    return jsonify(result), 200 if result.get("replayed") else 201
+        return jsonify(error="credentials_unavailable"), 503
+    response = jsonify(credential=utility_intake.public_credential(row), token=token)
+    response.headers["Cache-Control"] = "no-store"
+    return response, 201
+
+
+@admin_bp.post("/admin/utility-intake-credentials/<key_id>/revoke")
+def admin_revoke_utility_intake_credential(key_id):
+    require_admin()
+    try:
+        row = db.revoke_utility_intake_credential(key_id, revoked_by="admin-token")
+    except psycopg2.Error:
+        return jsonify(error="credentials_unavailable"), 503
+    if row is None:
+        return jsonify(error="credential_not_found"), 404
+    return jsonify(credential=utility_intake.public_credential(row))
 
 
 @admin_bp.route(
