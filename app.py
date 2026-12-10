@@ -174,13 +174,18 @@ LEG_FORMATION_FAQS = (
 
 
 def _retry_after_seconds(value):
-    """Return a supplied Retry-After as whole seconds, the form both APIs document."""
-    if value and value.strip().isdigit():
-        return value.strip()
+    """Return a supplied Retry-After as whole seconds, the form both APIs document.
+
+    Both contracts require at least one second, so a past date or zero becomes 1.
+    Anything that is neither ASCII digits nor an HTTP date falls back to 60.
+    """
+    value = (value or "").strip()
+    if value.isascii() and value.isdigit():
+        return str(max(1, int(value)))
     when = parse_date(value) if value else None
     if when is None:
         return str(RATE_LIMIT_RETRY_AFTER_SECONDS)
-    return str(max(0, math.ceil((when - datetime.now(UTC)).total_seconds())))
+    return str(max(1, math.ceil((when - datetime.now(UTC)).total_seconds())))
 
 
 @main_bp.app_errorhandler(429)

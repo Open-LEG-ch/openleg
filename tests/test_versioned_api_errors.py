@@ -225,6 +225,36 @@ def test_a_retry_after_date_becomes_whole_seconds(full_app_module, path):
         assert response.get_json()["retry_after_seconds"] == seconds
 
 
+@pytest.mark.parametrize("path", ["/api/v1/limited", "/api/operator/v1/limited"])
+@pytest.mark.parametrize(
+    ("supplied", "expected"),
+    [("Thu, 01 Jan 1970 00:00:00 GMT", 1), ("0", 1), ("\u00b2 ", 60), ("soon", 60)],
+)
+def test_an_unusable_retry_after_still_gives_a_positive_whole_number(
+    full_app_module, path, supplied, expected
+):
+    from werkzeug.exceptions import TooManyRequests
+
+    app = full_app_module.web
+    app.config["PROPAGATE_EXCEPTIONS"] = False
+
+    def limited():
+        error = TooManyRequests()
+        error.retry_after = None
+        response = error.get_response()
+        response.headers["Retry-After"] = supplied
+        raise TooManyRequests(response=response)
+
+    app.add_url_rule(path, "limited", limited)
+
+    response = app.test_client().get(path)
+
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == str(expected)
+    if path.startswith("/api/v1/"):
+        assert response.get_json()["retry_after_seconds"] == expected
+
+
 @pytest.mark.parametrize("path", ["/api/v1/challenge", "/api/operator/v1/challenge"])
 def test_a_framework_401_keeps_every_challenge(full_app_module, path):
     from werkzeug.datastructures import WWWAuthenticate
