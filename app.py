@@ -181,7 +181,10 @@ def _retry_after_seconds(value):
     """
     value = (value or "").strip()
     if value.isascii() and value.isdigit():
-        return str(max(1, int(value)))
+        try:
+            return str(max(1, int(value)))
+        except ValueError:  # longer than Python's integer conversion limit
+            return str(RATE_LIMIT_RETRY_AFTER_SECONDS)
     when = parse_date(value) if value else None
     if when is None:
         return str(RATE_LIMIT_RETRY_AFTER_SECONDS)

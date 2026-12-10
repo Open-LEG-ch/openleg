@@ -228,7 +228,13 @@ def test_a_retry_after_date_becomes_whole_seconds(full_app_module, path):
 @pytest.mark.parametrize("path", ["/api/v1/limited", "/api/operator/v1/limited"])
 @pytest.mark.parametrize(
     ("supplied", "expected"),
-    [("Thu, 01 Jan 1970 00:00:00 GMT", 1), ("0", 1), ("\u00b2 ", 60), ("soon", 60)],
+    [
+        ("Thu, 01 Jan 1970 00:00:00 GMT", 1),
+        ("0", 1),
+        ("\u00b2 ", 60),
+        ("soon", 60),
+        ("9" * 4301, 60),
+    ],
 )
 def test_an_unusable_retry_after_still_gives_a_positive_whole_number(
     full_app_module, path, supplied, expected
