@@ -12,6 +12,13 @@ from tests.test_app_organic_routes import full_app_module as organic_app_module
 
 full_app_module = organic_app_module
 
+
+@pytest.fixture(autouse=True)
+def _normal_release_mode(monkeypatch):
+    """Run before the app reload so a read-only release cannot answer first."""
+    monkeypatch.setenv("OPENLEG_RELEASE_READ_ONLY", "0")
+
+
 ROOT = Path(__file__).resolve().parents[1]
 
 LISTS = [
