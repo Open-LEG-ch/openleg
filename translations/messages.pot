@@ -1044,11 +1044,11 @@ msgstr ""
 msgid "Adresse ist zu kurz"
 msgstr ""
 
-#: app.py:520
+#: app.py:529
 msgid "Adresse konnte nicht analysiert werden."
 msgstr ""
 
-#: app.py:512
+#: app.py:521
 msgid "Adresse konnte nicht eindeutig geprüft werden."
 msgstr ""
 
@@ -1475,7 +1475,7 @@ msgstr ""
 msgid "Anlagenhinweise"
 msgstr ""
 
-#: app.py:143 formation_guide.py:65
+#: app.py:146 formation_guide.py:65
 msgid "Anleitung zum eigenen Betrieb"
 msgstr ""
 
@@ -2863,7 +2863,7 @@ msgstr ""
 msgid "Bitte zwei Gemeinden mit verfügbaren Daten wählen."
 msgstr ""
 
-#: app.py:87 formation_guide.py:9
+#: app.py:90 formation_guide.py:9
 msgid "Brauchen die Teilnehmenden eigene Smart Meter?"
 msgstr ""
 
@@ -3046,7 +3046,7 @@ msgstr ""
 msgid "Danke für die Bestätigung"
 msgstr ""
 
-#: app.py:122 formation_guide.py:44
+#: app.py:125 formation_guide.py:44
 msgid "Darf ich OpenLEG installieren, anpassen oder forken?"
 msgstr ""
 
@@ -3719,7 +3719,7 @@ msgid ""
 "teilnehmenden Endverbraucher erreichen."
 msgstr ""
 
-#: app.py:113 formation_guide.py:35
+#: app.py:116 formation_guide.py:35
 msgid ""
 "Der Verteilnetzbetreiber rechnet Netznutzung und Messung ab, bei Teilnehmenden in der "
 "Grundversorgung auch den übrigen Strombezug. Die LEG oder ihr Dienstleister rechnet den innerhalb"
@@ -3826,7 +3826,7 @@ msgid ""
 "anschliessend."
 msgstr ""
 
-#: app.py:798
+#: app.py:807
 msgid ""
 "Der mit diesem Link verknüpfte Eintrag (Adressprofil oder offene Gebietsanfrage) ist jetzt "
 "erfolgreich gelöscht."
@@ -6368,7 +6368,7 @@ msgstr ""
 msgid "Falls Sie keinen gültigen Link mehr haben, senden wir Ihnen einen neuen Zugang per E-Mail."
 msgstr ""
 
-#: app.py:732 dashboard_routes.py:425 municipality.py:213 verein_routes.py:82
+#: app.py:741 dashboard_routes.py:425 municipality.py:213 verein_routes.py:82
 msgid ""
 "Falls die Adresse berechtigt ist und wir eine E-Mail senden können, erhalten Sie einen Link. "
 "Falls keine E-Mail ankommt, versuchen Sie es in einer Stunde erneut."
@@ -6388,7 +6388,7 @@ msgstr ""
 msgid "Falls wir Ihre Anfrage freigeben, senden wir Ihnen einen Zugangslink per E-Mail."
 msgstr ""
 
-#: app.py:579 interest_intake.py:85 verein_routes.py:237
+#: app.py:588 interest_intake.py:85 verein_routes.py:237
 msgid ""
 "Falls wir eine E-Mail an diese Adresse senden können, erhalten Sie einen Bestätigungslink. "
 "Versuchen Sie es später erneut, falls keine E-Mail ankommt."
@@ -7128,7 +7128,7 @@ msgstr ""
 msgid "Gebiet und Voraussetzungen prüfen"
 msgstr ""
 
-#: app.py:682
+#: app.py:691
 msgid "Gebäude nicht gefunden."
 msgstr ""
 
@@ -8850,7 +8850,7 @@ msgstr ""
 msgid "Ist Ihr LEG-Eintrag bei OpenLEG noch aktuell?"
 msgstr ""
 
-#: app.py:150 formation_guide.py:72
+#: app.py:153 formation_guide.py:72
 msgid "Ist OpenLEG an einen bestimmten Netzbetreiber gebunden?"
 msgstr ""
 
@@ -8867,7 +8867,7 @@ msgstr ""
 msgid "Ja"
 msgstr ""
 
-#: app.py:126 formation_guide.py:48
+#: app.py:129 formation_guide.py:48
 msgid ""
 "Ja. Unter der Lizenz AGPL-3.0-or-later dürfen Sie OpenLEG installieren, nutzen und anpassen. Auch"
 " ein Fork ist erlaubt. Wenn Sie eine veränderte Version über ein Netzwerk anbieten, müssen Sie "
@@ -9000,11 +9000,11 @@ msgstr ""
 msgid "Kanal"
 msgstr ""
 
-#: app.py:161 formation_guide.py:83
+#: app.py:164 formation_guide.py:83
 msgid "Kann OpenLEG unsere Gruppe persönlich unterstützen?"
 msgstr ""
 
-#: app.py:99 formation_guide.py:21
+#: app.py:102 formation_guide.py:21
 msgid "Kann eine LEG mehrere Gemeinden oder VNB-Gebiete umfassen?"
 msgstr ""
 
@@ -9180,7 +9180,7 @@ msgstr ""
 msgid "Keine Datei ausgewählt"
 msgstr ""
 
-#: app.py:497 app.py:549 app.py:604
+#: app.py:506 app.py:558 app.py:613
 msgid "Keine Daten empfangen."
 msgstr ""
 
@@ -9351,7 +9351,7 @@ msgstr ""
 msgid "Keine ausstehenden Einträge"
 msgstr ""
 
-#: app.py:527
+#: app.py:536
 msgid "Keine direkten Partner gefunden."
 msgstr ""
 
@@ -10231,7 +10231,7 @@ msgstr ""
 msgid "Lizenz"
 msgstr ""
 
-#: app.py:135 formation_guide.py:57 templates/release/pricing.html:6
+#: app.py:138 formation_guide.py:57 templates/release/pricing.html:6
 msgid "Lizenz lesen"
 msgstr ""
 
@@ -11170,13 +11170,13 @@ msgid ""
 "Ihre Anschlüsse passen, klären Sie mit dem Netzbetreiber."
 msgstr ""
 
-#: app.py:103 formation_guide.py:25
+#: app.py:106 formation_guide.py:25
 msgid ""
 "Nein. Eine LEG bleibt innerhalb einer politischen Gemeinde und im Netzgebiet eines "
 "Verteilnetzbetreibers. Für mehrere Gemeinden oder VNB-Gebiete braucht es separate lokale LEGs."
 msgstr ""
 
-#: app.py:90 formation_guide.py:12
+#: app.py:93 formation_guide.py:12
 msgid ""
 "Nein. Vorhandene gesetzeskonforme Smart Meter des Verteilnetzbetreibers werden weiterverwendet. "
 "Fehlende erforderliche Geräte installiert der Verteilnetzbetreiber nach einem gültigen Antrag. "
@@ -12128,7 +12128,7 @@ msgid ""
 " Gemeinden und Entwickler, ohne Lizenzkosten oder Datenverkauf."
 msgstr ""
 
-#: app.py:154 formation_guide.py:76 templates/leg_gruenden.html:87
+#: app.py:157 formation_guide.py:76 templates/leg_gruenden.html:87
 msgid ""
 "OpenLEG ist ohne Bindung an einen bestimmten VNB konzipiert. Noch ist nicht jede VNB-Anbindung "
 "fertig umgesetzt. Anmeldung und Datenlieferung müssen pro VNB konfiguriert werden."
@@ -12408,7 +12408,7 @@ msgstr ""
 msgid "Part of the municipality name"
 msgstr ""
 
-#: app.py:534
+#: app.py:543
 msgid "Partner gefunden!"
 msgstr ""
 
@@ -12416,7 +12416,7 @@ msgstr ""
 msgid "Passwort"
 msgstr ""
 
-#: app.py:1001
+#: app.py:1010
 msgid "Period not found"
 msgstr ""
 
@@ -13438,7 +13438,7 @@ msgstr ""
 msgid "Registrierung fehlgeschlagen. Bitte versuchen Sie es erneut."
 msgstr ""
 
-#: app.py:139 formation_guide.py:61
+#: app.py:142 formation_guide.py:61
 msgid "Repository öffnen"
 msgstr ""
 
@@ -13845,11 +13845,11 @@ msgid ""
 "es können laufende Kosten entstehen."
 msgstr ""
 
-#: app.py:692 app.py:699
+#: app.py:701 app.py:708
 msgid "Server-Fehler beim Verarbeiten der Messdaten."
 msgstr ""
 
-#: app.py:542
+#: app.py:551
 msgid "Server-Fehler. Bitte später erneut versuchen."
 msgstr ""
 
@@ -15152,7 +15152,7 @@ msgstr ""
 msgid "Unterstützt werden nur camt.053 und camt.054."
 msgstr ""
 
-#: app.py:168 formation_guide.py:90
+#: app.py:171 formation_guide.py:90
 msgid "Unterstützung anfragen"
 msgstr ""
 
@@ -15845,7 +15845,7 @@ msgstr ""
 msgid "Vorschläge sind gerade nicht verfügbar. Mit Enter öffnen Sie die Trefferseite."
 msgstr ""
 
-#: app.py:164 formation_guide.py:86
+#: app.py:167 formation_guide.py:86
 msgid ""
 "Vorträge, Workshops und Projektunterstützung bieten wir nach vorgängiger Vereinbarung gegen "
 "Honorar an."
@@ -16165,7 +16165,7 @@ msgstr ""
 msgid "Wer handelt mit diesem Schlüssel?"
 msgstr ""
 
-#: app.py:110 formation_guide.py:32
+#: app.py:113 formation_guide.py:32
 msgid "Wer ist für die Abrechnung zuständig?"
 msgstr ""
 
@@ -16328,7 +16328,7 @@ msgid ""
 "erhalten Sie die nächsten Schritte."
 msgstr ""
 
-#: app.py:786
+#: app.py:795
 msgid ""
 "Wir haben den mit diesem Link verknüpften Eintrag (Adressprofil oder offene Gebietsanfrage) nicht"
 " gelöscht. Der Link ist möglicherweise abgelaufen. Fordern Sie einen neuen Bestätigungslink an."
@@ -16781,7 +16781,7 @@ msgstr ""
 msgid "Zu meinen Solargeräten"
 msgstr ""
 
-#: app.py:191 templates/partials/address_intake.html:112
+#: app.py:204 templates/partials/address_intake.html:112
 msgid "Zu viele Anfragen. Bitte warten Sie eine Minute und versuchen Sie es erneut."
 msgstr ""
 
@@ -17139,7 +17139,7 @@ msgstr ""
 msgid "bis 40"
 msgstr ""
 
-#: app.py:676
+#: app.py:685
 msgid "building_id und csv_content erforderlich."
 msgstr ""
 
@@ -17396,7 +17396,7 @@ msgid ""
 "einen Abrechnungslauf und definitive Rechnungsdokumente sind noch kein durchgängiger Ablauf."
 msgstr ""
 
-#: app.py:673
+#: app.py:682
 msgid "tier muss 1, 2 oder 3 sein."
 msgstr ""
 

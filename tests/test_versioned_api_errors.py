@@ -202,6 +202,29 @@ def test_a_supplied_retry_after_survives_the_rate_limit_handler(full_app_module,
         assert response.get_json()["retry_after_seconds"] == 321
 
 
+@pytest.mark.parametrize("path", ["/api/v1/limited", "/api/operator/v1/limited"])
+def test_a_retry_after_date_becomes_whole_seconds(full_app_module, path):
+    from datetime import UTC, datetime, timedelta
+
+    from werkzeug.exceptions import TooManyRequests
+
+    app = full_app_module.web
+    app.config["PROPAGATE_EXCEPTIONS"] = False
+
+    def limited():
+        raise TooManyRequests(retry_after=datetime.now(UTC) + timedelta(minutes=5))
+
+    app.add_url_rule(path, "limited", limited)
+
+    response = app.test_client().get(path)
+
+    assert response.status_code == 429
+    seconds = int(response.headers["Retry-After"])
+    assert 290 <= seconds <= 300
+    if path.startswith("/api/v1/"):
+        assert response.get_json()["retry_after_seconds"] == seconds
+
+
 @pytest.mark.parametrize("path", ["/api/v1/challenge", "/api/operator/v1/challenge"])
 def test_a_framework_401_keeps_every_challenge(full_app_module, path):
     from werkzeug.datastructures import WWWAuthenticate

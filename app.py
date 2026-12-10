@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import hmac
 import logging
+import math
 import os
 import secrets
+from datetime import UTC, datetime
 from functools import partial
 from urllib.parse import urljoin, urlparse
 
@@ -21,6 +23,7 @@ from flask import (
     session,
 )
 from flask_talisman import Talisman
+from werkzeug.http import parse_date
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import access_token  # noqa: F401
@@ -170,13 +173,23 @@ LEG_FORMATION_FAQS = (
 )
 
 
+def _retry_after_seconds(value):
+    """Return a supplied Retry-After as whole seconds, the form both APIs document."""
+    if value and value.strip().isdigit():
+        return value.strip()
+    when = parse_date(value) if value else None
+    if when is None:
+        return str(RATE_LIMIT_RETRY_AFTER_SECONDS)
+    return str(max(0, math.ceil((when - datetime.now(UTC)).total_seconds())))
+
+
 @main_bp.app_errorhandler(429)
 def handle_rate_limit(error):
     # Keep a Retry-After the limiter or route supplied; 60 is only the fallback.
     retry_after = None
     if hasattr(error, "get_response"):
         retry_after = error.get_response().headers.get("Retry-After")
-    retry_after = retry_after or str(RATE_LIMIT_RETRY_AFTER_SECONDS)
+    retry_after = _retry_after_seconds(retry_after)
     if request.path.startswith("/api/operator/v1/"):
         from operator_api import _error as operator_error
 
@@ -192,11 +205,7 @@ def handle_rate_limit(error):
                         "versuchen Sie es erneut."
                     )
                 ),
-                "retry_after_seconds": (
-                    int(retry_after)
-                    if retry_after.isdigit()
-                    else RATE_LIMIT_RETRY_AFTER_SECONDS
-                ),
+                "retry_after_seconds": int(retry_after),
             }
         ),
         429,
