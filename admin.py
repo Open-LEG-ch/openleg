@@ -213,7 +213,7 @@ def admin_vnb_calculated_values(territory):
         return jsonify({"error": "invalid_territory"}), 400
     if request.method == "GET":
         return jsonify({"deliveries": db.list_calculated_values_deliveries(territory)})
-    return calculated_values_intake.receive_json(territory)
+    return calculated_values_intake.receive_json(territory, default_transport="manual")
 
 
 @admin_bp.route("/admin/vnb-calculated-values/<territory>/e66", methods=["POST"])

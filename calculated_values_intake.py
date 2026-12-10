@@ -48,8 +48,11 @@ E66_ERROR_CODES = {
 }
 
 
-def receive_json(territory):
-    """Validate and store a JSON delivery for the path territory."""
+def receive_json(territory, *, default_transport=None):
+    """Validate and store a JSON delivery for the path territory.
+
+    Without ``default_transport`` the payload must name its transport.
+    """
     if not TERRITORY_RE.fullmatch(territory):
         return jsonify({"error": "invalid_territory"}), 400
     payload = request.get_json(silent=True)
@@ -72,7 +75,7 @@ def receive_json(territory):
                     record["value"] = exact
     # The path is the authenticated tenant scope; clients cannot select another.
     delivery["territory"] = territory
-    transport = payload.get("transport", "manual")
+    transport = payload.get("transport", default_transport)
     try:
         result = vnb_calculated_values.accept_delivery(
             delivery,

@@ -249,15 +249,18 @@ event, HTTP status, SHA-256 of the request body and timestamp.
 - `completed` carries the status returned after processing. If this row cannot
   be written, the response is unchanged and the log names the key ID and error
   type.
-- `refused` covers attempts that never reach processing: 403, 413 and 429. The
-  body digest is empty when the body exceeds the size limit.
+- `refused` covers attempts that never reach processing: 400, 403, 413 and
+  429. The body digest is empty when the body exceeds the size limit, when the
+  client disconnects while sending it (400) and for every rate-limited request
+  (429), whose body is never read.
 
 Requests without a valid credential are not audited. Each row updates the
 credential's `last_used_at`. Logs name only the key ID; they never contain the
 token, secret or payload.
 
 A calculated-values delivery that names a community outside the path territory
-is refused with `tenant_mismatch`. The stored refusal is not linked to that
-community and no community event is queued. A delivery missing
+is refused with `tenant_mismatch`. A community that does not exist or has no
+administrator is refused with `unknown_community`. In both cases the stored
+refusal is not linked to that community and no community event is queued. A delivery missing
 `contract_version`, `format_version` or `transport` is refused with 422 and not
 stored.

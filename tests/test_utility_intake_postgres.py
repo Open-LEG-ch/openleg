@@ -173,6 +173,42 @@ def test_foreign_community_is_refused_without_touching_it(scoped):
     ] == [("completed", 422), ("received", None)]
 
 
+@pytest.mark.parametrize("ownerless", [True, False])
+def test_unverified_community_is_refused_without_linking_it(scoped, ownerless):
+    client, db, payload, _, token, credential = scoped
+    community_id = "ownerless-community" if ownerless else "missing-community"
+    if ownerless:
+        with db.get_connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO communities (community_id, name) VALUES (%s, %s)",
+                (community_id, "Synthetic ownerless"),
+            )
+
+    response = _post_json(client, {**payload, "community_id": community_id}, token)
+
+    assert response.status_code == 422
+    result = response.get_json()
+    assert {"code": "unknown_community"} in result["diagnostics"]
+    assert result["community_id"] is None
+    assert _community_traces(db, community_id) == (0, 0)
+    assert [
+        (event["event"], event["outcome_status"]) for event in _events(db, credential)
+    ] == [("completed", 422), ("received", None)]
+
+
+def test_scoped_json_route_requires_transport(scoped):
+    client, db, payload, _, token, _ = scoped
+    response = client.post(
+        JSON.format(territory="dietikon"),
+        headers=_bearer(token),
+        json={"delivery": payload},
+    )
+    assert response.status_code == 422
+    assert response.get_json()["status"] == "rejected"
+    assert {"code": "unsupported_transport"} in response.get_json()["diagnostics"]
+    _nothing_stored(db)
+
+
 @pytest.mark.parametrize("field", ["contract_version", "format_version"])
 def test_missing_required_field_is_a_diagnostic_not_a_database_error(
     scoped, caplog, field

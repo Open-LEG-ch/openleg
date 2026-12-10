@@ -8,6 +8,7 @@ from unittest.mock import Mock, call, patch
 
 import psycopg2
 import pytest
+from werkzeug.exceptions import ClientDisconnected
 
 import utility_intake
 from app import create_app
@@ -307,10 +308,37 @@ def test_rate_limited_valid_credential_is_audited(client):
         statuses = [_post(client, token).status_code for _ in range(121)]
     assert statuses[120] == 429
     assert receive.call_count == 120
-    assert record.call_args == call(
-        credential,
-        "metering:e66",
-        "refused",
-        429,
-        hashlib.sha256(b"<xml/>").hexdigest(),
-    )
+    assert record.call_args == call(credential, "metering:e66", "refused", 429, None)
+
+
+def _disconnect():
+    return patch("flask.wrappers.Request.get_data", side_effect=ClientDisconnected())
+
+
+def test_body_read_failure_with_valid_credential_is_audited(client):
+    token, _, _ = utility_intake.new_token()
+    credential = _credential(token)
+    with (
+        patch("database.get_utility_intake_credential", return_value=credential),
+        patch("database.record_utility_intake") as record,
+        patch("calculated_values_intake.receive_e66") as receive,
+        _disconnect(),
+    ):
+        response = _post(client, token)
+    assert response.status_code == 400
+    receive.assert_not_called()
+    record.assert_called_once_with(credential, "metering:e66", "refused", 400, None)
+
+
+def test_rate_limited_request_is_audited_before_any_body_read(client):
+    token, _, _ = utility_intake.new_token()
+    credential = _credential(token)
+    with (
+        patch("database.get_utility_intake_credential", return_value=credential),
+        patch("database.record_utility_intake") as record,
+        _disconnect(),
+    ):
+        statuses = [_post(client, token).status_code for _ in range(121)]
+    assert statuses == [400] * 120 + [429]
+    assert record.call_count == 121
+    assert record.call_args == call(credential, "metering:e66", "refused", 429, None)

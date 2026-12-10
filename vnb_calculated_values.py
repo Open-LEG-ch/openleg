@@ -154,7 +154,9 @@ def accept_delivery(
         community_id, territory=payload.get("territory")
     )
     if not community:
+        # Ownership is unverified; never link the submitted community ID.
         diagnostics.append({"code": "unknown_community"})
+        community_id = None
     elif community.get("territory") != payload.get("territory"):
         # Never read or link a community outside the delivery's territory.
         diagnostics.append({"code": "tenant_mismatch"})

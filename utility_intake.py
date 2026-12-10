@@ -17,7 +17,7 @@ from functools import partial
 
 import psycopg2
 from flask import Blueprint, jsonify, request
-from werkzeug.exceptions import RequestEntityTooLarge
+from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
 
 import calculated_values_intake
 import database as db
@@ -104,11 +104,14 @@ def _authenticate():
 
 
 def _evidence_digest():
-    """Return the SHA-256 of the request body, or None if it is too large."""
+    """Return (body SHA-256, None), or (None, error) if the body is unreadable.
+
+    The error is too large (413) or a client disconnect while reading (400).
+    """
     try:
-        return hashlib.sha256(request.get_data(cache=True)).hexdigest()
-    except RequestEntityTooLarge:
-        return None
+        return hashlib.sha256(request.get_data(cache=True)).hexdigest(), None
+    except (RequestEntityTooLarge, BadRequest) as error:
+        return None, error
 
 
 def _record(credential, capability, event, status, digest):
@@ -149,16 +152,16 @@ def _intake(territory, capability, receive):
         return _denied(503, "calculated_values_unavailable")
     if error is not None:
         return error
-    digest = _evidence_digest()
+    digest, body_error = _evidence_digest()
     if territory != credential["territory"]:
         _record_after(credential, capability, "refused", 403, digest)
         return _denied(403, "territory_denied")
     if capability not in credential["capabilities"]:
         _record_after(credential, capability, "refused", 403, digest)
         return _denied(403, "capability_denied")
-    if digest is None:
-        _record_after(credential, capability, "refused", 413, None)
-        raise RequestEntityTooLarge()
+    if body_error is not None:
+        _record_after(credential, capability, "refused", body_error.code, None)
+        raise body_error
     # Fail closed: a delivery is processed only after its receipt is durable.
     try:
         _record(credential, capability, "received", None, digest)
@@ -177,14 +180,15 @@ def _intake(territory, capability, receive):
 def _rate_limited(capability, _limit):
     """Audit a rate-limited request that carries a valid credential.
 
-    Returning nothing keeps the limiter's own 429 response.
+    Returning nothing keeps the limiter's own 429 response. The body is not
+    read, so a refused request costs no upload and its digest stays empty.
     """
     try:
         credential, error = _authenticate()
     except psycopg2.Error:
         return
     if error is None:
-        _record_after(credential, capability, "refused", 429, _evidence_digest())
+        _record_after(credential, capability, "refused", 429, None)
 
 
 @utility_intake_bp.after_request
