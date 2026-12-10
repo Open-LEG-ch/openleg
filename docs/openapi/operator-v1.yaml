@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: Authoritative private operator v1 contract for MCP and CLI consumers.
     Bearer credentials are scoped to one community. Only explicitly listed read fields
-    are exposed. Unhandled internal failures are not part of the JSON error contract.
+    are exposed. Unhandled internal failures answer 500 in the JSON error envelope.
 security:
 - OperatorBearer: []
 paths:
@@ -44,6 +44,10 @@ paths:
           $ref: '#/components/responses/Error404'
         '429':
           $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
   /api/operator/v1/communities/{community_id}/membership-mutations:
     get:
       summary: List membership mutations
@@ -74,6 +78,10 @@ paths:
           $ref: '#/components/responses/Error404'
         '429':
           $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
     post:
       summary: Submit a membership mutation
       operationId: submitMembershipMutation
@@ -120,6 +128,8 @@ paths:
           $ref: '#/components/responses/Error409'
         '429':
           $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
         '503':
           $ref: '#/components/responses/Error503'
       requestBody:
@@ -247,6 +257,10 @@ paths:
           $ref: '#/components/responses/Error404'
         '429':
           $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
   /api/operator/v1/communities/{community_id}/metering/calculated-deliveries:
     get:
       summary: List calculated value deliveries
@@ -284,6 +298,10 @@ paths:
           $ref: '#/components/responses/Error404'
         '429':
           $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
   /api/operator/v1/communities/{community_id}/billing/periods:
     get:
       summary: List billing periods
@@ -320,6 +338,10 @@ paths:
           $ref: '#/components/responses/Error404'
         '429':
           $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
   /api/operator/v1/communities/{community_id}/billing/invoices:
     get:
       summary: List invoices
@@ -356,6 +378,10 @@ paths:
           $ref: '#/components/responses/Error404'
         '429':
           $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
   /api/operator/v1/communities/{community_id}/billing/cases:
     get:
       summary: List invoice cases
@@ -391,6 +417,10 @@ paths:
           $ref: '#/components/responses/Error404'
         '429':
           $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
   /api/operator/v1/communities/{community_id}/payments/matches:
     get:
       summary: List payment matches
@@ -427,6 +457,10 @@ paths:
           $ref: '#/components/responses/Error404'
         '429':
           $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
   /api/operator/v1/communities/{community_id}/formation/submissions:
     post:
       summary: Submit the formation package
@@ -474,6 +508,8 @@ paths:
           $ref: '#/components/responses/Error409'
         '429':
           $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
         '503':
           $ref: '#/components/responses/Error503'
       description: >-
@@ -522,6 +558,10 @@ paths:
           $ref: '#/components/responses/Error409'
         '429':
           $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
       description: 'Retries a failed job synchronously. No request body is consumed.
         A replay adds replayed: true; a first result omits replayed.'
   /api/operator/v1/communities/{community_id}/billing/cases/{case_id}/responses:
@@ -586,6 +626,10 @@ paths:
           $ref: '#/components/responses/Error409'
         '429':
           $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
       requestBody:
         required: true
         content:
@@ -664,6 +708,10 @@ paths:
           $ref: '#/components/responses/Error409'
         '429':
           $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
       requestBody:
         required: true
         content:
@@ -788,11 +836,27 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
-    Error503:
-      description: VNB exchange store unavailable.
+    Error500:
+      description: Unexpected internal failure.
       headers:
         Cache-Control: *id001
         Referrer-Policy: *id002
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error503:
+      description: VNB exchange store unavailable, or the service is in read-only
+        maintenance.
+      headers:
+        Cache-Control: *id001
+        Referrer-Policy: *id002
+        Retry-After:
+          description: Seconds until retry. Sent during maintenance.
+          required: false
+          schema:
+            type: integer
+            minimum: 1
       content:
         application/json:
           schema:

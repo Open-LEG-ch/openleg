@@ -1044,11 +1044,11 @@ msgstr ""
 msgid "Adresse ist zu kurz"
 msgstr ""
 
-#: app.py:511
+#: app.py:520
 msgid "Adresse konnte nicht analysiert werden."
 msgstr ""
 
-#: app.py:503
+#: app.py:512
 msgid "Adresse konnte nicht eindeutig geprüft werden."
 msgstr ""
 
@@ -3826,7 +3826,7 @@ msgid ""
 "anschliessend."
 msgstr ""
 
-#: app.py:789
+#: app.py:798
 msgid ""
 "Der mit diesem Link verknüpfte Eintrag (Adressprofil oder offene Gebietsanfrage) ist jetzt "
 "erfolgreich gelöscht."
@@ -6368,7 +6368,7 @@ msgstr ""
 msgid "Falls Sie keinen gültigen Link mehr haben, senden wir Ihnen einen neuen Zugang per E-Mail."
 msgstr ""
 
-#: app.py:723 dashboard_routes.py:425 municipality.py:213 verein_routes.py:82
+#: app.py:732 dashboard_routes.py:425 municipality.py:213 verein_routes.py:82
 msgid ""
 "Falls die Adresse berechtigt ist und wir eine E-Mail senden können, erhalten Sie einen Link. "
 "Falls keine E-Mail ankommt, versuchen Sie es in einer Stunde erneut."
@@ -6388,7 +6388,7 @@ msgstr ""
 msgid "Falls wir Ihre Anfrage freigeben, senden wir Ihnen einen Zugangslink per E-Mail."
 msgstr ""
 
-#: app.py:570 interest_intake.py:85 verein_routes.py:237
+#: app.py:579 interest_intake.py:85 verein_routes.py:237
 msgid ""
 "Falls wir eine E-Mail an diese Adresse senden können, erhalten Sie einen Bestätigungslink. "
 "Versuchen Sie es später erneut, falls keine E-Mail ankommt."
@@ -7128,7 +7128,7 @@ msgstr ""
 msgid "Gebiet und Voraussetzungen prüfen"
 msgstr ""
 
-#: app.py:673
+#: app.py:682
 msgid "Gebäude nicht gefunden."
 msgstr ""
 
@@ -9180,7 +9180,7 @@ msgstr ""
 msgid "Keine Datei ausgewählt"
 msgstr ""
 
-#: app.py:488 app.py:540 app.py:595
+#: app.py:497 app.py:549 app.py:604
 msgid "Keine Daten empfangen."
 msgstr ""
 
@@ -9351,7 +9351,7 @@ msgstr ""
 msgid "Keine ausstehenden Einträge"
 msgstr ""
 
-#: app.py:518
+#: app.py:527
 msgid "Keine direkten Partner gefunden."
 msgstr ""
 
@@ -12408,7 +12408,7 @@ msgstr ""
 msgid "Part of the municipality name"
 msgstr ""
 
-#: app.py:525
+#: app.py:534
 msgid "Partner gefunden!"
 msgstr ""
 
@@ -12416,7 +12416,7 @@ msgstr ""
 msgid "Passwort"
 msgstr ""
 
-#: app.py:992
+#: app.py:1001
 msgid "Period not found"
 msgstr ""
 
@@ -13845,11 +13845,11 @@ msgid ""
 "es können laufende Kosten entstehen."
 msgstr ""
 
-#: app.py:683 app.py:690
+#: app.py:692 app.py:699
 msgid "Server-Fehler beim Verarbeiten der Messdaten."
 msgstr ""
 
-#: app.py:533
+#: app.py:542
 msgid "Server-Fehler. Bitte später erneut versuchen."
 msgstr ""
 
@@ -16328,7 +16328,7 @@ msgid ""
 "erhalten Sie die nächsten Schritte."
 msgstr ""
 
-#: app.py:777
+#: app.py:786
 msgid ""
 "Wir haben den mit diesem Link verknüpften Eintrag (Adressprofil oder offene Gebietsanfrage) nicht"
 " gelöscht. Der Link ist möglicherweise abgelaufen. Fordern Sie einen neuen Bestätigungslink an."
@@ -16781,7 +16781,7 @@ msgstr ""
 msgid "Zu meinen Solargeräten"
 msgstr ""
 
-#: app.py:186 templates/partials/address_intake.html:112
+#: app.py:191 templates/partials/address_intake.html:112
 msgid "Zu viele Anfragen. Bitte warten Sie eine Minute und versuchen Sie es erneut."
 msgstr ""
 
@@ -17139,7 +17139,7 @@ msgstr ""
 msgid "bis 40"
 msgstr ""
 
-#: app.py:667
+#: app.py:676
 msgid "building_id und csv_content erforderlich."
 msgstr ""
 
@@ -17396,7 +17396,7 @@ msgid ""
 "einen Abrechnungslauf und definitive Rechnungsdokumente sind noch kein durchgängiger Ablauf."
 msgstr ""
 
-#: app.py:664
+#: app.py:673
 msgid "tier muss 1, 2 oder 3 sein."
 msgstr ""
 

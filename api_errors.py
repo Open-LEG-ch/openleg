@@ -8,11 +8,12 @@ docs page, keep the HTML error page.
 """
 
 from flask import Response, jsonify, request
+from werkzeug.datastructures import Headers
 
 from operator_errors import ErrorCode
 
-PUBLIC_PREFIX = "/api/v1/"
-OPERATOR_PREFIX = "/api/operator/v1/"
+PUBLIC_ROOT = "/api/v1"
+OPERATOR_ROOT = "/api/operator/v1"
 _HTML_PATHS = {"/api/v1/docs"}
 
 # Messages never repeat exception descriptions, which can hold private data.
@@ -39,9 +40,9 @@ _CODES = {
 def _api_kind(path):
     if path in _HTML_PATHS:
         return None
-    if path.startswith(PUBLIC_PREFIX):
+    if path == PUBLIC_ROOT or path.startswith(PUBLIC_ROOT + "/"):
         return "public"
-    if path.startswith(OPERATOR_PREFIX):
+    if path == OPERATOR_ROOT or path.startswith(OPERATOR_ROOT + "/"):
         return "operator"
     return None
 
@@ -76,16 +77,18 @@ def error_response(status, *, name="Request failed", headers=None):
             }
         )
         response.status_code = status
-    for header, value in (headers or {}).items():
+    # Headers keeps repeated values, such as one challenge per auth scheme.
+    supplied = Headers(headers or {})
+    for header in dict.fromkeys(supplied.keys()):
         if header.lower() not in {"content-type", "content-length"}:
-            response.headers[header] = value
+            response.headers.setlist(header, supplied.getlist(header))
     return response
 
 
 def http_error_response(error):
     """Return the JSON envelope for a framework HTTP error on an API path."""
     return error_response(
-        error.code or 500, name=error.name, headers=dict(error.get_response().headers)
+        error.code or 500, name=error.name, headers=error.get_response().headers
     )
 
 

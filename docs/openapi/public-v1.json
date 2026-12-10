@@ -3069,8 +3069,11 @@
         "type": "string",
         "enum": [
           "invalid_request",
+          "authentication_required",
+          "capability_denied",
           "not_found",
           "method_not_allowed",
+          "conflict",
           "rate_limited",
           "unavailable",
           "internal_error"

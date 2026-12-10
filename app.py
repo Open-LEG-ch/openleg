@@ -171,12 +171,17 @@ LEG_FORMATION_FAQS = (
 
 
 @main_bp.app_errorhandler(429)
-def handle_rate_limit(_error):
+def handle_rate_limit(error):
+    # Keep a Retry-After the limiter or route supplied; 60 is only the fallback.
+    retry_after = None
+    if hasattr(error, "get_response"):
+        retry_after = error.get_response().headers.get("Retry-After")
+    retry_after = retry_after or str(RATE_LIMIT_RETRY_AFTER_SECONDS)
     if request.path.startswith("/api/operator/v1/"):
         from operator_api import _error as operator_error
 
         response = operator_error("Rate limit exceeded", 429)
-        response.headers["Retry-After"] = str(RATE_LIMIT_RETRY_AFTER_SECONDS)
+        response.headers["Retry-After"] = retry_after
         return response
     return (
         jsonify(
@@ -187,11 +192,15 @@ def handle_rate_limit(_error):
                         "versuchen Sie es erneut."
                     )
                 ),
-                "retry_after_seconds": RATE_LIMIT_RETRY_AFTER_SECONDS,
+                "retry_after_seconds": (
+                    int(retry_after)
+                    if retry_after.isdigit()
+                    else RATE_LIMIT_RETRY_AFTER_SECONDS
+                ),
             }
         ),
         429,
-        {"Retry-After": str(RATE_LIMIT_RETRY_AFTER_SECONDS)},
+        {"Retry-After": retry_after},
     )
 
 

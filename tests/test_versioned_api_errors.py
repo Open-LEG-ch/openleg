@@ -79,16 +79,32 @@ def test_an_unexpected_public_failure_is_a_json_500(client):
     assert "secret detail" not in response.get_data(as_text=True)
 
 
-def test_public_rate_limit_keeps_its_fields_and_header(full_app_module):
-    from app import handle_rate_limit
+def _contract_app():
+    from app import create_app
 
-    with full_app_module.web.test_request_context("/api/v1/tariffs"):
-        response = full_app_module.web.make_response(handle_rate_limit(None))
-        response = full_app_module.web.process_response(response)
+    return create_app(
+        {
+            "TESTING": True,
+            "SECRET_KEY": "synthetic-contract-session",
+            "APP_BASE_URL": "http://localhost",
+            "RATELIMIT_STORAGE_URI": "memory://",
+            "RATELIMIT_ENABLED": True,
+        },
+        load_environment=False,
+        check_database=False,
+    )
+
+
+def test_public_rate_limit_keeps_its_fields_and_header():
+    client = _contract_app().test_client()
+    for _ in range(240):
+        assert client.get("/api/v1/openapi.json").status_code == 200
+
+    response = client.get("/api/v1/openapi.json")
 
     body = response.get_json()
     assert response.status_code == 429
-    assert response.headers["Retry-After"]
+    assert int(response.headers["Retry-After"]) > 0
     assert body["retry_after_seconds"] > 0
     assert (body["code"], body["retryable"]) == ("rate_limited", True)
     _validate(PUBLIC, "RateLimitError", body)
@@ -164,3 +180,130 @@ def test_every_public_operation_documents_its_error_envelope():
             assert operation["responses"]["default"]["content"]["application/json"][
                 "schema"
             ] == {"$ref": "#/components/schemas/Error"}
+
+
+@pytest.mark.parametrize("path", ["/api/v1/limited", "/api/operator/v1/limited"])
+def test_a_supplied_retry_after_survives_the_rate_limit_handler(full_app_module, path):
+    from werkzeug.exceptions import TooManyRequests
+
+    app = full_app_module.web
+    app.config["PROPAGATE_EXCEPTIONS"] = False
+
+    def limited():
+        raise TooManyRequests(retry_after=321)
+
+    app.add_url_rule(path, "limited", limited)
+
+    response = app.test_client().get(path)
+
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "321"
+    if path.startswith("/api/v1/"):
+        assert response.get_json()["retry_after_seconds"] == 321
+
+
+@pytest.mark.parametrize("path", ["/api/v1/challenge", "/api/operator/v1/challenge"])
+def test_a_framework_401_keeps_every_challenge(full_app_module, path):
+    from werkzeug.datastructures import WWWAuthenticate
+    from werkzeug.exceptions import Unauthorized
+
+    app = full_app_module.web
+    app.config["PROPAGATE_EXCEPTIONS"] = False
+
+    def challenge():
+        raise Unauthorized(
+            www_authenticate=[
+                WWWAuthenticate("basic", {"realm": "openleg"}),
+                WWWAuthenticate("bearer"),
+            ]
+        )
+
+    app.add_url_rule(path, "challenge", challenge)
+
+    response = app.test_client().get(path)
+
+    assert response.status_code == 401
+    challenges = response.headers.getlist("WWW-Authenticate")
+    assert len(challenges) == 2
+    assert challenges[0].lower().startswith("basic")
+    assert challenges[1].lower().startswith("bearer")
+
+
+@pytest.mark.parametrize(
+    ("path", "envelope"), [("/api/v1", "public"), ("/api/operator/v1", "operator")]
+)
+def test_the_namespace_roots_answer_json(client, path, envelope):
+    response = client.get(path)
+
+    assert response.status_code == 404
+    assert response.mimetype == "application/json"
+    _validate(
+        PUBLIC if envelope == "public" else OPERATOR, "Error", response.get_json()
+    )
+
+
+@pytest.mark.parametrize("path", ["/api/v1x", "/api/operator/v1x/a", "/api/v1docs"])
+def test_lookalike_paths_keep_the_html_error_page(client, path):
+    response = client.get(path)
+
+    assert response.status_code == 404
+    assert response.mimetype == "text/html"
+
+
+@pytest.mark.parametrize("status", [400, 401, 403, 404, 405, 409, 413, 429, 500, 503])
+def test_every_public_error_code_is_in_the_public_contract(status):
+    import api_errors
+
+    _validate(
+        PUBLIC,
+        "Error",
+        {
+            "error": "x",
+            "code": api_errors.error_code(status).value,
+            "retryable": api_errors.retryable(status),
+        },
+    )
+
+
+def test_a_framework_401_on_a_public_route_matches_the_contract(full_app_module):
+    from werkzeug.exceptions import Unauthorized
+
+    app = full_app_module.web
+    app.config["PROPAGATE_EXCEPTIONS"] = False
+
+    def denied():
+        raise Unauthorized()
+
+    app.add_url_rule("/api/v1/denied", "denied", denied)
+
+    response = app.test_client().get("/api/v1/denied")
+
+    assert response.status_code == 401
+    _validate(PUBLIC, "Error", response.get_json())
+
+
+def test_every_operator_operation_documents_failure_and_maintenance():
+    from tests.operator_contract_helpers import resolve
+
+    for item in OPERATOR["paths"].values():
+        for operation in item.values():
+            responses = operation["responses"]
+            assert resolve(OPERATOR, responses["500"])["content"]
+            maintenance = resolve(OPERATOR, responses["503"])
+            assert "Retry-After" in maintenance["headers"]
+
+
+def test_a_read_only_operator_read_matches_the_contract():
+    import release_mode
+    from tests.operator_contract_helpers import validate_response
+
+    app = _contract_app()
+    release_mode.install_http_guard(app, read_only=True)
+    app.before_request_funcs[None].insert(0, app.before_request_funcs[None].pop())
+    path = "/api/operator/v1/communities/{community_id}/formation"
+
+    response = app.test_client().get(path.format(community_id="c1"))
+
+    assert response.status_code == 503
+    assert response.headers["Retry-After"] == "60"
+    validate_response(OPERATOR, path, "get", response)
