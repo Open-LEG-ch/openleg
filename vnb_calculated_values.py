@@ -102,12 +102,17 @@ def _safe_result(saved):
     return {key: value for key, value in saved.items() if key != "evidence_bytes"}
 
 
-def _refused_fingerprint(fingerprint, payload, transport, diagnostics):
-    """Include discarded input without changing accepted delivery identities."""
+def _refused_fingerprint(fingerprint, payload, transport, diagnostics, community_id):
+    """Include discarded input without changing accepted delivery identities.
+
+    The verified community link is part of a refusal's identity, so a refusal
+    stored with an unverified link is never replayed as an unlinked one.
+    """
     identity = {
         "normalized_fingerprint": fingerprint,
         "refused_payload": payload,
         "diagnostics": diagnostics,
+        "linked_community_id": community_id,
     }
     if transport not in TRANSPORTS:
         identity["unsupported_transport"] = transport
@@ -304,7 +309,9 @@ def accept_delivery(
     ):
         diagnostics.append({"code": "overlapping_period"})
     if diagnostics:
-        fingerprint = _refused_fingerprint(fingerprint, payload, transport, diagnostics)
+        fingerprint = _refused_fingerprint(
+            fingerprint, payload, transport, diagnostics, community_id
+        )
     metadata_invalid = bool(diagnostics) and not record_problem
     status = (
         "partially_invalid"

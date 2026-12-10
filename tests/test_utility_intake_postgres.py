@@ -2,6 +2,7 @@
 """Scoped Netzbetreiber intake through HTTP, the real ingest path and PostgreSQL."""
 
 import hashlib
+import json
 import logging
 import xml.etree.ElementTree as ET
 
@@ -427,3 +428,49 @@ def test_runtime_store_rejects_unknown_capabilities_and_scopes(scoped):
                    VALUES ('ffffffffffffffff', 'grid', 'dietikon', ARRAY['admin'], %s, 'test')""",
                 ("0" * 64,),
             )
+
+
+def test_scoped_retry_never_replays_a_legacy_linked_refusal(scoped, monkeypatch):
+    """A refusal stored before the upgrade linked the unverified community."""
+    import vnb_calculated_values
+
+    client, db, payload, _, token, _ = scoped
+    community_id = "ownerless-community"
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO communities (community_id, name) VALUES (%s, %s)",
+            (community_id, "Synthetic ownerless"),
+        )
+    delivery = {**payload, "community_id": community_id}
+
+    def legacy_refused_fingerprint(fingerprint, payload, transport, diagnostics, *_):
+        identity = {
+            "normalized_fingerprint": fingerprint,
+            "refused_payload": payload,
+            "diagnostics": diagnostics,
+        }
+        encoded = json.dumps(
+            identity, sort_keys=True, separators=(",", ":"), default=str
+        ).encode()
+        return hashlib.sha256(encoded).hexdigest()
+
+    save = db.save_calculated_values_delivery
+
+    def legacy_save(stored, **kwargs):
+        return save({**stored, "community_id": community_id}, **kwargs)
+
+    with monkeypatch.context() as legacy:
+        legacy.setattr(
+            vnb_calculated_values, "_refused_fingerprint", legacy_refused_fingerprint
+        )
+        legacy.setattr(db, "save_calculated_values_delivery", legacy_save)
+        assert _post_json(client, delivery, token).status_code == 422
+    assert _community_traces(db, community_id)[0] == 1
+
+    response = _post_json(client, delivery, token)
+
+    assert response.status_code == 422
+    result = response.get_json()
+    assert result["community_id"] is None
+    assert not result.get("replayed")
+    assert {"code": "unknown_community"} in result["diagnostics"]
