@@ -185,7 +185,10 @@ def _retry_after_seconds(value):
             return str(max(1, int(value)))
         except ValueError:  # longer than Python's integer conversion limit
             return str(RATE_LIMIT_RETRY_AFTER_SECONDS)
-    when = parse_date(value) if value else None
+    try:
+        when = parse_date(value) if value else None
+    except OverflowError:  # a year too large for a datetime
+        when = None
     if when is None:
         return str(RATE_LIMIT_RETRY_AFTER_SECONDS)
     return str(max(1, math.ceil((when - datetime.now(UTC)).total_seconds())))

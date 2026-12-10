@@ -79,6 +79,12 @@ def test_an_unexpected_public_failure_is_a_json_500(client):
     assert "secret detail" not in response.get_data(as_text=True)
 
 
+@pytest.fixture(autouse=True)
+def _normal_release_mode(monkeypatch):
+    """Keep a read-only release environment from answering before the routes."""
+    monkeypatch.setenv("OPENLEG_RELEASE_READ_ONLY", "0")
+
+
 def _contract_app():
     from app import create_app
 
@@ -234,6 +240,7 @@ def test_a_retry_after_date_becomes_whole_seconds(full_app_module, path):
         ("\u00b2 ", 60),
         ("soon", 60),
         ("9" * 4301, 60),
+        ("Thu, 01 Jan 999999999999999999999999 00:00:00 GMT", 60),
     ],
 )
 def test_an_unusable_retry_after_still_gives_a_positive_whole_number(
