@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Keep URL credentials and typed addresses out of Gunicorn access and error records."""
 
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote
 
 from gunicorn.glogging import Logger
+from gunicorn.util import split_request_uri
 
 from private_http import (
     ADDRESS_QUERY_PARAMETERS,
@@ -15,10 +16,14 @@ from private_http import (
 
 def _access_path(req, environ):
     # Gunicorn's own error responses build an environ without PATH_INFO. Its
-    # parsed request path also covers absolute-form targets (http://host/path).
+    # parsed request path also covers absolute-form targets (http://host/path),
+    # and its URI parser keeps a leading // in the path instead of a host.
     if environ.get("PATH_INFO"):
         return environ["PATH_INFO"]
-    path = getattr(req, "path", None) or urlsplit(environ.get("RAW_URI") or "").path
+    path = (
+        getattr(req, "path", None)
+        or split_request_uri(environ.get("RAW_URI") or "").path
+    )
     return unquote(path)
 
 

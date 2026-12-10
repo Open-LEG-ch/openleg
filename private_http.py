@@ -9,6 +9,7 @@ middleware, so route handlers never mark responses one by one.
 
 import logging
 import re
+import traceback
 from bisect import bisect_left
 from urllib.parse import unquote
 
@@ -208,37 +209,67 @@ def _mentions_address_route(text: str) -> bool:
     return any(_ADDRESS_ROUTE_MENTION.search(view) for view in (text, unquote(text)))
 
 
-# A decoded address can contain spaces, so its value runs to the end of the
-# line, or to the protocol of a request line.
+# A decoded address can contain spaces and look like anything, including a
+# request protocol, so its value runs to the end of the line.
 _DECODED_ADDRESS_QUERY = re.compile(
     r"(?<![^?&\s\"'])((?:"
     + "|".join(map(re.escape, sorted(ADDRESS_QUERY_PARAMETERS)))
-    + r")=)[^\n]*?(?=\s+HTTP/\d|$)",
-    re.MULTILINE,
+    + r")=)[^\n]*",
 )
-_TRACEBACK_FIXED_LINES = frozenset(
-    {
-        "Traceback (most recent call last):",
-        "The above exception was the direct cause of the following exception:",
-        "During handling of the above exception, another exception occurred:",
-    }
-)
+_MAX_EXCEPTION_DEPTH = 10
 
 
-def _drop_exception_messages(traceback_text: str) -> str:
-    """Keep frames and exception types; drop each exception's message text."""
+def _exception_type_name(exc) -> str:
+    cls = type(exc)
+    if cls.__module__ in ("builtins", "__main__"):
+        return cls.__qualname__
+    return f"{cls.__module__}.{cls.__qualname__}"
+
+
+def _traceback_lines(exc, seen, depth) -> list[str]:
+    """Stack frames and exception type names only; no exception text at all."""
+    seen.add(id(exc))
     lines = []
-    in_message = False
-    for line in traceback_text.split("\n"):
-        if line in _TRACEBACK_FIXED_LINES:
-            in_message = False
-        elif in_message and line:
-            continue
-        elif line and not line[0].isspace():
-            line = line.partition(":")[0]
-            in_message = True
-        lines.append(line)
-    return "\n".join(lines)
+    if depth < _MAX_EXCEPTION_DEPTH:
+        cause, context = exc.__cause__, exc.__context__
+        if cause is not None and id(cause) not in seen:
+            lines += _traceback_lines(cause, seen, depth + 1)
+            lines += [
+                "",
+                "The above exception was the direct cause of the following exception:",
+                "",
+            ]
+        elif (
+            context is not None
+            and not exc.__suppress_context__
+            and id(context) not in seen
+        ):
+            lines += _traceback_lines(context, seen, depth + 1)
+            lines += [
+                "",
+                "During handling of the above exception, another exception occurred:",
+                "",
+            ]
+    if exc.__traceback__ is not None:
+        lines.append("Traceback (most recent call last):")
+        frames = "".join(traceback.extract_tb(exc.__traceback__).format())
+        lines += frames.rstrip("\n").split("\n")
+    lines.append(_exception_type_name(exc))
+    if isinstance(exc, BaseExceptionGroup) and depth < _MAX_EXCEPTION_DEPTH:
+        for number, child in enumerate(exc.exceptions, 1):
+            lines.append(f"+---------------- {number} ----------------")
+            if id(child) in seen:
+                lines.append("| " + _exception_type_name(child))
+                continue
+            lines += ["| " + line for line in _traceback_lines(child, seen, depth + 1)]
+    return lines
+
+
+def _traceback_without_messages(exc_info) -> str:
+    exc = exc_info[1]
+    if exc is None:
+        return "NoneType"
+    return "\n".join(_traceback_lines(exc, set(), 0))
 
 
 class _RequestURLFilter(logging.Filter):
@@ -263,7 +294,13 @@ class _RequestURLFilter(logging.Filter):
             record.msg, record.args = redacted, ()
         if record.exc_text:
             if private_parameters:
-                record.exc_text = _drop_exception_messages(record.exc_text)
+                # Exception text can hold a decoded address in any shape, so
+                # rebuild the traceback from frames and type names only.
+                record.exc_text = (
+                    _traceback_without_messages(record.exc_info)
+                    if record.exc_info
+                    else "[traceback redacted]"
+                )
             record.exc_text = "\n".join(
                 redact_url_credentials(line, private_parameters)
                 for line in record.exc_text.split("\n")

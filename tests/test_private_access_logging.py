@@ -527,3 +527,43 @@ def test_address_record_drops_decoded_address_from_message_and_traceback(caplog)
     assert "RuntimeError\n" in text or text.rstrip().endswith("RuntimeError")
     assert "the direct cause of the following exception" in text
     assert "in test_address_record_drops_decoded_address" in text
+
+
+def test_access_path_raw_uri_fallback_keeps_a_double_slash_path():
+    assert (
+        _access_path(
+            SimpleNamespace(),
+            {"RAW_URI": "//api/v1/address/profile?address=Example+Street+1"},
+        )
+        == "//api/v1/address/profile"
+    )
+
+
+def test_address_record_drops_exception_group_child_messages(caplog):
+    logger = logging.getLogger("test.private_http.address_group")
+    protect_request_logs(logger.name)
+    decoded = "/api/v1/address/profile?address=Example Street 1"
+    try:
+        raise ExceptionGroup(
+            f"Failed to serve {decoded}", [ValueError("Example Street 1")]
+        )
+    except ExceptionGroup:
+        with caplog.at_level(logging.ERROR, logger=logger.name):
+            logger.exception("Error handling request GET %s", decoded)
+
+    text = caplog.text
+    assert "Street" not in text
+    assert "Example" not in text
+    assert "ExceptionGroup" in text
+    assert "ValueError" in text
+
+
+def test_address_record_redacts_a_decoded_value_that_looks_like_a_protocol(caplog):
+    logger = logging.getLogger("test.private_http.protocol_address")
+    protect_request_logs(logger.name)
+    decoded = "/api/v1/address/profile?address=Example HTTP/1 Street 1"
+    with caplog.at_level(logging.ERROR, logger=logger.name):
+        logger.error("Error handling request GET %s", decoded)
+
+    assert "Street" not in caplog.text
+    assert "address=[redacted]" in caplog.text
