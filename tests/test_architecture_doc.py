@@ -35,6 +35,7 @@ BLUEPRINTS = {
     "events_bp": "verein_event_routes.py",
     "finance_bp": "verein_finance_routes.py",
     "payments_bp": "verein_payment_routes.py",
+    "contact_bp": "contact_routes.py",
 }
 
 

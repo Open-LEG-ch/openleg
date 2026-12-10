@@ -24209,3 +24209,412 @@ msgstr "Per questo gestore di rete non sono ancora registrate indicazioni."
 #: templates/leg_workspace/formation.html:84
 msgid "Das Vorgehen Ihres Netzbetreibers ist noch nicht erfasst."
 msgstr "La procedura del vostro gestore di rete non è ancora registrata."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:82 templates/utility/dashboard.html:106
+msgid "API-Schlüssel erstellen"
+msgstr "Crea la chiave API"
+
+#. Draft translation; native language and domain review pending.
+#: utility_portal.py:297
+msgid "API-Schlüssel generiert. Bitte sicher aufbewahren, er wird nur einmal angezeigt."
+msgstr "Genera la chiave API. Salva in modo sicuro, verrà visualizzata solo una volta."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:181
+msgid "API-Schlüssel widerrufen?"
+msgstr "API- Chiave revocata?"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:73
+msgid "API-Zugang"
+msgstr "Accesso API"
+
+#. Draft translation; native language and domain review pending.
+#: utility_portal.py:285 utility_portal.py:315
+msgid "Der API-Schlüssel konnte nicht geändert werden."
+msgstr "Impossibile modificare la chiave API."
+
+#. Draft translation; native language and domain review pending.
+#: sandbox_seed.py:123
+msgid ""
+"Die gespeicherte E-Mail-Sprache und der Schlüsselstatus bleiben beim Kontowechsel "
+"erhalten."
+msgstr ""
+"La lingua e-mail salvata e lo stato chiave rimangono inalterati al cambio "
+"dell'account."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:174
+msgid "Fehler beim Erstellen des Schlüssels."
+msgstr "Errore durante la creazione della chiave."
+
+#. Draft translation; native language and domain review pending.
+#: sandbox_seed.py:117
+msgid "Ihr fiktiver Netzbetreiber ist aktiv und hat noch keinen API-Schlüssel."
+msgstr "Il vostro gestore di rete fittizio è attivo e non ha ancora una chiave API."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:161
+msgid "Neuen API-Schlüssel erstellen? Der alte wird ungültig."
+msgstr "Crea una nuova chiave API? La vecchia non è valida."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:82
+msgid "Neuen Schlüssel erstellen"
+msgstr "Crea una nuova chiave"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:79
+msgid "Noch kein API-Schlüssel vorhanden."
+msgstr "Nessuna chiave API disponibile."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:77
+msgid "Nutzen Sie den Header"
+msgstr "Usa l'intestazione"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:77
+msgid "X-API-Key"
+msgstr "X-API-Key"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:77
+msgid "für B2B-API-Anfragen."
+msgstr "per le richieste B2B-API."
+
+#. Draft translation; native language and domain review pending.
+#: sandbox_seed.py:120
+msgid "Ändern Sie die E-Mail-Sprache oder erstellen und widerrufen Sie einen API-Schlüssel."
+msgstr "Cambia la lingua e-mail o crea e revoca una chiave API."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:76 templates/utility/dashboard.html:172
+msgid "✓ API-Schlüssel aktiv"
+msgstr "Chiave API attiva"
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:840
+msgid "Schreiben Sie eine Antwort mit höchstens 10'000 Zeichen."
+msgstr "Scrivete una risposta di al massimo 10'000 caratteri."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:850
+msgid "Für diesen Fall gibt es keinen offenen E-Mail-Verlauf. Senden Sie zuerst die Bestätigung erneut."
+msgstr "Questo caso non ha uno scambio di e-mail aperto. Inviate prima di nuovo la conferma."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:859
+msgid "Die Antwort konnte nicht gesendet werden."
+msgstr "Non è stato possibile inviare la risposta."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:881
+msgid "Die Bestätigung konnte nicht gesendet werden."
+msgstr "Non è stato possibile inviare la conferma."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:65
+msgid "Ihr Name"
+msgstr "Il vostro nome"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:66
+msgid "Ihre E-Mail-Adresse"
+msgstr "Il vostro indirizzo e-mail"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:72
+msgid "LEG-Prozess beschreiben oder korrigieren"
+msgstr "Descrivere o correggere il processo LEG"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:74
+msgid ""
+"Sie arbeiten bei einem Verteilnetzbetreiber? Beschreiben Sie, wie eine LEG bei Ihnen angemeldet "
+"wird, oder korrigieren Sie, was OpenLEG darüber weiss. Wir nutzen Ihre Angaben, damit LEGs in "
+"Ihrem Gebiet die richtigen Schritte gehen."
+msgstr ""
+"Lavorate presso un gestore di rete di distribuzione? Descrivete come una LEG si annuncia presso "
+"di voi o correggete ciò che OpenLEG ne sa. Usiamo le vostre indicazioni affinché le LEG nella "
+"vostra zona seguano i passi giusti."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:80
+msgid ""
+"Das OpenLEG-Team prüft Ihre Angaben. Wenn wir Fragen haben, antworten wir in diesem E-Mail-"
+"Verlauf."
+msgstr ""
+"Il team OpenLEG verifica le vostre indicazioni. Se abbiamo domande, rispondiamo in questo scambio"
+" di e-mail."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:86
+msgid "Name des Verteilnetzbetreibers"
+msgstr "Nome del gestore di rete di distribuzione"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:89
+msgid "Wie reicht eine LEG die Anmeldung ein?"
+msgstr "Come presenta una LEG il suo annuncio?"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:92
+msgid "Über ein Online-Portal"
+msgstr "Tramite un portale online"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:93
+msgid "Per E-Mail"
+msgstr "Per e-mail"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:94
+msgid "Mit einem unterschriebenen PDF"
+msgstr "Con un PDF firmato"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:95
+msgid "Über eine Schnittstelle (API)"
+msgstr "Tramite un'interfaccia (API)"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:96
+msgid "Anders oder noch nicht festgelegt"
+msgstr "In altro modo o non ancora definito"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:101
+msgid "Link zur Seite mit Ihrem Prozess (optional)"
+msgstr "Link alla pagina che descrive il vostro processo (facoltativo)"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:108
+msgid "Wie läuft die Anmeldung einer LEG bei Ihnen ab?"
+msgstr "Come si svolge l'annuncio di una LEG presso di voi?"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:112
+msgid ""
+"Zum Beispiel Unterlagen, Unterschriften, Fristen und Ansprechstellen. Schreiben Sie keine Daten "
+"von Kundinnen und Kunden in dieses Feld."
+msgstr ""
+"Per esempio documenti, firme, termini e interlocutori. Non inserite dati di clienti in questo "
+"campo."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:183
+msgid "Füllen Sie dieses Feld aus."
+msgstr "Compilate questo campo."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:187
+msgid "Dieser Text ist zu lang."
+msgstr "Questo testo è troppo lungo."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:193
+msgid "Geben Sie eine gültige E-Mail-Adresse ein."
+msgstr "Inserite un indirizzo e-mail valido."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:196
+msgid "Geben Sie einen Link ein, der mit https:// beginnt."
+msgstr "Inserite un link che inizia con https://."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:199
+msgid "Wählen Sie eine der Möglichkeiten."
+msgstr "Scegliete una delle possibilità."
+
+#. Draft translation; native language and domain review pending.
+#: templates/datenschutz.html:82
+msgid "10. Kontaktformulare"
+msgstr "10. Moduli di contatto"
+
+#. Draft translation; native language and domain review pending.
+#: templates/datenschutz.html:84
+msgid ""
+"Wenn Sie uns über ein Kontaktformular schreiben, speichern wir Ihren Namen, Ihre E-Mail-Adresse, "
+"Ihre Sprache, Ihre Angaben im Formular und den folgenden E-Mail-Verlauf als Kontaktfall. Wir "
+"nutzen diese Daten nur, um Ihre Meldung zu bearbeiten und Ihnen zu antworten. Wir veröffentlichen"
+" sie nicht."
+msgstr ""
+"Quando ci scrivete tramite un modulo di contatto, salviamo il vostro nome, il vostro indirizzo "
+"e-mail, la vostra lingua, le vostre indicazioni nel modulo e lo scambio di e-mail che segue come "
+"caso di contatto. Usiamo questi dati solo per trattare il vostro messaggio e rispondervi. Non li "
+"pubblichiamo."
+
+#. Draft translation; native language and domain review pending.
+#: templates/datenschutz.html:87
+msgid ""
+"E-Mails zu einem Kontaktfall versenden und empfangen wir über AgentMail. AgentMail bearbeitet die"
+" Nachrichten in unserem Auftrag."
+msgstr ""
+"Inviamo e riceviamo le e-mail di un caso di contatto tramite AgentMail. AgentMail tratta i "
+"messaggi su nostro incarico."
+
+#. Draft translation; native language and domain review pending.
+#: templates/datenschutz.html:90
+#, python-format
+msgid ""
+"Wir löschen einen Kontaktfall %(months)s Monate nachdem wir ihn abgeschlossen haben. Offene Fälle"
+" bleiben gespeichert, bis wir sie abschliessen."
+msgstr ""
+"Cancelliamo un caso di contatto %(months)s mesi dopo averlo chiuso. I casi aperti restano salvati"
+" finché non li chiudiamo."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:3 templates/admin/contact_case.html:8
+#, python-format
+msgid "Kontaktfall %(reference)s"
+msgstr "Caso di contatto %(reference)s"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:7 templates/admin/contact_cases.html:3 templates/admin/contact_cases.html:8 templates/admin/contact_cases.html:31
+msgid "Kontaktfälle"
+msgstr "Casi di contatto"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:20 templates/admin/contact_cases.html:38
+msgid "Bestätigung"
+msgstr "Conferma"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:26
+msgid "Bestätigung erneut senden"
+msgstr "Invia di nuovo la conferma"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:32
+msgid "Nachrichten"
+msgstr "Messaggi"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:37
+msgid "Ausgehend"
+msgstr "In uscita"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:37
+msgid "Eingehend"
+msgstr "In entrata"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:50
+msgid "Antwort senden"
+msgstr "Invia la risposta"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_cases.html:20 templates/admin/contact_cases.html:36
+msgid "Thema"
+msgstr "Tema"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_cases.html:28
+msgid "Filtern"
+msgstr "Filtra"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_cases.html:35
+msgid "Fallnummer"
+msgstr "Numero del caso"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_cases.html:56
+msgid "Keine Kontaktfälle."
+msgstr "Nessun caso di contatto."
+
+#. Draft translation; native language and domain review pending.
+#: templates/contact/topic_form.html:23
+msgid "Vielen Dank für Ihre Meldung"
+msgstr "Grazie per il vostro messaggio"
+
+#. Draft translation; native language and domain review pending.
+#: templates/contact/topic_form.html:24
+msgid "Wir haben Ihre Angaben erhalten. Sie bekommen eine Bestätigung mit Ihrer Fallnummer per E-Mail."
+msgstr "Abbiamo ricevuto le vostre indicazioni. Riceverete una conferma con il numero del caso per e-mail."
+
+#. Draft translation; native language and domain review pending.
+#: templates/contact/topic_form.html:29
+msgid "Prüfen Sie die markierten Felder."
+msgstr "Controllate i campi segnalati."
+
+#. Draft translation; native language and domain review pending.
+#: templates/contact/topic_form.html:35
+msgid "Dieses Feld leer lassen"
+msgstr "Lasciate vuoto questo campo"
+
+#. Draft translation; native language and domain review pending.
+#: templates/contact/topic_form.html:64
+msgid ""
+"Wir nutzen Ihre Angaben nur, um Ihre Meldung zu bearbeiten und Ihnen zu antworten. Wir "
+"veröffentlichen sie nicht."
+msgstr ""
+"Usiamo le vostre indicazioni solo per trattare il vostro messaggio e rispondervi. Non le "
+"pubblichiamo."
+
+#. Draft translation; native language and domain review pending.
+#: templates/contact/topic_form.html:65
+msgid ""
+"E-Mails zu diesem Fall versenden und empfangen wir über AgentMail. AgentMail bearbeitet die "
+"Nachrichten in unserem Auftrag."
+msgstr ""
+"Inviamo e riceviamo le e-mail di questo caso tramite AgentMail. AgentMail tratta i messaggi su "
+"nostro incarico."
+
+#. Draft translation; native language and domain review pending.
+#: templates/contact/topic_form.html:66
+#, python-format
+msgid "Wir löschen den Fall %(months)s Monate nachdem wir ihn abgeschlossen haben."
+msgstr "Cancelliamo il caso %(months)s mesi dopo averlo chiuso."
+
+#. Draft translation; native language and domain review pending.
+#: templates/contact/topic_form.html:67
+msgid "Mehr in der Datenschutzerklärung"
+msgstr "Maggiori informazioni nell'informativa sulla protezione dei dati"
+
+#. Draft translation; native language and domain review pending.
+#: templates/contact/topic_form.html:70
+msgid "Meldung senden"
+msgstr "Invia il messaggio"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:232
+#, python-format
+msgid "Ihre Meldung an OpenLEG: %(reference)s"
+msgstr "Il vostro messaggio a OpenLEG: %(reference)s"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:237
+#, python-format
+msgid ""
+"Guten Tag\n"
+"\n"
+"Wir haben Ihre Meldung zum Thema «%(topic)s» erhalten.\n"
+"\n"
+"Fallnummer: %(reference)s\n"
+"\n"
+"Nächster Schritt: %(next_step)s\n"
+"\n"
+"Sie können direkt auf diese E-Mail antworten. Ihre Antwort kommt zum gleichen Fall.\n"
+"\n"
+"Wie wir Ihre Angaben bearbeiten und wie lange wir sie aufbewahren: %(privacy_url)s\n"
+"\n"
+"OpenLEG"
+msgstr ""
+"Buongiorno\n"
+"\n"
+"Abbiamo ricevuto il vostro messaggio sul tema «%(topic)s».\n"
+"\n"
+"Numero del caso: %(reference)s\n"
+"\n"
+"Prossimo passo: %(next_step)s\n"
+"\n"
+"Potete rispondere direttamente a questa e-mail. La vostra risposta viene collegata allo stesso "
+"caso.\n"
+"\n"
+"Come trattiamo le vostre indicazioni e per quanto tempo le conserviamo: %(privacy_url)s\n"
+"\n"
+"OpenLEG"

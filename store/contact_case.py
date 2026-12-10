@@ -1,0 +1,300 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Contact cases: one topic-form submission and the email exchange after it.
+
+A case holds the topic, the submitter's name, email and locale, the topic's
+structured fields, its status, the AgentMail thread identifier and the
+confirmation delivery state. Its message log is append-only. The original
+submission is the first entry, and every entry body is capped at
+``MESSAGE_MAX_CHARS``.
+"""
+
+import json
+import secrets
+from contextlib import contextmanager
+from datetime import UTC, datetime
+
+# Closed cases are deleted this long after closing unless a directory fact
+# cites them. Open and answered cases are never purged automatically.
+CLOSED_CASE_RETENTION_MONTHS = 12
+MESSAGE_MAX_CHARS = 10_000
+STATUSES = ("open", "answered", "closed")
+CONFIRMATION_STATES = ("pending", "sent", "failed")
+_REFERENCE_PREFIX = "K-"
+
+
+class ContactCaseStoreError(RuntimeError):
+    """Contact case storage is unavailable."""
+
+
+@contextmanager
+def _cursor():
+    import database
+
+    try:
+        with database.get_connection() as conn, conn.cursor() as cur:
+            yield cur
+    except Exception as exc:
+        raise ContactCaseStoreError("Contact case storage unavailable") from exc
+
+
+def create_tables(cur):
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS contact_cases (
+            id BIGSERIAL PRIMARY KEY,
+            reference TEXT NOT NULL UNIQUE,
+            topic TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'answered', 'closed')),
+            submitter_name TEXT NOT NULL,
+            submitter_email TEXT NOT NULL,
+            locale TEXT NOT NULL,
+            fields JSONB NOT NULL DEFAULT '{}',
+            thread_id TEXT,
+            confirmation_state TEXT NOT NULL DEFAULT 'pending'
+                CHECK (confirmation_state IN ('pending', 'sent', 'failed')),
+            confirmation_message_id TEXT,
+            confirmation_error TEXT,
+            confirmation_attempted_at TIMESTAMPTZ,
+            awaiting_since TIMESTAMPTZ,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            closed_at TIMESTAMPTZ,
+            CHECK ((status = 'closed') = (closed_at IS NOT NULL))
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS contact_cases_thread
+            ON contact_cases (thread_id) WHERE thread_id IS NOT NULL;
+        CREATE INDEX IF NOT EXISTS contact_cases_status_topic
+            ON contact_cases (status, topic);
+        CREATE TABLE IF NOT EXISTS contact_case_messages (
+            id BIGSERIAL PRIMARY KEY,
+            case_id BIGINT NOT NULL REFERENCES contact_cases ON DELETE CASCADE,
+            direction TEXT NOT NULL CHECK (direction IN ('inbound', 'outbound')),
+            sender TEXT NOT NULL,
+            body TEXT NOT NULL CHECK (char_length(body) <= 10000),
+            provider_message_id TEXT UNIQUE,
+            occurred_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS contact_case_messages_case
+            ON contact_case_messages (case_id, id);
+    """)
+
+
+def _cap(text):
+    return str(text or "")[:MESSAGE_MAX_CHARS]
+
+
+def _new_reference():
+    return _REFERENCE_PREFIX + secrets.token_hex(5).upper()
+
+
+def create_case(*, topic, submitter_name, submitter_email, locale, fields, message):
+    """Save a new open case with the submission as its first log entry."""
+    with _cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO contact_cases
+                (reference, topic, submitter_name, submitter_email, locale,
+                 fields, awaiting_since)
+            VALUES (%s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
+            RETURNING *
+            """,
+            (
+                _new_reference(),
+                topic,
+                submitter_name,
+                submitter_email,
+                locale,
+                json.dumps(fields),
+            ),
+        )
+        case = dict(cur.fetchone())
+        cur.execute(
+            """
+            INSERT INTO contact_case_messages (case_id, direction, sender, body)
+            VALUES (%s, 'inbound', %s, %s)
+            """,
+            (case["id"], submitter_email, _cap(message)),
+        )
+    return case
+
+
+def get_case(case_id):
+    with _cursor() as cur:
+        cur.execute("SELECT * FROM contact_cases WHERE id = %s", (case_id,))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def list_cases(*, status=None, topic=None, limit=200):
+    """Newest first; unanswered cases waiting longest come first."""
+    with _cursor() as cur:
+        cur.execute(
+            """
+            SELECT c.*, (SELECT count(*) FROM contact_case_messages m
+                         WHERE m.case_id = c.id) AS message_count
+            FROM contact_cases c
+            WHERE (%(status)s::text IS NULL OR c.status = %(status)s)
+              AND (%(topic)s::text IS NULL OR c.topic = %(topic)s)
+            ORDER BY c.awaiting_since ASC NULLS LAST, c.created_at DESC
+            LIMIT %(limit)s
+            """,
+            {"status": status, "topic": topic, "limit": limit},
+        )
+        return [dict(row) for row in cur.fetchall()]
+
+
+def list_messages(case_id):
+    with _cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, direction, sender, body, occurred_at
+            FROM contact_case_messages WHERE case_id = %s ORDER BY id
+            """,
+            (case_id,),
+        )
+        return [dict(row) for row in cur.fetchall()]
+
+
+def record_confirmation_sent(case_id, *, thread_id, message_id):
+    with _cursor() as cur:
+        cur.execute(
+            """
+            UPDATE contact_cases
+            SET confirmation_state = 'sent', confirmation_error = NULL,
+                confirmation_message_id = %s, thread_id = %s,
+                confirmation_attempted_at = CURRENT_TIMESTAMP,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = %s
+            """,
+            (message_id, thread_id, case_id),
+        )
+        return cur.rowcount == 1
+
+
+def record_confirmation_failed(case_id, error):
+    with _cursor() as cur:
+        cur.execute(
+            """
+            UPDATE contact_cases
+            SET confirmation_state = 'failed', confirmation_error = %s,
+                confirmation_attempted_at = CURRENT_TIMESTAMP,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = %s AND confirmation_state <> 'sent'
+            """,
+            (error, case_id),
+        )
+        return cur.rowcount == 1
+
+
+def reply_target(case_id):
+    """The provider message a team reply answers: the latest in the thread."""
+    with _cursor() as cur:
+        cur.execute(
+            """
+            SELECT COALESCE(
+                (SELECT provider_message_id FROM contact_case_messages
+                 WHERE case_id = c.id AND provider_message_id IS NOT NULL
+                 ORDER BY id DESC LIMIT 1),
+                c.confirmation_message_id) AS message_id
+            FROM contact_cases c WHERE c.id = %s
+            """,
+            (case_id,),
+        )
+        row = cur.fetchone()
+    return row["message_id"] if row else None
+
+
+def record_reply(case_id, *, sender, body, provider_message_id):
+    """Log a sent team reply and mark the case answered."""
+    with _cursor() as cur:
+        cur.execute(
+            """
+            UPDATE contact_cases
+            SET status = 'answered', awaiting_since = NULL,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = %s AND status <> 'closed'
+            """,
+            (case_id,),
+        )
+        if cur.rowcount != 1:
+            return False
+        cur.execute(
+            """
+            INSERT INTO contact_case_messages
+                (case_id, direction, sender, body, provider_message_id)
+            VALUES (%s, 'outbound', %s, %s, %s)
+            """,
+            (case_id, sender, _cap(body), provider_message_id),
+        )
+    return True
+
+
+def _timestamp(value):
+    if isinstance(value, str):
+        try:
+            parsed = datetime.fromisoformat(value)
+        except ValueError:
+            return datetime.now(UTC)
+        return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+    return datetime.now(UTC)
+
+
+def append_inbound(thread_id, *, sender, body, provider_message_id, received_at):
+    """Thread an inbound email onto its case and set the case open.
+
+    Returns the case id, or None when no case owns the thread. A repeated
+    delivery of the same provider message appends nothing.
+    """
+    if not isinstance(thread_id, str) or not thread_id:
+        return None
+    occurred_at = _timestamp(received_at)
+    with _cursor() as cur:
+        cur.execute(
+            "SELECT id FROM contact_cases WHERE thread_id = %s FOR UPDATE",
+            (thread_id,),
+        )
+        row = cur.fetchone()
+        if row is None:
+            return None
+        case_id = row["id"]
+        cur.execute(
+            """
+            INSERT INTO contact_case_messages
+                (case_id, direction, sender, body, provider_message_id, occurred_at)
+            VALUES (%s, 'inbound', %s, %s, %s, %s)
+            ON CONFLICT (provider_message_id) DO NOTHING
+            """,
+            (
+                case_id,
+                _cap(sender),
+                _cap(body),
+                provider_message_id if isinstance(provider_message_id, str) else None,
+                occurred_at,
+            ),
+        )
+        if cur.rowcount == 1:
+            cur.execute(
+                """
+                UPDATE contact_cases
+                SET status = 'open', closed_at = NULL,
+                    awaiting_since = COALESCE(awaiting_since, %s),
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = %s
+                """,
+                (occurred_at, case_id),
+            )
+    return case_id
+
+
+def close_case(case_id):
+    with _cursor() as cur:
+        cur.execute(
+            """
+            UPDATE contact_cases
+            SET status = 'closed', closed_at = CURRENT_TIMESTAMP,
+                awaiting_since = NULL, updated_at = CURRENT_TIMESTAMP
+            WHERE id = %s AND status <> 'closed'
+            """,
+            (case_id,),
+        )
+        return cur.rowcount == 1

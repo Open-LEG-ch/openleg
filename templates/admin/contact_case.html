@@ -1,0 +1,54 @@
+{% extends "product_base.html" %}
+{% block meta %}
+<title>{{ _('Kontaktfall %(reference)s', reference=case.reference) }}</title>
+{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+  <a class="text-brand underline" href="{{ url_for('admin.admin_contact_cases') }}">{{ _('Kontaktfälle') }}</a>
+  <h1 class="text-2xl font-bold mb-2">{{ _('Kontaktfall %(reference)s', reference=case.reference) }}</h1>
+  <p class="mb-6">{{ _(topic_title) }}</p>
+  {% if error %}<p class="mb-4" role="alert">{{ error }}</p>{% endif %}
+
+  <dl class="grid grid-cols-2 gap-2 text-sm mb-6">
+    <dt class="font-semibold">{{ _('Status') }}</dt><dd>{{ case.status }}</dd>
+    <dt class="font-semibold">{{ _('Name') }}</dt><dd>{{ case.submitter_name }}</dd>
+    <dt class="font-semibold">{{ _('E-Mail') }}</dt><dd>{{ case.submitter_email }}</dd>
+    <dt class="font-semibold">{{ _('Sprache') }}</dt><dd>{{ case.locale }}</dd>
+    {% for key, value in case.fields.items() %}
+    <dt class="font-semibold">{{ key }}</dt><dd>{{ value }}</dd>
+    {% endfor %}
+    <dt class="font-semibold">{{ _('Bestätigung') }}</dt>
+    <dd>
+      {{ case.confirmation_state }}{% if case.confirmation_error %} ({{ case.confirmation_error }}){% endif %}
+      {% if case.confirmation_state != 'sent' %}
+      <form method="post" action="{{ url_for('admin.admin_resend_contact_case_confirmation', case_id=case.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="underline">{{ _('Bestätigung erneut senden') }}</button>
+      </form>
+      {% endif %}
+    </dd>
+  </dl>
+
+  <h2 class="text-xl font-semibold mb-2">{{ _('Nachrichten') }}</h2>
+  <ol class="space-y-4 mb-8">
+    {% for message in messages %}
+    <li class="border-l-2 {{ 'border-brand' if message.direction == 'outbound' else 'border-slate-200' }} pl-3">
+      <p class="text-sm text-ink-muted">
+        {{ _('Ausgehend') if message.direction == 'outbound' else _('Eingehend') }}, {{ message.sender }},
+        <time datetime="{{ message.occurred_at.isoformat() }}">{{ message.occurred_at.strftime('%d.%m.%Y %H:%M') }}</time>
+      </p>
+      <p class="whitespace-pre-line">{{ message.body }}</p>
+    </li>
+    {% endfor %}
+  </ol>
+
+  {% if case.status != 'closed' %}
+  <form method="post" action="{{ url_for('admin.admin_reply_contact_case', case_id=case.id) }}" class="space-y-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="body" class="block text-sm font-medium">{{ _('Antwort') }}</label>
+    <textarea id="body" name="body" rows="8" maxlength="10000" required class="w-full border rounded-lg px-4 py-2 text-sm">{{ draft }}</textarea>
+    <button type="submit" class="underline">{{ _('Antwort senden') }}</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

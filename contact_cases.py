@@ -1,0 +1,314 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Contact cases: public topic forms, confirmation mail, replies and threading.
+
+A contact case is one submission from a public topic form plus the email
+exchange that follows. Topics form a closed registry; each declares its form
+fields, its German source labels and its reply templates. The case is saved
+before any mail goes out, and every outbound message goes through
+``agentmail_sender``. A failed confirmation is recorded on the case and can be
+resent from the admin case page.
+
+The confirmation never echoes text the submitter wrote, so a form cannot be
+used to send arbitrary content to a third party.
+"""
+
+import logging
+import re
+import time
+from dataclasses import dataclass, field
+
+from flask import current_app
+from itsdangerous import BadSignature, URLSafeSerializer
+
+import agentmail_sender
+from email_localization import gettext as recipient_gettext
+from i18n import localized_url
+from security_extensions import RecipientMailAttempt
+from security_utils import validate_email_address
+from store import contact_case
+from translation_markers import gettext_noop
+
+logger = logging.getLogger(__name__)
+
+MIN_FILL_SECONDS = 4
+HONEYPOT_FIELD = "website"
+TIMING_FIELD = "form_token"
+PRIVACY_ANCHOR = "/datenschutz#kontaktformulare"
+TEAM_SENDER = "OpenLEG"
+_TOKEN_SALT = "contact-case-form"
+_URL = re.compile(r"https?://[^\s<>\"']{1,490}", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class FormField:
+    name: str
+    label: str
+    kind: str = "text"  # text, email, url, textarea or choice
+    required: bool = True
+    max_length: int = 200
+    choices: tuple = ()
+    hint: str = ""
+
+
+@dataclass(frozen=True)
+class Topic:
+    key: str
+    slug: str
+    title: str
+    intro: str
+    next_step: str
+    fields: tuple
+    reply_templates: tuple = field(default=())
+
+
+# Every public topic starts with the submitter and ends with the message.
+_NAME = FormField("name", gettext_noop("Ihr Name"))
+_EMAIL = FormField("email", gettext_noop("Ihre E-Mail-Adresse"), kind="email")
+
+TOPICS = {
+    "vnb_process": Topic(
+        key="vnb_process",
+        slug="vnb-prozess",
+        title=gettext_noop("LEG-Prozess beschreiben oder korrigieren"),
+        intro=gettext_noop(
+            "Sie arbeiten bei einem Verteilnetzbetreiber? Beschreiben Sie, wie "
+            "eine LEG bei Ihnen angemeldet wird, oder korrigieren Sie, was "
+            "OpenLEG darüber weiss. Wir nutzen Ihre Angaben, damit LEGs in "
+            "Ihrem Gebiet die richtigen Schritte gehen."
+        ),
+        next_step=gettext_noop(
+            "Das OpenLEG-Team prüft Ihre Angaben. Wenn wir Fragen haben, "
+            "antworten wir in diesem E-Mail-Verlauf."
+        ),
+        fields=(
+            _NAME,
+            _EMAIL,
+            FormField("vnb_name", gettext_noop("Name des Verteilnetzbetreibers")),
+            FormField(
+                "filing_channel",
+                gettext_noop("Wie reicht eine LEG die Anmeldung ein?"),
+                kind="choice",
+                choices=(
+                    ("portal", gettext_noop("Über ein Online-Portal")),
+                    ("email", gettext_noop("Per E-Mail")),
+                    ("pdf", gettext_noop("Mit einem unterschriebenen PDF")),
+                    ("api", gettext_noop("Über eine Schnittstelle (API)")),
+                    ("other", gettext_noop("Anders oder noch nicht festgelegt")),
+                ),
+            ),
+            FormField(
+                "source_url",
+                gettext_noop("Link zur Seite mit Ihrem Prozess (optional)"),
+                kind="url",
+                required=False,
+                max_length=500,
+            ),
+            FormField(
+                "message",
+                gettext_noop("Wie läuft die Anmeldung einer LEG bei Ihnen ab?"),
+                kind="textarea",
+                max_length=contact_case.MESSAGE_MAX_CHARS,
+                hint=gettext_noop(
+                    "Zum Beispiel Unterlagen, Unterschriften, Fristen und "
+                    "Ansprechstellen. Schreiben Sie keine Daten von Kundinnen "
+                    "und Kunden in dieses Feld."
+                ),
+            ),
+        ),
+    ),
+}
+_BY_SLUG = {topic.slug: topic for topic in TOPICS.values()}
+
+
+def enabled():
+    """Contact cases exist only where AgentMail sending is configured."""
+    return agentmail_sender.current() is not None
+
+
+def topic_for_slug(slug):
+    return _BY_SLUG.get(slug)
+
+
+def topic_title(key):
+    topic = TOPICS.get(key)
+    return topic.title if topic else key
+
+
+# --- Spam protection ---------------------------------------------------------
+
+
+def _clock():
+    return time.time()
+
+
+def _serializer():
+    return URLSafeSerializer(current_app.secret_key, salt=_TOKEN_SALT)
+
+
+def issue_form_token():
+    """Sign the time the form was rendered."""
+    return _serializer().dumps(int(_clock()))
+
+
+def looks_automated(form):
+    """True for a filled honeypot, a missing timing token or a too-fast submit."""
+    if form.get(HONEYPOT_FIELD, ""):
+        return True
+    try:
+        issued = _serializer().loads(form.get(TIMING_FIELD, ""))
+    except BadSignature:
+        return True
+    if not isinstance(issued, int):
+        return True
+    return _clock() - issued < MIN_FILL_SECONDS
+
+
+# --- Validation ----------------------------------------------------------------
+
+
+def _clean(value):
+    text = str(value or "").replace("\r\n", "\n").strip()
+    return "".join(char for char in text if char.isprintable() or char in "\n\t")
+
+
+def validate(topic, form):
+    """Return (values, errors). Errors map a field name to a source message."""
+    values, errors = {}, {}
+    for spec in topic.fields:
+        value = _clean(form.get(spec.name, ""))
+        if spec.kind != "textarea":
+            value = " ".join(value.split())
+        if not value:
+            if spec.required:
+                errors[spec.name] = gettext_noop("Füllen Sie dieses Feld aus.")
+            values[spec.name] = ""
+            continue
+        if len(value) > spec.max_length:
+            errors[spec.name] = gettext_noop("Dieser Text ist zu lang.")
+        elif spec.kind == "email":
+            valid, normalized, _error = validate_email_address(value)
+            if valid:
+                value = normalized
+            else:
+                errors[spec.name] = gettext_noop(
+                    "Geben Sie eine gültige E-Mail-Adresse ein."
+                )
+        elif spec.kind == "url" and not _URL.fullmatch(value):
+            errors[spec.name] = gettext_noop(
+                "Geben Sie einen Link ein, der mit https:// beginnt."
+            )
+        elif spec.kind == "choice" and value not in dict(spec.choices):
+            errors[spec.name] = gettext_noop("Wählen Sie eine der Möglichkeiten.")
+        values[spec.name] = value
+    return values, errors
+
+
+def open_case(topic, values, *, locale):
+    """Save the case with the submission as its first message log entry."""
+    structured = {
+        key: value
+        for key, value in values.items()
+        if key not in ("name", "email", "message")
+    }
+    return contact_case.create_case(
+        topic=topic.key,
+        submitter_name=values["name"],
+        submitter_email=values["email"],
+        locale=locale,
+        fields=structured,
+        message=values["message"],
+    )
+
+
+# --- Outbound mail -------------------------------------------------------------
+
+
+def confirmation_message(case):
+    """Subject and body built only from OpenLEG text and the case reference."""
+    locale = case["locale"]
+    topic = TOPICS[case["topic"]]
+    privacy_url = localized_url(
+        current_app.config["APP_BASE_URL"].rstrip("/") + PRIVACY_ANCHOR, locale
+    )
+    subject = recipient_gettext(
+        "Ihre Meldung an OpenLEG: %(reference)s",
+        locale=locale,
+        reference=case["reference"],
+    )
+    body = recipient_gettext(
+        "Guten Tag\n\n"
+        "Wir haben Ihre Meldung zum Thema «%(topic)s» erhalten.\n\n"
+        "Fallnummer: %(reference)s\n\n"
+        "Nächster Schritt: %(next_step)s\n\n"
+        "Sie können direkt auf diese E-Mail antworten. Ihre Antwort kommt "
+        "zum gleichen Fall.\n\n"
+        "Wie wir Ihre Angaben bearbeiten und wie lange wir sie aufbewahren: "
+        "%(privacy_url)s\n\n"
+        "OpenLEG",
+        locale=locale,
+        topic=recipient_gettext(topic.title, locale=locale),
+        reference=case["reference"],
+        next_step=recipient_gettext(topic.next_step, locale=locale),
+        privacy_url=privacy_url,
+    )
+    return subject, body
+
+
+def send_confirmation(case):
+    """Send the confirmation that starts the case thread; record the outcome."""
+    sender = agentmail_sender.current()
+    if sender is None:
+        contact_case.record_confirmation_failed(case["id"], "not_configured")
+        return False
+    subject, body = confirmation_message(case)
+    with RecipientMailAttempt() as attempt:
+        if not attempt.reserve(case["submitter_email"]):
+            error = "recipient_limit" if attempt.capped else "limit_unavailable"
+            contact_case.record_confirmation_failed(case["id"], error)
+            return False
+        try:
+            sent = attempt.send(
+                sender.send, to=case["submitter_email"], subject=subject, text=body
+            )
+        except agentmail_sender.AgentMailSendError as error:
+            logger.warning("Contact case confirmation failed: %s", error)
+            contact_case.record_confirmation_failed(case["id"], "send_failed")
+            return False
+    contact_case.record_confirmation_sent(
+        case["id"], thread_id=sent.thread_id, message_id=sent.message_id
+    )
+    return True
+
+
+class ReplyUnavailable(RuntimeError):
+    """The case has no thread to reply in, or it is closed."""
+
+
+def reply(case, text):
+    """Send a team reply in the case thread and log it as outbound."""
+    sender = agentmail_sender.current()
+    target = contact_case.reply_target(case["id"])
+    if sender is None or target is None or case["status"] == "closed":
+        raise ReplyUnavailable
+    sent = sender.reply(message_id=target, text=text)
+    if not contact_case.record_reply(
+        case["id"], sender=TEAM_SENDER, body=text, provider_message_id=sent.message_id
+    ):
+        raise ReplyUnavailable
+
+
+# --- Inbound mail --------------------------------------------------------------
+
+
+def thread_inbound(event, body_text):
+    """Append a verified inbound email to its case. False when no case matches."""
+    if not enabled():
+        return False
+    case_id = contact_case.append_inbound(
+        event.get("thread_id"),
+        sender=event.get("from_email") or "",
+        body=body_text,
+        provider_message_id=event.get("message_id"),
+        received_at=event.get("received_at"),
+    )
+    return case_id is not None

@@ -31,6 +31,7 @@ concept never travels under two labels.
 | Verified interest | A confirmed email's interest in a LEG within one BFS municipality, counted once across the address-check and coverage-request journeys. |
 | Demodorf | The fictional village Sonnwil that visitors open without an account to try OpenLEG (fr: village de démonstration, en: demo village, it: villaggio demo). Each visit gets its own disposable sandbox workspace; code and URLs keep the name `sandbox`. Formerly called Übungsdorf. |
 | Coverage request | An interest submission whose address could not be resolved. It can contribute to municipality demand after email confirmation. |
+| Contact case | One submission from a public topic form plus the email exchange that follows, threaded through AgentMail. Status `open`, `answered` or `closed`. Not a VNB case (a formation submission to a VNB) and not a contact request (a resident-to-resident disclosure grant). |
 
 ## Seams
 

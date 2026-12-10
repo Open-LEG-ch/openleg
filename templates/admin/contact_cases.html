@@ -1,0 +1,59 @@
+{% extends "product_base.html" %}
+{% block meta %}
+<title>{{ _('Kontaktfälle') }}</title>
+{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8">
+  <a class="text-brand underline" href="{{ url_for('admin.admin_ops') }}">{{ _('Ops Dashboard') }}</a>
+  <h1 class="text-2xl font-bold mb-6">{{ _('Kontaktfälle') }}</h1>
+  <form method="get" class="mb-6 flex flex-wrap gap-4 items-end">
+    <div>
+      <label for="status" class="block text-sm font-medium mb-1">{{ _('Status') }}</label>
+      <select id="status" name="status" class="border rounded-lg px-3 py-2 text-sm bg-white">
+        <option value="">{{ _('Alle') }}</option>
+        {% for status in statuses %}
+        <option value="{{ status }}"{% if status == selected_status %} selected{% endif %}>{{ status }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="topic" class="block text-sm font-medium mb-1">{{ _('Thema') }}</label>
+      <select id="topic" name="topic" class="border rounded-lg px-3 py-2 text-sm bg-white">
+        <option value="">{{ _('Alle') }}</option>
+        {% for key, topic in topics.items() %}
+        <option value="{{ key }}"{% if key == selected_topic %} selected{% endif %}>{{ _(topic.title) }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="underline">{{ _('Filtern') }}</button>
+  </form>
+  {% if cases %}
+  <div class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-brand focus-visible:-outline-offset-2" role="region" tabindex="0" aria-label="{{ _('Kontaktfälle') }}">
+    <table class="w-full text-sm bg-white">
+      <thead class="bg-sky">
+        <tr>
+          <th scope="col" class="px-4 py-3 text-left">{{ _('Fallnummer') }}</th>
+          <th scope="col" class="text-left">{{ _('Thema') }}</th>
+          <th scope="col" class="text-left">{{ _('Status') }}</th>
+          <th scope="col" class="text-left">{{ _('Bestätigung') }}</th>
+          <th scope="col" class="text-left">{{ _('Eingereicht am') }}</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200">
+      {% for case in cases %}
+        <tr>
+          <th scope="row" class="px-4 py-3 text-left"><a class="text-brand underline" href="{{ url_for('admin.admin_contact_case', case_id=case.id) }}">{{ case.reference }}</a></th>
+          <td>{{ _(topics[case.topic].title) if case.topic in topics else case.topic }}</td>
+          <td>{{ case.status }}</td>
+          <td>{{ case.confirmation_state }}</td>
+          <td><time datetime="{{ case.created_at.isoformat() }}">{{ case.created_at.strftime('%d.%m.%Y %H:%M') }}</time></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>{{ _('Keine Kontaktfälle.') }}</p>
+  {% endif %}
+</div>
+{% endblock %}

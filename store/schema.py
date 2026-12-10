@@ -10,6 +10,7 @@ from community_archive import install_archive_sequence_function
 from locale_policy import extended_locales_enabled
 from store import (
     advisories,
+    contact_case,
     contact_request,
     equipment,
     metering,
@@ -131,6 +132,7 @@ def _create_base_schema(connection=None):
             """)
 
             contact_request.create_tables(cur)
+            contact_case.create_tables(cur)
             verein.create_tables(cur)
             verein_meetups.create_tables(cur)
             verein_finance.create_tables(cur)

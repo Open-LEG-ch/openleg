@@ -53,6 +53,7 @@ specific statement. It does not prescribe a legal basis or retention period.
 | store/interest | Sections 2, 3 and 6 cover interest and cleanup. Confirm refreshed-registration timing, the saved email-language preference and deletion of one bound record. |
 | store/consent | Consent and revocation appear in sections 3, 4 and 8. Confirm the distinction between stopping disclosure and deleting records. |
 | store/contact_request | Mutual disclosure appears in section 5. Review accepted/revoked snapshots, terminal history, access-time expiry and copies recipients already hold. |
+| store/contact_case | Section 10 (shown where contact forms are enabled) and each form name the purpose, AgentMail as processor and 12 months after closing. Review the processor terms and the stated horizon; the purge is tracked in #1173. |
 | store/cluster | No separate statement. Review provisional neighbour assignments and their profile-deletion cascade. |
 | store/metering | No specific retention statement. Review detached meter points, validated readings and the SDAT ledger. |
 | store/telemetry | No specific statement. Review raw/hourly product defaults, shorter owner settings, sharing grants, expiry, replay watermark, deferred-notice retry marker and installation deletion. |

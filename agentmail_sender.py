@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Outbound AgentMail: the only code that calls the AgentMail API.
+
+The sender sends a new message or a reply from the configured inbox and
+returns the provider's message and thread identifiers. ``init_app`` installs
+one sender per Flask app when ``AGENTMAIL_API_KEY`` and ``AGENTMAIL_INBOX_ID``
+are set. Without them, ``current()`` returns None and every feature that
+needs outbound mail stays switched off. Tests install a recording fake under
+the same extension key, so no test calls the provider.
+"""
+
+import os
+from dataclasses import dataclass
+from urllib.parse import quote
+
+import requests
+from flask import current_app
+
+EXTENSION = "agentmail_sender"
+DEFAULT_API_BASE = "https://api.agentmail.to/v0"
+TIMEOUT_SECONDS = 15
+
+
+class AgentMailSendError(RuntimeError):
+    """The provider did not accept the message."""
+
+
+@dataclass(frozen=True)
+class SentMessage:
+    message_id: str
+    thread_id: str
+
+
+class AgentMailSender:
+    """Send and reply through one AgentMail inbox."""
+
+    def __init__(self, api_key, inbox_id, *, api_base=DEFAULT_API_BASE):
+        self._api_key = api_key
+        self._inbox_url = api_base.rstrip("/") + "/inboxes/" + quote(inbox_id, safe="")
+
+    def send(self, *, to, subject, text):
+        """Start a new thread with one plain-text message."""
+        return self._post(
+            "/messages/send", {"to": [to], "subject": subject, "text": text}
+        )
+
+    def reply(self, *, message_id, text):
+        """Answer a message inside its existing thread."""
+        return self._post(
+            "/messages/" + quote(message_id, safe="") + "/reply", {"text": text}
+        )
+
+    def _post(self, path, payload):
+        try:
+            response = requests.post(
+                self._inbox_url + path,
+                json=payload,
+                headers={"Authorization": f"Bearer {self._api_key}"},
+                timeout=TIMEOUT_SECONDS,
+            )
+        except requests.RequestException:
+            raise AgentMailSendError("AgentMail request failed") from None
+        if not response.ok:
+            raise AgentMailSendError(f"AgentMail answered {response.status_code}")
+        try:
+            body = response.json()
+        except ValueError:
+            raise AgentMailSendError("AgentMail answered without JSON") from None
+        message_id = body.get("message_id") if isinstance(body, dict) else None
+        thread_id = body.get("thread_id") if isinstance(body, dict) else None
+        if not isinstance(message_id, str) or not isinstance(thread_id, str):
+            raise AgentMailSendError("AgentMail answered without identifiers")
+        return SentMessage(message_id=message_id, thread_id=thread_id)
+
+
+def from_environment():
+    """Build the sender from the environment, or None when unconfigured."""
+    api_key = os.getenv("AGENTMAIL_API_KEY", "").strip()
+    inbox_id = os.getenv("AGENTMAIL_INBOX_ID", "").strip()
+    if not api_key or not inbox_id:
+        return None
+    api_base = os.getenv("AGENTMAIL_API_BASE", "").strip() or DEFAULT_API_BASE
+    return AgentMailSender(api_key, inbox_id, api_base=api_base)
+
+
+def init_app(app):
+    app.extensions[EXTENSION] = from_environment()
+
+
+def current():
+    """Return the app's sender, or None when outbound mail is not configured."""
+    return current_app.extensions.get(EXTENSION)

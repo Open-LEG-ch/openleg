@@ -70,6 +70,7 @@ without code changes.
 | `events_bp` | `verein_event_routes.py` | `/veranstaltungen`, `/verein/vorstand/treffen` |
 | `finance_bp` | `verein_finance_routes.py` | `/verein/finanzen`, `/verein/vorstand/finanzen` |
 | `payments_bp` | `verein_payment_routes.py` | `/verein/spenden`, `/verein/vorstand/zahlungsempfaenger` |
+| `contact_bp` | `contact_routes.py` | `/kontakt` public topic forms that open contact cases (only with AgentMail sending configured) |
 
 The six association/site blueprints require `SITE_RELEASE_ENABLED`. They remain
 registered when disabled so the public route contract is stable; requests return
@@ -196,6 +197,7 @@ domains move into `store/`, each resolving the seam through a lazy
 Shipped stores: `store/access_token`, `store/analytics`, `store/api_client`,
 `store/advisories`,
 `store/billing`, `store/building`, `store/cluster`, `store/consent`,
+`store/contact_case`,
 `store/correspondence`, `store/dashboard_profile`, `store/document`,
 `store/email_queue`, `store/equipment`, `store/formation_documents`, `store/meter`,
 `store/metering`, `store/municipality`, `store/ops`, `store/profile`,

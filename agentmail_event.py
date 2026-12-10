@@ -8,10 +8,15 @@ preview, and the caps. The verified route persists exactly this event
 shape, so stored field names stay stable no matter which variant the
 provider sends. Malformed values degrade to safe defaults instead of
 raising.
+
+``build_thread_event`` adds ``body_text``, the reply text capped at
+``BODY_MAX_CHARS``, for threading onto a contact case. The ops snapshot
+never stores it; it keeps only the short preview.
 """
 
 MAX_RECIPIENTS = 5
 PREVIEW_MAX_CHARS = 280
+BODY_MAX_CHARS = 10_000
 
 
 def _mapping(value):
@@ -91,3 +96,20 @@ def build_event(data):
         ),
         "text_preview": _preview(message, data),
     }
+
+
+def _body(message):
+    """Reply text without quoted history when the provider extracted it."""
+    body = message.get("extracted_text") or message.get("text") or ""
+    return str(body)[:BODY_MAX_CHARS]
+
+
+def build_thread_event(data):
+    """The canonical event plus the capped body text for case threading."""
+    message = _mapping(data.get("message")) if isinstance(data, dict) else {}
+    return {**build_event(data), "body_text": _body(message)}
+
+
+def snapshot_payload(event):
+    """The stored ops-snapshot shape: the canonical event without the body."""
+    return {key: value for key, value in event.items() if key != "body_text"}
