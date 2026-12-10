@@ -204,10 +204,12 @@ def test_changing_a_fact_adds_a_version_and_keeps_the_history(web):
     assert "Telefon mit dem VNB" in rows[0] and "Vom VNB bestätigt" in rows[0]
     assert "20.11.2026" in rows[0]
     assert "1</th>" in rows[1] and "E-Mail" in rows[1]
-    assert "https://vnb.example/" in rows[1] and "Nicht verifiziert" in rows[1]
+    assert re.search(r"https://vnb\.example/", rows[1])
+    assert "Nicht verifiziert" in rows[1]
     assert "02.11.2026" in rows[1]
     contact = page.split('id="fact-contact_page"')[1].split("</section>")[0]
-    assert "https://vnb.example/leg" in contact and "Veraltet" in contact
+    assert re.search(r"https://vnb\.example/leg", contact)
+    assert "Veraltet" in contact
 
 
 @pytest.mark.parametrize(
