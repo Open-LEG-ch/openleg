@@ -48,6 +48,7 @@ default,oauth,worker	cron.api_cron_invoice_query_reminders	/api/cron/invoice-que
 default,oauth,worker	cron.api_cron_process_billing	/api/cron/process-billing	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
 default,oauth,worker	cron.api_cron_process_emails	/api/cron/process-emails	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
 default,oauth,worker	cron.api_cron_process_operator_webhooks	/api/cron/process-operator-webhooks	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
+default,oauth,worker	cron.api_cron_purge_contact_cases	/api/cron/purge-contact-cases	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
 default,oauth,worker	cron.api_cron_refresh_public_data	/api/cron/refresh-public-data	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
 default,oauth,worker	cron.api_cron_refresh_solar_forecast	/api/cron/refresh-solar-forecast	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
 default,oauth,worker	cron.api_cron_verify_registry_entries	/api/cron/verify-registry-entries	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.

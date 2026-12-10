@@ -200,6 +200,10 @@ workspace reset or expiry; they do not enter regulated meter or billing tables.
 - **Resident-visible:** no; the public form writes, only OpenLEG admin pages read.
 - **Consent gate:** none; the form names the purpose, AgentMail as processor
   and the retention horizon before submission.
+- **Retention:** `purge_closed_cases`, run by `POST /api/cron/purge-contact-cases`,
+  deletes each closed case and its message log `CLOSED_CASE_RETENTION_MONTHS`
+  (12) after closing. Open and answered cases stay. A case cited as directory
+  evidence stays; the cron answer holds counts only.
 
 ## store/cluster
 

@@ -403,3 +403,44 @@ def close_case(case_id):
             (case_id,),
         )
         return cur.rowcount == 1
+
+
+def cited_case_ids(cur, case_ids):
+    """Return the ids among ``case_ids`` that a directory fact cites as evidence.
+
+    The retention purge never deletes a cited case. No directory facts exist
+    yet, so nothing is cited; the VNB process directory answers this from
+    its facts' source case once it ships.
+    """
+    return set()
+
+
+def purge_closed_cases(now=None):
+    """Delete closed cases whose closing lies beyond the retention horizon.
+
+    Messages go with their case (ON DELETE CASCADE). Open and answered cases
+    and cases a directory fact cites stay. Returns counts only.
+    """
+    now = now or datetime.now(UTC)
+    with _cursor() as cur:
+        cur.execute(
+            """
+            SELECT id FROM contact_cases
+            WHERE status = 'closed'
+              AND closed_at < %s - make_interval(months => %s)
+            ORDER BY id
+            FOR UPDATE SKIP LOCKED
+            """,
+            (now, CLOSED_CASE_RETENTION_MONTHS),
+        )
+        expired = [row["id"] for row in cur.fetchall()]
+        cited = cited_case_ids(cur, expired) & set(expired)
+        doomed = [case_id for case_id in expired if case_id not in cited]
+        deleted = 0
+        if doomed:
+            cur.execute(
+                "DELETE FROM contact_cases WHERE id = ANY(%s) AND status = 'closed'",
+                (doomed,),
+            )
+            deleted = cur.rowcount
+    return {"cases_deleted": deleted, "cited_cases_kept": len(cited)}

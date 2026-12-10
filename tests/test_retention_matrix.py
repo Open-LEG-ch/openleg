@@ -55,3 +55,29 @@ def test_overstated_promises_are_filed_not_hidden():
     assert "Overstated promises" in text
     assert "unsubscribe.html" in text and "datenschutz.html" in text
     assert "filed" in text.lower()
+
+
+def test_contact_case_horizon_matches_the_constant_everywhere():
+    from store import contact_case
+
+    months = contact_case.CLOSED_CASE_RETENTION_MONTHS
+    matrix = MATRIX.read_text(encoding="utf-8")
+    review = (PROJECT_ROOT / "docs" / "privacy-notice-review.md").read_text(
+        encoding="utf-8"
+    )
+    row = next(
+        line
+        for line in matrix.splitlines()
+        if line.startswith("| store/contact_case |")
+    )
+    assert f"CLOSED_CASE_RETENTION_MONTHS = {months}" in row
+    assert "/api/cron/purge-contact-cases" in row
+    review_row = next(
+        line
+        for line in review.splitlines()
+        if line.startswith("| store/contact_case |")
+    )
+    assert f"{months} months after closing" in review_row
+    for template in ("datenschutz.html", "contact/topic_form.html"):
+        text = (PROJECT_ROOT / "templates" / template).read_text(encoding="utf-8")
+        assert "months=contact_case_retention_months" in text, template

@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CRON_RULES = {
     "/api/cron/process-emails",
     "/api/cron/cleanup-interest",
+    "/api/cron/purge-contact-cases",
     "/api/cron/cleanup-telemetry",
     "/api/cron/refresh-public-data",
     "/api/cron/backfill-elcom",

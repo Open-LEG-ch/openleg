@@ -24,7 +24,7 @@ import sdat_ingestion
 import solar_forecast_cache
 from cantons import SWISS_CANTONS
 from security_utils import log_security_event
-from store import invoice_query, telemetry
+from store import contact_case, invoice_query, telemetry
 from telemetry import TelemetryError
 
 logger = logging.getLogger(__name__)
@@ -84,6 +84,22 @@ def api_cron_cleanup_telemetry():
         return jsonify(telemetry.cleanup())
     except TelemetryError:
         return jsonify({"error": "telemetry_cleanup_failed"}), 503
+
+
+@cron_bp.post("/api/cron/purge-contact-cases")
+def api_cron_purge_contact_cases():
+    _require_cron_secret()
+    try:
+        result = contact_case.purge_closed_cases()
+    except contact_case.ContactCaseStoreError:
+        logger.exception("Contact case purge failed")
+        return jsonify({"error": "contact_case_purge_failed"}), 503
+    logger.info(
+        "Contact case purge: %d deleted, %d cited kept",
+        result["cases_deleted"],
+        result["cited_cases_kept"],
+    )
+    return jsonify(result)
 
 
 @cron_bp.post("/api/cron/refresh-solar-forecast")
