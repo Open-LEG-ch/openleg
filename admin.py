@@ -1029,7 +1029,8 @@ def admin_resend_contact_case_confirmation(case_id):
         sent = contact_cases.send_confirmation(case)
     except contact_case.ContactCaseStoreError:
         abort(503)
-    if not sent:
+    # None: another attempt is sending right now; the case page shows it.
+    if sent is False:
         return _contact_case_page(
             _contact_case_or_404(case_id),
             error=_("Die Bestätigung konnte nicht gesendet werden."),

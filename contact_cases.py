@@ -254,8 +254,19 @@ def confirmation_message(case):
     return subject, body
 
 
+def confirmation_idempotency_key(case):
+    """One provider key per case, so a retried confirmation is never doubled."""
+    return f"contact-case-{case['reference']}-confirmation"
+
+
 def send_confirmation(case):
-    """Send the confirmation that starts the case thread; record the outcome."""
+    """Send the confirmation that starts the case thread; record the outcome.
+
+    Returns True when sent, False when the attempt failed and None when
+    another attempt holds the case's confirmation claim.
+    """
+    if not contact_case.claim_confirmation(case["id"]):
+        return None
     sender = agentmail_sender.current()
     if sender is None:
         contact_case.record_confirmation_failed(case["id"], "not_configured")
@@ -268,7 +279,11 @@ def send_confirmation(case):
             return False
         try:
             sent = attempt.send(
-                sender.send, to=case["submitter_email"], subject=subject, text=body
+                sender.send,
+                to=case["submitter_email"],
+                subject=subject,
+                text=body,
+                idempotency_key=confirmation_idempotency_key(case),
             )
         except agentmail_sender.AgentMailSendError as error:
             logger.warning("Contact case confirmation failed: %s", error)
@@ -290,7 +305,7 @@ def reply(case, text):
     target = contact_case.reply_target(case["id"])
     if sender is None or target is None or case["status"] == "closed":
         raise ReplyUnavailable
-    sent = sender.reply(message_id=target, text=text)
+    sent = sender.reply(message_id=target, to=case["submitter_email"], text=text)
     if not contact_case.record_reply(
         case["id"], sender=TEAM_SENDER, body=text, provider_message_id=sent.message_id
     ):

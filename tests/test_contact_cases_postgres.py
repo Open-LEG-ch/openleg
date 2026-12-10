@@ -33,6 +33,7 @@ class RecordingSender:
         self.sent = []
         self.replies = []
         self.fail = False
+        self.during_send = None
         self._count = 0
 
     def _next(self):
@@ -41,14 +42,27 @@ class RecordingSender:
         self._count += 1
         return self._count
 
-    def send(self, *, to, subject, text):
+    def send(self, *, to, subject, text, idempotency_key=None):
+        if self.during_send is not None:
+            hook, self.during_send = self.during_send, None
+            hook()
         number = self._next()
-        self.sent.append({"to": to, "subject": subject, "text": text})
+        self.sent.append(
+            {
+                "to": to,
+                "subject": subject,
+                "text": text,
+                "idempotency_key": idempotency_key,
+            }
+        )
         return agentmail_sender.SentMessage(f"msg-{number}", f"thread-{number}")
 
-    def reply(self, *, message_id, text):
+    def reply(self, *, message_id, to, text):
+        if self.during_send is not None:
+            hook, self.during_send = self.during_send, None
+            hook()
         number = self._next()
-        self.replies.append({"message_id": message_id, "text": text})
+        self.replies.append({"message_id": message_id, "to": to, "text": text})
         return agentmail_sender.SentMessage(f"reply-{number}", "thread-reply")
 
 
@@ -380,7 +394,7 @@ def test_reply_requires_csrf_and_is_sent_in_the_case_thread(contact):
     )
     assert response.status_code == 303
     assert contact.sender.replies == [
-        {"message_id": "msg-1", "text": "Danke für die Angaben."}
+        {"message_id": "msg-1", "to": SUBMITTER, "text": "Danke für die Angaben."}
     ]
     case = contact_case.get_case(case["id"])
     assert case["status"] == "answered"
@@ -587,3 +601,41 @@ def test_signed_reply_reopens_its_case_while_sending_is_off(contact):
         "Danke, hier die Details."
     )
     assert contact.db.get_ops_snapshots(limit=10) == []
+
+
+def test_overlapping_confirmation_resends_send_once(contact):
+    contact.sender.fail = True
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/resend-confirmation"
+    contact.sender.fail = False
+    overlapping = []
+    contact.sender.during_send = lambda: overlapping.append(
+        operator.post(path, data={"csrf_token": csrf})
+    )
+
+    first = operator.post(path, data={"csrf_token": csrf})
+
+    assert first.status_code == 303
+    assert overlapping[0].status_code == 303
+    assert len(contact.sender.sent) == 1
+    case = contact_case.get_case(case["id"])
+    assert case["confirmation_state"] == "sent"
+    assert case["thread_id"] == "thread-1"
+
+
+def test_confirmation_retries_reuse_one_provider_idempotency_key(contact):
+    contact.sender.fail = True
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    contact.sender.fail = False
+
+    operator.post(
+        f"/admin/contact-cases/{case['id']}/resend-confirmation",
+        data={"csrf_token": csrf},
+    )
+
+    (mail,) = contact.sender.sent
+    assert mail["idempotency_key"] == f"contact-case-{case['reference']}-confirmation"

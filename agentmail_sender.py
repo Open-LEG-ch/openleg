@@ -38,24 +38,38 @@ class AgentMailSender:
         self._api_key = api_key
         self._inbox_url = api_base.rstrip("/") + "/inboxes/" + quote(inbox_id, safe="")
 
-    def send(self, *, to, subject, text):
-        """Start a new thread with one plain-text message."""
+    def send(self, *, to, subject, text, idempotency_key=None):
+        """Start a new thread with one plain-text message.
+
+        A retry with the same ``idempotency_key`` returns the first send's
+        identifiers instead of sending a second message.
+        """
         return self._post(
-            "/messages/send", {"to": [to], "subject": subject, "text": text}
+            "/messages/send",
+            {"to": [to], "subject": subject, "text": text},
+            idempotency_key=idempotency_key,
         )
 
-    def reply(self, *, message_id, text):
-        """Answer a message inside its existing thread."""
+    def reply(self, *, message_id, to, text):
+        """Answer a message inside its existing thread.
+
+        ``to`` is explicit: the provider default could address the sending
+        inbox itself or follow a Reply-To header from an inbound message.
+        """
         return self._post(
-            "/messages/" + quote(message_id, safe="") + "/reply", {"text": text}
+            "/messages/" + quote(message_id, safe="") + "/reply",
+            {"to": [to], "text": text},
         )
 
-    def _post(self, path, payload):
+    def _post(self, path, payload, *, idempotency_key=None):
+        headers = {"Authorization": f"Bearer {self._api_key}"}
+        if idempotency_key:
+            headers["Idempotency-Key"] = idempotency_key
         try:
             response = requests.post(
                 self._inbox_url + path,
                 json=payload,
-                headers={"Authorization": f"Bearer {self._api_key}"},
+                headers=headers,
                 timeout=TIMEOUT_SECONDS,
             )
         except requests.RequestException:

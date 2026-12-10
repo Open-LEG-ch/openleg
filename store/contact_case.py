@@ -18,7 +18,9 @@ from datetime import UTC, datetime
 CLOSED_CASE_RETENTION_MONTHS = 12
 MESSAGE_MAX_CHARS = 10_000
 STATUSES = ("open", "answered", "closed")
-CONFIRMATION_STATES = ("pending", "sent", "failed")
+CONFIRMATION_STATES = ("pending", "sending", "sent", "failed")
+# A claim older than this belongs to an attempt that died mid-send.
+CONFIRMATION_CLAIM_MINUTES = 10
 _REFERENCE_PREFIX = "K-"
 
 
@@ -51,7 +53,8 @@ def create_tables(cur):
             fields JSONB NOT NULL DEFAULT '{}',
             thread_id TEXT,
             confirmation_state TEXT NOT NULL DEFAULT 'pending'
-                CHECK (confirmation_state IN ('pending', 'sent', 'failed')),
+                CHECK (confirmation_state IN
+                       ('pending', 'sending', 'sent', 'failed')),
             confirmation_message_id TEXT,
             confirmation_error TEXT,
             confirmation_attempted_at TIMESTAMPTZ,
@@ -153,6 +156,26 @@ def list_messages(case_id):
             (case_id,),
         )
         return [dict(row) for row in cur.fetchall()]
+
+
+def claim_confirmation(case_id):
+    """Take the case's single confirmation slot; False while another holds it."""
+    with _cursor() as cur:
+        cur.execute(
+            """
+            UPDATE contact_cases
+            SET confirmation_state = 'sending',
+                confirmation_attempted_at = CURRENT_TIMESTAMP,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = %s
+              AND (confirmation_state IN ('pending', 'failed')
+                   OR (confirmation_state = 'sending'
+                       AND confirmation_attempted_at
+                           < CURRENT_TIMESTAMP - make_interval(mins => %s)))
+            """,
+            (case_id, CONFIRMATION_CLAIM_MINUTES),
+        )
+        return cur.rowcount == 1
 
 
 def record_confirmation_sent(case_id, *, thread_id, message_id):

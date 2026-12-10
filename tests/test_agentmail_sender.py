@@ -60,11 +60,25 @@ def test_reply_answers_the_given_message(posts):
         ok=True, status_code=200, body={"message_id": "m2", "thread_id": "t1"}
     )
 
-    sent = _sender().reply(message_id="<m1@x>", text="Antwort")
+    sent = _sender().reply(message_id="<m1@x>", to="a@example.ch", text="Antwort")
 
     assert sent.thread_id == "t1"
     assert posts.calls[0]["url"].endswith("/messages/%3Cm1%40x%3E/reply")
-    assert posts.calls[0]["json"] == {"text": "Antwort"}
+    # The stored address, never the provider default or an inbound Reply-To.
+    assert posts.calls[0]["json"] == {"to": ["a@example.ch"], "text": "Antwort"}
+
+
+def test_send_passes_an_idempotency_key_header(posts):
+    posts.reply["response"] = _Response(
+        ok=True, status_code=200, body={"message_id": "m1", "thread_id": "t1"}
+    )
+
+    _sender().send(to="a@example.ch", subject="S", text="T", idempotency_key="k-1")
+
+    assert posts.calls[0]["headers"] == {
+        "Authorization": "Bearer key-123",
+        "Idempotency-Key": "k-1",
+    }
 
 
 @pytest.mark.parametrize(
