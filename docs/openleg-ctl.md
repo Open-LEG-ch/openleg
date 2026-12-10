@@ -42,6 +42,7 @@ Release. While online, fetch the verification trust roots with
 trusted roots for either distribution.
 
 ```sh
+version=X.Y.Z
 gh attestation verify "openleg_ctl-${version}-py3-none-any.whl" \
   --repo Open-LEG-ch/openleg \
   --signer-workflow Open-LEG-ch/openleg/.github/workflows/release-ctl.yml \
@@ -65,6 +66,7 @@ input so the attestation identifies the source used for the build. Tags that
 predate the hashed release locks run the earlier workflow saved in the tag.
 
 ```sh
+version=X.Y.Z
 gh workflow run release-ctl.yml --ref "v${version}" -f "tag=v${version}"
 ```
 

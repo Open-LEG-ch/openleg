@@ -729,6 +729,14 @@ def confirm_payment_match(community_id, entry_id):
     )
 
 
+def _is_confirmed_admin(member: dict | None) -> bool:
+    return bool(
+        member
+        and community_access.is_administrator(member)
+        and member.get("status") == "confirmed"
+    )
+
+
 def _admin_for(community_id: str, building_id: str | None) -> bool:
     status = formation_wizard.get_community_status(community_id, building_id)
     member = next(
@@ -739,11 +747,7 @@ def _admin_for(community_id: str, building_id: str | None) -> bool:
         ),
         None,
     )
-    return bool(
-        member
-        and community_access.is_administrator(member)
-        and member.get("status") == "confirmed"
-    )
+    return _is_confirmed_admin(member)
 
 
 def _creator_authority(community_id: str, building_id: str | None) -> bool | None:
@@ -1237,13 +1241,13 @@ def agent_confirmation_page(community_id, request_id):
     row = db.get_agent_confirmation_request(community_id, request_id)
     if not row:
         return _error("Not found", 404)
-    if not _admin_for(community_id, building_id):
-        community = db.fetch_community_with_members(community_id)
-        if not any(
-            member.get("building_id") == building_id
-            for member in (community or {}).get("members", [])
-        ):
-            return _error("Not found", 404)
+    # The viewer's own row only, whatever their neighbour-sharing consent.
+    member = db.fetch_community_viewer_membership(community_id, building_id)
+    if not member or member.get("status") != "confirmed":
+        # Invited, rejected and departed households are outside the LEG here,
+        # as on the dashboard: they learn nothing about its requests.
+        return _error("Not found", 404)
+    if not _is_confirmed_admin(member):
         return _error("Confirmation denied", 403)
     if request.method == "GET":
         return render_template(
