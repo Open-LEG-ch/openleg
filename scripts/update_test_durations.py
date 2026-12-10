@@ -5,7 +5,8 @@ Each ``ci/test shard N`` job uploads its JUnit XML as the artifact
 ``junit-shard-N``. This script downloads those artifacts from one successful
 run with ``gh run download``, takes each test's setup, call and teardown
 seconds, and rewrites the durations file with sorted node IDs and rounded
-seconds. Tests that no longer ran in that run drop out of the file.
+seconds. Tests that no longer ran in that run drop out of the file. It
+changes nothing unless the run has a passing report for every shard job.
 
 Run it from the repository root with an authenticated ``gh``:
 
@@ -14,11 +15,12 @@ Run it from the repository root with an authenticated ``gh``:
 
 import argparse
 import json
+import math
 import re
 import subprocess
 import sys
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 from xml.etree.ElementTree import ParseError
 
@@ -31,20 +33,46 @@ from scripts.shard_durations import (
 )
 
 ARTIFACT_PREFIX = "junit-shard-"
+SHARD_JOB = re.compile(r"ci/test shard ([1-9][0-9]*)")
 WORKFLOW = "CI Test"
 REPOSITORY = "Open-LEG-ch/openleg"
 
 
+def _seconds(path: Path, testcase, node_id: str) -> float:
+    text = testcase.get("time")
+    try:
+        seconds = float(text)
+    except (TypeError, ValueError):
+        seconds = math.nan
+    if not math.isfinite(seconds) or seconds < 0:
+        raise ValueError(
+            f"{path.name}: {node_id!r} needs a finite time >= 0, not {text!r}"
+        )
+    return seconds
+
+
 def read_junit(path: Path) -> dict[str, float]:
-    """Return node ID -> seconds for the testcases in one JUnit XML file.
+    """Return node ID -> seconds for the testcases in one passing JUnit XML file.
 
     Testcases without the node ID property, such as a module skipped during
-    collection, are not tests and are left out. pytest writes a second
-    testcase for a test whose call failed and whose teardown then errored;
-    its seconds are added up.
+    collection, are not tests and are left out. A node ID that appears in
+    more than one testcase has its seconds added up.
+
+    Raises ValueError unless the report passed and its timings are usable:
+    no failure or error, a finite time >= 0 for every test, and at least one
+    test.
     """
+    root = ElementTree.parse(path).getroot()
+    for suite in root.iter("testsuite"):
+        if suite.get("failures", "0") != "0" or suite.get("errors", "0") != "0":
+            raise ValueError(
+                f"{path.name} records {suite.get('failures')} failures and"
+                f" {suite.get('errors')} errors"
+            )
     durations: dict[str, float] = {}
-    for testcase in ElementTree.parse(path).getroot().iter("testcase"):
+    for testcase in root.iter("testcase"):
+        if testcase.find("failure") is not None or testcase.find("error") is not None:
+            raise ValueError(f"{path.name} records a failed test")
         node_id = next(
             (
                 prop.get("value")
@@ -54,8 +82,10 @@ def read_junit(path: Path) -> dict[str, float]:
             None,
         )
         if node_id is not None:
-            seconds = float(testcase.get("time", "0"))
+            seconds = _seconds(path, testcase, node_id)
             durations[node_id] = durations.get(node_id, 0.0) + seconds
+    if not durations:
+        raise ValueError(f"{path.name} records no test node IDs")
     return durations
 
 
@@ -74,10 +104,30 @@ def merge_shards(shards: Mapping[str, Mapping[str, float]]) -> dict[str, float]:
     return merged
 
 
-def find_shards(directory: Path) -> dict[str, Path]:
+def shard_jobs(jobs: Iterable[Mapping[str, object]]) -> set[int]:
+    """Return the shard numbers of a run's ``ci/test shard N`` jobs.
+
+    Each of those jobs must have succeeded.
+    """
+    shards: set[int] = set()
+    for job in jobs:
+        name = job.get("name")
+        match = SHARD_JOB.fullmatch(name) if isinstance(name, str) else None
+        if match is None:
+            continue
+        if job.get("conclusion") != "success":
+            raise ValueError(f"{name} concluded {job.get('conclusion')!r}")
+        shards.add(int(match[1]))
+    if not shards:
+        raise ValueError("the run has no 'ci/test shard N' jobs")
+    return shards
+
+
+def find_shards(directory: Path, expected: Collection[int]) -> dict[str, Path]:
     """Map ``shard N`` to the JUnit XML in each ``junit-shard-N`` directory.
 
-    The shards must be numbered 1 to N without gaps, one XML file each.
+    The artifacts must cover exactly the ``expected`` shards, the shard jobs
+    of the run, with one XML file each.
     """
     found: dict[int, Path] = {}
     for artifact in directory.iterdir():
@@ -90,16 +140,19 @@ def find_shards(directory: Path) -> dict[str, Path]:
         if len(files) != 1:
             raise ValueError(f"{artifact.name} holds {len(files)} XML files, not 1")
         found[int(match[1])] = files[0]
-    if not found or sorted(found) != list(range(1, len(found) + 1)):
+    if not expected or sorted(found) != sorted(expected):
         raise ValueError(
-            f"expected artifacts {ARTIFACT_PREFIX}1 to {ARTIFACT_PREFIX}N,"
+            f"expected artifacts for shards {sorted(expected)},"
             f" found shards {sorted(found)}"
         )
     return {f"shard {index}": found[index] for index in sorted(found)}
 
 
 def download(run_id: str, repo: str, directory: Path) -> dict[str, Path]:
-    """Download the shard artifacts of a successful CI Test run."""
+    """Download the shard artifacts of a successful CI Test run.
+
+    Every shard job of the run must have succeeded and uploaded its report.
+    """
     view = subprocess.run(
         [
             "gh",
@@ -109,7 +162,7 @@ def download(run_id: str, repo: str, directory: Path) -> dict[str, Path]:
             "--repo",
             repo,
             "--json",
-            "workflowName,conclusion",
+            "workflowName,conclusion,jobs",
         ],
         check=True,
         stdout=subprocess.PIPE,
@@ -121,6 +174,7 @@ def download(run_id: str, repo: str, directory: Path) -> dict[str, Path]:
             f"run {run_id} is {run.get('workflowName')!r} with conclusion"
             f" {run.get('conclusion')!r}; use a successful {WORKFLOW!r} run"
         )
+    expected = shard_jobs(run.get("jobs") or [])
     subprocess.run(
         [
             "gh",
@@ -136,7 +190,7 @@ def download(run_id: str, repo: str, directory: Path) -> dict[str, Path]:
         ],
         check=True,
     )
-    return find_shards(directory)
+    return find_shards(directory, expected)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -175,9 +229,6 @@ def main(argv: list[str] | None = None) -> int:
         except (ValueError, ParseError, subprocess.CalledProcessError) as error:
             print(f"error: {error}", file=sys.stderr)
             return 1
-    if not durations:
-        print(f"error: run {args.run_id} recorded no test node IDs", file=sys.stderr)
-        return 1
 
     args.output.write_text(format_durations(durations), encoding="utf-8")
     for name, shard in shards.items():

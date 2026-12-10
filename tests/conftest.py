@@ -58,9 +58,12 @@ def pytest_configure(config):
     config.stash[_SHARD] = index, count, durations
 
 
-@pytest.hookimpl(trylast=True)
+# The outermost wrapper resumes after every other implementation, so each
+# shard splits the same final selection and keeps its part in that order.
+@pytest.hookimpl(wrapper=True, tryfirst=True)
 def pytest_collection_modifyitems(config, items):
-    """Keep this shard's tests, in collection order, after other deselection."""
+    """Keep this shard's tests after every other hook has selected and sorted."""
+    result = yield
     if _SHARD in config.stash:
         index, count, durations = config.stash[_SHARD]
         shards = assign_shards([item.nodeid for item in items], durations, count)
@@ -80,6 +83,7 @@ def pytest_collection_modifyitems(config, items):
         # this property instead.
         for item in items:
             item.user_properties.append((JUNIT_NODE_ID_PROPERTY, item.nodeid))
+    return result
 
 
 # === Mock Data ===
