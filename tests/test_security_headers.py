@@ -524,8 +524,9 @@ class TestCookielessMatomoTracking:
 
     def test_csp_allows_the_tracker_subdomain_for_scripts_and_connects(self, client):
         csp = client.get("/").headers["Content-Security-Policy"]
-        assert "https://stats.openleg.ch" in _csp_sources(csp, "script-src")
-        assert "https://stats.openleg.ch" in _csp_sources(csp, "connect-src")
+        tracker = {"https://stats.openleg.ch"}
+        assert tracker <= _csp_sources(csp, "script-src")
+        assert tracker <= _csp_sources(csp, "connect-src")
 
     def test_the_tracker_is_absent_while_the_site_id_is_unset(self, client):
         rendered = client.get("/").get_data(as_text=True)
