@@ -158,16 +158,18 @@ def _session_key():
     return key
 
 
-def issue_form_token(filled_for=0.0):
+def issue_form_token(filled_for=0.0, nonce=None):
     """Sign the render time, a one-time nonce and the browser session key.
 
     ``filled_for`` credits fill time already spent on a draft the page
     restores, so its resubmit is not held to the minimum fill time again.
+    ``nonce`` carries a restored draft's original nonce, so every renewal of
+    one draft can open at most one case.
     """
     return _serializer().dumps(
         {
             "t": _clock(),
-            "n": secrets.token_urlsafe(16),
+            "n": nonce or secrets.token_urlsafe(16),
             "k": _session_key(),
             "f": float(filled_for),
         }
@@ -228,6 +230,12 @@ def accepted_form_nonce(form):
     if token.filled_for < MIN_FILL_SECONDS or token.age > MAX_FORM_AGE_SECONDS:
         return None
     return token.nonce
+
+
+def draft_nonce(form):
+    """The signed token's nonce, kept when a draft's form is renewed."""
+    token = _signed_token(form)
+    return token.nonce if token else None
 
 
 def filled_for(form):

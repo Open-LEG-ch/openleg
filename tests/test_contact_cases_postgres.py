@@ -972,6 +972,27 @@ def test_an_expired_session_keeps_the_draft_and_sends_on_resubmit(contact, clock
     assert len(contact.sender.sent) == 1
 
 
+def test_a_renewed_draft_keeps_its_nonce_across_retries(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += 3601
+    _expire_browser_session(client)
+
+    first = _post_form(client, token, message="Mein langer Entwurf")
+    fresh = re.search(r'name="form_token" value="([^"]+)"', first.text)[1]
+    clock.value += 5
+    _post_form(client, fresh, message="Mein langer Entwurf")
+    _expire_browser_session(client)
+    retry = _post_form(client, token, message="Mein langer Entwurf")
+    again = re.search(r'name="form_token" value="([^"]+)"', retry.text)
+    if again:
+        clock.value += 5
+        _post_form(client, again[1], message="Mein langer Entwurf")
+
+    assert len(contact_case.list_cases()) == 1
+    assert len(contact.sender.sent) == 1
+
+
 def test_a_too_fast_submit_from_another_session_stays_silent(contact, clock):
     client = contact.web.test_client()
     token = _form_token(client)

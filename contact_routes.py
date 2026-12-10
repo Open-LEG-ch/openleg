@@ -37,6 +37,7 @@ def _page(
     submitted=False,
     expired=False,
     filled_for=0.0,
+    nonce=None,
     status=200,
 ):
     return render_template(
@@ -46,7 +47,7 @@ def _page(
         errors=errors or {},
         submitted=submitted,
         expired=expired,
-        form_token=contact_cases.issue_form_token(filled_for),
+        form_token=contact_cases.issue_form_token(filled_for, nonce),
         honeypot_field=contact_cases.HONEYPOT_FIELD,
         timing_field=contact_cases.TIMING_FIELD,
         site_url=current_app.config["SITE_URL"],
@@ -76,6 +77,7 @@ def topic_form(slug):
                 values=values,
                 expired=True,
                 filled_for=contact_cases.filled_for(request.form),
+                nonce=contact_cases.draft_nonce(request.form),
             )
         return _page(topic, submitted=True)
     if errors:
@@ -84,6 +86,7 @@ def topic_form(slug):
             values=values,
             errors=errors,
             filled_for=contact_cases.filled_for(request.form),
+            nonce=form_nonce,
             status=422,
         )
     try:
