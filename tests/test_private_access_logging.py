@@ -72,6 +72,10 @@ def test_token_route_inventory_covers_the_sandbox_worker(monkeypatch, tmp_path):
     monkeypatch.setattr("database.init_db", lambda: True)
     monkeypatch.setattr("database.is_db_available", lambda: True)
     monkeypatch.setattr("sandbox_seed.seed_village", lambda db, directory: {})
+    # The worker installs simulation adapters into the process-wide registry.
+    import vnb_exchange
+
+    monkeypatch.setattr(vnb_exchange, "ADAPTERS", dict(vnb_exchange.ADAPTERS))
 
     worker = runpy.run_path(str(ROOT / "sandbox_worker.py"))["application"]
     rules = list(worker.url_map.iter_rules())
