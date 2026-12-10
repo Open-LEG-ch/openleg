@@ -7,7 +7,8 @@ Every input, however malformed, must end in one of the documented results:
   where every error is a ``"SDAT E66: ..."`` message;
 * ``e66_evidence.parse_source`` returns a document or raises
   ``E66EvidenceError``;
-* the head checks return a bool, and ``extract_document_id`` a string or None;
+* the head checks return a bool, ``extract_document_id`` a string or None, and
+  ``header_document_type`` "E66", "E31" or None;
 * ``meter_data.parse_sdat_xml`` returns ``(readings, [])`` or
   ``([], [one of its three messages])``;
 * ``meter_data.parse_meter_csv`` returns ``(readings, errors)`` with
@@ -29,6 +30,7 @@ Without a corpus directory the harness seeds itself from the valid fixtures.
 To replay a saved input, pass its file instead of a directory.
 """
 
+import io
 import math
 import sys
 import tempfile
@@ -128,6 +130,7 @@ def check_contract(data):
     assert isinstance(sdat_e66.is_e31_document(head), bool)
     document_id = sdat_e66.extract_document_id(head)
     assert document_id is None or isinstance(document_id, str)
+    assert sdat_e66.header_document_type(io.BytesIO(data)) in (None, "E66", "E31")
 
     for include_evidence_metadata in (False, True):
         _check_parse_result(

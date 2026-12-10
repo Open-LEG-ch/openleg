@@ -8,6 +8,7 @@ observation sequence, and reports data problems as warnings rather than
 refusing the file.
 """
 
+import io
 import os
 import random
 import re
@@ -502,6 +503,174 @@ def test_unknown_xml_is_neither_e66_nor_e31():
 def test_empty_input_is_not_an_e31():
     assert sdat_e66.is_e31_document("") is False
     assert sdat_e66.is_e31_document(None) is False
+
+
+# ==== Header type from the parsed header (#1092) ====
+
+
+def _header_type(text):
+    return sdat_e66.header_document_type(io.BytesIO(text.encode("utf-8")))
+
+
+def test_header_type_reads_e66_and_e31():
+    assert _header_type(_sample()) == "E66"
+    assert _header_type(E31_SAMPLE) == "E31"
+
+
+def test_header_type_ignores_markup_xml_ignores():
+    # Padding pushes the real code past the substring checks, and the decoys
+    # name the other type. Only the parsed header counts.
+    padding = " " * 8192
+    decoys = (
+        f"<!-- AggregatedMeteredData_13 E31 {padding} -->",
+        f"<?note AggregatedMeteredData_13 E31 {padding}?>",
+    )
+    sample = _sample().replace("ebIX E66 sample", "ebIX sample", 1)
+    for decoy in decoys:
+        e66 = sample.replace(
+            "<rsm:InstanceDocument>", decoy + "<rsm:InstanceDocument>", 1
+        )
+        assert sdat_e66.is_e66_document(e66) is False
+        assert _header_type(e66) == "E66"
+    cdata = "<![CDATA[ E66 ]]>"
+    e31 = E31_SAMPLE.replace("<rsm:InstanceDocument>", cdata + "<rsm:InstanceDocument>")
+    assert _header_type(e31) == "E31"
+
+
+def _block_before_header(text):
+    block_start = text.index("<rsm:MeteringData>")
+    block_end = text.index("</rsm:MeteringData>") + len("</rsm:MeteringData>")
+    header = text.index("<rsm:ValidatedMeteredData_HeaderInformation>")
+    return (
+        text[:header]
+        + text[block_start:block_end]
+        + text[header:block_start]
+        + text[block_end:]
+    )
+
+
+def test_header_type_reads_e66_wherever_the_full_parser_does():
+    # parse_e66_xml takes the first HeaderInformation child of any root.
+    variants = (
+        _sample().replace("ValidatedMeteredData_", "AggregatedMeteredData_"),
+        _block_before_header(_sample()),
+    )
+    for text in variants:
+        document, errors = sdat_e66.parse_e66_xml(text)
+        assert errors == [] and document["document_id"] == "TESTDOC-1"
+        assert _header_type(text) == "E66"
+
+
+def test_header_type_confirms_e31_only_from_the_first_child_of_its_root():
+    late = E31_SAMPLE.replace(
+        "<rsm:AggregatedMeteredData_HeaderInformation>",
+        "<rsm:MeteringData/><rsm:AggregatedMeteredData_HeaderInformation>",
+    )
+    assert _header_type(late) is None
+    assert sdat_e66.has_e31_header(late) is False
+    wrong_root = E31_SAMPLE.replace(
+        "AggregatedMeteredData_13", "ValidatedMeteredData_16"
+    )
+    assert _header_type(wrong_root) is None
+
+
+def test_header_type_reads_the_first_instance_document_like_the_full_parser():
+    first_is_e31 = _sample().replace(
+        "<rsm:InstanceDocument>",
+        "<rsm:InstanceDocument><rsm:DocumentType><rsm:ebIXCode>E31</rsm:ebIXCode>"
+        "</rsm:DocumentType></rsm:InstanceDocument><rsm:InstanceDocument>",
+        1,
+    )
+    assert sdat_e66.parse_e66_xml(first_is_e31)[1] != []
+    assert _header_type(first_is_e31) is None
+
+
+def test_header_type_memory_stays_flat_before_the_header(tmp_path):
+    # Sol review of #1092: a large unknown file must not be held in memory.
+    import gzip
+    import tracemalloc
+
+    path = tmp_path / "wide.xml.gz"
+    with gzip.open(path, "wt", encoding="utf-8") as handle:
+        handle.write("<r><w>" + "<a><b/></a>" * 100_000 + "</w></r>")
+    tracemalloc.start()
+    try:
+        with gzip.open(path, "rt", encoding="utf-8", newline="") as handle:
+            assert sdat_e66.header_document_type(handle) is None
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 4_000_000, f"{peak} bytes"
+
+
+def test_header_type_memory_stays_flat_for_deep_nesting():
+    # CodeRabbit on #1113: no element ends while the nesting deepens, so
+    # every open ancestor stays alive. 100'000 levels fit in 700 kB.
+    import tracemalloc
+
+    deep = "<r>" + "<a>" * 100_000 + "</a>" * 100_000 + "</r>"
+    tracemalloc.start()
+    try:
+        assert _header_type(deep) is None
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 4_000_000, f"{peak} bytes"
+
+
+def test_header_type_reads_a_header_after_content_at_the_depth_limit():
+    # Elements may nest up to the limit, counting the root as level one.
+    levels = sdat_e66.MAX_HEADER_SCAN_DEPTH - 1
+    header = "<rsm:ValidatedMeteredData_HeaderInformation>"
+
+    def nested_before_header(count):
+        junk = "<x>" * count + "</x>" * count
+        return _sample().replace(header, junk + header, 1)
+
+    assert _header_type(nested_before_header(levels)) == "E66"
+    assert _header_type(nested_before_header(levels + 1)) is None
+
+
+def test_header_type_stops_at_the_size_limit(tmp_path, monkeypatch):
+    # Sol review of #1092: one large text node is buffered until it ends, so
+    # the scan must stop at the size the full parser refuses anyway.
+    import gzip
+    import tracemalloc
+
+    monkeypatch.setattr(sdat_e66, "MAX_E66_BYTES", 1_000_000)
+    path = tmp_path / "text.xml.gz"
+    with gzip.open(path, "wt", encoding="utf-8") as handle:
+        handle.write("<r><metadata>" + "x" * 8_000_000 + "</metadata></r>")
+    tracemalloc.start()
+    try:
+        with gzip.open(path, "rt", encoding="utf-8", newline="") as handle:
+            assert sdat_e66.header_document_type(handle) is None
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 4_000_000, f"{peak} bytes"
+    # Within the limit, a real header is still found.
+    assert _header_type(_sample()) == "E66"
+
+
+def test_header_type_is_none_for_anything_else():
+    for text in (
+        "",
+        "not xml",
+        "<?xml version='1.0'?><something-else/>",
+        _sample()[:600],
+        "<rsm:ValidatedMeteredData_16 xmlns:rsm='x'><rsm:Other/></rsm:ValidatedMeteredData_16>",
+        '<?xml version="1.0" encoding="no-such-codec"?><a/>',
+        '<?xml version="1.0" encoding="shift_jis"?><a/>',
+    ):
+        assert _header_type(text) is None
+
+
+def test_header_type_stops_at_the_end_of_the_header():
+    # Everything after the header may be broken; the type is already known.
+    head_end = _sample().index("</rsm:ValidatedMeteredData_HeaderInformation>")
+    cut = _sample()[: head_end + 60] + "<<<broken"
+    assert _header_type(cut) == "E66"
 
 
 # ==== Cheap identity ====
