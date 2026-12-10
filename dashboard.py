@@ -108,13 +108,18 @@ def leg_workspace_location(community_id: str, page: str) -> str:
     return "/leg/community/" + quote(community_id, safe="") + "/" + page
 
 
-def _formation_vnb_process(community_id: str) -> dict:
+def _formation_vnb_process(community_id: str) -> dict | None:
     """The linked VNB process for the formation view of LEG administrators.
 
     ``community_id`` comes from the membership check in ``leg_overview``; the
-    linked entry follows from it, never from the request.
+    linked entry follows from it, never from the request. A failed read hides
+    the section instead of failing the workspace page.
     """
-    linked = db.get_linked_vnb_process_facts(community_id)
+    try:
+        linked = db.get_linked_vnb_process_facts(community_id)
+    except psycopg2.Error:
+        logger.warning("VNB process facts unavailable for the formation view")
+        return None
     if linked is None:
         return {"linked": False, "vnb_name": None, "facts": []}
     by_kind = {fact["kind"]: fact for fact in linked["facts"]}

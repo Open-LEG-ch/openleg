@@ -554,6 +554,23 @@ def test_an_unlinked_leg_shows_that_the_process_is_not_recorded(
     assert "noch nicht erfasst" not in member.text
 
 
+def test_a_failed_directory_read_hides_only_the_section(
+    web, legs, recorded_entry, monkeypatch
+):
+    import psycopg2
+
+    import database
+
+    def unavailable(_community_id):
+        raise psycopg2.OperationalError("down")
+
+    monkeypatch.setattr(database, "get_linked_vnb_process_facts", unavailable)
+    page = _overview(_persona(web, "founder"), legs["own"])
+    assert page.status_code == 200
+    assert "data-vnb-process" not in page.text
+    assert MARKER not in page.text
+
+
 def test_a_linked_entry_without_facts_says_so(web, legs):
     client, csrf = _operator(web)
     path = _entry_path(_create(client, csrf, "Netz Ohne Fakten"))
