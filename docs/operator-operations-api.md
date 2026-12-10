@@ -373,8 +373,10 @@ canonical payload, adapter and fingerprint. Formation identity is the fingerprin
 membership identity is `mutation_id`. Neither route uses `Idempotency-Key`.
 A different membership payload or originating credential for the same identity
 returns 409. Replays do not extend the 72-hour lifetime. An expired or rejected
-request keeps its identity: replaying the same payload returns that state, and
-a corrected or renewed membership change needs a new `mutation_id`. An agent's exact replay
+request keeps its identity: replaying the same membership payload returns that
+state, and a corrected or renewed membership change needs a new `mutation_id`.
+A formation replay is previewed first, so it returns that state only while the
+formation preview still succeeds; otherwise the preview's 409 answers. An agent's exact replay
 of a membership mutation already recorded outside this flow sends nothing new,
 so it creates no confirmation request and returns the recorded `state`,
 `case_id` and `event_id`, read without any write. If the replayed mutation came
@@ -417,7 +419,9 @@ never calls the domain. It shares the request lock with confirmation and
 expiry, so exactly one of them settles a request: confirming a rejected request
 returns 409 with state `rejected`, and rejecting a confirmed or expired one
 returns 409 with that state. A repeated rejection returns 200 without a second
-event. For a membership request, the expired and rejected pages tell the admin
+event. These are the JSON responses. A browser form post to either route gets
+303 to the confirmation page instead, whatever settled the request, and the page
+shows its state. For a membership request, the expired and rejected pages tell the admin
 that the agent needs a new `mutation_id`.
 
 `POST /api/cron/expire-agent-confirmations` requires `X-Cron-Secret` and expires

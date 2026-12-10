@@ -1278,7 +1278,8 @@ components:
           enum: [awaiting_confirmation, confirmed, expired, rejected]
           description: >-
             rejected means a LEG administrator turned the request down in the
-            dashboard. Like expired, it is final, and nothing reached the VNB.
+            dashboard. Like expired, it is final, and this request sends
+            nothing to the VNB.
         request_id:
           type: string
         confirmation_url:
