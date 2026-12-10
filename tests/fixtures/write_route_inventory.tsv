@@ -16,6 +16,7 @@ default,oauth,worker	admin.admin_unlink_vnb_process_entry	/admin/vnb-process-dir
 default,oauth,worker	admin.admin_set_sdat_sender_eics	/admin/sdat-schedules/<territory>/sender-eics	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
 default,oauth,worker	admin.admin_registry_approve	/admin/registry/<int:entry_id>/approve	OPTIONS POST	session_csrf	Admin session and CSRF, or X-Admin-Token, through require_admin.
 default,oauth,worker	admin.admin_registry_reject	/admin/registry/<int:entry_id>/reject	OPTIONS POST	session_csrf	Admin session and CSRF, or X-Admin-Token, through require_admin.
+default,oauth,worker	admin.admin_close_contact_case	/admin/contact-cases/<int:case_id>/close	OPTIONS POST	session_csrf	Operator browser session and CSRF token; not found without AgentMail sending.
 default,oauth,worker	admin.admin_reply_contact_case	/admin/contact-cases/<int:case_id>/reply	OPTIONS POST	session_csrf	Operator browser session and CSRF token; not found without AgentMail sending.
 default,oauth,worker	admin.admin_resend_contact_case_confirmation	/admin/contact-cases/<int:case_id>/resend-confirmation	OPTIONS POST	session_csrf	Operator browser session and CSRF token; not found without AgentMail sending.
 default,oauth,worker	admin.admin_run_sdat_schedule	/admin/sdat-schedules/<territory>/run	OPTIONS POST	token	X-Admin-Token required by require_admin for machine endpoints.

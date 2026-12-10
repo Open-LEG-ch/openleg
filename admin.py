@@ -93,6 +93,7 @@ _ADMIN_BROWSER_ENDPOINTS = frozenset(
         "admin.admin_contact_case",
         "admin.admin_reply_contact_case",
         "admin.admin_resend_contact_case_confirmation",
+        "admin.admin_close_contact_case",
         "admin.admin_logout",
     }
 )
@@ -949,16 +950,20 @@ def _contact_case_or_404(case_id):
     return case
 
 
-def _contact_case_page(case, *, error=None, status=200, draft=""):
+def _contact_case_page(case, *, error=None, status=200, draft="", template=None):
     try:
         messages = contact_case.list_messages(case["id"])
+        events = contact_case.list_events(case["id"])
     except contact_case.ContactCaseStoreError:
         abort(503)
     return render_template(
         "admin/contact_case.html",
         case=case,
         messages=messages,
+        events=events,
         topic_title=contact_cases.topic_title(case["topic"]),
+        reply_templates=contact_cases.reply_templates(case),
+        selected_template=template,
         csrf_token=session["admin_csrf"],
         error=error,
         draft=draft,
@@ -976,11 +981,13 @@ def admin_contact_cases():
         topic = None
     try:
         cases = contact_case.list_cases(status=status, topic=topic)
+        counts = contact_case.count_cases()
     except contact_case.ContactCaseStoreError:
         abort(503)
     return render_template(
         "admin/contact_cases.html",
         cases=cases,
+        counts=counts,
         topics=contact_cases.TOPICS,
         statuses=contact_case.STATUSES,
         selected_status=status,
@@ -991,7 +998,13 @@ def admin_contact_cases():
 @admin_bp.get("/admin/contact-cases/<int:case_id>")
 def admin_contact_case(case_id):
     _require_contact_case_admin()
-    return _contact_case_page(_contact_case_or_404(case_id))
+    case = _contact_case_or_404(case_id)
+    # A chosen template prefills the reply; the admin edits it before sending.
+    key = request.args.get("template") or None
+    draft = contact_cases.render_reply_template(case, key) if key else None
+    if draft is None:
+        key, draft = None, ""
+    return _contact_case_page(case, draft=draft, template=key)
 
 
 def _answered_message_id():
@@ -1035,6 +1048,18 @@ def admin_reply_contact_case(case_id):
         )
     except contact_case.ContactCaseStoreError:
         abort(503)
+    return redirect(url_for("admin.admin_contact_case", case_id=case_id), code=303)
+
+
+@admin_bp.post("/admin/contact-cases/<int:case_id>/close")
+def admin_close_contact_case(case_id):
+    _require_contact_case_admin()
+    case = _contact_case_or_404(case_id)
+    if case["status"] != "closed":
+        try:
+            contact_case.close_case(case_id)
+        except contact_case.ContactCaseStoreError:
+            abort(503)
     return redirect(url_for("admin.admin_contact_case", case_id=case_id), code=303)
 
 

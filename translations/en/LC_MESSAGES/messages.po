@@ -24439,3 +24439,261 @@ msgstr "Forms for distribution system operators and LEGs"
 #: templates/release/community.html:8
 msgid "Wählen Sie das Formular, das zu Ihrem Anliegen passt. Wir antworten per E-Mail."
 msgstr "Choose the form that fits your request. We reply by email."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:149
+msgid "Rückfrage zum Prozess"
+msgstr "Question about the process"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:151
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Angaben zum LEG-Prozess (Fall %(reference)s). Damit wir den Prozess richtig "
+"erfassen, haben wir eine Rückfrage:\n"
+"\n"
+"[Ihre Frage]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Hello %(name)s\n"
+"\n"
+"Thank you for describing your LEG process (case %(reference)s). To record the process correctly, "
+"we have a question:\n"
+"\n"
+"[Your question]\n"
+"\n"
+"Kind regards\n"
+"The OpenLEG team"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:158
+msgid "Angaben übernommen"
+msgstr "Details recorded"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:160
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Angaben zum LEG-Prozess (Fall %(reference)s). Wir haben sie geprüft und "
+"übernommen. LEGs in Ihrem Gebiet erhalten so die richtigen Schritte.\n"
+"\n"
+"Wenn sich Ihr Prozess ändert, antworten Sie einfach auf diese E-Mail.\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Hello %(name)s\n"
+"\n"
+"Thank you for describing your LEG process (case %(reference)s). We have checked and recorded it. "
+"LEGs in your area now get the right steps.\n"
+"\n"
+"If your process changes, simply reply to this email.\n"
+"\n"
+"Kind regards\n"
+"The OpenLEG team"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:218
+msgid "Rückfrage zur Anmeldung"
+msgstr "Question about the filing"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:220
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Meldung zur LEG-Anmeldung (Fall %(reference)s). Wir haben eine Rückfrage:\n"
+"\n"
+"[Ihre Frage]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Hello %(name)s\n"
+"\n"
+"Thank you for your report on the LEG filing (case %(reference)s). We have a question:\n"
+"\n"
+"[Your question]\n"
+"\n"
+"Kind regards\n"
+"The OpenLEG team"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:227
+msgid "Danke für die Meldung"
+msgstr "Thanks for the report"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:229
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Meldung zur LEG-Anmeldung (Fall %(reference)s). Ihre Erfahrung hilft der nächsten "
+"LEG in diesem Gebiet.\n"
+"\n"
+"Wenn sich am Stand Ihrer Anmeldung etwas ändert, antworten Sie einfach auf diese E-Mail.\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Hello %(name)s\n"
+"\n"
+"Thank you for your report on the LEG filing (case %(reference)s). Your experience helps the next "
+"LEG in this area.\n"
+"\n"
+"If the status of your filing changes, simply reply to this email.\n"
+"\n"
+"Kind regards\n"
+"The OpenLEG team"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:264
+msgid "Antwort auf die Frage"
+msgstr "Answer to the question"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:266
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Frage zu SDAT und Messdaten (Fall %(reference)s).\n"
+"\n"
+"[Ihre Antwort]\n"
+"\n"
+"Wenn noch etwas offen ist, antworten Sie einfach auf diese E-Mail.\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Hello %(name)s\n"
+"\n"
+"Thank you for your question about SDAT and metering data (case %(reference)s).\n"
+"\n"
+"[Your answer]\n"
+"\n"
+"If anything is still open, simply reply to this email.\n"
+"\n"
+"Kind regards\n"
+"The OpenLEG team"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:273 contact_cases.py:311
+msgid "Gespräch vorschlagen"
+msgstr "Suggest a call"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:275
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Frage zu SDAT und Messdaten (Fall %(reference)s). Am besten klären wir sie in "
+"einem kurzen Gespräch. Passt Ihnen einer dieser Termine?\n"
+"\n"
+"[Terminvorschläge]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Hello %(name)s\n"
+"\n"
+"Thank you for your question about SDAT and metering data (case %(reference)s). It is best "
+"answered in a short call. Does one of these times suit you?\n"
+"\n"
+"[Proposed times]\n"
+"\n"
+"Kind regards\n"
+"The OpenLEG team"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:313
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihr Interesse am Pilot mit dem offenen Anmeldepaket (Fall %(reference)s). Wir "
+"besprechen die nächsten Schritte gerne in einem kurzen Gespräch. Passt Ihnen einer dieser "
+"Termine?\n"
+"\n"
+"[Terminvorschläge]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Hello %(name)s\n"
+"\n"
+"Thank you for your interest in piloting the open filing packet (case %(reference)s). We would be "
+"glad to discuss the next steps in a short call. Does one of these times suit you?\n"
+"\n"
+"[Proposed times]\n"
+"\n"
+"Kind regards\n"
+"The OpenLEG team"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:320
+msgid "Rückfrage zum Pilot"
+msgstr "Question about the pilot"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:322
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihr Interesse am Pilot mit dem offenen Anmeldepaket (Fall %(reference)s). Damit wir den"
+" Pilot planen können, haben wir eine Rückfrage:\n"
+"\n"
+"[Ihre Frage]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Hello %(name)s\n"
+"\n"
+"Thank you for your interest in piloting the open filing packet (case %(reference)s). To plan the "
+"pilot, we have a question:\n"
+"\n"
+"[Your question]\n"
+"\n"
+"Kind regards\n"
+"The OpenLEG team"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:46
+msgid "Verlauf"
+msgstr "History"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:50
+msgid "Wieder geöffnet"
+msgstr "Reopened"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:68
+msgid "Vorlage einfügen"
+msgstr "Insert template"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:79
+msgid "Fall schliessen"
+msgstr "Close case"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_cases.html:9 templates/admin/contact_cases.html:11
+msgid "Fälle nach Thema und Status"
+msgstr "Cases by topic and status"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_cases.html:60
+msgid "Wartet seit"
+msgstr "Waiting since"

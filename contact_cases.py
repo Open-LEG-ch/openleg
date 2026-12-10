@@ -58,6 +58,15 @@ class FormField:
 
 
 @dataclass(frozen=True)
+class ReplyTemplate:
+    """A German source reply; ``%(name)s`` and ``%(reference)s`` are filled in."""
+
+    key: str
+    label: str
+    body: str
+
+
+@dataclass(frozen=True)
 class Topic:
     key: str
     slug: str
@@ -138,6 +147,26 @@ TOPICS = {
                 ),
             ),
         ),
+        reply_templates=(
+            ReplyTemplate(
+                "question",
+                gettext_noop("Rückfrage zum Prozess"),
+                gettext_noop(
+                    "Guten Tag %(name)s\n\n"
+                    "Danke für Ihre Angaben zum LEG-Prozess (Fall %(reference)s). Damit wir den Prozess richtig erfassen, haben wir eine Rückfrage:\n\n[Ihre Frage]"
+                    "\n\nFreundliche Grüsse\nOpenLEG-Team"
+                ),
+            ),
+            ReplyTemplate(
+                "recorded",
+                gettext_noop("Angaben übernommen"),
+                gettext_noop(
+                    "Guten Tag %(name)s\n\n"
+                    "Danke für Ihre Angaben zum LEG-Prozess (Fall %(reference)s). Wir haben sie geprüft und übernommen. LEGs in Ihrem Gebiet erhalten so die richtigen Schritte.\n\nWenn sich Ihr Prozess ändert, antworten Sie einfach auf diese E-Mail."
+                    "\n\nFreundliche Grüsse\nOpenLEG-Team"
+                ),
+            ),
+        ),
     ),
     "filing_report": Topic(
         key="filing_report",
@@ -187,6 +216,26 @@ TOPICS = {
                 hint=_NO_CUSTOMER_DATA,
             ),
         ),
+        reply_templates=(
+            ReplyTemplate(
+                "question",
+                gettext_noop("Rückfrage zur Anmeldung"),
+                gettext_noop(
+                    "Guten Tag %(name)s\n\n"
+                    "Danke für Ihre Meldung zur LEG-Anmeldung (Fall %(reference)s). Wir haben eine Rückfrage:\n\n[Ihre Frage]"
+                    "\n\nFreundliche Grüsse\nOpenLEG-Team"
+                ),
+            ),
+            ReplyTemplate(
+                "thanks",
+                gettext_noop("Danke für die Meldung"),
+                gettext_noop(
+                    "Guten Tag %(name)s\n\n"
+                    "Danke für Ihre Meldung zur LEG-Anmeldung (Fall %(reference)s). Ihre Erfahrung hilft der nächsten LEG in diesem Gebiet.\n\nWenn sich am Stand Ihrer Anmeldung etwas ändert, antworten Sie einfach auf diese E-Mail."
+                    "\n\nFreundliche Grüsse\nOpenLEG-Team"
+                ),
+            ),
+        ),
     ),
     "sdat_onboarding": Topic(
         key="sdat_onboarding",
@@ -211,6 +260,26 @@ TOPICS = {
                 kind="textarea",
                 max_length=contact_case.MESSAGE_MAX_CHARS,
                 hint=_NO_CUSTOMER_DATA,
+            ),
+        ),
+        reply_templates=(
+            ReplyTemplate(
+                "answer",
+                gettext_noop("Antwort auf die Frage"),
+                gettext_noop(
+                    "Guten Tag %(name)s\n\n"
+                    "Danke für Ihre Frage zu SDAT und Messdaten (Fall %(reference)s).\n\n[Ihre Antwort]\n\nWenn noch etwas offen ist, antworten Sie einfach auf diese E-Mail."
+                    "\n\nFreundliche Grüsse\nOpenLEG-Team"
+                ),
+            ),
+            ReplyTemplate(
+                "call",
+                gettext_noop("Gespräch vorschlagen"),
+                gettext_noop(
+                    "Guten Tag %(name)s\n\n"
+                    "Danke für Ihre Frage zu SDAT und Messdaten (Fall %(reference)s). Am besten klären wir sie in einem kurzen Gespräch. Passt Ihnen einer dieser Termine?\n\n[Terminvorschläge]"
+                    "\n\nFreundliche Grüsse\nOpenLEG-Team"
+                ),
             ),
         ),
     ),
@@ -240,6 +309,26 @@ TOPICS = {
                 hint=_NO_CUSTOMER_DATA,
             ),
         ),
+        reply_templates=(
+            ReplyTemplate(
+                "call",
+                gettext_noop("Gespräch vorschlagen"),
+                gettext_noop(
+                    "Guten Tag %(name)s\n\n"
+                    "Danke für Ihr Interesse am Pilot mit dem offenen Anmeldepaket (Fall %(reference)s). Wir besprechen die nächsten Schritte gerne in einem kurzen Gespräch. Passt Ihnen einer dieser Termine?\n\n[Terminvorschläge]"
+                    "\n\nFreundliche Grüsse\nOpenLEG-Team"
+                ),
+            ),
+            ReplyTemplate(
+                "question",
+                gettext_noop("Rückfrage zum Pilot"),
+                gettext_noop(
+                    "Guten Tag %(name)s\n\n"
+                    "Danke für Ihr Interesse am Pilot mit dem offenen Anmeldepaket (Fall %(reference)s). Damit wir den Pilot planen können, haben wir eine Rückfrage:\n\n[Ihre Frage]"
+                    "\n\nFreundliche Grüsse\nOpenLEG-Team"
+                ),
+            ),
+        ),
     ),
 }
 _BY_SLUG = {topic.slug: topic for topic in TOPICS.values()}
@@ -257,6 +346,25 @@ def topic_for_slug(slug):
 def topic_title(key):
     topic = TOPICS.get(key)
     return topic.title if topic else key
+
+
+def reply_templates(case):
+    """The reply templates of the case's topic; none for a topic without them."""
+    topic = TOPICS.get(case["topic"])
+    return topic.reply_templates if topic else ()
+
+
+def render_reply_template(case, key):
+    """A template's text in the case's locale, or None for an unknown key."""
+    for template in reply_templates(case):
+        if template.key == key:
+            return recipient_gettext(
+                template.body,
+                locale=case["locale"],
+                name=case["submitter_name"],
+                reference=case["reference"],
+            )
+    return None
 
 
 # --- Spam protection ---------------------------------------------------------

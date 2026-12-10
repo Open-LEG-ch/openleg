@@ -3,6 +3,7 @@
 
 import contextlib
 import datetime
+import html
 import json
 import re
 import secrets
@@ -1499,3 +1500,213 @@ def test_retention_notice_matches_the_unimplemented_purge(contact, path):
     assert "VNB-Prozessverzeichnis" in text
     assert "Wir löschen den Fall 12 Monate" not in text
     assert "Wir löschen einen Kontaktfall 12 Monate" not in text
+
+
+# --- Case queue, reply templates and closing ---------------------------------------
+
+
+def _case_for(email):
+    (case,) = [c for c in contact_case.list_cases() if c["submitter_email"] == email]
+    return case
+
+
+def _queue_references(page):
+    return re.findall(r'href="/admin/contact-cases/\d+">(K-[0-9A-F]+)</a>', page.text)
+
+
+def _count(page, topic, status):
+    return int(re.search(rf'data-count="{topic}:{status}">(\d+)<', page.text)[1])
+
+
+def test_queue_counts_filters_and_sorts_by_the_oldest_unanswered_message(contact):
+    client = contact.web.test_client()
+    operator, csrf = _operator(contact.web)
+    emails = {name: f"{name}@example.ch" for name in ("a", "b", "c", "d", "e")}
+    for name in ("a", "b", "c", "d"):
+        _submit_topic(client, "vnb_process", email=emails[name])
+    _submit_topic(client, "sdat_onboarding", email=emails["e"])
+    cases = {name: _case_for(email) for name, email in emails.items()}
+
+    for name in ("a", "b", "d"):
+        operator.post(
+            f"/admin/contact-cases/{cases[name]['id']}/reply",
+            data={"body": "Rückfrage", "csrf_token": csrf},
+        )
+    # A and B wait again since their inbound replies; B has waited longest.
+    for name, received in (
+        ("a", "2026-12-01T08:00:00Z"),
+        ("b", "2026-11-20T08:00:00Z"),
+    ):
+        payload = _inbound(cases[name]["thread_id"], message_id=f"in-{name}")
+        payload["message"]["timestamp"] = received
+        _post_event(client, payload)
+    operator.post(
+        f"/admin/contact-cases/{cases['e']['id']}/close", data={"csrf_token": csrf}
+    )
+
+    listing = operator.get("/admin/contact-cases")
+    # Waiting cases first, longest wait first; then the rest, newest first.
+    assert _queue_references(listing) == [
+        cases[name]["reference"] for name in ("b", "a", "c", "e", "d")
+    ]
+    assert _count(listing, "vnb_process", "open") == 3
+    assert _count(listing, "vnb_process", "answered") == 1
+    assert _count(listing, "vnb_process", "closed") == 0
+    assert _count(listing, "sdat_onboarding", "closed") == 1
+    assert _count(listing, "pilot_partner", "open") == 0
+
+    open_vnb = operator.get("/admin/contact-cases?topic=vnb_process&status=open")
+    assert _queue_references(open_vnb) == [
+        cases[name]["reference"] for name in ("b", "a", "c")
+    ]
+    answered = operator.get("/admin/contact-cases?status=answered")
+    assert _queue_references(answered) == [cases["d"]["reference"]]
+    closed = operator.get("/admin/contact-cases?status=closed&topic=sdat_onboarding")
+    assert _queue_references(closed) == [cases["e"]["reference"]]
+
+
+def test_every_public_topic_has_german_and_french_reply_templates():
+    from email_localization import gettext as recipient_gettext
+
+    for topic in contact_cases.TOPICS.values():
+        assert topic.reply_templates, topic.key
+        keys = [template.key for template in topic.reply_templates]
+        assert len(keys) == len(set(keys)), topic.key
+        for template in topic.reply_templates:
+            values = {"name": "N", "reference": "K-1"}
+            german = recipient_gettext(template.body, locale="de_CH", **values)
+            french = recipient_gettext(template.body, locale="fr_CH", **values)
+            assert german == template.body % values
+            assert "ß" not in german
+            assert french != german, (topic.key, template.key)
+            assert "K-1" in french and "N" in french
+
+
+def _textarea(page):
+    match = re.search(
+        r'<textarea id="body"[^>]*>(.*?)</textarea>', page.text, re.DOTALL
+    )
+    return html.unescape(match[1])
+
+
+@EACH_TOPIC
+@pytest.mark.parametrize(
+    ("lang", "greeting", "foreign"),
+    [("", "Guten Tag", "Bonjour"), ("?lang=fr-CH", "Bonjour", "Guten Tag")],
+)
+def test_a_template_prefills_the_reply_in_the_case_locale(
+    contact, topic_key, lang, greeting, foreign
+):
+    client = contact.web.test_client()
+    spec = PUBLIC_TOPICS[topic_key]
+    token = _form_token(client, spec.path + lang)
+    client.post(
+        spec.path + lang, data={"form_token": token, "website": "", **spec.fields}
+    )
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    detail = f"/admin/contact-cases/{case['id']}"
+
+    assert _textarea(operator.get(detail)) == ""
+    assert _textarea(operator.get(detail + "?template=unknown")) == ""
+    for template in contact_cases.TOPICS[topic_key].reply_templates:
+        page = operator.get(f"{detail}?template={template.key}")
+        assert page.status_code == 200
+        text = _textarea(page)
+        assert text.startswith(f"{greeting} Erika Muster")
+        assert foreign not in text
+        assert case["reference"] in text
+
+    edited = text.replace("Erika Muster", "Frau Muster") + "\nP.S. Bearbeitet."
+    response = operator.post(
+        f"{detail}/reply", data={"body": edited, "csrf_token": csrf}
+    )
+    assert response.status_code == 303
+    assert contact.sender.replies[-1]["text"] == edited
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "answered"
+    assert contact_case.list_messages(case["id"])[-1]["direction"] == "outbound"
+
+
+def test_closing_needs_an_admin_session_and_csrf(contact):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    path = f"/admin/contact-cases/{case['id']}/close"
+    anonymous = contact.web.test_client()
+    operator, csrf = _operator(contact.web)
+
+    assert anonymous.post(path).status_code == 403
+    assert (
+        anonymous.post(path, headers={"X-Admin-Token": ADMIN_TOKEN}).status_code == 403
+    )
+    assert operator.post(path).status_code == 403
+    assert operator.post(path, data={"csrf_token": "x"}).status_code == 403
+    assert contact_case.get_case(case["id"])["status"] == "open"
+    assert contact_case.list_events(case["id"]) == []
+
+    assert operator.post(path, data={"csrf_token": csrf}).status_code == 303
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "closed"
+    assert case["closed_at"] is not None
+    assert [e["action"] for e in contact_case.list_events(case["id"])] == ["closed"]
+
+    # Closing again changes nothing; a closed case offers no reply or close form.
+    assert operator.post(path, data={"csrf_token": csrf}).status_code == 303
+    assert len(contact_case.list_events(case["id"])) == 1
+    page = operator.get(f"/admin/contact-cases/{case['id']}")
+    assert "Geschlossen" in page.text
+    assert "/reply" not in page.text
+    assert "/close" not in page.text
+    reply = operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": "Noch etwas", "csrf_token": csrf},
+    )
+    assert reply.status_code == 409
+    assert contact.sender.replies == []
+
+
+def test_an_answered_case_can_be_closed_and_inbound_mail_reopens_it(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": "Erledigt.", "csrf_token": csrf},
+    )
+    assert contact_case.get_case(case["id"])["status"] == "answered"
+
+    operator.post(f"/admin/contact-cases/{case['id']}/close", data={"csrf_token": csrf})
+    assert contact_case.get_case(case["id"])["status"] == "closed"
+
+    _post_event(client, _inbound(case["thread_id"], message_id="in-late"))
+
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "open"
+    assert case["closed_at"] is None
+    assert contact_case.list_messages(case["id"])[-1]["direction"] == "inbound"
+    assert [e["action"] for e in contact_case.list_events(case["id"])] == [
+        "closed",
+        "reopened",
+    ]
+    assert "Wieder geöffnet" in operator.get(f"/admin/contact-cases/{case['id']}").text
+
+
+def test_inbound_mail_on_an_answered_case_sets_it_open(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": "Rückfrage", "csrf_token": csrf},
+    )
+
+    _post_event(client, _inbound(case["thread_id"], message_id="in-answer"))
+
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "open"
+    assert case["awaiting_since"] == datetime.datetime(
+        2026, 12, 10, 9, 30, tzinfo=datetime.UTC
+    )
+    assert contact_case.list_events(case["id"]) == []

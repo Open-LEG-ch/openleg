@@ -20749,3 +20749,241 @@ msgstr "Formulare für Verteilnetzbetreiber und LEGs"
 #: templates/release/community.html:8
 msgid "Wählen Sie das Formular, das zu Ihrem Anliegen passt. Wir antworten per E-Mail."
 msgstr "Wählen Sie das Formular, das zu Ihrem Anliegen passt. Wir antworten per E-Mail."
+
+#: contact_cases.py:149
+msgid "Rückfrage zum Prozess"
+msgstr "Rückfrage zum Prozess"
+
+#: contact_cases.py:151
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Angaben zum LEG-Prozess (Fall %(reference)s). Damit wir den Prozess richtig "
+"erfassen, haben wir eine Rückfrage:\n"
+"\n"
+"[Ihre Frage]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Angaben zum LEG-Prozess (Fall %(reference)s). Damit wir den Prozess richtig "
+"erfassen, haben wir eine Rückfrage:\n"
+"\n"
+"[Ihre Frage]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+
+#: contact_cases.py:158
+msgid "Angaben übernommen"
+msgstr "Angaben übernommen"
+
+#: contact_cases.py:160
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Angaben zum LEG-Prozess (Fall %(reference)s). Wir haben sie geprüft und "
+"übernommen. LEGs in Ihrem Gebiet erhalten so die richtigen Schritte.\n"
+"\n"
+"Wenn sich Ihr Prozess ändert, antworten Sie einfach auf diese E-Mail.\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Angaben zum LEG-Prozess (Fall %(reference)s). Wir haben sie geprüft und "
+"übernommen. LEGs in Ihrem Gebiet erhalten so die richtigen Schritte.\n"
+"\n"
+"Wenn sich Ihr Prozess ändert, antworten Sie einfach auf diese E-Mail.\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+
+#: contact_cases.py:218
+msgid "Rückfrage zur Anmeldung"
+msgstr "Rückfrage zur Anmeldung"
+
+#: contact_cases.py:220
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Meldung zur LEG-Anmeldung (Fall %(reference)s). Wir haben eine Rückfrage:\n"
+"\n"
+"[Ihre Frage]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Meldung zur LEG-Anmeldung (Fall %(reference)s). Wir haben eine Rückfrage:\n"
+"\n"
+"[Ihre Frage]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+
+#: contact_cases.py:227
+msgid "Danke für die Meldung"
+msgstr "Danke für die Meldung"
+
+#: contact_cases.py:229
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Meldung zur LEG-Anmeldung (Fall %(reference)s). Ihre Erfahrung hilft der nächsten "
+"LEG in diesem Gebiet.\n"
+"\n"
+"Wenn sich am Stand Ihrer Anmeldung etwas ändert, antworten Sie einfach auf diese E-Mail.\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Meldung zur LEG-Anmeldung (Fall %(reference)s). Ihre Erfahrung hilft der nächsten "
+"LEG in diesem Gebiet.\n"
+"\n"
+"Wenn sich am Stand Ihrer Anmeldung etwas ändert, antworten Sie einfach auf diese E-Mail.\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+
+#: contact_cases.py:264
+msgid "Antwort auf die Frage"
+msgstr "Antwort auf die Frage"
+
+#: contact_cases.py:266
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Frage zu SDAT und Messdaten (Fall %(reference)s).\n"
+"\n"
+"[Ihre Antwort]\n"
+"\n"
+"Wenn noch etwas offen ist, antworten Sie einfach auf diese E-Mail.\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Frage zu SDAT und Messdaten (Fall %(reference)s).\n"
+"\n"
+"[Ihre Antwort]\n"
+"\n"
+"Wenn noch etwas offen ist, antworten Sie einfach auf diese E-Mail.\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+
+#: contact_cases.py:273 contact_cases.py:311
+msgid "Gespräch vorschlagen"
+msgstr "Gespräch vorschlagen"
+
+#: contact_cases.py:275
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Frage zu SDAT und Messdaten (Fall %(reference)s). Am besten klären wir sie in "
+"einem kurzen Gespräch. Passt Ihnen einer dieser Termine?\n"
+"\n"
+"[Terminvorschläge]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Frage zu SDAT und Messdaten (Fall %(reference)s). Am besten klären wir sie in "
+"einem kurzen Gespräch. Passt Ihnen einer dieser Termine?\n"
+"\n"
+"[Terminvorschläge]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+
+#: contact_cases.py:313
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihr Interesse am Pilot mit dem offenen Anmeldepaket (Fall %(reference)s). Wir "
+"besprechen die nächsten Schritte gerne in einem kurzen Gespräch. Passt Ihnen einer dieser "
+"Termine?\n"
+"\n"
+"[Terminvorschläge]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihr Interesse am Pilot mit dem offenen Anmeldepaket (Fall %(reference)s). Wir "
+"besprechen die nächsten Schritte gerne in einem kurzen Gespräch. Passt Ihnen einer dieser "
+"Termine?\n"
+"\n"
+"[Terminvorschläge]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+
+#: contact_cases.py:320
+msgid "Rückfrage zum Pilot"
+msgstr "Rückfrage zum Pilot"
+
+#: contact_cases.py:322
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihr Interesse am Pilot mit dem offenen Anmeldepaket (Fall %(reference)s). Damit wir den"
+" Pilot planen können, haben wir eine Rückfrage:\n"
+"\n"
+"[Ihre Frage]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihr Interesse am Pilot mit dem offenen Anmeldepaket (Fall %(reference)s). Damit wir den"
+" Pilot planen können, haben wir eine Rückfrage:\n"
+"\n"
+"[Ihre Frage]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+
+#: templates/admin/contact_case.html:46
+msgid "Verlauf"
+msgstr "Verlauf"
+
+#: templates/admin/contact_case.html:50
+msgid "Wieder geöffnet"
+msgstr "Wieder geöffnet"
+
+#: templates/admin/contact_case.html:68
+msgid "Vorlage einfügen"
+msgstr "Vorlage einfügen"
+
+#: templates/admin/contact_case.html:79
+msgid "Fall schliessen"
+msgstr "Fall schliessen"
+
+#: templates/admin/contact_cases.html:9 templates/admin/contact_cases.html:11
+msgid "Fälle nach Thema und Status"
+msgstr "Fälle nach Thema und Status"
+
+#: templates/admin/contact_cases.html:60
+msgid "Wartet seit"
+msgstr "Wartet seit"
