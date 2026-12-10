@@ -70,6 +70,107 @@ def test_exactly_three_required_check_workflows_with_expected_job_names():
     assert seen_job_names == expected_jobs, seen_job_names
 
 
+REQUIRED_CHECKS = {
+    "deploy.yml": "ci/test",
+    "lint.yml": "ci/lint",
+    "secret-scan.yml": "ci/security",
+}
+
+
+@pytest.mark.parametrize(("workflow", "check"), sorted(REQUIRED_CHECKS.items()))
+def test_required_checks_run_on_merge_queue_groups(workflow, check):
+    """A merge queue needs every required check to report on each merge group.
+
+    A check that never runs on merge_group holds the group until the queue
+    times out, and a skipped job would count as passed without running.
+    """
+    data = yaml.safe_load((WORKFLOWS_DIR / workflow).read_text(encoding="utf-8"))
+    assert "merge_group" in _on_section(data), workflow
+    (job,) = [job for job in data["jobs"].values() if job.get("name") == check]
+    assert job.get("if", "always()") == "always()", workflow
+
+
+def _render_github_context(script, context):
+    """Render ${{ github.* }} lookups like Actions: a missing property is empty."""
+
+    def lookup(match):
+        value = context
+        for key in match.group(1).split("."):
+            value = value.get(key) if isinstance(value, dict) else None
+        return value if isinstance(value, str) else ""
+
+    rendered = re.sub(r"\$\{\{\s*github\.([\w.]+)\s*\}\}", lookup, script)
+    assert "${{" not in rendered
+    return rendered
+
+
+@pytest.mark.parametrize("event", ["pull_request", "merge_group", "push"])
+def test_forbidden_path_policy_diffs_each_event_against_its_base(tmp_path, event):
+    """Only paths added since the event's base commit count as changed."""
+    steps = yaml.safe_load((WORKFLOWS_DIR / "secret-scan.yml").read_text())["jobs"][
+        "security"
+    ]["steps"]
+    policy = next(s for s in steps if s.get("name") == "Enforce forbidden path policy")
+    env = {
+        **os.environ,
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_AUTHOR_NAME": "CI",
+        "GIT_AUTHOR_EMAIL": "ci@example.invalid",
+        "GIT_COMMITTER_NAME": "CI",
+        "GIT_COMMITTER_EMAIL": "ci@example.invalid",
+    }
+
+    def git(*args):
+        return subprocess.run(
+            ["git", *args],
+            cwd=tmp_path,
+            env=env,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+
+    git("init", "-q")
+    (tmp_path / ".github").mkdir()
+    shutil.copy(PROJECT_ROOT / ".github" / "forbidden-paths.txt", tmp_path / ".github")
+    (tmp_path / "PIVOT.md").write_text("already on main\n")
+    git("add", ".")
+    git("commit", "-qm", "base")
+    base = git("rev-parse", "HEAD")
+    (tmp_path / "CLAUDE.md").write_text("added by the change\n")
+    git("add", ".")
+    git("commit", "-qm", "head")
+    head = git("rev-parse", "HEAD")
+    contexts = {
+        "pull_request": {
+            "pull_request": {"base": {"sha": base}, "head": {"sha": head}}
+        },
+        "merge_group": {"merge_group": {"base_sha": base, "head_sha": head}},
+        "push": {"before": base},
+    }
+    script = _render_github_context(
+        policy["run"],
+        {"event_name": event, "event": contexts[event], "sha": head},
+    )
+
+    completed = subprocess.run(
+        ["bash", "-c", script],
+        cwd=tmp_path,
+        env=env,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+
+    output = completed.stdout + completed.stderr
+    assert completed.returncode == 1, output
+    assert "::error file=CLAUDE.md::Changed forbidden path" in output
+    assert "::error file=PIVOT.md::Tracked forbidden path" in output
+    assert "file=PIVOT.md::Changed" not in output
+
+
 def _ci_test_jobs():
     data = yaml.safe_load((WORKFLOWS_DIR / "deploy.yml").read_text(encoding="utf-8"))
     jobs = data["jobs"]

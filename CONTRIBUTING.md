@@ -70,7 +70,8 @@ controls apply to every change instead, including the maintainer's own:
 
 - Branch protection requires the `ci/lint`, `ci/test` and `ci/security` checks
   on a branch that is up to date with `main`, linear history, and resolved
-  review conversations. Administrators are not exempt.
+  review conversations. Administrators are not exempt. The same three checks
+  also run on merge queue groups.
 - Maintainer changes get an independent AI review of the whole diff, and
   CodeRabbit comments when its rate limit allows. Every finding is fixed or
   answered with a reason before its conversation is resolved.
