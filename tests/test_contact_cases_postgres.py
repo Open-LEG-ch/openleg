@@ -942,3 +942,71 @@ def test_a_consumed_token_replayed_after_expiry_stays_silent(contact, clock):
     assert "Vielen Dank für Ihre Meldung" in replay.text
     assert len(contact_case.list_cases()) == 1
     assert len(contact.sender.sent) == 1
+
+
+def _expire_browser_session(client):
+    """Drop the signed session, as Flask does once it outlives its lifetime."""
+    with client.session_transaction() as state:
+        state.clear()
+
+
+def test_an_expired_session_keeps_the_draft_and_sends_on_resubmit(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += 3601
+    _expire_browser_session(client)
+
+    response = _post_form(client, token, message="Mein langer Entwurf")
+
+    assert "Vielen Dank für Ihre Meldung" not in response.text
+    assert "Das Formular ist abgelaufen" in response.text
+    assert "Mein langer Entwurf" in response.text
+    assert contact_case.list_cases() == []
+    assert contact.sender.sent == []
+
+    fresh = re.search(r'name="form_token" value="([^"]+)"', response.text)[1]
+    clock.value += 5
+    sent = _post_form(client, fresh, message="Mein langer Entwurf")
+    assert "Vielen Dank für Ihre Meldung" in sent.text
+    assert len(contact_case.list_cases()) == 1
+    assert len(contact.sender.sent) == 1
+
+
+def test_a_too_fast_submit_from_another_session_stays_silent(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += 1
+    _expire_browser_session(client)
+
+    response = _post_form(client, token)
+
+    assert "Vielen Dank für Ihre Meldung" in response.text
+    assert contact_case.list_cases() == []
+
+
+def test_a_restored_draft_keeps_its_fill_time(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += contact_cases.MAX_FORM_AGE_SECONDS + 1
+    restored = _post_form(client, token)
+    fresh = re.search(r'name="form_token" value="([^"]+)"', restored.text)[1]
+
+    clock.value += 1
+    _post_form(client, fresh)
+
+    assert len(contact_case.list_cases()) == 1
+    assert len(contact.sender.sent) == 1
+
+
+def test_a_corrected_submission_keeps_its_fill_time(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += 5
+    rejected = _post_form(client, token, email="kein-mail")
+    assert rejected.status_code == 422
+    fresh = re.search(r'name="form_token" value="([^"]+)"', rejected.text)[1]
+
+    clock.value += 1
+    _post_form(client, fresh)
+
+    assert len(contact_case.list_cases()) == 1

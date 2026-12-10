@@ -158,18 +158,42 @@ def _session_key():
     return key
 
 
-def issue_form_token():
-    """Sign the render time, a one-time nonce and the browser session key."""
+def issue_form_token(filled_for=0.0):
+    """Sign the render time, a one-time nonce and the browser session key.
+
+    ``filled_for`` credits fill time already spent on a draft the page
+    restores, so its resubmit is not held to the minimum fill time again.
+    """
     return _serializer().dumps(
-        {"t": _clock(), "n": secrets.token_urlsafe(16), "k": _session_key()}
+        {
+            "t": _clock(),
+            "n": secrets.token_urlsafe(16),
+            "k": _session_key(),
+            "f": float(filled_for),
+        }
     )
 
 
-def _session_token(form):
-    """``(issued, nonce)`` from a signed token of this browser session.
+@dataclass(frozen=True)
+class _FormToken:
+    issued: float
+    nonce: str
+    bound: bool  # issued to this browser session
+    credit: float
 
-    None with a filled honeypot or a missing, forged, malformed or foreign
-    token.
+    @property
+    def age(self):
+        return _clock() - self.issued
+
+    @property
+    def filled_for(self):
+        return self.age + self.credit
+
+
+def _signed_token(form):
+    """The form's signed token, or None.
+
+    None with a filled honeypot or a missing, forged or malformed token.
     """
     if form.get(HONEYPOT_FIELD, ""):
         return None
@@ -180,44 +204,52 @@ def _session_token(form):
     if not isinstance(token, dict):
         return None
     issued, nonce, key = token.get("t"), token.get("n"), token.get("k")
-    if not isinstance(issued, int | float) or isinstance(issued, bool):
-        return None
+    credit = token.get("f", 0.0)
+    for number in (issued, credit):
+        if not isinstance(number, int | float) or isinstance(number, bool):
+            return None
     if not isinstance(nonce, str) or not nonce or not isinstance(key, str):
         return None
-    if key != session.get(_SESSION_KEY):
-        return None
-    return issued, nonce
+    bound = bool(key) and key == session.get(_SESSION_KEY)
+    return _FormToken(float(issued), nonce, bound, max(float(credit), 0.0))
 
 
 def accepted_form_nonce(form):
-    """The token's one-time nonce, or None when the submit looks automated.
+    """The token's one-time nonce, or None when the submit cannot open a case.
 
-    A submit looks automated with a filled honeypot, a missing, forged or
-    expired token, a token from another browser session, or a fill time
-    under ``MIN_FILL_SECONDS``. Saving the nonce with the case makes the
-    token single-use.
+    It cannot with a filled honeypot, a missing, forged or expired token, a
+    token from another browser session, or a fill time under
+    ``MIN_FILL_SECONDS``. Saving the nonce with the case makes the token
+    single-use.
     """
-    token = _session_token(form)
-    if token is None:
+    token = _signed_token(form)
+    if token is None or not token.bound:
         return None
-    issued, nonce = token
-    elapsed = _clock() - issued
-    if elapsed < MIN_FILL_SECONDS or elapsed > MAX_FORM_AGE_SECONDS:
+    if token.filled_for < MIN_FILL_SECONDS or token.age > MAX_FORM_AGE_SECONDS:
         return None
-    return nonce
+    return token.nonce
 
 
-def form_expired(form):
-    """True when this session's unused token is older than the form allows.
+def filled_for(form):
+    """Seconds the submitter has spent on this draft; 0 without a valid token."""
+    token = _signed_token(form)
+    return token.filled_for if token else 0.0
 
-    The submitter gets the form back with their draft instead of the
-    success page. A token that already opened a case is a replay, not an
-    expiry.
+
+def form_needs_renewal(form):
+    """True when a real, unused form token can no longer open a case.
+
+    That is a token older than the form allows, or one whose browser session
+    has expired in the meantime. The submitter gets the form back with their
+    draft instead of the success page. A too-fast fill and a token that
+    already opened a case stay silent.
     """
-    token = _session_token(form)
-    if token is None or _clock() - token[0] <= MAX_FORM_AGE_SECONDS:
+    token = _signed_token(form)
+    if token is None or token.filled_for < MIN_FILL_SECONDS:
         return False
-    return not contact_case.form_nonce_used(token[1])
+    if token.bound and token.age <= MAX_FORM_AGE_SECONDS:
+        return False
+    return not contact_case.form_nonce_used(token.nonce)
 
 
 # --- Validation ----------------------------------------------------------------

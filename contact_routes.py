@@ -30,7 +30,14 @@ def _contact_case_context():
 
 
 def _page(
-    topic, *, values=None, errors=None, submitted=False, expired=False, status=200
+    topic,
+    *,
+    values=None,
+    errors=None,
+    submitted=False,
+    expired=False,
+    filled_for=0.0,
+    status=200,
 ):
     return render_template(
         "contact/topic_form.html",
@@ -39,7 +46,7 @@ def _page(
         errors=errors or {},
         submitted=submitted,
         expired=expired,
-        form_token=contact_cases.issue_form_token(),
+        form_token=contact_cases.issue_form_token(filled_for),
         honeypot_field=contact_cases.HONEYPOT_FIELD,
         timing_field=contact_cases.TIMING_FIELD,
         site_url=current_app.config["SITE_URL"],
@@ -59,15 +66,26 @@ def topic_form(slug):
     values, errors = contact_cases.validate(topic, request.form)
     if form_nonce is None:
         try:
-            expired = contact_cases.form_expired(request.form)
+            renew = contact_cases.form_needs_renewal(request.form)
         except contact_case.ContactCaseStoreError:
             raise ServiceUnavailable from None
-        if expired:
+        if renew:
             # Keep the draft; the fresh token in the page allows a new send.
-            return _page(topic, values=values, expired=True)
+            return _page(
+                topic,
+                values=values,
+                expired=True,
+                filled_for=contact_cases.filled_for(request.form),
+            )
         return _page(topic, submitted=True)
     if errors:
-        return _page(topic, values=values, errors=errors, status=422)
+        return _page(
+            topic,
+            values=values,
+            errors=errors,
+            filled_for=contact_cases.filled_for(request.form),
+            status=422,
+        )
     try:
         case = contact_cases.open_case(
             topic, values, locale=select_locale(), form_nonce=form_nonce
