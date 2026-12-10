@@ -10,13 +10,24 @@ provider sends. Malformed values degrade to safe defaults instead of
 raising.
 
 ``build_thread_event`` adds ``body_text``, the reply text capped at
-``BODY_MAX_CHARS``, for threading onto a contact case. The ops snapshot
-never stores it; it keeps only the short preview.
+``BODY_MAX_CHARS``, for threading onto a contact case. It is None when the
+provider left the body out: AgentMail omits inline bodies above 64 KiB, and
+the message then has to be fetched. The ops snapshot never stores it; it
+keeps only the short preview.
 """
+
+from html.parser import HTMLParser
 
 MAX_RECIPIENTS = 5
 PREVIEW_MAX_CHARS = 280
 BODY_MAX_CHARS = 10_000
+# Bound the HTML parsed for one body; the text is capped far below this.
+HTML_MAX_CHARS = 1_000_000
+BODY_FIELDS = ("extracted_text", "text", "extracted_html", "html")
+_BLOCK_TAGS = frozenset(
+    {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote"}
+)
+_HIDDEN_TAGS = frozenset({"script", "style", "head", "title"})
 
 
 def _mapping(value):
@@ -98,16 +109,58 @@ def build_event(data):
     }
 
 
-def _body(message):
-    """Reply text without quoted history when the provider extracted it."""
-    body = message.get("extracted_text") or message.get("text") or ""
-    return str(body)[:BODY_MAX_CHARS]
+class _TextParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+        self._hidden = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in _HIDDEN_TAGS:
+            self._hidden += 1
+        elif tag in _BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in _HIDDEN_TAGS:
+            self._hidden = max(0, self._hidden - 1)
+        elif tag in _BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        if not self._hidden:
+            self.parts.append(data)
+
+
+def html_to_text(html):
+    """Readable plain text from an HTML body: no tags, scripts or styles."""
+    parser = _TextParser()
+    parser.feed(str(html)[:HTML_MAX_CHARS])
+    parser.close()
+    lines = (" ".join(line.split()) for line in "".join(parser.parts).splitlines())
+    return "\n".join(line for line in lines if line)
+
+
+def body_text(message):
+    """The new reply text from a message object, capped; None when omitted.
+
+    Plain text wins over HTML, and extracted text (without the quoted
+    history) wins over the full body.
+    """
+    message = _mapping(message)
+    if not any(isinstance(message.get(name), str) for name in BODY_FIELDS):
+        return None
+    text = message.get("extracted_text") or message.get("text")
+    if not text:
+        html = message.get("extracted_html") or message.get("html")
+        text = html_to_text(html) if html else ""
+    return str(text)[:BODY_MAX_CHARS]
 
 
 def build_thread_event(data):
     """The canonical event plus the capped body text for case threading."""
     message = _mapping(data.get("message")) if isinstance(data, dict) else {}
-    return {**build_event(data), "body_text": _body(message)}
+    return {**build_event(data), "body_text": body_text(message)}
 
 
 def snapshot_payload(event):

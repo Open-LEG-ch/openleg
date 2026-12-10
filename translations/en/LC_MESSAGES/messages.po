@@ -24345,3 +24345,8 @@ msgstr ""
 "How we handle your information and how long we keep it: %(privacy_url)s\n"
 "\n"
 "OpenLEG"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:14 templates/admin/contact_cases.html:47
+msgid "Nachrichtentext fehlt"
+msgstr "Message text missing"

@@ -129,4 +129,43 @@ def test_thread_event_adds_only_a_capped_body_and_the_snapshot_drops_it():
         agentmail_event.build_thread_event(payload)["body_text"]
         == (long_text[: agentmail_event.BODY_MAX_CHARS])
     )
-    assert agentmail_event.build_thread_event("garbage")["body_text"] == ""
+    assert agentmail_event.build_thread_event("garbage")["body_text"] is None
+
+
+def test_get_message_reads_one_message_from_the_inbox(monkeypatch):
+    calls = []
+
+    def get(url, **kwargs):
+        calls.append({"url": url, **kwargs})
+        return _Response(ok=True, status_code=200, body={"text": "Voll"})
+
+    monkeypatch.setattr(agentmail_sender.requests, "get", get)
+
+    message = _sender().get_message("<m1@x>")
+
+    assert message == {"text": "Voll"}
+    (call,) = calls
+    assert call["url"] == (
+        "https://agentmail.test/v0/inboxes/team%40mail.example.ch/messages/%3Cm1%40x%3E"
+    )
+    assert call["headers"] == {"Authorization": "Bearer key-123"}
+    assert call["timeout"] == agentmail_sender.TIMEOUT_SECONDS
+
+
+def test_an_omitted_body_is_none_and_html_becomes_text():
+    omitted = {
+        "event_type": "message.received",
+        "message": {"thread_id": "t1", "body_url": "https://files.example/b"},
+    }
+    assert agentmail_event.build_thread_event(omitted)["body_text"] is None
+
+    html_only = {
+        "event_type": "message.received",
+        "message": {
+            "html": "<style>p{}</style><p>Hallo &amp; <b>Welt</b></p><p>Zwei</p>"
+        },
+    }
+    assert agentmail_event.build_thread_event(html_only)["body_text"] == (
+        "Hallo & Welt\nZwei"
+    )
+    assert agentmail_event.body_text({"extracted_html": "<div>Neu</div>"}) == "Neu"

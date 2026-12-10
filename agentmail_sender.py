@@ -2,7 +2,8 @@
 """Outbound AgentMail: the only code that calls the AgentMail API.
 
 The sender sends a new message or a reply from the configured inbox and
-returns the provider's message and thread identifiers. ``init_app`` installs
+returns the provider's message and thread identifiers. It also reads one
+inbox message when a webhook left out a large body. ``init_app`` installs
 one sender per Flask app when ``AGENTMAIL_API_KEY`` and ``AGENTMAIL_INBOX_ID``
 are set. Without them, ``current()`` returns None and every feature that
 needs outbound mail stays switched off. Tests install a recording fake under
@@ -22,7 +23,7 @@ TIMEOUT_SECONDS = 15
 
 
 class AgentMailSendError(RuntimeError):
-    """The provider did not accept the message."""
+    """The provider did not accept the request."""
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,26 @@ class AgentMailSender:
             "/messages/" + quote(message_id, safe="") + "/reply",
             {"to": [to], "text": text},
         )
+
+    def get_message(self, message_id):
+        """Read one inbox message, including a body the webhook left out."""
+        try:
+            response = requests.get(
+                self._inbox_url + "/messages/" + quote(message_id, safe=""),
+                headers={"Authorization": f"Bearer {self._api_key}"},
+                timeout=TIMEOUT_SECONDS,
+            )
+        except requests.RequestException:
+            raise AgentMailSendError("AgentMail request failed") from None
+        if not response.ok:
+            raise AgentMailSendError(f"AgentMail answered {response.status_code}")
+        try:
+            body = response.json()
+        except ValueError:
+            raise AgentMailSendError("AgentMail answered without JSON") from None
+        if not isinstance(body, dict):
+            raise AgentMailSendError("AgentMail answered without a message")
+        return body
 
     def _post(self, path, payload, *, idempotency_key=None):
         headers = {"Authorization": f"Bearer {self._api_key}"}

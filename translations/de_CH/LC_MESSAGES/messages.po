@@ -20663,3 +20663,7 @@ msgstr ""
 "Wie wir Ihre Angaben bearbeiten und wie lange wir sie aufbewahren: %(privacy_url)s\n"
 "\n"
 "OpenLEG"
+
+#: templates/admin/contact_case.html:14 templates/admin/contact_cases.html:47
+msgid "Nachrichtentext fehlt"
+msgstr "Nachrichtentext fehlt"

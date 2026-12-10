@@ -10,7 +10,8 @@
   {% if error %}<p class="mb-4" role="alert">{{ error }}</p>{% endif %}
 
   <dl class="grid grid-cols-2 gap-2 text-sm mb-6">
-    <dt class="font-semibold">{{ _('Status') }}</dt><dd>{{ case.status }}</dd>
+    <dt class="font-semibold">{{ _('Status') }}</dt>
+    <dd>{{ case.status }}{% if case.attention %} · <strong>{{ _('Nachrichtentext fehlt') }}</strong>{% endif %}</dd>
     <dt class="font-semibold">{{ _('Name') }}</dt><dd>{{ case.submitter_name }}</dd>
     <dt class="font-semibold">{{ _('E-Mail') }}</dt><dd>{{ case.submitter_email }}</dd>
     <dt class="font-semibold">{{ _('Sprache') }}</dt><dd>{{ case.locale }}</dd>

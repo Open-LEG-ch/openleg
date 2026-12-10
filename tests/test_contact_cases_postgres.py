@@ -34,6 +34,7 @@ class RecordingSender:
         self.replies = []
         self.fail = False
         self.during_send = None
+        self.stored = {}
         self._count = 0
 
     def _next(self):
@@ -64,6 +65,11 @@ class RecordingSender:
         number = self._next()
         self.replies.append({"message_id": message_id, "to": to, "text": text})
         return agentmail_sender.SentMessage(f"reply-{number}", "thread-reply")
+
+    def get_message(self, message_id):
+        if message_id not in self.stored:
+            raise agentmail_sender.AgentMailSendError("not found by the fake")
+        return self.stored[message_id]
 
 
 @pytest.fixture
@@ -743,3 +749,48 @@ def test_form_token_expires(contact, clock):
     _post_form(client, token)
 
     assert contact_case.list_cases() == []
+
+
+def _large_inbound(message_id):
+    payload = _inbound("thread-1", message_id=message_id)
+    del payload["message"]["text"]
+    payload["message"]["body_url"] = "https://files.example/body"
+    return payload
+
+
+def test_an_omitted_large_body_is_fetched_as_capped_text(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    contact.sender.stored["in-large"] = {
+        "html": "<p>Lange Antwort</p>" + "<p>" + "w" * 70_000 + "</p>"
+    }
+
+    _post_event(client, _large_inbound("in-large"))
+
+    body = contact_case.list_messages(case["id"])[-1]["body"]
+    assert body.startswith("Lange Antwort\nwww")
+    assert len(body) == contact_case.MESSAGE_MAX_CHARS
+    assert contact_case.get_case(case["id"])["attention"] is None
+
+
+@pytest.mark.parametrize("configured", [True, False])
+def test_an_unfetchable_large_body_is_flagged_for_an_admin(contact, configured):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    if not configured:
+        contact.web.extensions[agentmail_sender.EXTENSION] = None
+
+    _post_event(client, _large_inbound("in-missing"))
+
+    body = contact_case.list_messages(case["id"])[-1]["body"]
+    assert body == contact_cases.BODY_UNAVAILABLE
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "open"
+    assert case["attention"] == "body_unavailable"
+    if configured:
+        operator, _csrf = _operator(contact.web)
+        assert "Nachrichtentext fehlt" in operator.get("/admin/contact-cases").text
+        page = operator.get(f"/admin/contact-cases/{case['id']}")
+        assert "Nachrichtentext fehlt" in page.text

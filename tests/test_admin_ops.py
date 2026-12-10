@@ -216,6 +216,8 @@ class TestAdminOpsRoutes:
             patch("database._connection_pool", MagicMock()),
             patch("database.is_db_available", return_value=True),
             patch("database.save_ops_snapshot", return_value=True) as save_snapshot,
+            # The mocked pool would match any thread; this mail has no case.
+            patch("store.contact_case.append_inbound", return_value=None),
         ):
             from app import create_app
 

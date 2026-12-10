@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from flask import current_app, session
 from itsdangerous import BadSignature, URLSafeSerializer
 
+import agentmail_event
 import agentmail_sender
 from email_localization import gettext as recipient_gettext
 from i18n import localized_url
@@ -358,17 +359,49 @@ def reply(case, text, *, answering=None):
 # --- Inbound mail --------------------------------------------------------------
 
 
+# Stored in place of a body that could not be loaded; the case is flagged.
+BODY_UNAVAILABLE = (
+    "[Der Nachrichtentext fehlt. AgentMail hat ihn wegen seiner Grösse nicht "
+    "mitgeliefert, und er konnte nicht geladen werden. Lesen Sie die "
+    "Nachricht im AgentMail-Postfach.]"
+)
+
+
+def _fetched_body(message_id):
+    """Load a body the webhook left out; None when it cannot be loaded."""
+    sender = agentmail_sender.current()
+    if sender is None or not isinstance(message_id, str) or not message_id:
+        return None
+    try:
+        message = sender.get_message(message_id)
+    except agentmail_sender.AgentMailSendError as error:
+        logger.warning("Could not load a contact case message body: %s", error)
+        return None
+    return agentmail_event.body_text(message)
+
+
 def thread_inbound(event, body_text):
     """Append a verified inbound email to its case. False when no case matches.
 
     Threading works without outbound sending, so a reply to an existing case
-    reopens it even while new cases and team replies are switched off.
+    reopens it even while new cases and team replies are switched off. A
+    ``body_text`` of None means the provider left the body out; it is loaded
+    through the AgentMail client, or a placeholder is stored and the case is
+    flagged for an admin.
     """
+    attention = None
+    if body_text is None:
+        if contact_case.case_id_for_thread(event.get("thread_id")) is None:
+            return False
+        body_text = _fetched_body(event.get("message_id"))
+        if body_text is None:
+            body_text, attention = BODY_UNAVAILABLE, contact_case.BODY_UNAVAILABLE
     case_id = contact_case.append_inbound(
         event.get("thread_id"),
         sender=event.get("from_email") or "",
         body=body_text,
         provider_message_id=event.get("message_id"),
         received_at=event.get("received_at"),
+        attention=attention,
     )
     return case_id is not None

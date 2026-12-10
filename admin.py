@@ -537,7 +537,12 @@ def api_internal_agentmail():
         "inbound_email.received",
     }:
         return jsonify({"ok": True, "ignored": True})
-    if contact_cases.thread_inbound(event, event["body_text"]):
+    try:
+        threaded = contact_cases.thread_inbound(event, event["body_text"])
+    except contact_case.ContactCaseStoreError:
+        # Keep the mail visible in the ops inbox when case storage fails.
+        threaded = False
+    if threaded:
         return jsonify({"ok": True})
     event = agentmail_event.snapshot_payload(event)
     summary = event.get("subject") or event.get("from_email") or "Inbound LEA mail"

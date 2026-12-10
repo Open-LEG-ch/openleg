@@ -18,6 +18,8 @@ from datetime import UTC, datetime
 CLOSED_CASE_RETENTION_MONTHS = 12
 MESSAGE_MAX_CHARS = 10_000
 STATUSES = ("open", "answered", "closed")
+# Attention reasons an admin must act on; cleared by a full reply or closing.
+BODY_UNAVAILABLE = "body_unavailable"
 CONFIRMATION_STATES = ("pending", "sending", "sent", "failed")
 # A claim older than this belongs to an attempt that died mid-send.
 CONFIRMATION_CLAIM_MINUTES = 10
@@ -60,6 +62,7 @@ def create_tables(cur):
             confirmation_error TEXT,
             confirmation_attempted_at TIMESTAMPTZ,
             awaiting_since TIMESTAMPTZ,
+            attention TEXT CHECK (attention IN ('body_unavailable')),
             created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
             closed_at TIMESTAMPTZ,
@@ -268,6 +271,8 @@ def record_reply(case_id, *, sender, body, provider_message_id, answered_through
             SET status = CASE WHEN pending.oldest IS NULL
                               THEN 'answered' ELSE 'open' END,
                 awaiting_since = pending.oldest,
+                attention = CASE WHEN pending.oldest IS NULL
+                                 THEN NULL ELSE c.attention END,
                 updated_at = CURRENT_TIMESTAMP
             FROM (SELECT min(occurred_at) AS oldest FROM contact_case_messages
                   WHERE case_id = %(case)s AND direction = 'inbound'
@@ -299,11 +304,24 @@ def _timestamp(value):
     return datetime.now(UTC)
 
 
-def append_inbound(thread_id, *, sender, body, provider_message_id, received_at):
+def case_id_for_thread(thread_id):
+    """The id of the case that owns a provider thread, or None."""
+    if not isinstance(thread_id, str) or not thread_id:
+        return None
+    with _cursor() as cur:
+        cur.execute("SELECT id FROM contact_cases WHERE thread_id = %s", (thread_id,))
+        row = cur.fetchone()
+    return row["id"] if row else None
+
+
+def append_inbound(
+    thread_id, *, sender, body, provider_message_id, received_at, attention=None
+):
     """Thread an inbound email onto its case and set the case open.
 
     Returns the case id, or None when no case owns the thread. A repeated
-    delivery of the same provider message appends nothing.
+    delivery of the same provider message appends nothing. ``attention``
+    flags the case for an admin, for example when the body is missing.
     """
     if not isinstance(thread_id, str) or not thread_id:
         return None
@@ -338,10 +356,11 @@ def append_inbound(thread_id, *, sender, body, provider_message_id, received_at)
                 UPDATE contact_cases
                 SET status = 'open', closed_at = NULL,
                     awaiting_since = COALESCE(awaiting_since, %s),
+                    attention = COALESCE(%s, attention),
                     updated_at = CURRENT_TIMESTAMP
                 WHERE id = %s
                 """,
-                (occurred_at, case_id),
+                (occurred_at, attention, case_id),
             )
     return case_id
 
@@ -352,7 +371,7 @@ def close_case(case_id):
             """
             UPDATE contact_cases
             SET status = 'closed', closed_at = CURRENT_TIMESTAMP,
-                awaiting_since = NULL, updated_at = CURRENT_TIMESTAMP
+                awaiting_since = NULL, attention = NULL, updated_at = CURRENT_TIMESTAMP
             WHERE id = %s AND status <> 'closed'
             """,
             (case_id,),
