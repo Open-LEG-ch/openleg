@@ -141,6 +141,43 @@ class TestAdminOpsRoutes:
         assert data["counts"]["interest_verified"] == 1
         assert data["counts"]["interest_unverified"] == 0
 
+    @pytest.mark.parametrize("fails", [False, True])
+    def test_admin_ops_surfaces_sdat_reply_states(self, fails):
+        summary = {
+            "counts": {"pending": 1, "sent": 2, "failed": 1, "manual": 0, "overdue": 1},
+            "overdue": [{"id": 3, "kind": "313", "state": "failed"}],
+        }
+        reader = (
+            {"side_effect": RuntimeError("down")}
+            if fails
+            else {"return_value": summary}
+        )
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "DATABASE_URL": "postgresql://x:x@localhost/x",
+                    "ADMIN_TOKEN": "test123",
+                    "INTERNAL_TOKEN": "secret-internal",
+                },
+            ),
+            patch("database.init_db", return_value=True),
+            patch("database._connection_pool", MagicMock()),
+            patch("database.is_db_available", return_value=True),
+            patch("database.get_ops_snapshots", return_value=[]),
+            patch("database.get_lea_reports", return_value=[]),
+            patch("database.sdat_reply_summary", **reader),
+        ):
+            from app import create_app
+
+            app = create_app(load_environment=False)
+            response = app.test_client().get(
+                "/admin/ops", headers={"X-Admin-Token": "test123"}
+            )
+
+        assert response.status_code == 200
+        assert response.get_json()["sdat_replies"] == (None if fails else summary)
+
     def test_internal_ops_snapshot_accepts_valid_token(self):
         with (
             patch.dict(

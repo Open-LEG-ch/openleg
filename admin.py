@@ -4,11 +4,12 @@ import hashlib
 import hmac
 import io
 import json
+import logging
 import os
 import re
 import secrets
 import time
-from datetime import datetime
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import psycopg2
@@ -54,6 +55,7 @@ except ImportError:
     HAS_SVIX = False
 
 admin_bp = Blueprint("admin", __name__)
+logger = logging.getLogger(__name__)
 
 _WITHDRAWAL_ERROR_CODES = {
     "invalid_idempotency_key": "invalid_idempotency_key",
@@ -562,6 +564,15 @@ def api_internal_agentmail():
     return jsonify({"ok": True})
 
 
+def _sdat_reply_summary() -> dict | None:
+    """Reply states for the operator, or None when the ledger is unreadable."""
+    try:
+        return db.sdat_reply_summary(datetime.now(UTC))
+    except Exception as exc:
+        logger.warning("SDAT reply summary unavailable: %s", type(exc).__name__)
+        return None
+
+
 @admin_bp.route("/admin/ops")
 def admin_ops():
     require_admin()
@@ -578,6 +589,7 @@ def admin_ops():
         stale_days=leg_registry.VERIFICATION_STALE_DAYS, limit=1000
     )
     sdat_schedules = db.list_sdat_ingestion_schedules()
+    sdat_replies = _sdat_reply_summary()
     interest_records = db.get_operator_interest_records(limit=500)
     response = {
         "latest": latest,
@@ -586,6 +598,7 @@ def admin_ops():
         "pending_registry": pending_registry,
         "registry_needing_municipality": registry_needing_municipality,
         "sdat_schedules": sdat_schedules,
+        "sdat_replies": sdat_replies,
         "interest_records": interest_records,
         "counts": {
             "lea_inbox": sum(1 for s in snapshots if s.get("category") == "lea_inbox"),

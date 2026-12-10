@@ -484,6 +484,45 @@ def _create_base_schema(connection=None):
                 CREATE INDEX IF NOT EXISTS idx_sdat_ingestion_runs_latest
                 ON sdat_ingestion_runs(territory, started_at DESC)
             """)
+            # SDAT-CH Annex 1 replies OpenLEG owes as the receiver. Header
+            # identifiers only; never meter data.
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS sdat_replies (
+                    id BIGSERIAL PRIMARY KEY,
+                    territory VARCHAR(64) NOT NULL REFERENCES white_label_configs(territory) ON DELETE CASCADE,
+                    kind VARCHAR(16) NOT NULL CHECK (kind IN ('313', '312', 'syntax_error')),
+                    reason VARCHAR(8),
+                    state VARCHAR(16) NOT NULL DEFAULT 'pending'
+                        CHECK (state IN ('pending', 'sent', 'failed', 'manual')),
+                    original_document_id TEXT NOT NULL,
+                    original_sender_eic TEXT,
+                    original_sender_role TEXT,
+                    original_receiver_eic TEXT,
+                    original_receiver_role TEXT,
+                    original_document_type TEXT,
+                    original_created_at TIMESTAMPTZ,
+                    business_domain TEXT,
+                    acceptance_requested BOOLEAN NOT NULL DEFAULT FALSE,
+                    received_at TIMESTAMPTZ NOT NULL,
+                    due_at TIMESTAMPTZ NOT NULL,
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    last_error VARCHAR(64),
+                    remote_name TEXT,
+                    sent_at TIMESTAMPTZ,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+                )
+            """)
+            cur.execute("""
+                CREATE UNIQUE INDEX IF NOT EXISTS uq_sdat_replies_original
+                ON sdat_replies(
+                    territory, COALESCE(original_sender_eic, ''),
+                    original_document_id, kind
+                )
+            """)
+            cur.execute("""
+                CREATE INDEX IF NOT EXISTS idx_sdat_replies_unsent
+                ON sdat_replies(due_at, id) WHERE state IN ('pending', 'failed', 'manual')
+            """)
 
             # Scheduled emails table
             cur.execute("""

@@ -315,6 +315,38 @@ tenant-scoped path permits same-day recovery; the automatic cron still runs at
 most once per local day. Ledger replay prevents duplicate documents and
 readings. Do not use `--force` for routine recovery.
 
+### SDAT replies
+
+Where OpenLEG is the responsible SDAT receiver, it owes the sender a reply
+within one working day of receipt (SDAT-CH Annex 1):
+
+- a 313 Model Error Report for a structurally invalid message whose header can
+  be read;
+- a 312 Acknowledgement of Acceptance for an accepted message whose sender
+  requested one;
+- nothing for an accepted message without such a request.
+
+An envelope that cannot be read goes to the manual syntax-error process, since
+the sender cannot be identified from it.
+
+`OPENLEG_SDAT_REPLY_EXCHANGES` lists the exchanges OpenLEG answers as
+`RECEIVER_EIC:DOCUMENT_TYPE` pairs. While it is empty, the import records no
+replies. Each scheduled import records owed replies in `sdat_replies`, keyed by
+territory, original sender, original document ID and reply type, so a replayed
+file adds no second reply. The deadline skips weekends and the dates in
+`OPENLEG_SDAT_REPLY_HOLIDAYS`.
+
+`POST /api/cron/import-sdat` then sends pending and failed replies to
+`OPENLEG_SDAT_REPLY_DIR` (default `/out`) on the Datahub FTPES channel. Each
+reply is uploaded under a `.part` name and renamed. A retry that finds the
+final name already present marks the reply sent without uploading it again.
+The reply XML renderer is not configured yet, so replies stay pending and the
+cron response reports `renderer_unavailable`.
+
+`GET /admin/ops` returns `sdat_replies` with counts of pending, sent, failed,
+manual and overdue replies, plus the oldest overdue ones. Handle overdue
+`manual` rows through the syntax-error process with the sender.
+
 ## SDAT Metering Data
 
 Citizen smart meter data is a separate pipeline from the public open data

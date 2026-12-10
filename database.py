@@ -451,6 +451,7 @@ from store.sdat_ingestion import (  # noqa: F401
     set_sdat_sender_eics,
     upsert_sdat_ingestion_schedule,
 )
+from store.sdat_replies import reply_summary as sdat_reply_summary  # noqa: F401
 from store.tenant import (  # noqa: F401
     get_all_active_tenants,
     get_tenant_by_territory,

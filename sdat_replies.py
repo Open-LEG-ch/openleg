@@ -1,0 +1,495 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""SDAT protocol replies for received deliveries (VSE SDAT-CH Annex 1).
+
+Where OpenLEG is the SDAT receiver of an exchange, it owes the sender:
+
+- a 313 Model Error Report for a structural error in a message whose header
+  can be interpreted (Annex 1 section 2.3),
+- a 312 Acknowledgement of Acceptance for a structurally accepted message when
+  the sender asked for one,
+- nothing for an accepted message without such a request.
+
+A message whose envelope or header cannot be interpreted goes to the separate
+syntax-error process: the sender is told by e-mail or phone, so the ledger
+records it for manual handling and sends nothing.
+
+Every reply is due promptly, at the latest one working day after receipt.
+Weekends and the configured holidays at OpenLEG's seat do not count.
+
+This module decides, records and sends. The reply XML comes from a renderer
+seam. Until a renderer validated against the SDAT-CH schemas is configured,
+replies stay pending and show up as overdue, so nothing is sent unchecked.
+
+Logs and stored rows hold header identifiers only, never meter data.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import io
+import logging
+import os
+import xml.etree.ElementTree as ET
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+from defusedxml.common import DefusedXmlException
+from defusedxml.ElementTree import iterparse as _safe_iterparse
+
+logger = logging.getLogger(__name__)
+
+MODEL_ERROR = "313"
+ACCEPTANCE = "312"
+SYNTAX_ERROR = "syntax_error"
+KINDS = (MODEL_ERROR, ACCEPTANCE, SYNTAX_ERROR)
+
+PENDING = "pending"
+SENT = "sent"
+FAILED = "failed"
+MANUAL = "manual"
+STATES = (PENDING, SENT, FAILED, MANUAL)
+
+# Annex 1, Abbildung 2: E14 "Other reason". A finer reason needs the
+# validation result that a schema-backed renderer will provide.
+DEFAULT_REASON = "E14"
+
+DEFAULT_REPLY_DIR = "/out"
+SEAT_TIMEZONE = ZoneInfo("Europe/Zurich")
+HEADER_SCAN_BYTES = 1024 * 1024
+_MAX_DEPTH = 64
+
+
+class ReplyRenderingUnavailable(RuntimeError):
+    """No renderer validated against the SDAT-CH reply schemas is configured."""
+
+
+@dataclass(frozen=True)
+class Exchange:
+    """One receiver EIC and document type for which OpenLEG must reply."""
+
+    receiver_eic: str
+    document_type: str
+
+
+@dataclass(frozen=True)
+class ReplyConfig:
+    exchanges: frozenset[Exchange]
+    reply_dir: str = DEFAULT_REPLY_DIR
+    holidays: frozenset[date] = frozenset()
+
+    def responsible_for(self, header: ReceivedHeader) -> bool:
+        return Exchange(header.receiver_eic, header.document_type) in self.exchanges
+
+
+def load_config(env: dict[str, str] | None = None) -> ReplyConfig:
+    """Read the reply settings.
+
+    ``OPENLEG_SDAT_REPLY_EXCHANGES`` lists ``RECEIVER_EIC:DOCUMENT_TYPE`` pairs,
+    comma separated. Empty means OpenLEG is not the receiver of any exchange.
+    ``OPENLEG_SDAT_REPLY_DIR`` overrides the default ``/out`` directory, for a
+    bilateral agreement. ``OPENLEG_SDAT_REPLY_HOLIDAYS`` lists ISO dates that
+    do not count as working days at OpenLEG's seat.
+    """
+    env = dict(os.environ if env is None else env)
+    exchanges = set()
+    for item in (env.get("OPENLEG_SDAT_REPLY_EXCHANGES") or "").split(","):
+        item = item.strip()
+        if not item:
+            continue
+        receiver, separator, document_type = item.rpartition(":")
+        if not separator or not receiver.strip() or not document_type.strip():
+            raise ValueError("OPENLEG_SDAT_REPLY_EXCHANGES needs RECEIVER_EIC:TYPE")
+        exchanges.add(Exchange(receiver.strip(), document_type.strip().upper()))
+    holidays = {
+        date.fromisoformat(value.strip())
+        for value in (env.get("OPENLEG_SDAT_REPLY_HOLIDAYS") or "").split(",")
+        if value.strip()
+    }
+    reply_dir = (env.get("OPENLEG_SDAT_REPLY_DIR") or "").strip() or DEFAULT_REPLY_DIR
+    return ReplyConfig(frozenset(exchanges), reply_dir, frozenset(holidays))
+
+
+@dataclass(frozen=True)
+class ReceivedHeader:
+    """The header attributes Annex 1 section 2.3 requires for a reply."""
+
+    sender_eic: str
+    sender_role: str
+    receiver_eic: str
+    receiver_role: str
+    document_id: str
+    document_type: str
+    created_at: datetime
+    business_domain: str | None = None
+    # How a sender asks for a 312 is defined by the message schema, which the
+    # renderer follow-up will read. Until then no request is recognised.
+    acceptance_requested: bool = False
+
+
+def _local(tag) -> str:
+    return str(tag).rsplit("}", 1)[-1]
+
+
+def _find(element, *names):
+    for name in names:
+        if element is None:
+            return None
+        element = next((c for c in element if _local(c.tag) == name), None)
+    return element
+
+
+def _code(element, *names) -> str | None:
+    found = _find(element, *names)
+    if found is None:
+        return None
+    coded = _find(found, "ebIXCode")
+    text = (coded if coded is not None else found).text
+    return text.strip() if text and text.strip() else None
+
+
+def _header_from(header) -> ReceivedHeader | None:
+    values = {
+        "sender_eic": _code(header, "Sender", "ID", "EICID"),
+        "sender_role": _code(header, "Sender", "Role"),
+        "receiver_eic": _code(header, "Receiver", "ID", "EICID"),
+        "receiver_role": _code(header, "Receiver", "Role"),
+        "document_id": _code(header, "InstanceDocument", "DocumentID"),
+        "document_type": _code(header, "InstanceDocument", "DocumentType"),
+        "created": _code(header, "InstanceDocument", "Creation"),
+    }
+    if any(value is None for value in values.values()):
+        return None
+    try:
+        # Python 3.11 needs the explicit offset for a trailing Z.
+        created = datetime.fromisoformat(
+            values.pop("created").replace("Z", "+00:00")  # noqa: FURB162
+        )
+    except ValueError:
+        return None
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=UTC)
+    return ReceivedHeader(
+        **values,
+        created_at=created.astimezone(UTC),
+        business_domain=_code(header, "BusinessScopeProcess", "BusinessDomainType"),
+    )
+
+
+def read_header(content: bytes | str) -> ReceivedHeader | None:
+    """Return the interpretable header of a delivery, or ``None``.
+
+    Parsing stops at the end of the first ``*HeaderInformation`` child of the
+    root and never reads more than ``HEADER_SCAN_BYTES``. Earlier siblings are
+    cleared as they end, so the body is never held in memory.
+    """
+    if isinstance(content, str):
+        content = content.encode("utf-8")
+    source = io.BytesIO(content[:HEADER_SCAN_BYTES])
+    depth = 0
+    try:
+        for event, element in _safe_iterparse(source, events=("start", "end")):
+            if event == "start":
+                depth += 1
+                if depth > _MAX_DEPTH:
+                    return None
+                continue
+            depth -= 1
+            if depth == 1:
+                if _local(element.tag).endswith("HeaderInformation"):
+                    return _header_from(element)
+                element.clear()
+    except (ET.ParseError, DefusedXmlException, LookupError, ValueError):
+        return None
+    return None
+
+
+@dataclass(frozen=True)
+class Decision:
+    kind: str | None
+    reason: str | None = None
+
+
+def decide(header: ReceivedHeader | None, *, structurally_valid: bool) -> Decision:
+    """Choose the reply Annex 1 requires for one received message.
+
+    ``structurally_valid`` is False when the message failed schema or model
+    checks. Errors on OpenLEG's side, such as unavailable storage, are not
+    the sender's and must not be reported as a model error; callers decide
+    again once the message has been read.
+    """
+    if header is None:
+        return Decision(SYNTAX_ERROR)
+    if not structurally_valid:
+        return Decision(MODEL_ERROR, DEFAULT_REASON)
+    if header.acceptance_requested:
+        return Decision(ACCEPTANCE)
+    return Decision(None)
+
+
+def is_working_day(day: date, holidays: Iterable[date] = ()) -> bool:
+    return day.weekday() < 5 and day not in set(holidays)
+
+
+def due_at(received_at: datetime, holidays: Iterable[date] = ()) -> datetime:
+    """Deadline one working day after receipt at OpenLEG's seat.
+
+    A message received on a working day is due at the same time on the next
+    working day. One received on a weekend or holiday is due at the end of
+    the next working day.
+    """
+    holidays = frozenset(holidays)
+    local = received_at.astimezone(SEAT_TIMEZONE)
+    day = local.date() + timedelta(days=1)
+    while not is_working_day(day, holidays):
+        day += timedelta(days=1)
+    if is_working_day(local.date(), holidays):
+        deadline = datetime.combine(day, local.timetz().replace(tzinfo=None))
+    else:
+        deadline = datetime.combine(day, time(23, 59, 59))
+    return deadline.replace(tzinfo=SEAT_TIMEZONE).astimezone(UTC)
+
+
+@dataclass(frozen=True)
+class Reply:
+    """One owed reply as recorded in the ledger."""
+
+    id: int
+    territory: str
+    kind: str
+    reason: str | None
+    original: ReceivedHeader
+    received_at: datetime
+    due_at: datetime
+    state: str = PENDING
+    attempts: int = 0
+
+
+def file_name(reply: Reply) -> str:
+    """SDAT file name (Grundlagen 4.11): time, sender, type, receiver, free text.
+
+    The reply's sender is the original receiver. The free text is a hash of
+    the ledger identity, so every retry writes the same name and a finished
+    upload is recognised instead of repeated.
+    """
+    original = reply.original
+    stamp = reply.received_at.astimezone(UTC).strftime("%Y%m%d_%H%M%S")
+    digest = hashlib.sha256(
+        f"{reply.territory}|{original.sender_eic}|{original.document_id}|"
+        f"{reply.kind}".encode()
+    ).hexdigest()[:20]
+    parts = (stamp, original.receiver_eic, reply.kind, original.sender_eic, digest)
+    return "_".join(parts).upper() + ".xml"
+
+
+def unavailable_renderer(_reply: Reply) -> bytes:
+    raise ReplyRenderingUnavailable
+
+
+Renderer = Callable[[Reply], bytes]
+
+
+def send_due(store, transport, *, renderer: Renderer = unavailable_renderer) -> dict:
+    """Send every pending or failed reply once; return per-state counts.
+
+    A reply is marked sent only after its file exists under its final name.
+    Uploads go to a ``.part`` name first and are renamed, so an interrupted
+    send never leaves a partial reply under the final name. A retry that
+    finds the final name already present marks the reply sent without a
+    second upload.
+    """
+    counts = {"sent": 0, "failed": 0, "waiting": 0}
+    for reply in store.unsent_replies():
+        try:
+            content = renderer(reply)
+        except ReplyRenderingUnavailable:
+            counts["waiting"] += 1
+            continue
+        name = file_name(reply)
+        try:
+            if not transport.exists(name):
+                transport.upload(name + ".part", content)
+                transport.rename(name + ".part", name)
+        except Exception as exc:
+            store.mark_failed(reply.id, type(exc).__name__)
+            counts["failed"] += 1
+            logger.warning("[SDAT] Reply %s not sent: %s", reply.id, type(exc).__name__)
+            continue
+        store.mark_sent(reply.id, name)
+        counts["sent"] += 1
+        logger.info("[SDAT] Reply %s sent as %s", reply.id, reply.kind)
+    return counts
+
+
+class DatahubTransport:
+    """Write replies to the configured FTPES acknowledgement directory."""
+
+    def __init__(self, client, reply_dir: str = DEFAULT_REPLY_DIR):
+        self._client = client
+        self._dir = reply_dir.rstrip("/") or "/"
+
+    def _path(self, name: str) -> str:
+        return f"{self._dir}/{name}" if self._dir != "/" else f"/{name}"
+
+    def exists(self, name: str) -> bool:
+        try:
+            self._client.size(self._path(name))
+        except Exception:
+            return False
+        return True
+
+    def upload(self, name: str, content: bytes) -> None:
+        self._client.storbinary(f"STOR {self._path(name)}", io.BytesIO(content))
+
+    def rename(self, source: str, target: str) -> None:
+        self._client.rename(self._path(source), self._path(target))
+
+
+def record_for_file(
+    store,
+    config: ReplyConfig,
+    *,
+    territory: str,
+    content: bytes | str | None,
+    structurally_valid: bool,
+    received_at: datetime,
+) -> str | None:
+    """Record the reply one received file requires; return its kind or None.
+
+    Files for exchanges OpenLEG does not answer record nothing. Unreadable
+    envelopes record a manual syntax-error case only when OpenLEG answers
+    some exchange, because the sender cannot be read from them.
+    """
+    if not config.exchanges:
+        return None
+    header = read_header(content) if content is not None else None
+    if header is not None and not config.responsible_for(header):
+        return None
+    decision = decide(header, structurally_valid=structurally_valid)
+    if decision.kind is None:
+        return None
+    store.record_reply(
+        territory=territory,
+        kind=decision.kind,
+        reason=decision.reason,
+        original=header,
+        received_at=received_at,
+        due_at=due_at(received_at, config.holidays),
+    )
+    return decision.kind
+
+
+def summary(store, now: datetime | None = None) -> dict:
+    """Counts per state plus overdue, for the operator view."""
+    return store.reply_summary(now or datetime.now(UTC))
+
+
+def configured_renderer() -> Renderer | None:
+    """The validated reply renderer, or None while none is configured."""
+    return None
+
+
+def send_configured(store=None, *, renderer=None, connect=None, env=None) -> dict:
+    """Send due replies over the Datahub FTPES channel, when configured.
+
+    Nothing connects while no exchange is configured or no renderer exists.
+    Failures are reported by type name only, because connector errors can
+    carry credentials.
+    """
+    config = load_config(env)
+    if not config.exchanges:
+        return {"status": "not_configured"}
+    renderer = renderer or configured_renderer()
+    if renderer is None:
+        return {"status": "renderer_unavailable"}
+    if store is None:
+        from store.sdat_replies import DatabaseReplyStore
+
+        store = DatabaseReplyStore()
+    if connect is None:
+        import sdat_datahub
+
+        def connect():
+            return sdat_datahub.connect(sdat_datahub.load_config(env))
+
+    try:
+        client = connect()
+    except Exception as exc:
+        logger.warning("[SDAT] Reply channel unavailable: %s", type(exc).__name__)
+        return {"status": "channel_unavailable"}
+    try:
+        counts = send_due(
+            store, DatahubTransport(client, config.reply_dir), renderer=renderer
+        )
+    finally:
+        with contextlib.suppress(Exception):
+            client.quit()
+    return {"status": "ran", **counts}
+
+
+_STRUCTURAL_FAILURES = frozenset({"invalid_document", "unreadable"})
+
+
+def _read_received(path: str) -> bytes | None:
+    import gzip
+    from pathlib import Path
+
+    for candidate in (Path(path), Path(path + ".gz")):
+        try:
+            if candidate.suffix == ".gz":
+                with gzip.open(candidate, "rb") as handle:
+                    return handle.read(HEADER_SCAN_BYTES)
+            with candidate.open("rb") as handle:
+                return handle.read(HEADER_SCAN_BYTES)
+        except (OSError, EOFError):
+            continue
+    return None
+
+
+def _received_at(path: str) -> datetime:
+    from pathlib import Path
+
+    for candidate in (Path(path), Path(path + ".gz")):
+        try:
+            return datetime.fromtimestamp(candidate.stat().st_mtime, UTC)
+        except OSError:
+            continue
+    return datetime.now(UTC)
+
+
+def record_for_report(store, config: ReplyConfig, report, *, territory: str) -> int:
+    """Record the replies an import report requires; return how many were new.
+
+    Imported files are structurally accepted. Files rejected as unreadable or
+    invalid are structural failures. Non-XML files get no reply (Annex 1,
+    section 2.2 (4)). Other outcomes, such as unavailable storage, are
+    OpenLEG's problem and are decided again on the next run.
+    """
+    if not config.exchanges:
+        return 0
+    recorded = 0
+    for outcome in report.files:
+        codes = {diagnostic.code for diagnostic in outcome.diagnostics}
+        if outcome.status in ("imported", "already"):
+            valid = True
+        elif outcome.status == "failed" and codes & _STRUCTURAL_FAILURES:
+            valid = False
+        else:
+            continue
+        content = _read_received(outcome.path)
+        if content is None or not content.lstrip(b"\xef\xbb\xbf \t\r\n").startswith(
+            b"<"
+        ):
+            continue
+        if record_for_file(
+            store,
+            config,
+            territory=territory,
+            content=content,
+            structurally_valid=valid,
+            received_at=_received_at(outcome.path),
+        ):
+            recorded += 1
+    return recorded
