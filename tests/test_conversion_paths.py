@@ -536,6 +536,8 @@ def test_website_falls_back_to_mock_suggestion_on_upstream_outage(
                 "error": "Address lookup unavailable",
                 "source": "live",
                 "live_status": "upstream_failure",
+                "code": "unavailable",
+                "retryable": True,
             },
         ),
         (
@@ -2123,6 +2125,8 @@ def test_public_suggest_rejects_a_payload_without_results(monkeypatch, client, b
         "error": "Address lookup unavailable",
         "source": "live",
         "live_status": "upstream_failure",
+        "code": "unavailable",
+        "retryable": True,
     }
 
 

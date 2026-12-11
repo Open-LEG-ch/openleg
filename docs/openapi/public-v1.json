@@ -3142,10 +3142,18 @@
           },
           "live_status": {
             "$ref": "#/components/schemas/AddressLiveStatus"
+          },
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "retryable": {
+            "type": "boolean"
           }
         },
         "required": [
           "error",
+          "code",
+          "retryable",
           "source",
           "live_status"
         ],

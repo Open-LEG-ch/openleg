@@ -121,6 +121,8 @@ def test_address_upstream_outage_is_unavailable(
         "error": "Address lookup unavailable",
         "source": "live",
         "live_status": "upstream_failure",
+        "code": "unavailable",
+        "retryable": True,
     }
     captured = capsys.readouterr()
     assert address not in captured.out + captured.err + caplog.text
