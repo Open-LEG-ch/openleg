@@ -79,10 +79,11 @@ def _denied(status, error, *, challenge=None):
 
 def _authenticate():
     """Return (credential, None) or (None, error response)."""
-    header = request.headers.get("Authorization", "")
-    if not header.startswith("Bearer "):
+    # RFC 9110: the auth scheme is case-insensitive; the token is not.
+    scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+    if scheme.lower() != "bearer":
         return None, _denied(401, "authentication_required")
-    parsed = parse_token(header.removeprefix("Bearer ").strip())
+    parsed = parse_token(token.strip())
     invalid = _denied(
         401, "invalid_credential", challenge=_REALM + ', error="invalid_token"'
     )

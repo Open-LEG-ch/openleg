@@ -324,6 +324,8 @@ def rotate_intake_credential(key_id):
         success=True,
         token=token,
         credential=utility_intake.public_credential(row),
+        rotate_url=url_for("utility.rotate_intake_credential", key_id=row["key_id"]),
+        revoke_url=url_for("utility.revoke_intake_credential", key_id=row["key_id"]),
         message=_(
             "Neuer Zugang erstellt. Speichern Sie ihn sicher, er wird nur einmal angezeigt."
         ),

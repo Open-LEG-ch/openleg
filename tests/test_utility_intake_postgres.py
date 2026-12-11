@@ -474,3 +474,31 @@ def test_scoped_retry_never_replays_a_legacy_linked_refusal(scoped, monkeypatch)
     assert result["community_id"] is None
     assert not result.get("replayed")
     assert {"code": "unknown_community"} in result["diagnostics"]
+
+
+@pytest.mark.parametrize(
+    "quantity", ["1e9999999999999999999", "1e-9999999999999999999"]
+)
+def test_quantity_beyond_decimal_range_is_a_diagnostic(scoped, quantity):
+    client, db, payload, _, token, credential = scoped
+    records = [dict(record) for record in payload["records"]]
+    records[0]["value"] = "QUANTITY"
+    body = json.dumps(
+        {"delivery": {**payload, "records": records}, "transport": "file"}
+    ).replace('"QUANTITY"', quantity)
+
+    response = client.post(
+        JSON.format(territory="dietikon"),
+        headers=_bearer(token),
+        data=body,
+        content_type="application/json",
+    )
+
+    assert response.status_code == 422
+    result = response.get_json()
+    assert result["status"] == "partially_invalid"
+    assert {"code": "invalid_interval"} in result["diagnostics"]
+    assert db.get_metering_point_reading_stats()["total_readings"] == 0
+    assert [
+        (event["event"], event["outcome_status"]) for event in _events(db, credential)
+    ] == [("completed", 422), ("received", None)]

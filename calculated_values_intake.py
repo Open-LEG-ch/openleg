@@ -10,7 +10,7 @@ request path; a payload cannot choose another territory.
 import json
 import logging
 import re
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from math import isfinite
 
 import psycopg2
@@ -48,6 +48,18 @@ E66_ERROR_CODES = {
 }
 
 
+def _exact_number(text):
+    """Decode a JSON number exactly, or None when Decimal cannot hold it.
+
+    None fails quantity validation, so an exponent beyond Decimal's range is a
+    rejected delivery instead of a server error or a value rounded to 0.
+    """
+    try:
+        return Decimal(text)
+    except InvalidOperation:
+        return None
+
+
 def receive_json(territory, *, default_transport=None):
     """Validate and store a JSON delivery for the path territory.
 
@@ -64,7 +76,9 @@ def receive_json(territory, *, default_transport=None):
     if isinstance(delivery.get("records"), list):
         # Decode original quantity digits for validation. Other fields retain
         # their existing JSON types so Decimal cannot enter persisted metadata.
-        exact_payload = json.loads(request.get_data(cache=True), parse_float=Decimal)
+        exact_payload = json.loads(
+            request.get_data(cache=True), parse_float=_exact_number
+        )
         for record, exact_record in zip(
             delivery["records"], exact_payload["delivery"]["records"]
         ):

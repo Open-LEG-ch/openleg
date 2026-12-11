@@ -188,7 +188,7 @@
     </div>
 
     <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
-    document.querySelectorAll('.rotate-intake-btn').forEach(function(button) {
+    function bindRotate(button) {
         button.disabled = false;
         button.addEventListener('click', async function() {
             if (!confirm({{ _("Zugang erneuern? Der bisherige Zugang wird sofort ungültig.")|tojson }})) return;
@@ -202,6 +202,17 @@
                     document.getElementById('intake-token-value').textContent = data.token;
                     document.getElementById('intake-token-result').classList.remove('hidden');
                     const item = button.closest('li');
+                    // Show the replacement as active with working controls, no reload needed.
+                    const replacement = item.cloneNode(true);
+                    replacement.dataset.keyId = data.credential.key_id;
+                    replacement.querySelector('code').textContent = data.credential.key_id;
+                    const rotate = replacement.querySelector('.rotate-intake-btn');
+                    rotate.dataset.url = data.rotate_url;
+                    const revoke = replacement.querySelector('.revoke-intake-form');
+                    revoke.action = data.revoke_url;
+                    item.before(replacement);
+                    bindRotate(rotate);
+                    bindRevoke(revoke);
                     item.querySelector('.intake-status').textContent = {{ _("Nicht mehr gültig")|tojson }};
                     item.querySelectorAll('button').forEach(function(control) { control.disabled = true; });
                 } else {
@@ -211,13 +222,15 @@
                 alert({{ _("Netzwerkfehler.")|tojson }});
             }
         });
-    });
-    document.querySelectorAll('.revoke-intake-form').forEach(function(form) {
+    }
+    function bindRevoke(form) {
         form.addEventListener('submit', function(event) {
             if (!confirm({{ _("Zugang widerrufen?")|tojson }})) event.preventDefault();
         });
         form.querySelector('button[type=submit]').disabled = false;
-    });
+    }
+    document.querySelectorAll('.rotate-intake-btn').forEach(bindRotate);
+    document.querySelectorAll('.revoke-intake-form').forEach(bindRevoke);
     </script>
 {% include 'partials/form_validation.html' %}
 </body>

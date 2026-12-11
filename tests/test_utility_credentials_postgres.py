@@ -377,3 +377,27 @@ def test_credential_administration_needs_the_admin_token(portal, method, path):
         response = getattr(client, method)(target, headers=headers, json=body)
         assert response.status_code == 403
     assert _credentials() == before
+
+
+def test_rotation_response_lets_the_page_manage_the_replacement(portal):
+    client = _client(portal)
+    token = _csrf(client)
+    page = client.get("/utility/dashboard").text
+    response = client.post(
+        f"/utility/intake-credentials/{portal.intake_keys['owner']}/rotate",
+        headers={"X-CSRF-Token": token},
+    )
+    new = response.json["credential"]
+    assert new["active"] is True
+    # The page script renders the replacement from these fields without a reload.
+    assert response.json["rotate_url"] == (
+        f"/utility/intake-credentials/{new['key_id']}/rotate"
+    )
+    assert response.json["revoke_url"] == (
+        f"/utility/intake-credentials/{new['key_id']}/revoke"
+    )
+    for field in ("data.credential", "data.rotate_url", "data.revoke_url"):
+        assert field in page
+    revoked = client.post(response.json["revoke_url"], data={"csrf_token": token})
+    assert revoked.status_code in (200, 302, 303)
+    assert _credentials()[new["key_id"]]["revoked_at"] is not None

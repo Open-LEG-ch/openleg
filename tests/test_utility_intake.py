@@ -342,3 +342,25 @@ def test_rate_limited_request_is_audited_before_any_body_read(client):
     assert statuses == [400] * 120 + [429]
     assert record.call_count == 121
     assert record.call_args == call(credential, "metering:e66", "refused", 429, None)
+
+
+@pytest.mark.parametrize("scheme", ["Bearer", "bearer", "BEARER"])
+def test_bearer_scheme_is_case_insensitive(client, scheme):
+    token, _, _ = utility_intake.new_token()
+    with (
+        patch(
+            "database.get_utility_intake_credential", return_value=_credential(token)
+        ),
+        patch("database.record_utility_intake"),
+        patch(
+            "calculated_values_intake.receive_e66",
+            return_value=({"status": "accepted"}, 201),
+        ),
+    ):
+        response = client.post(
+            "/api/utility/v1/territories/dietikon/e66",
+            headers={"Authorization": f"{scheme} {token}"},
+            data=b"<xml/>",
+            content_type="application/xml",
+        )
+    assert response.status_code == 201
