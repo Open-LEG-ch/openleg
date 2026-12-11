@@ -930,6 +930,8 @@ def admin_unlink_vnb_process_entry(entry_id):
     except psycopg2.Error:
         abort(503)
     return redirect(url_for("admin.admin_vnb_process_entry", entry_id=entry_id))
+
+
 def _require_contact_case_admin():
     # Without AgentMail sending there are no contact cases to administer.
     if not contact_cases.enabled():
