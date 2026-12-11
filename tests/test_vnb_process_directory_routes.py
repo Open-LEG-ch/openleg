@@ -10,6 +10,7 @@ directory at all.
 
 import ast
 import inspect
+import re
 import textwrap
 from pathlib import Path
 
@@ -48,6 +49,7 @@ EXPECTED_ENDPOINTS = {
     "admin.admin_unlink_vnb_process_entry",
 }
 # Modules allowed to name the directory store or its tables.
+_DIRECTORY_IDENTIFIER = re.compile(r"vnb_process_|_vnb_process")
 OWNERS = {
     "admin.py",
     "dashboard.py",
@@ -169,10 +171,12 @@ def test_no_other_module_names_the_directory():
         for pattern in ("*.py", "store/*.py", "mcp_sidecar/**/*.py")
         for path in ROOT.glob(pattern)
     ]
+    # Directory identifiers carry "vnb_process_" or "_vnb_process". The contact
+    # form's "vnb_process" topic key is a topic, not a directory read.
     readers = {
         str(path.relative_to(ROOT))
         for path in sources
-        if "vnb_process" in path.read_text(encoding="utf-8")
+        if _DIRECTORY_IDENTIFIER.search(path.read_text(encoding="utf-8"))
     }
     assert readers == OWNERS
     templates = {
