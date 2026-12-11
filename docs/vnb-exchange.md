@@ -164,3 +164,103 @@ Source: [VSE SDAT 2025 §1.12, printed pp. 51–53](https://www.strom.ch/de/medi
 for the three products; [VSE Metering Code 2025 §6.1, printed p. 33](https://www.strom.ch/de/media/13608/download)
 for quarter-hour energy precision. Neither document approves an OpenLEG-specific
 allocation reconciliation policy.
+
+## Netzbetreiber intake credentials
+
+A Netzbetreiber can deliver E66 XML and calculated-values JSON for its own
+territory without the installation-wide admin token. Each credential belongs to
+one utility client and one territory and names the intake capabilities it may
+use:
+
+| Capability | Route | Body |
+| --- | --- | --- |
+| `metering:e66` | `POST /api/utility/v1/territories/<territory>/e66` | Original E66 XML, `Content-Type: application/xml` |
+| `metering:calculated_values` | `POST /api/utility/v1/territories/<territory>/calculated-values` | `{"delivery": {...}, "transport": "file"}` as JSON |
+
+Both routes run the same handlers as the admin endpoints above. The sender and
+receiver checks, metering-point mapping checks, Decimal handling and error
+codes are identical, and the territory in the path overrides any territory in
+the payload.
+
+### Issue
+
+An operator issues a credential with the admin token:
+
+```sh
+curl -X POST https://openleg.example/admin/utility-intake-credentials \
+  -H "X-Admin-Token: $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"client_id": "<utility client>", "territory": "<territory>",
+       "capabilities": ["metering:e66", "metering:calculated_values"]}'
+```
+
+The utility client and territory must exist. The response contains the token
+once, with `Cache-Control: no-store`. OpenLEG stores the public key ID and a
+SHA-256 digest of the secret, never the token. `GET
+/admin/utility-intake-credentials?client_id=<id>` lists credentials without
+secrets. `POST /admin/utility-intake-credentials/<key_id>/revoke` revokes one.
+
+### Use
+
+A token has the form `olui_<key id>_<secret>`. Send it as a bearer token:
+
+```sh
+curl -X POST https://openleg.example/api/utility/v1/territories/<territory>/e66 \
+  -H "Authorization: Bearer olui_..." -H "Content-Type: application/xml" \
+  --data-binary @delivery.xml
+```
+
+The routes use no session or cookie and allow 120 requests per minute per
+client address. The credential works only on these two routes. It cannot read
+deliveries, call `/admin/*` routes, use the operator API or sign in to the
+utility portal.
+
+### Rotate and revoke
+
+A signed-in utility client sees its credentials, their territory and
+capabilities in the utility portal at `/utility/dashboard`. **Zugang erneuern**
+revokes the credential and issues a replacement with the same client,
+territory and capabilities in one transaction; the new token appears once. The
+old token stops working immediately. **Zugang widerrufen** revokes it without
+replacement. The portal cannot change the territory or add capabilities; ask
+the operator for a new credential instead.
+
+### Errors
+
+| Status | `error` | Meaning |
+| --- | --- | --- |
+| 401 | `authentication_required` | No `Authorization: Bearer` header. |
+| 401 | `invalid_credential` | Malformed, unknown, wrong, rotated or revoked token. |
+| 403 | `territory_denied` | The path names another territory than the credential. |
+| 403 | `capability_denied` | The credential lacks the capability for this route. |
+| 429 | | Rate limit reached. |
+| 503 | `calculated_values_unavailable` | The database is unavailable. |
+
+A 401 response carries `WWW-Authenticate: Bearer`. Validation outcomes keep the
+status codes of the admin endpoints, for example 422 with `eic_rejected`.
+
+### Audit
+
+Every attempt by a valid credential appends rows to the append-only table
+`utility_intake_events`: credential ID, key ID, client, territory, capability,
+event, HTTP status, SHA-256 of the request body and timestamp.
+
+- `received` is written before the delivery is processed. If it cannot be
+  written, the request gets 503 and nothing is processed.
+- `completed` carries the status returned after processing. If this row cannot
+  be written, the response is unchanged and the log names the key ID and error
+  type.
+- `refused` covers attempts that never reach processing: 400, 403, 413 and
+  429. The body digest is empty when the body exceeds the size limit, when the
+  client disconnects while sending it (400) and for every rate-limited request
+  (429), whose body is never read.
+
+Requests without a valid credential are not audited. Each row updates the
+credential's `last_used_at`. Logs name only the key ID; they never contain the
+token, secret or payload.
+
+A calculated-values delivery that names a community outside the path territory
+is refused with `tenant_mismatch`. A community that does not exist or has no
+administrator is refused with `unknown_community`. In both cases the stored
+refusal is not linked to that community and no community event is queued. A delivery missing
+`contract_version`, `format_version` or `transport` is refused with 422 and not
+stored.

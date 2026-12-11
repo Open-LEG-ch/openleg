@@ -70,6 +70,7 @@ specific statement. It does not prescribe a legal basis or retention period.
 | store/profile | Public municipal energy facts. Record whether these require any personal-data wording. |
 | store/email_queue | Email purposes appear in section 3. Review terminal-row cleanup, address scrubbing and provider-held messages. |
 | store/utility | No specific statement. Review business contacts and account deletion/retention. |
+| store/utility_intake | No specific statement. Review retained credential digests and the intake audit trail of a grid operator's delivery attempts. |
 | store/referral | No specific statement. Review referral-edge deletion, detached referrer links and aggregate counts. |
 | store/document | No specific statement. Review signed and signing documents retained for the LEG lifetime. |
 | store/formation | No specific statement. Ordinary memberships cascade on profile deletion. A current administrator's profile deletion fails while `communities.admin_building_id` references it, because that foreign key has no delete action. Decide the required administrator handover and retained community history. |

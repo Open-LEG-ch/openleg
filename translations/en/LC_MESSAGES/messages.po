@@ -699,29 +699,9 @@ msgid "API-Dokumentation öffnen"
 msgstr "Open API documentation"
 
 #. Draft translation; native language and domain review pending.
-#: templates/utility/dashboard.html:82 templates/utility/dashboard.html:106
-msgid "API-Schlüssel erstellen"
-msgstr "Create API key"
-
-#. Draft translation; native language and domain review pending.
-#: utility_portal.py:297
-msgid "API-Schlüssel generiert. Bitte sicher aufbewahren, er wird nur einmal angezeigt."
-msgstr "API key generated. Please keep safe, it will only be displayed once."
-
-#. Draft translation; native language and domain review pending.
 #: templates/utility/dashboard.html:86
 msgid "API-Schlüssel widerrufen"
 msgstr "Cancel API key"
-
-#. Draft translation; native language and domain review pending.
-#: templates/utility/dashboard.html:181
-msgid "API-Schlüssel widerrufen?"
-msgstr "Cancel API key?"
-
-#. Draft translation; native language and domain review pending.
-#: templates/utility/dashboard.html:73
-msgid "API-Zugang"
-msgstr "API access"
 
 #. Draft translation; native language and domain review pending.
 #: templates/utility/register.html:46
@@ -3657,11 +3637,6 @@ msgid "Deployment-Runbooks und Hostnamen"
 msgstr "Deployment Runbooks and Host Names"
 
 #. Draft translation; native language and domain review pending.
-#: utility_portal.py:285 utility_portal.py:315
-msgid "Der API-Schlüssel konnte nicht geändert werden."
-msgstr "Could not change API key."
-
-#. Draft translation; native language and domain review pending.
 #: templates/how-it-works.html:10
 msgid "Der Ablauf von der Adresse bis zur aktiven Lokalen Elektrizitätsgemeinschaft."
 msgstr "The process from the address to the active local electricity community."
@@ -4924,13 +4899,6 @@ msgstr ""
 #: member_savings.py:348
 msgid "Die gemessene lokale Energiemenge stimmt nicht mit der Rechnung überein."
 msgstr "The measured local amount of energy does not match the bill."
-
-#. Draft translation; native language and domain review pending.
-#: sandbox_seed.py:123
-msgid ""
-"Die gespeicherte E-Mail-Sprache und der Schlüsselstatus bleiben beim Kontowechsel "
-"erhalten."
-msgstr "The stored e-mail language and key status are retained when the account is changed."
 
 #. Draft translation; native language and domain review pending.
 #: sandbox_seed.py:45 sandbox_worker.py:88
@@ -6860,11 +6828,6 @@ msgstr "Error in calculation. Please try again."
 #: templates/gemeinde/onboarding.html:164
 msgid "Fehler bei der Registrierung."
 msgstr "Errors in registration."
-
-#. Draft translation; native language and domain review pending.
-#: templates/utility/dashboard.html:174
-msgid "Fehler beim Erstellen des Schlüssels."
-msgstr "Error creating the key."
 
 #. Draft translation; native language and domain review pending.
 #: templates/utility/login.html:73
@@ -8848,11 +8811,6 @@ msgstr "Your power consumption"
 #: templates/sandbox/entry.html:3 templates/sandbox/entry.html:7
 msgid "Ihr eigenes Demodorf"
 msgstr "Your own demo village"
-
-#. Draft translation; native language and domain review pending.
-#: sandbox_seed.py:117
-msgid "Ihr fiktiver Netzbetreiber ist aktiv und hat noch keinen API-Schlüssel."
-msgstr "Your fictitious network operator is active and does not yet have a API key."
 
 #. Draft translation; native language and domain review pending.
 #: sandbox_worker.py:83
@@ -12114,19 +12072,9 @@ msgid "Neue Version gespeichert."
 msgstr "New version saved."
 
 #. Draft translation; native language and domain review pending.
-#: templates/utility/dashboard.html:161
-msgid "Neuen API-Schlüssel erstellen? Der alte wird ungültig."
-msgstr "Create new API key? The old one will be invalid."
-
-#. Draft translation; native language and domain review pending.
 #: templates/dashboard.html:22 templates/dashboard.html:63
 msgid "Neuen Link anfordern"
 msgstr "Request new link"
-
-#. Draft translation; native language and domain review pending.
-#: templates/utility/dashboard.html:82
-msgid "Neuen Schlüssel erstellen"
-msgstr "Create New Key"
 
 #. Draft translation; native language and domain review pending.
 #: templates/utility/register.html:59
@@ -12246,11 +12194,6 @@ msgstr "No snapshot recorded yet."
 #: templates/admin/ops.html:181
 msgid "No summary"
 msgstr "No summary"
-
-#. Draft translation; native language and domain review pending.
-#: templates/utility/dashboard.html:79
-msgid "Noch kein API-Schlüssel vorhanden."
-msgstr "No API key yet."
 
 #. Draft translation; native language and domain review pending.
 #: templates/utility/login.html:47
@@ -12532,11 +12475,6 @@ msgstr ""
 #: templates/utility/dashboard.html:154
 msgid "Nutzen Sie LEG-Daten in Ihren bestehenden Systemen."
 msgstr "Use LEG data in your existing systems."
-
-#. Draft translation; native language and domain review pending.
-#: templates/utility/dashboard.html:77
-msgid "Nutzen Sie den Header"
-msgstr "Use the header"
 
 #. Draft translation; native language and domain review pending.
 #: templates/impressum.html:49
@@ -17731,11 +17669,6 @@ msgstr "Select the operating model."
 msgid "Währung"
 msgstr "Currency"
 
-#. Draft translation; native language and domain review pending.
-#: templates/utility/dashboard.html:77
-msgid "X-API-Key"
-msgstr "X-API Key"
-
 #. Draft checked against source; native language and domain review pending.
 #: templates/release/donations.html:6
 msgid "Zahlteil für E-Banking und Mobile Banking"
@@ -18348,11 +18281,6 @@ msgid "für \"%(query)s\""
 msgstr "for \"%(query)s\""
 
 #. Draft translation; native language and domain review pending.
-#: templates/utility/dashboard.html:77
-msgid "für B2B-API-Anfragen."
-msgstr "for B2BAPI requests."
-
-#. Draft translation; native language and domain review pending.
 #: templates/gemeinde/methodik.html:77
 msgid "geschätztes Dachpotenzial minus installierte Leistung."
 msgstr "estimated roof potential minus installed power."
@@ -18876,11 +18804,6 @@ msgid "Ändern Sie den Jahresverbrauch im Energieprofil und speichern Sie."
 msgstr "Change the annual consumption in the energy profile and save."
 
 #. Draft translation; native language and domain review pending.
-#: sandbox_seed.py:120
-msgid "Ändern Sie die E-Mail-Sprache oder erstellen und widerrufen Sie einen API-Schlüssel."
-msgstr "Change the email language or create and revoke a API key."
-
-#. Draft translation; native language and domain review pending.
 #: sandbox_seed.py:73
 msgid "Ändern Sie die Regel für die gemeinsame Freigabe von Abrechnungen."
 msgstr "Change the rule for sharing billings."
@@ -19136,11 +19059,6 @@ msgstr "→"
 #: templates/gemeinde/dashboard.html:108
 msgid "↓"
 msgstr "↓"
-
-#. Draft translation; native language and domain review pending.
-#: templates/utility/dashboard.html:76 templates/utility/dashboard.html:172
-msgid "✓ API-Schlüssel aktiv"
-msgstr "✓ API key active"
 
 #. Draft translation; native language and domain review pending.
 #: templates/utility/register.html:97
@@ -23641,3 +23559,115 @@ msgstr "This request has expired."
 #: templates/agent_confirmation.html:60
 msgid "Anfrage ablehnen"
 msgstr "Reject request"
+
+#. Draft translation; native language and domain review pending.
+#: sandbox_seed.py:115
+msgid "E-Mail-Sprache und Zugang für Messdaten verwalten"
+msgstr "Manage email language and metering data access"
+
+#. Draft translation; native language and domain review pending.
+#: sandbox_seed.py:117
+msgid "Ihr fiktiver Netzbetreiber ist aktiv und hat einen Zugang für Messdaten im Netzgebiet Sonnwil."
+msgstr "Your fictional grid operator is active and has metering data access for the Sonnwil grid area."
+
+#. Draft translation; native language and domain review pending.
+#: sandbox_seed.py:120
+msgid "Ändern Sie die E-Mail-Sprache oder erneuern und widerrufen Sie den Zugang für Messdaten."
+msgstr "Change the email language, or renew and revoke the metering data access."
+
+#. Draft translation; native language and domain review pending.
+#: sandbox_seed.py:123
+msgid "Die gespeicherte E-Mail-Sprache und der Zugangsstatus bleiben beim Kontowechsel erhalten."
+msgstr "The saved email language and the access status persist when you switch accounts."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:208 utility_portal.py:317 utility_portal.py:350
+msgid "Der Zugang konnte nicht geändert werden."
+msgstr "The access could not be changed."
+
+#. Draft translation; native language and domain review pending.
+#: utility_portal.py:319
+msgid "Dieser Zugang ist nicht aktiv."
+msgstr "This access is not active."
+
+#. Draft translation; native language and domain review pending.
+#: utility_portal.py:328
+msgid "Neuer Zugang erstellt. Speichern Sie ihn sicher, er wird nur einmal angezeigt."
+msgstr "New access created. Store it securely; it is shown only once."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:76
+msgid "E66-Dokumente (XML)"
+msgstr "E66 documents (XML)"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:77
+msgid "Berechnete Werte (JSON)"
+msgstr "Calculated values (JSON)"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:84
+msgid "Zugang für Messdaten"
+msgstr "Metering data access"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:86
+msgid ""
+"OpenLEG richtet jeden Zugang für ein Netzgebiet und bestimmte Datenlieferungen ein. Hier erneuern"
+" oder widerrufen Sie Ihre Zugänge."
+msgstr "OpenLEG sets up each access for one grid area and specific data deliveries. Renew or revoke your access here."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:88
+msgid "Die Zugänge können gerade nicht geladen werden."
+msgstr "The access list cannot be loaded right now."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:90
+msgid "Noch kein Zugang für Messdaten vorhanden."
+msgstr "No metering data access yet."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:95
+msgid "Zugang"
+msgstr "Access"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:95
+msgid "Netzgebiet"
+msgstr "Grid area"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:104
+msgid "Zugang erneuern"
+msgstr "Renew access"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:107
+msgid "Zugang widerrufen"
+msgstr "Revoke access"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:121
+msgid "Senden Sie den Zugang im Header"
+msgstr "Send the access in the header"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:137
+msgid "Zugang für Messdaten erhalten"
+msgstr "Receive metering data access"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:194
+msgid "Zugang erneuern? Der bisherige Zugang wird sofort ungültig."
+msgstr "Renew access? The current access stops working immediately."
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:217
+msgid "Zugang widerrufen?"
+msgstr "Revoke access?"
+
+#. Draft translation; native language and domain review pending.
+#: templates/utility/dashboard.html:111 templates/utility/dashboard.html:205
+msgid "Nicht mehr gültig"
+msgstr "No longer valid"

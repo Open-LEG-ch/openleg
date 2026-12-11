@@ -422,6 +422,26 @@ it.
 - **Resident-visible:** no.
 - **Consent gate:** none.
 
+## store/utility_intake
+
+- **Tables:** `utility_intake_credentials`, `utility_intake_events`
+- **Holds:** territory-scoped Netzbetreiber intake credentials: public
+  `key_id`, utility `client_id`, `territory`, `capabilities`, a SHA-256
+  `secret_hash`, issuer and revoker identifiers, `rotated_from`, `revoked_at`
+  and `last_used_at`. The audit table records each authenticated intake attempt
+  with the credential and key ID, client, territory, capability, event
+  (`received`, `completed` or `refused`), HTTP status, the SHA-256 of the
+  request body and a timestamp. It holds no tokens, secrets
+  or delivery contents.
+- **Purpose:** let a grid operator deliver E66 and calculated values for one
+  territory without installation-wide admin access, and trace each delivery
+  attempt to a credential.
+- **Owner:** the LEG operator issues credentials; the utility rotates and
+  revokes its own.
+- **Sensitivity:** operational security metadata of a business account.
+- **Resident-visible:** no.
+- **Consent gate:** not applicable; admin token and utility session apply.
+
 ## store/referral
 
 - **Tables:** `referrals`, `street_stats`

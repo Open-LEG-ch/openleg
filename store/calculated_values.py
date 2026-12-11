@@ -200,8 +200,12 @@ def ingest_e66_calculated_values(territory, document, evidence):
         return result
 
 
-def get_calculated_values_community(community_id, *, connection=None):
-    """Resolve ownership through the community administrator's tenant."""
+def get_calculated_values_community(community_id, territory=None, *, connection=None):
+    """Resolve ownership through the community administrator's tenant.
+
+    With ``territory``, a community of another territory is returned without
+    its expected series, so a caller never reads foreign assignments.
+    """
     with (
         (
             nullcontext(connection) if connection is not None else _get_connection()
@@ -225,12 +229,13 @@ def get_calculated_values_community(community_id, *, connection=None):
             JOIN buildings b ON b.building_id = c.admin_building_id
             LEFT JOIN metering_points mp
               ON mp.community_id = c.community_id AND mp.active = TRUE
+             AND (%s::TEXT IS NULL OR b.city_id = %s)
             LEFT JOIN LATERAL unnest(mp.expected_directions) direction(value)
               ON TRUE
             WHERE c.community_id = %s
             GROUP BY c.community_id, b.city_id
             """,
-            (community_id,),
+            (territory, territory, community_id),
         )
         row = cur.fetchone()
         return dict(row) if row else None

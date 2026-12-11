@@ -112,15 +112,15 @@ ACCOUNTS = {
         "scope": "Sonnwil Energie (Simulation)",
         "email": "sonnwil-utility@example.org",
         "destination": "/utility/dashboard",
-        "scenario": _N("E-Mail-Sprache und API-Zugang verwalten"),
+        "scenario": _N("E-Mail-Sprache und Zugang für Messdaten verwalten"),
         "starting_state": _N(
-            "Ihr fiktiver Netzbetreiber ist aktiv und hat noch keinen API-Schlüssel."
+            "Ihr fiktiver Netzbetreiber ist aktiv und hat einen Zugang für Messdaten im Netzgebiet Sonnwil."
         ),
         "instructions": _N(
-            "Ändern Sie die E-Mail-Sprache oder erstellen und widerrufen Sie einen API-Schlüssel."
+            "Ändern Sie die E-Mail-Sprache oder erneuern und widerrufen Sie den Zugang für Messdaten."
         ),
         "expected": _N(
-            "Die gespeicherte E-Mail-Sprache und der Schlüsselstatus bleiben beim Kontowechsel erhalten."
+            "Die gespeicherte E-Mail-Sprache und der Zugangsstatus bleiben beim Kontowechsel erhalten."
         ),
     },
 }
@@ -331,6 +331,18 @@ def seed_accounts(db):
         preferred_locale="de_CH",
     ) or not db.update_utility_client_status("sonnwil-utility", "active"):
         raise RuntimeError("fictional utility seed failed")
+    # The persona can rotate and revoke this credential; its secret is discarded.
+    import utility_intake
+
+    _, key_id, secret_hash = utility_intake.new_token()
+    db.create_utility_intake_credential(
+        "sonnwil-utility",
+        "zurich",
+        db.UTILITY_INTAKE_CAPABILITIES,
+        key_id=key_id,
+        secret_hash=secret_hash,
+        created_by="sandbox_seed",
+    )
 
 
 def seed_billing_draft(db):

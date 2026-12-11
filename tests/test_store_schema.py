@@ -29,6 +29,8 @@ CORE_TABLES = (
     "communities",
     "billing_periods",
     "utility_clients",
+    "utility_intake_credentials",
+    "utility_intake_events",
     "white_label_configs",
     "meter_readings",
     "leg_registry",

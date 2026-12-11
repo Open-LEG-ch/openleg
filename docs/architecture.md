@@ -60,6 +60,7 @@ without code changes.
 | `rangliste_bp` | `rangliste.py` | `/rangliste` |
 | `self_host_bp` | `self_host.py` | `/self-host`, `/install.sh` |
 | `operator_api_bp` | `operator_api.py` | `/api/operator/v1`, `/leg/community` |
+| `utility_intake_bp` | `utility_intake.py` | `/api/utility/v1/territories/{territory}` |
 | `telemetry_bp` | `telemetry_routes.py` | `/api/telemetry/v1/communities/{community}/installations` |
 | `equipment_bp` | `equipment_routes.py` | `/dashboard/equipment`, `/api/equipment/v1/records` |
 | `advisory_bp` | `advisory_routes.py` | `/api/admin/advisories/v1`, `/dashboard/equipment/{id}/advisories` |
@@ -150,6 +151,9 @@ Application and API routes:
   browser grant and CSRF token.
 - `leg_registry.py`: registry federation API and verification operations.
 - `utility_portal.py`: EVU and VNB portal.
+- `utility_intake.py`: territory-scoped Netzbetreiber bearer credentials for
+  E66 and calculated-values intake. `calculated_values_intake.py` holds the
+  request handlers it shares with the admin endpoints.
 - `access_token.py`: magic-link access policy. One module, two kinds: the
   dashboard building and the municipality. `store/access_token.py` holds the SQL.
 - `cron.py`: the scheduled-job surface. Every route on it requires
@@ -196,7 +200,7 @@ Shipped stores: `store/access_token`, `store/analytics`, `store/api_client`,
 `store/email_queue`, `store/equipment`, `store/formation_documents`, `store/meter`,
 `store/metering`, `store/municipality`, `store/ops`, `store/profile`,
 `store/ranking`, `store/referral`, `store/registry`, `store/sdat_ingestion`,
-`store/tenant`, `store/token`, `store/utility`.
+`store/tenant`, `store/token`, `store/utility`, `store/utility_intake`.
 
 New storage code for a cohesive domain goes into `store/`, not into
 `database.py`.

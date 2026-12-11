@@ -819,6 +819,63 @@ def _create_base_schema(connection=None):
                 "CREATE INDEX IF NOT EXISTS idx_utility_magic_token_hash ON utility_clients(magic_link_token_hash)"
             )
 
+            # Netzbetreiber metering intake: one credential per utility client
+            # and territory, with explicit capabilities. Only a secret digest
+            # is stored; the key ID is public and identifies the credential.
+            # The append-only event table records 'received' before a delivery
+            # is processed, then 'completed' with its status; 'refused' covers
+            # attempts that never reach processing (digest NULL if unreadable).
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS utility_intake_credentials (
+                    id BIGSERIAL PRIMARY KEY,
+                    key_id VARCHAR(32) UNIQUE NOT NULL,
+                    client_id VARCHAR(64) NOT NULL
+                        REFERENCES utility_clients(client_id) ON DELETE CASCADE,
+                    territory VARCHAR(64) NOT NULL
+                        REFERENCES white_label_configs(territory) ON DELETE CASCADE,
+                    capabilities TEXT[] NOT NULL CHECK (
+                        cardinality(capabilities) > 0
+                        AND array_position(capabilities, NULL) IS NULL
+                        AND capabilities <@ ARRAY['metering:e66', 'metering:calculated_values']::TEXT[]
+                    ),
+                    secret_hash CHAR(64) NOT NULL,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+                    created_by TEXT NOT NULL,
+                    rotated_from BIGINT UNIQUE REFERENCES utility_intake_credentials(id),
+                    revoked_at TIMESTAMPTZ,
+                    revoked_by TEXT,
+                    last_used_at TIMESTAMPTZ,
+                    CHECK ((revoked_at IS NULL) = (revoked_by IS NULL))
+                )
+            """)
+            cur.execute(
+                "CREATE INDEX IF NOT EXISTS idx_utility_intake_credentials_client ON utility_intake_credentials(client_id, id DESC)"
+            )
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS utility_intake_events (
+                    id BIGSERIAL PRIMARY KEY,
+                    credential_id BIGINT NOT NULL
+                        REFERENCES utility_intake_credentials(id) ON DELETE CASCADE,
+                    key_id VARCHAR(32) NOT NULL,
+                    client_id VARCHAR(64) NOT NULL,
+                    territory VARCHAR(64) NOT NULL,
+                    capability TEXT NOT NULL CHECK (
+                        capability IN ('metering:e66', 'metering:calculated_values')
+                    ),
+                    event VARCHAR(16) NOT NULL CHECK (
+                        event IN ('received', 'completed', 'refused')
+                    ),
+                    outcome_status SMALLINT CHECK (outcome_status BETWEEN 100 AND 599),
+                    evidence_sha256 CHAR(64),
+                    recorded_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+                    CHECK ((event = 'received') = (outcome_status IS NULL)),
+                    CHECK (event = 'refused' OR evidence_sha256 IS NOT NULL)
+                )
+            """)
+            cur.execute(
+                "CREATE INDEX IF NOT EXISTS idx_utility_intake_events_credential ON utility_intake_events(credential_id, id DESC)"
+            )
+
             # Open LEG registry: self-submitted, human-moderated directory of
             # Swiss LEGs, independent of which platform (if any) formed them.
             # See docs/leg-registry.md for the product contract.

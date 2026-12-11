@@ -13,7 +13,7 @@ Existing CSRF behavior coverage
 * test_admin_browser_session.py (admin moderation)
 * test_equipment.py (form edit) and test_advisories.py (owner action)
 * test_telemetry.py (management rejection and rotation)
-* test_utility_credentials_postgres.py (key writes) and
+* test_utility_credentials_postgres.py (intake credential writes) and
   test_utility_settings_postgres.py (settings)
 * test_municipality_access_routes.py (logout)
 * test_verein_renewal.py (member resignation), test_verein_membership.py

@@ -2,7 +2,7 @@
 """EVU/VNB utility-client repository.
 
 Repository module for the EVU/VNB utility-client domain: the ``utility_clients``
-table holds client accounts, magic-link tokens, status, API keys and stats.
+table holds client accounts, magic-link tokens, status and stats.
 The connection seam is resolved via ``database.get_connection`` at call time
 so existing tests that ``monkeypatch.setattr(database, "get_connection", ...)``
 keep working unchanged and ``database`` can re-export these functions for
@@ -249,24 +249,6 @@ def update_utility_client_status(client_id: str, status: str) -> bool:
                 return cur.rowcount > 0
     except Exception as e:
         logger.error(f"[DB] Error updating utility client status: {e}")
-        return False
-
-
-def update_utility_client_api_key(client_id: str, api_key_hash: str | None) -> bool:
-    """Set or revoke the API key hash for the selected utility client."""
-    try:
-        with _get_connection() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    UPDATE utility_clients SET api_key_hash = %s, updated_at = CURRENT_TIMESTAMP
-                    WHERE client_id = %s
-                """,
-                    (api_key_hash, client_id),
-                )
-                return cur.rowcount > 0
-    except Exception as e:
-        logger.error(f"[DB] Error updating utility client API key: {e}")
         return False
 
 

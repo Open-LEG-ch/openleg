@@ -5,7 +5,6 @@ Self-service portal for energy utilities (VNB/EVU) to manage their LEG platform.
 Routes: /utility/*
 """
 
-import hashlib
 import hmac
 import logging
 import os
@@ -14,6 +13,7 @@ import secrets
 import uuid
 from functools import wraps
 
+import psycopg2
 from flask import (
     Blueprint,
     abort,
@@ -31,6 +31,7 @@ import access_token
 import database as db
 import public_mail
 import security_utils
+import utility_intake
 from cantons import SWISS_CANTONS
 from i18n import gettext as _
 from i18n import select_locale
@@ -258,9 +259,15 @@ def _render_dashboard(client, *, credential_error=None):
         csrf = secrets.token_urlsafe(32)
         session["utility_api_csrf"] = csrf
         session["utility_api_csrf_client_id"] = client["client_id"]
+    try:
+        credentials = _own_credentials(client)
+    except psycopg2.Error:
+        credentials = None
     return render_template(
         "utility/dashboard.html",
         client=client,
+        credentials=credentials,
+        intake_base_url=_site_url() + "/api/utility/v1/territories",
         credential_csrf=csrf,
         credential_error=credential_error,
         site_url=_site_url(),
@@ -281,53 +288,72 @@ def _require_credential_csrf():
         abort(403)
 
 
-# --- API Key Management ---
+# --- Metering intake credentials ---
 
 
-@utility_bp.route("/api-key", methods=["POST"])
+def _own_credentials(client):
+    return [
+        utility_intake.public_credential(row)
+        for row in db.list_utility_intake_credentials(client["client_id"])
+    ]
+
+
+@utility_bp.post("/intake-credentials/<key_id>/rotate")
 @require_utility_auth
-def generate_api_key():
-    """Generate a new API key for the utility client."""
+def rotate_intake_credential(key_id):
+    """Replace one own credential; the new secret is shown once."""
     _require_credential_csrf()
     client = g.utility_client
-    raw_key = f"oleg_{secrets.token_urlsafe(32)}"
-    key_hash = hashlib.sha256(raw_key.encode()).hexdigest()
-
-    if not db.update_utility_client_api_key(client["client_id"], key_hash):
-        return (
-            jsonify(error=_("Der API-Schlüssel konnte nicht geändert werden.")),
-            503,
+    token, new_key_id, digest = utility_intake.new_token()
+    try:
+        row = db.rotate_utility_intake_credential(
+            key_id,
+            client_id=client["client_id"],
+            new_key_id=new_key_id,
+            new_secret_hash=digest,
+            actor="utility:" + client["client_id"],
         )
-    db.track_event(
-        "utility_api_key_generated", None, {"client_id": client["client_id"]}
+    except psycopg2.Error:
+        return jsonify(error=_("Der Zugang konnte nicht geändert werden.")), 503
+    if row is None:
+        return jsonify(error=_("Dieser Zugang ist nicht aktiv.")), 404
+    logger.info(
+        "[UTILITY_INTAKE] rotated key_id=%s to key_id=%s", key_id, row["key_id"]
     )
-
     response = jsonify(
-        {
-            "success": True,
-            "api_key": raw_key,
-            "message": _(
-                "API-Schlüssel generiert. Bitte sicher aufbewahren, er wird nur einmal angezeigt."
-            ),
-        }
+        success=True,
+        token=token,
+        credential=utility_intake.public_credential(row),
+        rotate_url=url_for("utility.rotate_intake_credential", key_id=row["key_id"]),
+        revoke_url=url_for("utility.revoke_intake_credential", key_id=row["key_id"]),
+        message=_(
+            "Neuer Zugang erstellt. Speichern Sie ihn sicher, er wird nur einmal angezeigt."
+        ),
     )
-
     response.headers["Cache-Control"] = "no-store"
     return response
 
 
-@utility_bp.post("/api-key/revoke")
+@utility_bp.post("/intake-credentials/<key_id>/revoke")
 @require_utility_auth
-def revoke_api_key():
-    """Revoke only the signed-in utility client's credential."""
+def revoke_intake_credential(key_id):
+    """Revoke only a credential of the signed-in utility client."""
     _require_credential_csrf()
     client = g.utility_client
-    if not db.update_utility_client_api_key(client["client_id"], None):
+    try:
+        row = db.revoke_utility_intake_credential(
+            key_id,
+            revoked_by="utility:" + client["client_id"],
+            client_id=client["client_id"],
+        )
+    except psycopg2.Error:
         return _render_dashboard(
             client,
-            credential_error=_("Der API-Schlüssel konnte nicht geändert werden."),
+            credential_error=_("Der Zugang konnte nicht geändert werden."),
         ), 503
-    db.track_event("utility_api_key_revoked", None, {"client_id": client["client_id"]})
+    if row is None:
+        abort(404)
+    logger.info("[UTILITY_INTAKE] revoked key_id=%s", key_id)
     return redirect(url_for("utility.dashboard"))
 
 

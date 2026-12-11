@@ -64,6 +64,9 @@ def test_stored_utility_plan_names_and_zero_population_are_localized(
         "last_login_at": None,
     }
     monkeypatch.setattr(utility_portal.db, "get_utility_client", lambda *a: client_data)
+    monkeypatch.setattr(
+        utility_portal.db, "list_utility_intake_credentials", lambda *a: []
+    )
     client = web.test_client()
     with client.session_transaction() as state:
         state["utility_client_id"] = "synthetic-client"

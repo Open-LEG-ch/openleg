@@ -20,6 +20,7 @@ BLUEPRINTS = {
     "public_api_bp": "api_public.py",
     "health_bp": "health.py",
     "utility_bp": "utility_portal.py",
+    "utility_intake_bp": "utility_intake.py",
     "admin_bp": "admin.py",
     "cron_bp": "cron.py",
     "rangliste_bp": "rangliste.py",

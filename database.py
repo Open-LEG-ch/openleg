@@ -481,10 +481,24 @@ from store.utility import (  # noqa: F401
     save_utility_access_token,
     save_utility_client,
     set_utility_magic_token,
-    update_utility_client_api_key,
     update_utility_client_locale,
     update_utility_client_status,
 )
+from store.utility_intake import CAPABILITIES as UTILITY_INTAKE_CAPABILITIES  # noqa: F401
+from store.utility_intake import UtilityIntakeScopeInvalid  # noqa: F401
+from store.utility_intake import create as create_utility_intake_credential  # noqa: F401
+from store.utility_intake import (  # noqa: F401
+    get_for_authentication as get_utility_intake_credential,
+)
+from store.utility_intake import (  # noqa: F401
+    list_credentials as list_utility_intake_credentials,
+)
+from store.utility_intake import (  # noqa: F401
+    list_intake_events as list_utility_intake_events,
+)
+from store.utility_intake import record_intake as record_utility_intake  # noqa: F401
+from store.utility_intake import revoke as revoke_utility_intake_credential  # noqa: F401
+from store.utility_intake import rotate as rotate_utility_intake_credential  # noqa: F401
 
 OperatorCredentialLimitReached = _operator_api.CredentialLimitReached
 create_operator_api_client = _operator_api.create_client
