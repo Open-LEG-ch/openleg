@@ -697,7 +697,7 @@ msgstr ""
 msgid "API Docs"
 msgstr ""
 
-#: templates/index.html:411 templates/pricing.html:88 templates/utility/dashboard.html:156
+#: templates/index.html:411 templates/pricing.html:88 templates/utility/dashboard.html:184
 msgid "API Dokumentation"
 msgstr ""
 
@@ -713,7 +713,7 @@ msgstr ""
 msgid "API-Dokumentation"
 msgstr ""
 
-#: templates/utility/dashboard.html:158
+#: templates/utility/dashboard.html:186
 msgid "API-Dokumentation öffnen"
 msgstr ""
 
@@ -725,28 +725,12 @@ msgstr ""
 msgid "API-Schlüssel erneuern"
 msgstr ""
 
-#: templates/utility/dashboard.html:85 templates/utility/dashboard.html:109
-msgid "API-Schlüssel erstellen"
-msgstr ""
-
 #: templates/sandbox/operator.html:21
 msgid "API-Schlüssel für diese Seite"
 msgstr ""
 
-#: utility_portal.py:310
-msgid "API-Schlüssel generiert. Bitte sicher aufbewahren, er wird nur einmal angezeigt."
-msgstr ""
-
-#: templates/sandbox/operator.html:23 templates/utility/dashboard.html:89
+#: templates/sandbox/operator.html:23
 msgid "API-Schlüssel widerrufen"
-msgstr ""
-
-#: templates/utility/dashboard.html:184
-msgid "API-Schlüssel widerrufen?"
-msgstr ""
-
-#: templates/utility/dashboard.html:76
-msgid "API-Zugang"
 msgstr ""
 
 #: templates/utility/register.html:46
@@ -1044,11 +1028,11 @@ msgstr ""
 msgid "Adresse ist zu kurz"
 msgstr ""
 
-#: app.py:540
+#: app.py:541
 msgid "Adresse konnte nicht analysiert werden."
 msgstr ""
 
-#: app.py:532
+#: app.py:533
 msgid "Adresse konnte nicht eindeutig geprüft werden."
 msgstr ""
 
@@ -1139,7 +1123,8 @@ msgstr ""
 msgid "Aktionen"
 msgstr ""
 
-#: formation_wizard.py:57 municipality.py:111 municipality.py:326 verein_routes.py:47
+#: formation_wizard.py:57 municipality.py:111 municipality.py:326 templates/utility/dashboard.html:97
+#: verein_routes.py:47
 msgid "Aktiv"
 msgstr ""
 
@@ -1475,7 +1460,7 @@ msgstr ""
 msgid "Anlagenhinweise"
 msgstr ""
 
-#: app.py:146 formation_guide.py:65
+#: app.py:147 formation_guide.py:65
 msgid "Anleitung zum eigenen Betrieb"
 msgstr ""
 
@@ -2274,6 +2259,10 @@ msgstr ""
 msgid "Berechnet aus der OpenLEG Rangliste"
 msgstr ""
 
+#: templates/utility/dashboard.html:77
+msgid "Berechnete Werte (JSON)"
+msgstr ""
+
 #: templates/release/how_it_works.html:49
 msgid "Berechtigte Personen übernehmen die Daten und prüfen sie."
 msgstr ""
@@ -2761,7 +2750,7 @@ msgstr ""
 msgid "Bitte geben Sie eine gültige URL ein."
 msgstr ""
 
-#: templates/partials/form_validation.html:6 utility_portal.py:144
+#: templates/partials/form_validation.html:6 utility_portal.py:145
 msgid "Bitte geben Sie eine gültige Zahl ein."
 msgstr ""
 
@@ -2825,11 +2814,11 @@ msgstr ""
 msgid "Bitte registrieren Sie zuerst Ihre Gemeinde."
 msgstr ""
 
-#: interest_intake.py:22 registration.py:53 utility_portal.py:88
+#: interest_intake.py:22 registration.py:53 utility_portal.py:89
 msgid "Bitte senden Sie ein JSON-Objekt."
 msgstr ""
 
-#: templates/utility/dashboard.html:92
+#: templates/utility/dashboard.html:118
 msgid "Bitte sicher speichern, wird nur einmal angezeigt:"
 msgstr ""
 
@@ -2863,7 +2852,7 @@ msgstr ""
 msgid "Bitte zwei Gemeinden mit verfügbaren Daten wählen."
 msgstr ""
 
-#: app.py:90 formation_guide.py:9
+#: app.py:91 formation_guide.py:9
 msgid "Brauchen die Teilnehmenden eigene Smart Meter?"
 msgstr ""
 
@@ -3046,7 +3035,7 @@ msgstr ""
 msgid "Danke für die Bestätigung"
 msgstr ""
 
-#: app.py:125 formation_guide.py:44
+#: app.py:126 formation_guide.py:44
 msgid "Darf ich OpenLEG installieren, anpassen oder forken?"
 msgstr ""
 
@@ -3437,10 +3426,6 @@ msgstr ""
 msgid "Deployment-Runbooks und Hostnamen"
 msgstr ""
 
-#: utility_portal.py:298 utility_portal.py:328
-msgid "Der API-Schlüssel konnte nicht geändert werden."
-msgstr ""
-
 #: templates/how-it-works.html:10
 msgid "Der Ablauf von der Adresse bis zur aktiven Lokalen Elektrizitätsgemeinschaft."
 msgstr ""
@@ -3668,7 +3653,7 @@ msgstr ""
 msgid "Der Teilnahmeweg ist noch nicht freigegeben. Fragen dazu: %(contact)s."
 msgstr ""
 
-#: registration.py:63 utility_portal.py:108 verein_finance.py:63
+#: registration.py:63 utility_portal.py:109 verein_finance.py:63
 msgid "Der Text ist zu lang oder enthält ungültige Zeichen."
 msgstr ""
 
@@ -3719,7 +3704,7 @@ msgid ""
 "teilnehmenden Endverbraucher erreichen."
 msgstr ""
 
-#: app.py:116 formation_guide.py:35
+#: app.py:117 formation_guide.py:35
 msgid ""
 "Der Verteilnetzbetreiber rechnet Netznutzung und Messung ab, bei Teilnehmenden in der "
 "Grundversorgung auch den übrigen Strombezug. Die LEG oder ihr Dienstleister rechnet den innerhalb"
@@ -3797,11 +3782,15 @@ msgstr ""
 msgid "Der Zahlungseintrag enthält keinen gültigen Betrag."
 msgstr ""
 
+#: templates/utility/dashboard.html:219 utility_portal.py:317 utility_portal.py:352
+msgid "Der Zugang konnte nicht geändert werden."
+msgstr ""
+
 #: municipality.py:198
 msgid "Der Zugangslink ist ungültig oder bereits verwendet."
 msgstr ""
 
-#: admin.py:755
+#: admin.py:751
 msgid "Der Zugangslink konnte nicht gesendet werden."
 msgstr ""
 
@@ -3826,7 +3815,7 @@ msgid ""
 "anschliessend."
 msgstr ""
 
-#: app.py:818
+#: app.py:819
 msgid ""
 "Der mit diesem Link verknüpfte Eintrag (Adressprofil oder offene Gebietsanfrage) ist jetzt "
 "erfolgreich gelöscht."
@@ -3893,7 +3882,7 @@ msgstr ""
 msgid "Die Akku-Konfiguration ist unvollständig oder passt nicht zu den abgerechneten Mitgliedern."
 msgstr ""
 
-#: admin.py:634 admin.py:638
+#: admin.py:630 admin.py:634
 msgid "Die Aktion ist fehlgeschlagen. Versuchen Sie es erneut."
 msgstr ""
 
@@ -4242,7 +4231,7 @@ msgid ""
 "Prozent der Anschlussleistung aller teilnehmenden Endverbraucher."
 msgstr ""
 
-#: admin.py:640
+#: admin.py:636
 msgid "Die Lieferung ist nicht mehr aktuell oder bereits geprüft."
 msgstr ""
 
@@ -4565,6 +4554,10 @@ msgstr ""
 msgid "Die Zahlungsfrist der Richtlinie ist ungültig."
 msgstr ""
 
+#: templates/utility/dashboard.html:88
+msgid "Die Zugänge können gerade nicht geladen werden."
+msgstr ""
+
 #: templates/release/knowledge.html:17
 msgid ""
 "Die Zuordnung von Mengen und Preisen zu einer Periode und zu Beteiligten. Ein Entwurf muss "
@@ -4627,7 +4620,7 @@ msgid "Die gemessene lokale Energiemenge stimmt nicht mit der Rechnung überein.
 msgstr ""
 
 #: sandbox_seed.py:123
-msgid "Die gespeicherte E-Mail-Sprache und der Schlüsselstatus bleiben beim Kontowechsel erhalten."
+msgid "Die gespeicherte E-Mail-Sprache und der Zugangsstatus bleiben beim Kontowechsel erhalten."
 msgstr ""
 
 #: sandbox_seed.py:45 sandbox_worker.py:116
@@ -4733,7 +4726,7 @@ msgid ""
 "Mitgliedermutation ist bereits erfasst."
 msgstr ""
 
-#: admin.py:694 templates/admin/municipality_claims.html:43
+#: admin.py:690 templates/admin/municipality_claims.html:43
 msgid "Diese Anfrage hat eine ungültige E-Mail-Adresse."
 msgstr ""
 
@@ -4917,7 +4910,7 @@ msgid ""
 "unten."
 msgstr ""
 
-#: admin.py:674
+#: admin.py:670
 msgid "Dieser Eintrag wurde bereits moderiert. Laden Sie die Übersicht neu."
 msgstr ""
 
@@ -4975,6 +4968,10 @@ msgstr ""
 
 #: templates/leg_workspace/settings.html:55
 msgid "Dieser Teilnehmer führt Ladung und Entladung des Speichers über seinen eigenen Messpunkt."
+msgstr ""
+
+#: utility_portal.py:319
+msgid "Dieser Zugang ist nicht aktiv."
 msgstr ""
 
 #: templates/dashboard.html:51
@@ -5139,7 +5136,7 @@ msgstr ""
 #: billing_policy.py:100 templates/admin/municipality_claims.html:17 templates/admin/ops.html:101
 #: templates/leg_workspace/correspondence.html:19 templates/leg_workspace/correspondence.html:41
 #: templates/partials/address_intake.html:45 templates/partials/address_intake.html:71
-#: templates/utility/dashboard.html:136 templates/verein/application.html:7
+#: templates/utility/dashboard.html:164 templates/verein/application.html:7
 #: templates/verein/join.html:10 templates/verein/login.html:8 templates/verein/member_access.html:4
 msgid "E-Mail"
 msgstr ""
@@ -5171,12 +5168,16 @@ msgstr ""
 msgid "E-Mail-Adresse ist erforderlich"
 msgstr ""
 
-#: security_utils.py:83 utility_portal.py:122
+#: security_utils.py:83 utility_portal.py:123
 msgid "E-Mail-Adresse ist zu lang"
 msgstr ""
 
-#: sandbox_seed.py:115 templates/release/sandbox_preview.html:7
+#: templates/release/sandbox_preview.html:7
 msgid "E-Mail-Sprache und API-Zugang verwalten"
+msgstr ""
+
+#: sandbox_seed.py:115
+msgid "E-Mail-Sprache und Zugang für Messdaten verwalten"
 msgstr ""
 
 #: templates/impressum.html:36
@@ -5185,6 +5186,10 @@ msgstr ""
 
 #: templates/sandbox/entry_standard.html:29
 msgid "E-Mails, Dokumente und Zahlungen sind Simulationen."
+msgstr ""
+
+#: templates/utility/dashboard.html:76
+msgid "E66-Dokumente (XML)"
 msgstr ""
 
 #: templates/sandbox/metering.html:23
@@ -6251,7 +6256,7 @@ msgstr ""
 msgid "Erste LEG gründen"
 msgstr ""
 
-#: templates/utility/dashboard.html:117
+#: templates/utility/dashboard.html:145
 msgid "Erste LEG-Gründung starten"
 msgstr ""
 
@@ -6281,7 +6286,7 @@ msgstr ""
 msgid "Erstellt mit OpenLEG"
 msgstr ""
 
-#: templates/utility/dashboard.html:149
+#: templates/utility/dashboard.html:177
 msgid "Erster Login"
 msgstr ""
 
@@ -6368,13 +6373,13 @@ msgstr ""
 msgid "Falls Sie keinen gültigen Link mehr haben, senden wir Ihnen einen neuen Zugang per E-Mail."
 msgstr ""
 
-#: app.py:752 dashboard_routes.py:425 municipality.py:213 verein_routes.py:82
+#: app.py:753 dashboard_routes.py:425 municipality.py:213 verein_routes.py:82
 msgid ""
 "Falls die Adresse berechtigt ist und wir eine E-Mail senden können, erhalten Sie einen Link. "
 "Falls keine E-Mail ankommt, versuchen Sie es in einer Stunde erneut."
 msgstr ""
 
-#: utility_portal.py:223
+#: utility_portal.py:224
 msgid ""
 "Falls ein Konto zu dieser Adresse gehört und wir einen Login-Link senden können, erhalten Sie "
 "eine E-Mail. Fordern Sie den Login-Link später erneut an, falls keine E-Mail ankommt."
@@ -6388,7 +6393,7 @@ msgstr ""
 msgid "Falls wir Ihre Anfrage freigeben, senden wir Ihnen einen Zugangslink per E-Mail."
 msgstr ""
 
-#: app.py:599 interest_intake.py:85 verein_routes.py:237
+#: app.py:600 interest_intake.py:85 verein_routes.py:237
 msgid ""
 "Falls wir eine E-Mail an diese Adresse senden können, erhalten Sie einen Bestätigungslink. "
 "Versuchen Sie es später erneut, falls keine E-Mail ankommt."
@@ -6439,10 +6444,6 @@ msgstr ""
 
 #: templates/gemeinde/onboarding.html:164
 msgid "Fehler bei der Registrierung."
-msgstr ""
-
-#: templates/utility/dashboard.html:177
-msgid "Fehler beim Erstellen des Schlüssels."
 msgstr ""
 
 #: templates/utility/login.html:73
@@ -6518,7 +6519,7 @@ msgstr ""
 msgid "Fingerabdruck:"
 msgstr ""
 
-#: templates/utility/dashboard.html:128
+#: templates/utility/dashboard.html:156
 msgid "Firma"
 msgstr ""
 
@@ -6530,7 +6531,7 @@ msgstr ""
 msgid "Firmenname und E-Mail sind Pflichtfelder."
 msgstr ""
 
-#: utility_portal.py:114
+#: utility_portal.py:115
 msgid "Firmenname und E-Mail sind erforderlich."
 msgstr ""
 
@@ -7050,7 +7051,7 @@ msgstr ""
 msgid "Ganze Rangliste ansehen"
 msgstr ""
 
-#: admin.py:222
+#: admin.py:200
 msgid "Geben Sie EICs mit 16 Zeichen und gültigem Prüfzeichen ein."
 msgstr ""
 
@@ -7128,7 +7129,7 @@ msgstr ""
 msgid "Gebiet und Voraussetzungen prüfen"
 msgstr ""
 
-#: app.py:702
+#: app.py:703
 msgid "Gebäude nicht gefunden."
 msgstr ""
 
@@ -8335,7 +8336,7 @@ msgid "Ihr eigenes Demodorf"
 msgstr ""
 
 #: sandbox_seed.py:117
-msgid "Ihr fiktiver Netzbetreiber ist aktiv und hat noch keinen API-Schlüssel."
+msgid "Ihr fiktiver Netzbetreiber ist aktiv und hat einen Zugang für Messdaten im Netzgebiet Sonnwil."
 msgstr ""
 
 #: sandbox_worker.py:111
@@ -8850,7 +8851,7 @@ msgstr ""
 msgid "Ist Ihr LEG-Eintrag bei OpenLEG noch aktuell?"
 msgstr ""
 
-#: app.py:153 formation_guide.py:72
+#: app.py:154 formation_guide.py:72
 msgid "Ist OpenLEG an einen bestimmten Netzbetreiber gebunden?"
 msgstr ""
 
@@ -8867,7 +8868,7 @@ msgstr ""
 msgid "Ja"
 msgstr ""
 
-#: app.py:129 formation_guide.py:48
+#: app.py:130 formation_guide.py:48
 msgid ""
 "Ja. Unter der Lizenz AGPL-3.0-or-later dürfen Sie OpenLEG installieren, nutzen und anpassen. Auch"
 " ein Fork ist erlaubt. Wenn Sie eine veränderte Version über ein Netzwerk anbieten, müssen Sie "
@@ -9000,11 +9001,11 @@ msgstr ""
 msgid "Kanal"
 msgstr ""
 
-#: app.py:164 formation_guide.py:83
+#: app.py:165 formation_guide.py:83
 msgid "Kann OpenLEG unsere Gruppe persönlich unterstützen?"
 msgstr ""
 
-#: app.py:102 formation_guide.py:21
+#: app.py:103 formation_guide.py:21
 msgid "Kann eine LEG mehrere Gemeinden oder VNB-Gebiete umfassen?"
 msgstr ""
 
@@ -9180,7 +9181,7 @@ msgstr ""
 msgid "Keine Datei ausgewählt"
 msgstr ""
 
-#: app.py:517 app.py:569 app.py:624
+#: app.py:518 app.py:570 app.py:625
 msgid "Keine Daten empfangen."
 msgstr ""
 
@@ -9351,7 +9352,7 @@ msgstr ""
 msgid "Keine ausstehenden Einträge"
 msgstr ""
 
-#: app.py:547
+#: app.py:548
 msgid "Keine direkten Partner gefunden."
 msgstr ""
 
@@ -9524,7 +9525,7 @@ msgstr ""
 msgid "Kontaktanfragen |"
 msgstr ""
 
-#: templates/utility/dashboard.html:132
+#: templates/utility/dashboard.html:160
 msgid "Kontaktperson"
 msgstr ""
 
@@ -9558,7 +9559,7 @@ msgstr ""
 msgid "Kontoauszug importieren"
 msgstr ""
 
-#: templates/utility/dashboard.html:125
+#: templates/utility/dashboard.html:153
 msgid "Kontoinformationen"
 msgstr ""
 
@@ -10182,7 +10183,7 @@ msgstr ""
 msgid "Letzter Import"
 msgstr ""
 
-#: templates/utility/dashboard.html:148
+#: templates/utility/dashboard.html:176
 msgid "Letzter Login"
 msgstr ""
 
@@ -10231,7 +10232,7 @@ msgstr ""
 msgid "Lizenz"
 msgstr ""
 
-#: app.py:138 formation_guide.py:57 templates/release/pricing.html:6
+#: app.py:139 formation_guide.py:57 templates/release/pricing.html:6
 msgid "Lizenz lesen"
 msgstr ""
 
@@ -11031,7 +11032,7 @@ msgstr ""
 msgid "Möglicherweise betroffen / unbekannt"
 msgstr ""
 
-#: templates/utility/dashboard.html:68 templates/utility/dashboard.html:145
+#: templates/utility/dashboard.html:68 templates/utility/dashboard.html:173
 msgid "N/A"
 msgstr ""
 
@@ -11170,13 +11171,13 @@ msgid ""
 "Ihre Anschlüsse passen, klären Sie mit dem Netzbetreiber."
 msgstr ""
 
-#: app.py:106 formation_guide.py:25
+#: app.py:107 formation_guide.py:25
 msgid ""
 "Nein. Eine LEG bleibt innerhalb einer politischen Gemeinde und im Netzgebiet eines "
 "Verteilnetzbetreibers. Für mehrere Gemeinden oder VNB-Gebiete braucht es separate lokale LEGs."
 msgstr ""
 
-#: app.py:93 formation_guide.py:12
+#: app.py:94 formation_guide.py:12
 msgid ""
 "Nein. Vorhandene gesetzeskonforme Smart Meter des Verteilnetzbetreibers werden weiterverwendet. "
 "Fehlende erforderliche Geräte installiert der Verteilnetzbetreiber nach einem gültigen Antrag. "
@@ -11313,6 +11314,10 @@ msgstr ""
 msgid "Netzentgeltvorteil"
 msgstr ""
 
+#: templates/utility/dashboard.html:95
+msgid "Netzgebiet"
+msgstr ""
+
 #: templates/gemeinde/profil.html:109
 msgid "Netzgebühr aktuell"
 msgstr ""
@@ -11343,7 +11348,7 @@ msgid "Netztrennung"
 msgstr ""
 
 #: templates/gemeinde/onboarding.html:168 templates/partials/address_intake.html:123
-#: templates/utility/dashboard.html:180 templates/utility/login.html:77
+#: templates/utility/dashboard.html:222 templates/utility/login.html:77
 msgid "Netzwerkfehler."
 msgstr ""
 
@@ -11383,16 +11388,8 @@ msgstr ""
 msgid "Neue Version gespeichert."
 msgstr ""
 
-#: templates/utility/dashboard.html:164
-msgid "Neuen API-Schlüssel erstellen? Der alte wird ungültig."
-msgstr ""
-
 #: templates/dashboard.html:22 templates/dashboard.html:63
 msgid "Neuen Link anfordern"
-msgstr ""
-
-#: templates/utility/dashboard.html:85
-msgid "Neuen Schlüssel erstellen"
 msgstr ""
 
 #: templates/utility/register.html:59
@@ -11401,6 +11398,10 @@ msgstr ""
 
 #: sandbox_worker.py:104
 msgid "Neuer Haushalt"
+msgstr ""
+
+#: utility_portal.py:330
+msgid "Neuer Zugang erstellt. Speichern Sie ihn sicher, er wird nur einmal angezeigt."
 msgstr ""
 
 #: templates/leg_billing.html:32
@@ -11420,7 +11421,7 @@ msgstr ""
 #: templates/leg_invoice_detail.html:20 templates/leg_invoice_detail.html:22
 #: templates/leg_invoice_detail.html:27 templates/leg_invoices.html:45 templates/leg_invoices.html:48
 #: templates/leg_invoices.html:54 templates/leg_payments.html:138 templates/utility/dashboard.html:64
-#: templates/utility/dashboard.html:133 templates/utility/dashboard.html:141
+#: templates/utility/dashboard.html:161 templates/utility/dashboard.html:169
 msgid "Nicht angegeben"
 msgstr ""
 
@@ -11452,6 +11453,10 @@ msgstr ""
 
 #: equipment.py:32
 msgid "Nicht mehr benötigte Zugänge"
+msgstr ""
+
+#: templates/utility/dashboard.html:111 templates/utility/dashboard.html:216
+msgid "Nicht mehr gültig"
 msgstr ""
 
 #: sandbox_metering.py:71
@@ -11509,16 +11514,16 @@ msgid ""
 "einzelnen Export."
 msgstr ""
 
-#: templates/utility/dashboard.html:82
-msgid "Noch kein API-Schlüssel vorhanden."
-msgstr ""
-
 #: templates/utility/login.html:47
 msgid "Noch kein Konto?"
 msgstr ""
 
 #: templates/leg_payments.html:92
 msgid "Noch kein Kontoauszug importiert."
+msgstr ""
+
+#: templates/utility/dashboard.html:90
+msgid "Noch kein Zugang für Messdaten vorhanden."
 msgstr ""
 
 #: templates/leg_billing.html:27
@@ -11762,12 +11767,8 @@ msgid ""
 " Sammelkonten und keine Zugangsdaten."
 msgstr ""
 
-#: templates/utility/dashboard.html:157
+#: templates/utility/dashboard.html:185
 msgid "Nutzen Sie LEG-Daten in Ihren bestehenden Systemen."
-msgstr ""
-
-#: templates/utility/dashboard.html:80
-msgid "Nutzen Sie den Header"
 msgstr ""
 
 #: templates/impressum.html:49
@@ -11945,7 +11946,7 @@ msgid ""
 "Gemeinden."
 msgstr ""
 
-#: templates/utility/dashboard.html:99
+#: templates/utility/dashboard.html:126
 msgid "Onboarding"
 msgstr ""
 
@@ -12128,7 +12129,7 @@ msgid ""
 " Gemeinden und Entwickler, ohne Lizenzkosten oder Datenverkauf."
 msgstr ""
 
-#: app.py:157 formation_guide.py:76 templates/leg_gruenden.html:87
+#: app.py:158 formation_guide.py:76 templates/leg_gruenden.html:87
 msgid ""
 "OpenLEG ist ohne Bindung an einen bestimmten VNB konzipiert. Noch ist nicht jede VNB-Anbindung "
 "fertig umgesetzt. Anmeldung und Datenlieferung müssen pro VNB konfiguriert werden."
@@ -12195,6 +12196,12 @@ msgid ""
 "OpenLEG rechnet mit %(value_gap_grid_reduction_pct_round_0_int)s Prozent tieferer Netznutzung "
 "innerhalb der LEG und %(value_0f_format_value_gap_assumed_consumption_kwh_float_replace)s kWh "
 "Jahresverbrauch. Die Basis bildet der H4 Netznutzungstarif der ElCom."
+msgstr ""
+
+#: templates/utility/dashboard.html:86
+msgid ""
+"OpenLEG richtet jeden Zugang für ein Netzgebiet und bestimmte Datenlieferungen ein. Hier erneuern"
+" oder widerrufen Sie Ihre Zugänge."
 msgstr ""
 
 #: templates/release/knowledge.html:20
@@ -12408,7 +12415,7 @@ msgstr ""
 msgid "Part of the municipality name"
 msgstr ""
 
-#: app.py:554
+#: app.py:555
 msgid "Partner gefunden!"
 msgstr ""
 
@@ -12416,7 +12423,7 @@ msgstr ""
 msgid "Passwort"
 msgstr ""
 
-#: app.py:1021
+#: app.py:1022
 msgid "Period not found"
 msgstr ""
 
@@ -13418,7 +13425,7 @@ msgstr ""
 msgid "Registriert"
 msgstr ""
 
-#: templates/utility/dashboard.html:144
+#: templates/utility/dashboard.html:172
 msgid "Registriert am"
 msgstr ""
 
@@ -13426,7 +13433,7 @@ msgstr ""
 msgid "Registrierte Haushalte"
 msgstr ""
 
-#: templates/utility/dashboard.html:103
+#: templates/utility/dashboard.html:130
 msgid "Registrierung abgeschlossen"
 msgstr ""
 
@@ -13438,7 +13445,7 @@ msgstr ""
 msgid "Registrierung fehlgeschlagen. Bitte versuchen Sie es erneut."
 msgstr ""
 
-#: app.py:142 formation_guide.py:61
+#: app.py:143 formation_guide.py:61
 msgid "Repository öffnen"
 msgstr ""
 
@@ -13827,6 +13834,10 @@ msgid ""
 " bleibt auch die lokale Lieferung abgelehnt, bis Sie einen neuen Schlüssel ausstellen."
 msgstr ""
 
+#: templates/utility/dashboard.html:121
+msgid "Senden Sie den Zugang im Header"
+msgstr ""
+
 #: templates/sandbox/billing.html:24
 msgid "September-Entwurf vorbereiten"
 msgstr ""
@@ -13845,11 +13856,11 @@ msgid ""
 "es können laufende Kosten entstehen."
 msgstr ""
 
-#: app.py:712 app.py:719
+#: app.py:713 app.py:720
 msgid "Server-Fehler beim Verarbeiten der Messdaten."
 msgstr ""
 
-#: app.py:562
+#: app.py:563
 msgid "Server-Fehler. Bitte später erneut versuchen."
 msgstr ""
 
@@ -13959,7 +13970,7 @@ msgstr ""
 msgid "Sie können beide Einwilligungen hier jederzeit ändern."
 msgstr ""
 
-#: admin.py:730
+#: admin.py:726
 msgid "Sie können diese Entscheidung für die Anfrage nicht mehr treffen."
 msgstr ""
 
@@ -14834,7 +14845,7 @@ msgstr ""
 msgid "Teilzahlungen bleiben unverbucht. Klären Sie den offenen Betrag mit der zahlenden Person."
 msgstr ""
 
-#: templates/utility/dashboard.html:140 templates/utility/register.html:87
+#: templates/utility/dashboard.html:168 templates/utility/register.html:87
 msgid "Telefon"
 msgstr ""
 
@@ -15102,7 +15113,7 @@ msgstr ""
 msgid "Ungültige Schweizer Telefonnummer"
 msgstr ""
 
-#: utility_portal.py:188
+#: utility_portal.py:189
 msgid "Ungültiger oder abgelaufener Login-Link."
 msgstr ""
 
@@ -15152,7 +15163,7 @@ msgstr ""
 msgid "Unterstützt werden nur camt.053 und camt.054."
 msgstr ""
 
-#: app.py:171 formation_guide.py:90
+#: app.py:172 formation_guide.py:90
 msgid "Unterstützung anfragen"
 msgstr ""
 
@@ -15845,7 +15856,7 @@ msgstr ""
 msgid "Vorschläge sind gerade nicht verfügbar. Mit Enter öffnen Sie die Trefferseite."
 msgstr ""
 
-#: app.py:167 formation_guide.py:86
+#: app.py:168 formation_guide.py:86
 msgid ""
 "Vorträge, Workshops und Projektunterstützung bieten wir nach vorgängiger Vereinbarung gegen "
 "Honorar an."
@@ -16165,7 +16176,7 @@ msgstr ""
 msgid "Wer handelt mit diesem Schlüssel?"
 msgstr ""
 
-#: app.py:113 formation_guide.py:32
+#: app.py:114 formation_guide.py:32
 msgid "Wer ist für die Abrechnung zuständig?"
 msgstr ""
 
@@ -16197,7 +16208,7 @@ msgstr ""
 msgid "Wetterprognose derzeit nicht verfügbar"
 msgstr ""
 
-#: templates/utility/dashboard.html:113
+#: templates/utility/dashboard.html:141
 msgid "White-Label Branding konfigurieren"
 msgstr ""
 
@@ -16328,7 +16339,7 @@ msgid ""
 "erhalten Sie die nächsten Schritte."
 msgstr ""
 
-#: app.py:806
+#: app.py:807
 msgid ""
 "Wir haben den mit diesem Link verknüpften Eintrag (Adressprofil oder offene Gebietsanfrage) nicht"
 " gelöscht. Der Link ist möglicherweise abgelaufen. Fordern Sie einen neuen Bestätigungslink an."
@@ -16557,11 +16568,11 @@ msgstr ""
 msgid "Wählen Sie eine andere Oberflächensprache und laden Sie das Dashboard neu."
 msgstr ""
 
-#: admin.py:678
+#: admin.py:674
 msgid "Wählen Sie eine gültige Gemeinde oder bestätigen Sie «Keine Gemeinde»."
 msgstr ""
 
-#: site_release.py:90 utility_portal.py:132
+#: site_release.py:90 utility_portal.py:133
 msgid "Wählen Sie einen Kanton aus der Liste."
 msgstr ""
 
@@ -16591,10 +16602,6 @@ msgstr ""
 
 #: templates/release/donations.html:4
 msgid "Währung"
-msgstr ""
-
-#: templates/utility/dashboard.html:80
-msgid "X-API-Key"
 msgstr ""
 
 #: templates/release/donations.html:6
@@ -16781,7 +16788,7 @@ msgstr ""
 msgid "Zu meinen Solargeräten"
 msgstr ""
 
-#: app.py:215 templates/partials/address_intake.html:112
+#: app.py:216 templates/partials/address_intake.html:112
 msgid "Zu viele Anfragen. Bitte warten Sie eine Minute und versuchen Sie es erneut."
 msgstr ""
 
@@ -16805,6 +16812,10 @@ msgstr ""
 msgid "Zug"
 msgstr ""
 
+#: templates/utility/dashboard.html:95
+msgid "Zugang"
+msgstr ""
+
 #: templates/admin/municipality_claims.html:45
 msgid "Zugang bereits vergeben"
 msgstr ""
@@ -16813,12 +16824,36 @@ msgstr ""
 msgid "Zugang entfernt"
 msgstr ""
 
+#: templates/utility/dashboard.html:104
+msgid "Zugang erneuern"
+msgstr ""
+
+#: templates/utility/dashboard.html:194
+msgid "Zugang erneuern? Der bisherige Zugang wird sofort ungültig."
+msgstr ""
+
 #: templates/release/footer.html:10
 msgid "Zugang für Energieversorger"
 msgstr ""
 
+#: templates/utility/dashboard.html:84
+msgid "Zugang für Messdaten"
+msgstr ""
+
+#: templates/utility/dashboard.html:137
+msgid "Zugang für Messdaten erhalten"
+msgstr ""
+
 #: equipment.py:68
 msgid "Zugang vorhanden"
+msgstr ""
+
+#: templates/utility/dashboard.html:107
+msgid "Zugang widerrufen"
+msgstr ""
+
+#: templates/utility/dashboard.html:228
+msgid "Zugang widerrufen?"
 msgstr ""
 
 #: templates/dashboard.html:17 templates/dashboard.html:56 templates/dashboard.html:251
@@ -17139,7 +17174,7 @@ msgstr ""
 msgid "bis 40"
 msgstr ""
 
-#: app.py:696
+#: app.py:697
 msgid "building_id und csv_content erforderlich."
 msgstr ""
 
@@ -17171,10 +17206,6 @@ msgstr ""
 #: templates/gemeinde/verzeichnis.html:129
 #, python-format
 msgid "für \"%(query)s\""
-msgstr ""
-
-#: templates/utility/dashboard.html:80
-msgid "für B2B-API-Anfragen."
 msgstr ""
 
 #: templates/gemeinde/methodik.html:77
@@ -17396,7 +17427,7 @@ msgid ""
 "einen Abrechnungslauf und definitive Rechnungsdokumente sind noch kein durchgängiger Ablauf."
 msgstr ""
 
-#: app.py:693
+#: app.py:694
 msgid "tier muss 1, 2 oder 3 sein."
 msgstr ""
 
@@ -17631,7 +17662,7 @@ msgid "Ändern Sie den Jahresverbrauch im Energieprofil und speichern Sie."
 msgstr ""
 
 #: sandbox_seed.py:120
-msgid "Ändern Sie die E-Mail-Sprache oder erstellen und widerrufen Sie einen API-Schlüssel."
+msgid "Ändern Sie die E-Mail-Sprache oder erneuern und widerrufen Sie den Zugang für Messdaten."
 msgstr ""
 
 #: sandbox_seed.py:73
@@ -17881,10 +17912,6 @@ msgstr ""
 
 #: templates/gemeinde/dashboard.html:115
 msgid "↓"
-msgstr ""
-
-#: templates/utility/dashboard.html:79 templates/utility/dashboard.html:175
-msgid "✓ API-Schlüssel aktiv"
 msgstr ""
 
 #: templates/utility/register.html:97
