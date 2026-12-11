@@ -47,6 +47,8 @@ def validate_response(spec, path, method, response):
         {"components": spec["components"], **schema}, format_checker=FORMATS
     ).validate(response.get_json())
     for name, header in contract.get("headers", {}).items():
+        if header.get("required") is False and name not in response.headers:
+            continue
         assert name in response.headers
         value = response.headers[name]
         if header["schema"].get("type") == "integer":

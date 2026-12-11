@@ -9,6 +9,7 @@ class ErrorCode(StrEnum):
     INVALID_CREDENTIAL = "invalid_credential"
     CAPABILITY_DENIED = "capability_denied"
     NOT_FOUND = "not_found"
+    METHOD_NOT_ALLOWED = "method_not_allowed"
     INVALID_REQUEST = "invalid_request"
     INVALID_PAGINATION = "invalid_pagination"
     INVALID_IDEMPOTENCY_KEY = "invalid_idempotency_key"
@@ -24,6 +25,7 @@ class ErrorCode(StrEnum):
     RETRY_IN_PROGRESS = "retry_in_progress"
     RATE_LIMITED = "rate_limited"
     UNAVAILABLE = "unavailable"
+    INTERNAL_ERROR = "internal_error"
 
 
 class IdempotencyConflict(ValueError):

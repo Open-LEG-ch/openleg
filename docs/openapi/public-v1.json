@@ -121,6 +121,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "operationId": "get_municipalities"
@@ -177,6 +187,16 @@
           },
           "503": {
             "description": "Dienst vor\u00fcbergehend nicht verf\u00fcgbar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
             "content": {
               "application/json": {
                 "schema": {
@@ -265,6 +285,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "operationId": "get_municipalities_bfs_tariffs"
@@ -321,6 +351,16 @@
           },
           "503": {
             "description": "Dienst vor\u00fcbergehend nicht verf\u00fcgbar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
             "content": {
               "application/json": {
                 "schema": {
@@ -434,6 +474,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "operationId": "get_municipalities_bfs_score"
@@ -527,6 +577,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "operationId": "get_municipalities_bfs_leg_potential"
@@ -606,6 +666,16 @@
           },
           "503": {
             "description": "Dienst vor\u00fcbergehend nicht verf\u00fcgbar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
             "content": {
               "application/json": {
                 "schema": {
@@ -809,6 +879,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "operationId": "get_rankings"
@@ -900,6 +980,16 @@
           },
           "503": {
             "description": "Dienst vor\u00fcbergehend nicht verf\u00fcgbar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
             "content": {
               "application/json": {
                 "schema": {
@@ -1066,6 +1156,16 @@
           },
           "503": {
             "description": "Dienst vor\u00fcbergehend nicht verf\u00fcgbar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
             "content": {
               "application/json": {
                 "schema": {
@@ -1249,6 +1349,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "operationId": "post_leg_cluster"
@@ -1374,6 +1484,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "operationId": "post_leg_financial_model"
@@ -1438,6 +1558,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RateLimitError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1530,6 +1660,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RateLimitError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1650,6 +1790,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RateLimitError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1816,6 +1966,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "operationId": "get_site_home"
@@ -1868,6 +2028,16 @@
           },
           "503": {
             "description": "Dienst vor\u00fcbergehend nicht verf\u00fcgbar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
             "content": {
               "application/json": {
                 "schema": {
@@ -1983,6 +2153,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "operationId": "get_site_rankings_movers",
@@ -2086,6 +2266,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "operationId": "get_registry",
@@ -2180,6 +2370,16 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -2243,6 +2443,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RateLimitError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Anfrage nicht m\u00f6glich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -2716,10 +2926,18 @@
             "items": {
               "$ref": "#/components/schemas/Municipality"
             }
+          },
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "retryable": {
+            "type": "boolean"
           }
         },
         "required": [
-          "error"
+          "error",
+          "code",
+          "retryable"
         ],
         "additionalProperties": false
       },
@@ -2827,7 +3045,9 @@
         "type": "object",
         "required": [
           "error",
-          "retry_after_seconds"
+          "retry_after_seconds",
+          "code",
+          "retryable"
         ],
         "properties": {
           "error": {
@@ -2835,9 +3055,29 @@
           },
           "retry_after_seconds": {
             "type": "integer"
+          },
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "retryable": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
+      },
+      "ErrorCode": {
+        "type": "string",
+        "enum": [
+          "invalid_request",
+          "authentication_required",
+          "capability_denied",
+          "not_found",
+          "method_not_allowed",
+          "conflict",
+          "rate_limited",
+          "unavailable",
+          "internal_error"
+        ]
       }
     }
   },

@@ -67,7 +67,11 @@ def test_a_failed_database_read_is_unavailable(full_app_module, method, path):
         response = _request(client, method, path)
 
     assert response.status_code == 503
-    assert response.get_json() == {"error": "Data temporarily unavailable"}
+    assert response.get_json() == {
+        "error": "Data temporarily unavailable",
+        "code": "unavailable",
+        "retryable": True,
+    }
     assert "10.0.0.5" not in response.get_data(as_text=True)
 
 

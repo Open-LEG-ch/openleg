@@ -532,7 +532,7 @@ msgstr ""
 msgid "10-Jahres-Einsparung"
 msgstr ""
 
-#: templates/api_docs.html:93
+#: templates/api_docs.html:94
 msgid "10-year financial projection"
 msgstr ""
 
@@ -979,23 +979,23 @@ msgstr ""
 msgid "Active"
 msgstr ""
 
-#: templates/api_docs.html:53
+#: templates/api_docs.html:54
 msgid "Address"
 msgstr ""
 
-#: templates/api_docs.html:97
+#: templates/api_docs.html:98
 msgid "Address autocomplete"
 msgstr ""
 
-#: templates/api_docs.html:100
+#: templates/api_docs.html:101
 msgid "Address energy profile"
 msgstr ""
 
-#: templates/api_docs.html:54
+#: templates/api_docs.html:55
 msgid "Address lookup and energy profiles"
 msgstr ""
 
-#: templates/api_docs.html:99
+#: templates/api_docs.html:100
 msgid "Address suggestions"
 msgstr ""
 
@@ -1044,11 +1044,11 @@ msgstr ""
 msgid "Adresse ist zu kurz"
 msgstr ""
 
-#: app.py:511
+#: app.py:540
 msgid "Adresse konnte nicht analysiert werden."
 msgstr ""
 
-#: app.py:503
+#: app.py:532
 msgid "Adresse konnte nicht eindeutig geprüft werden."
 msgstr ""
 
@@ -1195,7 +1195,7 @@ msgstr ""
 msgid "Aktueller Snapshot:"
 msgstr ""
 
-#: templates/api_docs.html:74
+#: templates/api_docs.html:75
 msgid "All tariffs"
 msgstr ""
 
@@ -1394,7 +1394,7 @@ msgstr ""
 msgid "Anfrage ablehnen"
 msgstr ""
 
-#: templates/api_docs.html:106 templates/sandbox/operator.html:30
+#: templates/api_docs.html:107 templates/sandbox/operator.html:30
 msgid "Anfrage ausführen"
 msgstr ""
 
@@ -1402,7 +1402,7 @@ msgstr ""
 msgid "Anfrage bestätigen"
 msgstr ""
 
-#: templates/api_docs.html:112
+#: templates/api_docs.html:113
 msgid "Anfrage fehlgeschlagen. Prüfen Sie die Angaben und versuchen Sie es erneut."
 msgstr ""
 
@@ -1410,7 +1410,7 @@ msgstr ""
 msgid "Anfrage ist zu gross"
 msgstr ""
 
-#: i18n.py:367
+#: i18n.py:371 templates/api_docs.html:37
 msgid "Anfrage nicht möglich"
 msgstr ""
 
@@ -1418,7 +1418,7 @@ msgstr ""
 msgid "Anfrage prüfen"
 msgstr ""
 
-#: templates/api_docs.html:110
+#: templates/api_docs.html:111
 msgid "Anfrage wird ausgeführt…"
 msgstr ""
 
@@ -1430,7 +1430,7 @@ msgstr ""
 msgid "Anfrage zurückziehen"
 msgstr ""
 
-#: templates/api_docs.html:105
+#: templates/api_docs.html:106
 msgid "Anfrageinhalt (JSON)"
 msgstr ""
 
@@ -1475,7 +1475,7 @@ msgstr ""
 msgid "Anlagenhinweise"
 msgstr ""
 
-#: app.py:143 formation_guide.py:65
+#: app.py:146 formation_guide.py:65
 msgid "Anleitung zum eigenen Betrieb"
 msgstr ""
 
@@ -1595,7 +1595,7 @@ msgstr ""
 msgid "Anträge und Mitglieder filtern"
 msgstr ""
 
-#: templates/api_docs.html:107 templates/leg_invoice_detail.html:125
+#: templates/api_docs.html:108 templates/leg_invoice_detail.html:125
 #: templates/leg_workspace/members.html:47 templates/member_invoice_detail.html:196
 #: templates/sandbox/questions.html:27
 msgid "Antwort"
@@ -1617,7 +1617,7 @@ msgstr ""
 msgid "Antwort:"
 msgstr ""
 
-#: templates/api_docs.html:108 templates/member_invoice_detail.html:198
+#: templates/api_docs.html:109 templates/member_invoice_detail.html:198
 msgid "Antworten"
 msgstr ""
 
@@ -1927,7 +1927,7 @@ msgstr ""
 msgid "Automatisch verbucht"
 msgstr ""
 
-#: templates/api_docs.html:96
+#: templates/api_docs.html:97
 msgid "Available templates"
 msgstr ""
 
@@ -1983,7 +1983,7 @@ msgstr ""
 msgid "BFS Regionalporträts für Bevölkerung, Fläche und Dichte"
 msgstr ""
 
-#: templates/api_docs.html:59
+#: templates/api_docs.html:60
 msgid "BFS municipality number"
 msgstr ""
 
@@ -2729,7 +2729,7 @@ msgstr ""
 msgid "Bitte geben Sie Ihre Gemeinde an."
 msgstr ""
 
-#: templates/api_docs.html:119
+#: templates/api_docs.html:120
 msgid "Bitte geben Sie die BFS-Gemeindenummer an."
 msgstr ""
 
@@ -2737,7 +2737,7 @@ msgstr ""
 msgid "Bitte geben Sie ein gültiges Datum ein."
 msgstr ""
 
-#: templates/api_docs.html:125
+#: templates/api_docs.html:126
 msgid "Bitte geben Sie eine Adresse an."
 msgstr ""
 
@@ -2773,7 +2773,7 @@ msgstr ""
 msgid "Bitte geben Sie einen gültigen Jahresverbrauch ein."
 msgstr ""
 
-#: templates/api_docs.html:109
+#: templates/api_docs.html:110
 msgid "Bitte geben Sie gültiges JSON ein."
 msgstr ""
 
@@ -2863,7 +2863,7 @@ msgstr ""
 msgid "Bitte zwei Gemeinden mit verfügbaren Daten wählen."
 msgstr ""
 
-#: app.py:87 formation_guide.py:9
+#: app.py:90 formation_guide.py:9
 msgid "Brauchen die Teilnehmenden eigene Smart Meter?"
 msgstr ""
 
@@ -2887,7 +2887,7 @@ msgstr ""
 msgid "Buchungen mit privaten Quellen und bereinigten öffentlichen Angaben"
 msgstr ""
 
-#: templates/api_docs.html:101
+#: templates/api_docs.html:102
 msgid "Building energy profile"
 msgstr ""
 
@@ -2946,7 +2946,7 @@ msgstr ""
 msgid "Cache und kurzfristige technische Zustände."
 msgstr ""
 
-#: templates/api_docs.html:89
+#: templates/api_docs.html:90
 msgid "Calculate LEG value gap"
 msgstr ""
 
@@ -2954,7 +2954,7 @@ msgstr ""
 msgid "Cancelled"
 msgstr ""
 
-#: templates/api_docs.html:56
+#: templates/api_docs.html:57
 msgid "Canton code (e.g. ZH) or all"
 msgstr ""
 
@@ -2978,11 +2978,11 @@ msgstr ""
 msgid "Cloud optional"
 msgstr ""
 
-#: templates/api_docs.html:92
+#: templates/api_docs.html:93
 msgid "Cluster assignments"
 msgstr ""
 
-#: templates/api_docs.html:91
+#: templates/api_docs.html:92
 msgid "Cluster buildings for LEG"
 msgstr ""
 
@@ -3046,7 +3046,7 @@ msgstr ""
 msgid "Danke für die Bestätigung"
 msgstr ""
 
-#: app.py:122 formation_guide.py:44
+#: app.py:125 formation_guide.py:44
 msgid "Darf ich OpenLEG installieren, anpassen oder forken?"
 msgstr ""
 
@@ -3429,7 +3429,7 @@ msgstr ""
 msgid "Den Verein unterstützen"
 msgstr ""
 
-#: templates/api_docs.html:86
+#: templates/api_docs.html:87
 msgid "Density band in inhabitants per km²: low < 250, mid < 1000, high < 3000, very_high from 3000"
 msgstr ""
 
@@ -3719,7 +3719,7 @@ msgid ""
 "teilnehmenden Endverbraucher erreichen."
 msgstr ""
 
-#: app.py:113 formation_guide.py:35
+#: app.py:116 formation_guide.py:35
 msgid ""
 "Der Verteilnetzbetreiber rechnet Netznutzung und Messung ab, bei Teilnehmenden in der "
 "Grundversorgung auch den übrigen Strombezug. Die LEG oder ihr Dienstleister rechnet den innerhalb"
@@ -3826,7 +3826,7 @@ msgid ""
 "anschliessend."
 msgstr ""
 
-#: app.py:789
+#: app.py:818
 msgid ""
 "Der mit diesem Link verknüpfte Eintrag (Adressprofil oder offene Gebietsanfrage) ist jetzt "
 "erfolgreich gelöscht."
@@ -3885,7 +3885,7 @@ msgstr ""
 msgid "Die Abrechnungsperiode ist ungültig."
 msgstr ""
 
-#: templates/api_docs.html:126
+#: templates/api_docs.html:127
 msgid "Die Adresse konnte nicht analysiert werden."
 msgstr ""
 
@@ -4109,7 +4109,7 @@ msgid ""
 "der gemäss separater Vollmacht bestimmt wird."
 msgstr ""
 
-#: templates/api_docs.html:124
+#: templates/api_docs.html:125
 msgid "Die Gruppenbildung ist fehlgeschlagen."
 msgstr ""
 
@@ -4489,7 +4489,7 @@ msgstr ""
 msgid "Die Sprache bleibt bis zur nächsten Auswahl erhalten."
 msgstr ""
 
-#: templates/api_docs.html:118
+#: templates/api_docs.html:119
 msgid "Die Suchanfrage muss mindestens 2 Zeichen enthalten."
 msgstr ""
 
@@ -5884,7 +5884,7 @@ msgid ""
 "nötig."
 msgstr ""
 
-#: templates/api_docs.html:62
+#: templates/api_docs.html:63
 msgid "ElCom tariffs"
 msgstr ""
 
@@ -5984,7 +5984,7 @@ msgstr ""
 msgid "Energiewende-Score"
 msgstr ""
 
-#: templates/api_docs.html:67
+#: templates/api_docs.html:68
 msgid "Energy transition score breakdown"
 msgstr ""
 
@@ -6110,7 +6110,7 @@ msgstr ""
 msgid "Erfolgreich"
 msgstr ""
 
-#: templates/api_docs.html:37
+#: templates/api_docs.html:38
 msgid "Erfolgreiche Antwort"
 msgstr ""
 
@@ -6368,7 +6368,7 @@ msgstr ""
 msgid "Falls Sie keinen gültigen Link mehr haben, senden wir Ihnen einen neuen Zugang per E-Mail."
 msgstr ""
 
-#: app.py:723 dashboard_routes.py:425 municipality.py:213 verein_routes.py:82
+#: app.py:752 dashboard_routes.py:425 municipality.py:213 verein_routes.py:82
 msgid ""
 "Falls die Adresse berechtigt ist und wir eine E-Mail senden können, erhalten Sie einen Link. "
 "Falls keine E-Mail ankommt, versuchen Sie es in einer Stunde erneut."
@@ -6388,7 +6388,7 @@ msgstr ""
 msgid "Falls wir Ihre Anfrage freigeben, senden wir Ihnen einen Zugangslink per E-Mail."
 msgstr ""
 
-#: app.py:570 interest_intake.py:85 verein_routes.py:237
+#: app.py:599 interest_intake.py:85 verein_routes.py:237
 msgid ""
 "Falls wir eine E-Mail an diese Adresse senden können, erhalten Sie einen Bestätigungslink. "
 "Versuchen Sie es später erneut, falls keine E-Mail ankommt."
@@ -6494,7 +6494,7 @@ msgid ""
 "Solardächer zeigen die Idee der gemeinsamen Stromnutzung."
 msgstr ""
 
-#: templates/api_docs.html:94
+#: templates/api_docs.html:95
 msgid "Financial projections"
 msgstr ""
 
@@ -6894,7 +6894,7 @@ msgid ""
 " Entscheid zur Beendigung treffen. Sie können Beschwerde einlegen. Kontakt: %(contact)s."
 msgstr ""
 
-#: templates/api_docs.html:71 templates/api_docs.html:120
+#: templates/api_docs.html:72 templates/api_docs.html:121
 msgid "Für das gewählte Jahr fehlen gültige H4-Tarifdaten für die LEG-Berechnung."
 msgstr ""
 
@@ -7015,7 +7015,7 @@ msgstr ""
 msgid "Für einen festen Checkout, den Sie vor Installation und Updates selbst prüfen."
 msgstr ""
 
-#: templates/api_docs.html:123
+#: templates/api_docs.html:124
 msgid "Für jedes Gebäude sind Breiten- und Längengrad erforderlich."
 msgstr ""
 
@@ -7128,7 +7128,7 @@ msgstr ""
 msgid "Gebiet und Voraussetzungen prüfen"
 msgstr ""
 
-#: app.py:673
+#: app.py:702
 msgid "Gebäude nicht gefunden."
 msgstr ""
 
@@ -7226,7 +7226,7 @@ msgstr ""
 msgid "Gemeinde im Kanton %(kanton)s"
 msgstr ""
 
-#: templates/api_docs.html:115
+#: templates/api_docs.html:116
 msgid "Gemeinde nicht gefunden."
 msgstr ""
 
@@ -7640,7 +7640,7 @@ msgstr ""
 msgid "Gesprächssprache"
 msgstr ""
 
-#: templates/api_docs.html:58
+#: templates/api_docs.html:59
 msgid "Get municipality profile"
 msgstr ""
 
@@ -8850,7 +8850,7 @@ msgstr ""
 msgid "Ist Ihr LEG-Eintrag bei OpenLEG noch aktuell?"
 msgstr ""
 
-#: app.py:150 formation_guide.py:72
+#: app.py:153 formation_guide.py:72
 msgid "Ist OpenLEG an einen bestimmten Netzbetreiber gebunden?"
 msgstr ""
 
@@ -8867,7 +8867,7 @@ msgstr ""
 msgid "Ja"
 msgstr ""
 
-#: app.py:126 formation_guide.py:48
+#: app.py:129 formation_guide.py:48
 msgid ""
 "Ja. Unter der Lizenz AGPL-3.0-or-later dürfen Sie OpenLEG installieren, nutzen und anpassen. Auch"
 " ein Fork ist erlaubt. Wenn Sie eine veränderte Version über ein Netzwerk anbieten, müssen Sie "
@@ -9000,11 +9000,11 @@ msgstr ""
 msgid "Kanal"
 msgstr ""
 
-#: app.py:161 formation_guide.py:83
+#: app.py:164 formation_guide.py:83
 msgid "Kann OpenLEG unsere Gruppe persönlich unterstützen?"
 msgstr ""
 
-#: app.py:99 formation_guide.py:21
+#: app.py:102 formation_guide.py:21
 msgid "Kann eine LEG mehrere Gemeinden oder VNB-Gebiete umfassen?"
 msgstr ""
 
@@ -9066,11 +9066,11 @@ msgstr ""
 msgid "Kein Geschäftsmodell"
 msgstr ""
 
-#: templates/api_docs.html:121
+#: templates/api_docs.html:122
 msgid "Kein H4-Tarif gefunden."
 msgstr ""
 
-#: templates/api_docs.html:117
+#: templates/api_docs.html:118
 msgid "Kein H4-Tarif gefunden. Aktualisieren Sie zuerst die Daten."
 msgstr ""
 
@@ -9180,7 +9180,7 @@ msgstr ""
 msgid "Keine Datei ausgewählt"
 msgstr ""
 
-#: app.py:488 app.py:540 app.py:595
+#: app.py:517 app.py:569 app.py:624
 msgid "Keine Daten empfangen."
 msgstr ""
 
@@ -9298,7 +9298,7 @@ msgstr ""
 msgid "Keine Snapshots"
 msgstr ""
 
-#: templates/api_docs.html:116
+#: templates/api_docs.html:117
 msgid "Keine Solardaten gefunden."
 msgstr ""
 
@@ -9351,7 +9351,7 @@ msgstr ""
 msgid "Keine ausstehenden Einträge"
 msgstr ""
 
-#: app.py:518
+#: app.py:547
 msgid "Keine direkten Partner gefunden."
 msgstr ""
 
@@ -9443,7 +9443,7 @@ msgstr ""
 msgid "Kennzahlen"
 msgstr ""
 
-#: templates/api_docs.html:38
+#: templates/api_docs.html:39
 msgid "Kennzahlen der Startseite"
 msgstr ""
 
@@ -9722,7 +9722,7 @@ msgid ""
 "Schweiz"
 msgstr ""
 
-#: templates/api_docs.html:51
+#: templates/api_docs.html:52
 msgid "LEG Toolkit"
 msgstr ""
 
@@ -9750,7 +9750,7 @@ msgstr ""
 msgid "LEG beim Netzbetreiber anmelden"
 msgstr ""
 
-#: templates/api_docs.html:95
+#: templates/api_docs.html:96
 msgid "LEG contract templates"
 msgstr ""
 
@@ -9766,7 +9766,7 @@ msgstr ""
 msgid "LEG ermöglichen."
 msgstr ""
 
-#: templates/api_docs.html:52
+#: templates/api_docs.html:53
 msgid "LEG formation tools: value-gap, clustering, financial model"
 msgstr ""
 
@@ -9833,7 +9833,7 @@ msgstr ""
 msgid "LEG und Sprache wechseln"
 msgstr ""
 
-#: templates/api_docs.html:69
+#: templates/api_docs.html:70
 msgid "LEG value-gap analysis"
 msgstr ""
 
@@ -9970,7 +9970,7 @@ msgstr ""
 msgid "LEG-Verwaltung"
 msgstr ""
 
-#: templates/admin/ops.html:38 templates/api_docs.html:39 templates/fuer_gemeinden.html:107
+#: templates/admin/ops.html:38 templates/api_docs.html:40 templates/fuer_gemeinden.html:107
 #: templates/gemeinde/profil.html:146 templates/leg_verzeichnis/detail.html:57
 #: templates/leg_verzeichnis/leg_check.html:66 templates/release/navigation.html:8
 msgid "LEG-Verzeichnis"
@@ -9980,7 +9980,7 @@ msgstr ""
 msgid "LEG-Verzeichnis: Lokale Elektrizitätsgemeinschaften in der Schweiz | OpenLEG"
 msgstr ""
 
-#: templates/api_docs.html:40
+#: templates/api_docs.html:41
 msgid "LEG-Verzeichniseintrag"
 msgstr ""
 
@@ -10214,11 +10214,11 @@ msgstr ""
 msgid "Link teilen, Interessierte sammeln"
 msgstr ""
 
-#: templates/api_docs.html:55
+#: templates/api_docs.html:56
 msgid "List all municipalities"
 msgstr ""
 
-#: templates/api_docs.html:57
+#: templates/api_docs.html:58
 msgid "List of municipality profiles"
 msgstr ""
 
@@ -10231,7 +10231,7 @@ msgstr ""
 msgid "Lizenz"
 msgstr ""
 
-#: app.py:135 formation_guide.py:57 templates/release/pricing.html:6
+#: app.py:138 formation_guide.py:57 templates/release/pricing.html:6
 msgid "Lizenz lesen"
 msgstr ""
 
@@ -10403,7 +10403,7 @@ msgstr ""
 msgid "Manuelles Paket vorbereiten"
 msgstr ""
 
-#: templates/api_docs.html:79
+#: templates/api_docs.html:80
 msgid "Max number of results"
 msgstr ""
 
@@ -10720,7 +10720,7 @@ msgstr ""
 msgid "Mieter/in"
 msgstr ""
 
-#: templates/api_docs.html:122
+#: templates/api_docs.html:123
 msgid "Mindestens 2 Gebäude sind erforderlich."
 msgstr ""
 
@@ -10987,15 +10987,15 @@ msgstr ""
 msgid "Monate"
 msgstr ""
 
-#: templates/api_docs.html:49
+#: templates/api_docs.html:50
 msgid "Municipalities"
 msgstr ""
 
-#: templates/api_docs.html:50
+#: templates/api_docs.html:51
 msgid "Municipality energy profiles and data"
 msgstr ""
 
-#: templates/api_docs.html:60
+#: templates/api_docs.html:61
 msgid "Municipality profile"
 msgstr ""
 
@@ -11170,13 +11170,13 @@ msgid ""
 "Ihre Anschlüsse passen, klären Sie mit dem Netzbetreiber."
 msgstr ""
 
-#: app.py:103 formation_guide.py:25
+#: app.py:106 formation_guide.py:25
 msgid ""
 "Nein. Eine LEG bleibt innerhalb einer politischen Gemeinde und im Netzgebiet eines "
 "Verteilnetzbetreibers. Für mehrere Gemeinden oder VNB-Gebiete braucht es separate lokale LEGs."
 msgstr ""
 
-#: app.py:90 formation_guide.py:12
+#: app.py:93 formation_guide.py:12
 msgid ""
 "Nein. Vorhandene gesetzeskonforme Smart Meter des Verteilnetzbetreibers werden weiterverwendet. "
 "Fehlende erforderliche Geräte installiert der Verteilnetzbetreiber nach einem gültigen Antrag. "
@@ -11347,7 +11347,7 @@ msgstr ""
 msgid "Netzwerkfehler."
 msgstr ""
 
-#: templates/api_docs.html:111 templates/partials/address_intake.html:120
+#: templates/api_docs.html:112 templates/partials/address_intake.html:120
 #: templates/utility/register.html:154
 msgid "Netzwerkfehler. Bitte erneut versuchen."
 msgstr ""
@@ -11486,11 +11486,11 @@ msgstr ""
 msgid "Nidwalden"
 msgstr ""
 
-#: templates/api_docs.html:72
+#: templates/api_docs.html:73
 msgid "No H4 tariff"
 msgstr ""
 
-#: templates/admin/ops.html:222 templates/api_docs.html:66
+#: templates/admin/ops.html:222 templates/api_docs.html:67
 msgid "No data"
 msgstr ""
 
@@ -11667,7 +11667,7 @@ msgstr ""
 msgid "Noch unbezahlte Verpflichtungen"
 msgstr ""
 
-#: templates/api_docs.html:61
+#: templates/api_docs.html:62
 msgid "Not found"
 msgstr ""
 
@@ -11973,11 +11973,11 @@ msgstr ""
 msgid "Open-source Infrastruktur für Schweizer LEG"
 msgstr ""
 
-#: templates/api_docs.html:41
+#: templates/api_docs.html:42
 msgid "OpenAPI-Vertrag"
 msgstr ""
 
-#: templates/api_docs.html:47 templates/fuer_bewohner.html:23 templates/how-it-works.html:23
+#: templates/api_docs.html:48 templates/fuer_bewohner.html:23 templates/how-it-works.html:23
 #: templates/index.html:25 templates/index.html:36 templates/leg_kalkulator.html:24
 #: templates/pricing.html:23
 msgid "OpenLEG"
@@ -12017,7 +12017,7 @@ msgstr ""
 msgid "OpenLEG Modellrechnung"
 msgstr ""
 
-#: templates/api_docs.html:46
+#: templates/api_docs.html:47
 msgid "OpenLEG Public API"
 msgstr ""
 
@@ -12128,7 +12128,7 @@ msgid ""
 " Gemeinden und Entwickler, ohne Lizenzkosten oder Datenverkauf."
 msgstr ""
 
-#: app.py:154 formation_guide.py:76 templates/leg_gruenden.html:87
+#: app.py:157 formation_guide.py:76 templates/leg_gruenden.html:87
 msgid ""
 "OpenLEG ist ohne Bindung an einen bestimmten VNB konzipiert. Noch ist nicht jede VNB-Anbindung "
 "fertig umgesetzt. Anmeldung und Datenlieferung müssen pro VNB konfiguriert werden."
@@ -12356,7 +12356,7 @@ msgstr ""
 msgid "PLZ"
 msgstr ""
 
-#: templates/api_docs.html:98
+#: templates/api_docs.html:99
 msgid "PLZ range e.g. 8000-8999"
 msgstr ""
 
@@ -12395,7 +12395,7 @@ msgstr ""
 msgid "Panel-Jahr"
 msgstr ""
 
-#: templates/api_docs.html:103
+#: templates/api_docs.html:104
 msgid "Parameter"
 msgstr ""
 
@@ -12404,11 +12404,11 @@ msgstr ""
 msgid "Parse-Fehler mit Delimiter '%(delimiter)s'."
 msgstr ""
 
-#: templates/api_docs.html:81
+#: templates/api_docs.html:82
 msgid "Part of the municipality name"
 msgstr ""
 
-#: app.py:525
+#: app.py:554
 msgid "Partner gefunden!"
 msgstr ""
 
@@ -12416,7 +12416,7 @@ msgstr ""
 msgid "Passwort"
 msgstr ""
 
-#: app.py:992
+#: app.py:1021
 msgid "Period not found"
 msgstr ""
 
@@ -12478,7 +12478,7 @@ msgstr ""
 msgid "Plattform"
 msgstr ""
 
-#: templates/api_docs.html:85
+#: templates/api_docs.html:86
 msgid "Population band: small < 5000, medium < 20000, large < 100000, xl from 100000"
 msgstr ""
 
@@ -12646,7 +12646,7 @@ msgid ""
 "Dorf. Sie brauchen keine persönlichen Angaben."
 msgstr ""
 
-#: templates/api_docs.html:48
+#: templates/api_docs.html:49
 msgid "Production"
 msgstr ""
 
@@ -13152,7 +13152,7 @@ msgstr ""
 msgid "Quellvertrag"
 msgstr ""
 
-#: templates/api_docs.html:88
+#: templates/api_docs.html:89
 msgid "Query too short"
 msgstr ""
 
@@ -13192,15 +13192,15 @@ msgstr ""
 msgid "Rangliste ansehen"
 msgstr ""
 
-#: templates/api_docs.html:76
+#: templates/api_docs.html:77
 msgid "Ranked list"
 msgstr ""
 
-#: templates/api_docs.html:75
+#: templates/api_docs.html:76
 msgid "Ranked municipalities"
 msgstr ""
 
-#: templates/api_docs.html:84
+#: templates/api_docs.html:85
 msgid "Ranking metric"
 msgstr ""
 
@@ -13438,7 +13438,7 @@ msgstr ""
 msgid "Registrierung fehlgeschlagen. Bitte versuchen Sie es erneut."
 msgstr ""
 
-#: app.py:139 formation_guide.py:61
+#: app.py:142 formation_guide.py:61
 msgid "Repository öffnen"
 msgstr ""
 
@@ -13633,7 +13633,7 @@ msgid ""
 "digitales Display (keine Drehscheibe)."
 msgstr ""
 
-#: templates/api_docs.html:104
+#: templates/api_docs.html:105
 msgid "Schema"
 msgstr ""
 
@@ -13719,19 +13719,19 @@ msgstr ""
 msgid "Score"
 msgstr ""
 
-#: templates/api_docs.html:68
+#: templates/api_docs.html:69
 msgid "Score with component breakdown"
 msgstr ""
 
-#: templates/api_docs.html:77
+#: templates/api_docs.html:78
 msgid "Search municipalities"
 msgstr ""
 
-#: templates/api_docs.html:78
+#: templates/api_docs.html:79
 msgid "Search query (min 2 chars)"
 msgstr ""
 
-#: templates/api_docs.html:87
+#: templates/api_docs.html:88
 msgid "Search results"
 msgstr ""
 
@@ -13845,11 +13845,11 @@ msgid ""
 "es können laufende Kosten entstehen."
 msgstr ""
 
-#: app.py:683 app.py:690
+#: app.py:712 app.py:719
 msgid "Server-Fehler beim Verarbeiten der Messdaten."
 msgstr ""
 
-#: app.py:533
+#: app.py:562
 msgid "Server-Fehler. Bitte später erneut versuchen."
 msgstr ""
 
@@ -14228,7 +14228,7 @@ msgstr ""
 msgid "Software, Wissen und Austausch pflegen"
 msgstr ""
 
-#: templates/api_docs.html:65
+#: templates/api_docs.html:66
 msgid "Solar potential data"
 msgstr ""
 
@@ -14291,7 +14291,7 @@ msgstr ""
 msgid "Solarnutzung:"
 msgstr ""
 
-#: templates/api_docs.html:42 templates/gemeinde/rangliste.html:18 templates/index.html:329
+#: templates/api_docs.html:43 templates/gemeinde/rangliste.html:18 templates/index.html:329
 msgid "Solarnutzungs-Rangliste"
 msgstr ""
 
@@ -14327,7 +14327,7 @@ msgstr ""
 msgid "Solothurn"
 msgstr ""
 
-#: templates/api_docs.html:64
+#: templates/api_docs.html:65
 msgid "Sonnendach solar data"
 msgstr ""
 
@@ -14341,7 +14341,7 @@ msgstr ""
 msgid "Sonnwil ausprobieren"
 msgstr ""
 
-#: templates/api_docs.html:80
+#: templates/api_docs.html:81
 msgid "Sort order: name, population, energy_transition_score or leg_value_gap_chf"
 msgstr ""
 
@@ -14741,19 +14741,19 @@ msgstr ""
 msgid "Tarife, Verbrauch und lokale Produktion prüfen."
 msgstr ""
 
-#: templates/api_docs.html:63
+#: templates/api_docs.html:64
 msgid "Tariff records"
 msgstr ""
 
-#: templates/api_docs.html:83
+#: templates/api_docs.html:84
 msgid "Tariff year"
 msgstr ""
 
-#: templates/api_docs.html:82
+#: templates/api_docs.html:83
 msgid "Tariff year; omit for all years"
 msgstr ""
 
-#: templates/api_docs.html:73
+#: templates/api_docs.html:74
 msgid "Tariffs across municipalities"
 msgstr ""
 
@@ -15082,7 +15082,7 @@ msgstr ""
 msgid "Ungültige Anfrage"
 msgstr ""
 
-#: templates/api_docs.html:43
+#: templates/api_docs.html:44
 msgid "Ungültige Anfrage oder keine Daten verfügbar."
 msgstr ""
 
@@ -15152,7 +15152,7 @@ msgstr ""
 msgid "Unterstützt werden nur camt.053 und camt.054."
 msgstr ""
 
-#: app.py:168 formation_guide.py:90
+#: app.py:171 formation_guide.py:90
 msgid "Unterstützung anfragen"
 msgstr ""
 
@@ -15212,11 +15212,11 @@ msgstr ""
 msgid "VNB-Plausibilität"
 msgstr ""
 
-#: templates/api_docs.html:90
+#: templates/api_docs.html:91
 msgid "Value-gap analysis"
 msgstr ""
 
-#: templates/api_docs.html:70
+#: templates/api_docs.html:71
 msgid "Value-gap calculation"
 msgstr ""
 
@@ -15568,11 +15568,11 @@ msgstr ""
 msgid "Verworfen"
 msgstr ""
 
-#: templates/api_docs.html:114
+#: templates/api_docs.html:115
 msgid "Verzeichniseintrag nicht gefunden."
 msgstr ""
 
-#: templates/api_docs.html:44
+#: templates/api_docs.html:45
 msgid "Veränderung der Solarnutzung"
 msgstr ""
 
@@ -15845,7 +15845,7 @@ msgstr ""
 msgid "Vorschläge sind gerade nicht verfügbar. Mit Enter öffnen Sie die Trefferseite."
 msgstr ""
 
-#: app.py:164 formation_guide.py:86
+#: app.py:167 formation_guide.py:86
 msgid ""
 "Vorträge, Workshops und Projektunterstützung bieten wir nach vorgängiger Vereinbarung gegen "
 "Honorar an."
@@ -16165,7 +16165,7 @@ msgstr ""
 msgid "Wer handelt mit diesem Schlüssel?"
 msgstr ""
 
-#: app.py:110 formation_guide.py:32
+#: app.py:113 formation_guide.py:32
 msgid "Wer ist für die Abrechnung zuständig?"
 msgstr ""
 
@@ -16328,7 +16328,7 @@ msgid ""
 "erhalten Sie die nächsten Schritte."
 msgstr ""
 
-#: app.py:777
+#: app.py:806
 msgid ""
 "Wir haben den mit diesem Link verknüpften Eintrag (Adressprofil oder offene Gebietsanfrage) nicht"
 " gelöscht. Der Link ist möglicherweise abgelaufen. Fordern Sie einen neuen Bestätigungslink an."
@@ -16781,7 +16781,7 @@ msgstr ""
 msgid "Zu meinen Solargeräten"
 msgstr ""
 
-#: app.py:186 templates/partials/address_intake.html:112
+#: app.py:215 templates/partials/address_intake.html:112
 msgid "Zu viele Anfragen. Bitte warten Sie eine Minute und versuchen Sie es erneut."
 msgstr ""
 
@@ -17139,7 +17139,7 @@ msgstr ""
 msgid "bis 40"
 msgstr ""
 
-#: app.py:667
+#: app.py:696
 msgid "building_id und csv_content erforderlich."
 msgstr ""
 
@@ -17396,7 +17396,7 @@ msgid ""
 "einen Abrechnungslauf und definitive Rechnungsdokumente sind noch kein durchgängiger Ablauf."
 msgstr ""
 
-#: app.py:664
+#: app.py:693
 msgid "tier muss 1, 2 oder 3 sein."
 msgstr ""
 
@@ -17682,7 +17682,7 @@ msgstr ""
 msgid "Öffentliche Energie- und Solardaten zeigen, wo Ihre Gemeinde steht."
 msgstr ""
 
-#: templates/api_docs.html:45
+#: templates/api_docs.html:46
 msgid "Öffentliche Schweizer Energiedaten und LEG-Werkzeuge. Ohne Anmeldung; Anfragen sind limitiert."
 msgstr ""
 
