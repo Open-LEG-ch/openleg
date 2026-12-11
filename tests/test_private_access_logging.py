@@ -17,6 +17,7 @@ import pytest
 from gunicorn.config import Config
 from gunicorn.glogging import SafeAtoms
 from gunicorn.workers.base import Worker
+from werkzeug._internal import _log as _werkzeug_log
 from werkzeug.serving import make_server
 
 from app import create_app
@@ -567,3 +568,228 @@ def test_address_record_redacts_a_decoded_value_that_looks_like_a_protocol(caplo
 
     assert "Street" not in caplog.text
     assert "address=[redacted]" in caplog.text
+
+
+@pytest.fixture
+def werkzeug_records(monkeypatch, caplog):
+    werkzeug_log = logging.getLogger("werkzeug")
+    monkeypatch.setattr(werkzeug_log, "filters", [])
+    protect_request_logs("werkzeug")
+    caplog.set_level(logging.INFO, logger="werkzeug")
+    return caplog
+
+
+def _werkzeug_access_line(request_line, status, size):
+    # The development server's request handler logs every response this way.
+    _werkzeug_log(
+        "info",
+        '127.0.0.1 - - [11/Dec/2026 20:00:00] "%s" %s %s',
+        request_line,
+        status,
+        size,
+    )
+
+
+@pytest.mark.parametrize(
+    ("request_line", "status", "protocol"),
+    [
+        (
+            "GET /api/v1/address/profile?address=Example Street 1 HTTP/1.1",
+            "200",
+            "HTTP/1.1",
+        ),
+        (
+            "GET /api/v1/address/profile?address=Example HTTP/1.1 HTTP/1.1",
+            "200",
+            "HTTP/1.1",
+        ),
+        (
+            "\x1b[33mGET /api/v1/address/suggest?q=Example Street 1 HTTP/1.1\x1b[0m",
+            "404",
+            "HTTP/1.1",
+        ),
+    ],
+)
+def test_development_access_line_keeps_protocol_status_and_size(
+    werkzeug_records, request_line, status, protocol
+):
+    _werkzeug_access_line(request_line, status, 512)
+
+    assert "Example" not in werkzeug_records.text
+    assert "Street" not in werkzeug_records.text
+    assert f"=[redacted] {protocol}" in werkzeug_records.text
+    assert f'" {status} 512' in werkzeug_records.text
+
+
+@pytest.mark.parametrize(
+    "request_line",
+    [
+        "GET /api/v1/address/suggest?q=Example Street 1",
+        "GET /api/v1/address/suggest?q=Example Street HTTP/1.1",
+        "GET /api/v1/address/suggest?q=Example Street HTTP/11",
+        "GET /api/v1/address/suggest?q=Example Street HTTP/1.01",
+        "GET /api/v1/address/suggest?q=Example Street HTTP/1.\u0661",
+    ],
+)
+def test_development_access_line_without_a_valid_version_redacts_to_its_end(
+    werkzeug_records, request_line
+):
+    _werkzeug_access_line(request_line, "400", "-")
+
+    assert "Example" not in werkzeug_records.text
+    assert "HTTP/1" not in werkzeug_records.text
+    assert '"GET /api/v1/address/suggest?q=[redacted]" 400 -' in werkzeug_records.text
+
+
+def test_development_access_line_from_a_scoped_ipv6_client(werkzeug_records):
+    _werkzeug_log(
+        "info",
+        'fe80::1%%eth0 - - [11/Dec/2026 20:00:00] "%s" %s %s',
+        "GET /api/v1/address/suggest?q=Example Street 1 HTTP/1.1",
+        "200",
+        512,
+    )
+
+    assert "Example" not in werkzeug_records.text
+    assert '?q=[redacted] HTTP/1.1" 200 512' in werkzeug_records.text
+
+
+@pytest.mark.parametrize(
+    ("template", "args"),
+    [
+        ('"%s" %s %s', ("GET /api/v1/address/suggest?q=", "8952", "1")),
+        ('"%s" %s %s', ("GET /api/v1/address/suggest?q=Example", "200", "512")),
+        ("GET /api/v1/address/suggest?%%71=%s", ("Example Street",)),
+        ("GET /api/v1/address/profile?%%61ddress=%s", ("Example Street",)),
+        ("GET /api/v1/address/suggest?%%2571=%s", ("Example Street",)),
+        (
+            'x - - [t] "GET /api/v1/address/suggest?%%71=ExampleStreet%s" %s %s',
+            (" HTTP/1.1", "200", "512"),
+        ),
+    ],
+)
+def test_other_address_records_are_redacted_whole(caplog, template, args):
+    logger = logging.getLogger("test.private_http.other_address_record")
+    protect_request_logs(logger.name)
+    with caplog.at_level(logging.INFO, logger=logger.name):
+        logger.info(template, *args)
+
+    assert "8952" not in caplog.text
+    assert "Example" not in caplog.text
+    assert "Street" not in caplog.text
+    assert "[redacted]" in caplog.text
+
+
+def test_an_unchanged_address_record_keeps_its_template_and_arguments(caplog):
+    logger = logging.getLogger("test.private_http.unchanged_address_record")
+    protect_request_logs(logger.name)
+    with caplog.at_level(logging.INFO, logger=logger.name):
+        logger.info("Seen %s", "/api/v1/address/profile")
+
+    (record,) = caplog.records
+    assert (record.msg, record.args) == ("Seen %s", ("/api/v1/address/profile",))
+
+
+def test_address_with_a_line_break_is_redacted_to_the_end_of_the_record(caplog):
+    logger = logging.getLogger("test.private_http.multiline_address")
+    protect_request_logs(logger.name)
+    with caplog.at_level(logging.ERROR, logger=logger.name):
+        logger.error(
+            "Error handling request GET %s",
+            "/api/v1/address/suggest?q=Example\nStreet 1",
+        )
+
+    assert "Example" not in caplog.text
+    assert "Street" not in caplog.text
+    assert "q=[redacted]" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["Bad request version ('Bern')", "Invalid HTTP version (Bern)"],
+)
+def test_development_bad_version_record_hides_the_last_request_word(
+    werkzeug_records, message
+):
+    _werkzeug_log(
+        "error",
+        "127.0.0.1 - - [11/Dec/2026 20:00:00] code %d, message %s",
+        400,
+        message,
+    )
+
+    assert "Bern" not in werkzeug_records.text
+    assert "version ([redacted])" in werkzeug_records.text
+
+
+@pytest.mark.parametrize("separator", ["\n", " "])
+def test_credential_redaction_does_not_hide_a_following_address(caplog, separator):
+    logger = logging.getLogger("test.private_http.credential_then_address")
+    protect_request_logs(logger.name)
+    target = f"/api/v1/address/suggest?x=/confirm/fake&q=Example{separator}Street 1"
+    with caplog.at_level(logging.ERROR, logger=logger.name):
+        logger.error("Error handling request GET %s", target)
+
+    assert "Example" not in caplog.text
+    assert "Street" not in caplog.text
+
+
+def test_development_access_line_with_a_credential_before_the_address(
+    werkzeug_records,
+):
+    _werkzeug_access_line(
+        "GET /api/v1/address/suggest?x=/confirm/fake&q=Example Street 1 HTTP/1.1",
+        "200",
+        512,
+    )
+
+    assert "Example" not in werkzeug_records.text
+    assert "Street" not in werkzeug_records.text
+
+
+def test_bad_version_text_inside_an_address_does_not_hide_the_address(
+    werkzeug_records,
+):
+    _werkzeug_access_line(
+        "GET /api/v1/address/suggest?x=Bad request version (&q=Example) Street 1"
+        " HTTP/1.1",
+        "400",
+        "-",
+    )
+
+    assert "Example" not in werkzeug_records.text
+    assert "Street" not in werkzeug_records.text
+
+
+@pytest.mark.parametrize(
+    "request_line",
+    [
+        "GET /api/v1/address/suggest?q=Example Bern",
+        "GET /api/v1/address/suggest?q=Example Street Bern",
+        "GET /api/v1/address/suggest?x=/confirm/fake&q=Example Street Bern HTTP/1.1",
+        "GET /api/v1/address/suggest?x=Bad request version (&q=Example) Bern HTTP/1.1",
+        "GET /api/v1/address/suggest?q=Example%20Bern HTTP/1.1",
+    ],
+)
+def test_live_development_server_keeps_addresses_out_of_every_record(
+    werkzeug_records, request_line
+):
+    def application(_environ, start_response):
+        start_response("200 OK", [("Content-Length", "0")])
+        return [b""]
+
+    with (
+        make_server("127.0.0.1", 0, application) as server,
+        ThreadPoolExecutor(1) as pool,
+    ):
+        server.timeout = 5
+        request = pool.submit(server.handle_request)
+        with create_connection(("127.0.0.1", server.server_port), timeout=5) as sock:
+            sock.sendall(f"{request_line}\r\n\r\n".encode())
+            with sock.makefile("rb") as response:
+                response.readline()
+        request.result(timeout=5)
+
+    assert werkzeug_records.records
+    assert "Example" not in werkzeug_records.text
+    assert "Bern" not in werkzeug_records.text

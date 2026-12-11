@@ -209,14 +209,123 @@ def _mentions_address_route(text: str) -> bool:
     return any(_ADDRESS_ROUTE_MENTION.search(view) for view in (text, unquote(text)))
 
 
-# A decoded address can contain spaces and look like anything, including a
-# request protocol, so its value runs to the end of the line.
-_DECODED_ADDRESS_QUERY = re.compile(
-    r"(?<![^?&\s\"'])((?:"
-    + "|".join(map(re.escape, sorted(ADDRESS_QUERY_PARAMETERS)))
-    + r")=)[^\n]*",
+_ADDRESS_PARAMETER = _query_parameter_pattern(ADDRESS_QUERY_PARAMETERS)
+
+
+def _redact_address_values(value: str, private_parameters) -> str:
+    """Redact credentials, and everything from the first address value onwards.
+
+    A decoded address can contain spaces, line breaks and look like anything,
+    including a request protocol, so its value runs to the end of the text.
+    The parameter name is found in every percent-decoding layer, as for
+    credentials, and before credential redaction can consume it.
+    """
+    decoded, offsets = value, range(len(value) + 1)
+    starts = set()
+    for _ in range(8):
+        starts.update(
+            offsets[match.end()] for match in _ADDRESS_PARAMETER.finditer(decoded)
+        )
+        next_view, offsets = _decode_log_view(decoded, offsets)
+        if next_view == decoded:
+            break
+        decoded = next_view
+    else:
+        return "[redacted]"
+    if not starts:
+        return redact_url_credentials(value, private_parameters)
+    # The prefix ends at the address value, which credential redaction may
+    # already have marked as empty.
+    prefix = redact_url_credentials(value[: min(starts)], private_parameters)
+    return prefix if prefix.endswith("[redacted]") else prefix + "[redacted]"
+
+
+# http.server reports the client's last request-line word as a bad version.
+# The record names no route, and that word can end a typed address.
+_BAD_REQUEST_VERSION = re.compile(r"(?:Bad request version|Invalid HTTP version) \(")
+# Werkzeug's error line for a request http.server refused.
+_DEVELOPMENT_ERROR_TEMPLATE = re.compile(
+    r"(?:[^%]|%%)* - - \[[^%]*\] code %d, message %s"
 )
+
+
+def _hide_bad_request_version(record) -> None:
+    """Hide the word in http.server's bad-version error, and nothing else."""
+    args = record.args
+    if (
+        record.name == "werkzeug"
+        and isinstance(record.msg, str)
+        and _DEVELOPMENT_ERROR_TEMPLATE.fullmatch(record.msg) is not None
+        and isinstance(args, tuple)
+        and len(args) == 2
+        and isinstance(args[1], str)
+    ):
+        match = _BAD_REQUEST_VERSION.match(args[1])
+        if match:
+            record.args = (args[0], match[0] + "[redacted])")
+
+
+# The HTTP version (RFC 9112: one digit, a dot, one digit) that ends a request
+# line, with any terminal colour reset after it. Any other ending is redacted.
+_REQUEST_LINE_PROTOCOL = re.compile(r" HTTP/[0-9]\.[0-9](?:\x1b\[[0-9;]*m)*\Z")
+# Werkzeug's access line: client and time, then request line, status and size.
+# Werkzeug escapes "%" in a scoped IPv6 client address as "%%".
+_DEVELOPMENT_ACCESS_TEMPLATE = re.compile(r'(?:[^%]|%%)* - - \[[^%]*\] "%s" %s %s')
+_ACCESS_FIELD = re.compile(r"\d+|-")
 _MAX_EXCEPTION_DEPTH = 10
+
+
+# Werkzeug logs the raw request line, not the parsed one, when the request
+# line could not be parsed. Its last word may then belong to the address.
+_UNPARSED_REQUEST_STATUSES = frozenset({"400", "414", "505"})
+
+
+def _redact_request_line(value: str, status: str, private_parameters) -> str:
+    """Redact a request line, keeping the protocol of a parsed request."""
+    protocol = (
+        None
+        if status in _UNPARSED_REQUEST_STATUSES
+        else _REQUEST_LINE_PROTOCOL.search(value)
+    )
+    end = protocol.start() if protocol else len(value)
+    return _redact_address_values(value[:end], private_parameters) + value[end:]
+
+
+def _is_development_access_record(record) -> bool:
+    """Match an access line that Werkzeug's development server wrote itself.
+
+    Werkzeug builds the request line from the parsed request and passes the
+    response status and size as separate arguments, so only the request line
+    can hold an address.
+    """
+    args = record.args
+    return (
+        record.name == "werkzeug"
+        and record.module == "_internal"
+        and record.funcName == "_log"
+        and isinstance(record.msg, str)
+        and _DEVELOPMENT_ACCESS_TEMPLATE.fullmatch(record.msg) is not None
+        and isinstance(args, tuple)
+        and len(args) == 3
+        and isinstance(args[0], str)
+        and all(_ACCESS_FIELD.fullmatch(str(arg)) for arg in args[1:])
+    )
+
+
+def _redact_address_record(record, private_parameters) -> None:
+    """Redact an address-route record, keeping Werkzeug's status and size."""
+    if _is_development_access_record(record):
+        request_line, status, size = record.args
+        record.args = (
+            _redact_request_line(request_line, str(status), private_parameters),
+            status,
+            size,
+        )
+        return
+    message = record.getMessage()
+    redacted = _redact_address_values(message, private_parameters)
+    if redacted != message:
+        record.msg, record.args = redacted, ()
 
 
 def _exception_type_name(exc) -> str:
@@ -276,6 +385,7 @@ class _RequestURLFilter(logging.Filter):
     _formatter = logging.Formatter()
 
     def filter(self, record):
+        _hide_bad_request_version(record)
         message = record.getMessage()
         if record.exc_info and not record.exc_text:
             record.exc_text = self._formatter.formatException(record.exc_info)
@@ -287,11 +397,12 @@ class _RequestURLFilter(logging.Filter):
             or _mentions_address_route(record.exc_text or "")
             else frozenset()
         )
-        redacted = redact_url_credentials(message, private_parameters)
         if private_parameters:
-            redacted = _DECODED_ADDRESS_QUERY.sub(r"\1[redacted]", redacted)
-        if redacted != message:
-            record.msg, record.args = redacted, ()
+            _redact_address_record(record, private_parameters)
+        else:
+            redacted = redact_url_credentials(message, private_parameters)
+            if redacted != message:
+                record.msg, record.args = redacted, ()
         if record.exc_text:
             if private_parameters:
                 # Exception text can hold a decoded address in any shape, so
