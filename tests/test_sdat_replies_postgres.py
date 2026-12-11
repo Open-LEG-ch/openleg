@@ -275,3 +275,14 @@ def test_repeated_passes_check_every_publishing_reply_in_turn(interest_database)
     seen = [reply.id for _ in range(3) for reply in ledger.unsent_replies(limit=1)]
 
     assert len(set(seen)) == 3
+
+
+def test_migration_adds_last_checked_at_to_an_earlier_reply_table(interest_database):
+    with interest_database.get_connection() as conn, conn.cursor() as cur:
+        cur.execute("ALTER TABLE sdat_replies DROP COLUMN last_checked_at")
+    interest_database.create_tables()
+
+    assert interest_database.upsert_tenant("dietikon", {})
+    assert _record(sdat_replies.read_header(SAMPLE)) is True
+    (reply,) = ledger.unsent_replies()
+    assert reply.state == sdat_replies.PENDING

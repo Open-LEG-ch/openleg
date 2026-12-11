@@ -513,6 +513,11 @@ def _create_base_schema(connection=None):
                     created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
                 )
             """)
+            # Reply tables created before publishing rows rotated lack this column.
+            cur.execute("""
+                ALTER TABLE sdat_replies
+                    ADD COLUMN IF NOT EXISTS last_checked_at TIMESTAMPTZ
+            """)
             cur.execute("""
                 CREATE UNIQUE INDEX IF NOT EXISTS uq_sdat_replies_original
                 ON sdat_replies(

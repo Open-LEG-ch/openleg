@@ -3629,7 +3629,7 @@ msgstr ""
 msgid "Der Entwurf wurde zur Freigabe vorbereitet."
 msgstr ""
 
-#: admin.py:1034
+#: admin.py:1047
 msgid ""
 "Der Fall wurde inzwischen geschlossen. Ihr Entwurf wurde nicht gesendet und steht unten zum "
 "Kopieren bereit."
@@ -3925,7 +3925,7 @@ msgstr ""
 msgid "Der Zugangslink ist ungültig oder bereits verwendet."
 msgstr ""
 
-#: admin.py:778
+#: admin.py:791
 msgid "Der Zugangslink konnte nicht gesendet werden."
 msgstr ""
 
@@ -4017,7 +4017,7 @@ msgstr ""
 msgid "Die Akku-Konfiguration ist unvollständig oder passt nicht zu den abgerechneten Mitgliedern."
 msgstr ""
 
-#: admin.py:661 admin.py:665
+#: admin.py:674 admin.py:678
 msgid "Die Aktion ist fehlgeschlagen. Versuchen Sie es erneut."
 msgstr ""
 
@@ -4083,7 +4083,7 @@ msgstr ""
 msgid "Die Anteile müssen zusammen 100 Prozent ergeben."
 msgstr ""
 
-#: admin.py:1095
+#: admin.py:1108
 msgid "Die Antwort konnte nicht gesendet werden."
 msgstr ""
 
@@ -4116,7 +4116,7 @@ msgid ""
 "Die zweite Prüfung ist keine gesetzliche Revision. Eine Buchung belegt keine Ausgabenfreigabe."
 msgstr ""
 
-#: admin.py:1139
+#: admin.py:1152
 msgid "Die Bestätigung konnte nicht gesendet werden."
 msgstr ""
 
@@ -4378,7 +4378,7 @@ msgid ""
 "Prozent der Anschlussleistung aller teilnehmenden Endverbraucher."
 msgstr ""
 
-#: admin.py:667
+#: admin.py:680
 msgid "Die Lieferung ist nicht mehr aktuell oder bereits geprüft."
 msgstr ""
 
@@ -4873,7 +4873,7 @@ msgid ""
 "Mitgliedermutation ist bereits erfasst."
 msgstr ""
 
-#: admin.py:721 templates/admin/municipality_claims.html:43
+#: admin.py:734 templates/admin/municipality_claims.html:43
 msgid "Diese Anfrage hat eine ungültige E-Mail-Adresse."
 msgstr ""
 
@@ -4957,7 +4957,7 @@ msgstr ""
 msgid "Diese Korrektur würde die Anfangsbestände des folgenden veröffentlichten Quartals ungültig machen."
 msgstr ""
 
-#: admin.py:918
+#: admin.py:931
 msgid "Diese LEG existiert nicht."
 msgstr ""
 
@@ -5061,7 +5061,7 @@ msgid ""
 "unten."
 msgstr ""
 
-#: admin.py:701
+#: admin.py:714
 msgid "Dieser Eintrag wurde bereits moderiert. Laden Sie die Übersicht neu."
 msgstr ""
 
@@ -6436,7 +6436,7 @@ msgstr ""
 msgid "Ersatzstrom getrennt erfassen"
 msgstr ""
 
-#: admin.py:1073
+#: admin.py:1086
 #, python-format
 msgid "Ersetzen Sie den Platzhalter %(placeholder)s, bevor Sie die Antwort senden."
 msgstr ""
@@ -7209,7 +7209,7 @@ msgstr ""
 msgid "Für diese Route ist eine geprüfte Empfängeradresse in CH oder LI erforderlich."
 msgstr ""
 
-#: admin.py:1086
+#: admin.py:1099
 msgid "Für diesen Fall gibt es keinen offenen E-Mail-Verlauf. Senden Sie zuerst die Bestätigung erneut."
 msgstr ""
 
@@ -7221,7 +7221,7 @@ msgstr ""
 msgid "Für diesen Netzbetreiber sind noch keine Angaben erfasst."
 msgstr ""
 
-#: admin.py:827
+#: admin.py:840
 msgid "Für diesen VNB gibt es bereits einen Eintrag."
 msgstr ""
 
@@ -7321,7 +7321,7 @@ msgstr ""
 msgid "Ganze Rangliste ansehen"
 msgstr ""
 
-#: admin.py:219
+#: admin.py:221
 msgid "Geben Sie EICs mit 16 Zeichen und gültigem Prüfzeichen ein."
 msgstr ""
 
@@ -14265,7 +14265,7 @@ msgid ""
 "Messdaten."
 msgstr ""
 
-#: admin.py:1064
+#: admin.py:1077
 msgid "Schreiben Sie eine Antwort mit höchstens 10'000 Zeichen."
 msgstr ""
 
@@ -14400,7 +14400,7 @@ msgid ""
 "durch die Gründung. Kostenlos, Open Source, gehostet in der Schweiz."
 msgstr ""
 
-#: admin.py:1115
+#: admin.py:1128
 msgid ""
 "Seit dem Laden der Seite ist eine neue Nachricht eingegangen. Lesen Sie sie, bevor Sie den Fall "
 "schliessen."
@@ -14594,7 +14594,7 @@ msgstr ""
 msgid "Sie können beide Einwilligungen hier jederzeit ändern."
 msgstr ""
 
-#: admin.py:753
+#: admin.py:766
 msgid "Sie können diese Entscheidung für die Anfrage nicht mehr treffen."
 msgstr ""
 
@@ -17338,7 +17338,7 @@ msgstr ""
 msgid "Wählen Sie eine der Möglichkeiten."
 msgstr ""
 
-#: admin.py:705
+#: admin.py:718
 msgid "Wählen Sie eine gültige Gemeinde oder bestätigen Sie «Keine Gemeinde»."
 msgstr ""
 
