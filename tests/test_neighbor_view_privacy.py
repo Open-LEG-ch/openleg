@@ -337,7 +337,7 @@ def test_check_potential_answers_without_naming_or_locating_neighbours(
     monkeypatch.setattr(
         app_module.data_enricher,
         "get_energy_profile_for_address",
-        lambda _address: (dict(CALLER_PROFILE), None),
+        lambda _address, **_options: (dict(CALLER_PROFILE), None),
     )
 
     with patch.object(

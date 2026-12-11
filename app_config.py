@@ -215,6 +215,12 @@ def build_config(env=None, overrides=None):
         "APP_BASE_URL": app_base_url,
         "SITE_URL": app_base_url.rstrip("/"),
         "PUBLIC_SITE_URL": env.get("PUBLIC_SITE_URL", DEFAULT_PUBLIC_SITE_URL),
+        "PUBLIC_ADDRESS_MOCK_FALLBACK": env.get(
+            "OPENLEG_PUBLIC_ADDRESS_MOCK_FALLBACK", ""
+        )
+        .strip()
+        .lower()
+        in TRUTHY,
         "ALLOWED_HOSTS": env.get("ALLOWED_HOSTS", DEFAULT_ALLOWED_HOSTS).split(","),
         "TRUSTED_PROXY_HOPS": env.get("OPENLEG_TRUSTED_PROXY_HOPS", "0"),
         "ADMIN_EMAIL": env.get("ADMIN_EMAIL", DEFAULT_ADMIN_EMAIL),

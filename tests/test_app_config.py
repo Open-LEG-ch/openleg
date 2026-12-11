@@ -509,3 +509,13 @@ def test_database_initialization_uses_effective_site_override(
     )
     assert application.config["SITE_RELEASE_ENABLED"] is enabled
     assert observed == [enabled]
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(None, False), ("", False), ("false", False), ("true", True), (" On ", True)],
+)
+def test_public_address_mock_fallback_is_opt_in(value, expected):
+    env = _env() if value is None else _env(OPENLEG_PUBLIC_ADDRESS_MOCK_FALLBACK=value)
+
+    assert app_config.build_config(env)["PUBLIC_ADDRESS_MOCK_FALLBACK"] is expected

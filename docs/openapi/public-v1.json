@@ -1644,10 +1644,18 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "source": {
+                      "$ref": "#/components/schemas/AddressSource"
+                    },
+                    "live_status": {
+                      "$ref": "#/components/schemas/AddressLiveStatus"
                     }
                   },
                   "required": [
-                    "suggestions"
+                    "suggestions",
+                    "source",
+                    "live_status"
                   ],
                   "additionalProperties": false
                 }
@@ -1670,6 +1678,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dienst vor\u00fcbergehend nicht verf\u00fcgbar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressError"
                 }
               }
             }
@@ -1747,6 +1765,12 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "source": {
+                      "$ref": "#/components/schemas/AddressSource"
+                    },
+                    "live_status": {
+                      "$ref": "#/components/schemas/AddressLiveStatus"
                     }
                   },
                   "required": [
@@ -1757,7 +1781,9 @@
                     "lon",
                     "building_type",
                     "annual_consumption_kwh",
-                    "potential_pv_kwp"
+                    "potential_pv_kwp",
+                    "source",
+                    "live_status"
                   ],
                   "additionalProperties": true
                 }
@@ -1779,7 +1805,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/AddressError"
                 }
               }
             }
@@ -1800,6 +1826,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dienst vor\u00fcbergehend nicht verf\u00fcgbar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressError"
                 }
               }
             }
@@ -3078,6 +3114,50 @@
           "unavailable",
           "internal_error"
         ]
+      },
+      "AddressSource": {
+        "type": "string",
+        "enum": [
+          "live",
+          "mock"
+        ]
+      },
+      "AddressLiveStatus": {
+        "type": "string",
+        "enum": [
+          "success",
+          "no_match",
+          "malformed",
+          "upstream_failure"
+        ]
+      },
+      "AddressError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AddressSource"
+          },
+          "live_status": {
+            "$ref": "#/components/schemas/AddressLiveStatus"
+          },
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "error",
+          "code",
+          "retryable",
+          "source",
+          "live_status"
+        ],
+        "additionalProperties": false
       }
     }
   },
