@@ -105,9 +105,9 @@
   <form method="post" action="{{ url_for('admin.admin_update_vnb_process_entry', entry_id=entry.entry_id) }}" class="grid gap-3 max-w-xl">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <label for="vnb_name">{{ _('VNB-Name') }}</label>
-    <input id="vnb_name" name="vnb_name" required maxlength="200" value="{{ entry.vnb_name }}" class="border rounded px-3 py-2">
+    <input id="vnb_name" name="vnb_name" required maxlength="200" value="{{ form.get('vnb_name', entry.vnb_name) }}" class="border rounded px-3 py-2">
     <label for="elcom_operator_name">{{ _('Betreibername bei der ElCom (optional)') }}</label>
-    <input id="elcom_operator_name" name="elcom_operator_name" maxlength="200" value="{{ entry.elcom_operator_name or '' }}" class="border rounded px-3 py-2">
+    <input id="elcom_operator_name" name="elcom_operator_name" maxlength="200" value="{{ form.get('elcom_operator_name', entry.elcom_operator_name or '') }}" class="border rounded px-3 py-2">
     <p><button type="submit" class="underline">{{ _('Speichern') }}</button></p>
   </form>
 </div>

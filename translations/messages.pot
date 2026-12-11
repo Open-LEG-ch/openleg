@@ -4858,7 +4858,7 @@ msgstr ""
 msgid "Diese Korrektur würde die Anfangsbestände des folgenden veröffentlichten Quartals ungültig machen."
 msgstr ""
 
-#: admin.py:895
+#: admin.py:897
 msgid "Diese LEG existiert nicht."
 msgstr ""
 

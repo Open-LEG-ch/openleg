@@ -846,10 +846,12 @@ def admin_update_vnb_process_entry(entry_id):
         name, operator = directory.parse_entry(request.form)
         updated = db.update_vnb_process_entry(entry_id, name, operator)
     except directory.InvalidInput as exc:
-        return _vnb_process_entry_page(entry_id, error=_(str(exc)), status=400)
+        return _vnb_process_entry_page(
+            entry_id, error=_(str(exc)), status=400, form=request.form
+        )
     except db.VnbProcessEntryExists:
         return _vnb_process_entry_page(
-            entry_id, error=_(_DUPLICATE_VNB_ENTRY), status=409
+            entry_id, error=_(_DUPLICATE_VNB_ENTRY), status=409, form=request.form
         )
     except psycopg2.Error:
         abort(503)

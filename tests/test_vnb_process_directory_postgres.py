@@ -167,6 +167,22 @@ def test_admin_renames_an_entry(web):
     assert "Neuer Name" in page and "Neu AG" in page and "Alter Name" not in page
 
 
+@pytest.mark.parametrize(
+    ("name", "status"), [("Belegter Name", 409), (" ", 400)], ids=["duplicate", "blank"]
+)
+def test_a_refused_edit_keeps_what_the_admin_typed(web, name, status):
+    client, csrf = _operator(web)
+    _create(client, csrf, "Belegter Name")
+    path = _entry_path(_create(client, csrf, "Alter Name", "Alt AG"))
+    response = client.post(
+        path,
+        data={"csrf_token": csrf, "vnb_name": name, "elcom_operator_name": "Neu AG"},
+    )
+    assert response.status_code == status
+    assert 'value="Neu AG"' in response.text
+    assert 'value="Alt AG"' not in response.text
+
+
 def test_changing_a_fact_adds_a_version_and_keeps_the_history(web):
     client, csrf = _operator(web)
     path = _entry_path(_create(client, csrf, "Versionen Netz"))

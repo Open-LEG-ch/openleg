@@ -23513,7 +23513,7 @@ msgstr "Richiesto da"
 #. Draft translation; native language and domain review pending.
 #: templates/agent_confirmation.html:19
 msgid "LEG-ID"
-msgstr "ID LEG"
+msgstr "ID CEL"
 
 #. Draft translation; native language and domain review pending.
 #: templates/agent_confirmation.html:24
