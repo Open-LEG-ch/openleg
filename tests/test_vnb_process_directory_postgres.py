@@ -586,3 +586,117 @@ def test_the_public_formation_guide_stays_generic(web, legs, recorded_entry):
         assert response.status_code == 200
         assert MARKER not in response.text
         assert "data-vnb-process" not in response.text
+
+
+def _synthetic_fact(value, observed_on="2026-11-02"):
+    return {
+        "kind": "filing_channel",
+        "value": value,
+        "source_kind": "admin_note",
+        "source_note": "synthetic",
+        "observed_on": observed_on,
+        "verification_status": "unverified",
+    }
+
+
+def test_the_formation_read_takes_link_and_facts_from_one_snapshot(
+    interest_database, legs, monkeypatch
+):
+    from store import vnb_process_directory as store
+
+    db = interest_database
+    old = db.create_vnb_process_entry("Alter Netz", None, created_by="admin")
+    new = db.create_vnb_process_entry("Neuer Netz", None, created_by="admin")
+    assert db.record_vnb_process_fact(old, _synthetic_fact("portal"), recorded_by="a")
+    assert db.record_vnb_process_fact(new, _synthetic_fact("sftp"), recorded_by="a")
+    assert db.link_vnb_process_entry(legs["own"], old, linked_by="admin")
+
+    statements = []
+    real_connection = store._get_connection
+
+    class Cursor:
+        def __init__(self, cursor):
+            self._cursor = cursor
+
+        def __enter__(self):
+            self._cursor.__enter__()
+            return self
+
+        def __exit__(self, *exc):
+            return self._cursor.__exit__(*exc)
+
+        def __getattr__(self, name):
+            return getattr(self._cursor, name)
+
+        def execute(self, *args):
+            self._cursor.execute(*args)
+            statements.append(args[0])
+            if len(statements) == 1:
+                # An operator relinks the LEG and records a new fact for the
+                # old entry while the formation read is in progress.
+                monkeypatch.setattr(store, "_get_connection", real_connection)
+                assert db.link_vnb_process_entry(legs["own"], new, linked_by="a")
+                assert db.record_vnb_process_fact(
+                    old, _synthetic_fact("email", "2026-11-20"), recorded_by="a"
+                )
+
+    class Connection:
+        def __init__(self):
+            self._context = real_connection()
+
+        def __enter__(self):
+            self._conn = self._context.__enter__()
+            return self
+
+        def __exit__(self, *exc):
+            return self._context.__exit__(*exc)
+
+        def cursor(self, *args, **kwargs):
+            return Cursor(self._conn.cursor(*args, **kwargs))
+
+    monkeypatch.setattr(store, "_get_connection", Connection)
+    during = db.get_linked_vnb_process_facts(legs["own"])
+    # The read saw the link before the relink and the old entry's facts at
+    # that same moment, never the fact recorded after it.
+    assert during["vnb_name"] == "Alter Netz"
+    assert [fact["value"] for fact in during["facts"]] == ["portal"]
+    assert len(statements) == 1
+
+    after = db.get_linked_vnb_process_facts(legs["own"])
+    assert after["vnb_name"] == "Neuer Netz"
+    assert [fact["value"] for fact in after["facts"]] == ["sftp"]
+
+
+def test_only_the_leg_admin_overview_reads_the_directory(
+    web, legs, recorded_entry, monkeypatch
+):
+    import database
+
+    reads = []
+    real_read = database.get_linked_vnb_process_facts
+
+    def spy(community_id):
+        reads.append(community_id)
+        return real_read(community_id)
+
+    monkeypatch.setattr(database, "get_linked_vnb_process_facts", spy)
+    own = legs["own"]
+    pages = [
+        f"/leg/dashboard?cid={own}",
+        *(
+            f"/leg/community/{own}/{page}"
+            for page in ("members", "correspondence", "formation", "settings")
+        ),
+    ]
+    for persona in ("anonymous", "resident", "member", "other-leg-admin"):
+        client = _persona(web, PERSONAS[persona])
+        for path in pages:
+            client.get(path)
+            assert reads == [], (persona, path)
+
+    founder = _persona(web, "founder")
+    for path in pages[1:]:
+        founder.get(path)
+        assert reads == [], path
+    assert _overview(founder, own).status_code == 200
+    assert reads == [own]

@@ -203,8 +203,6 @@ def _functions(path):
 
 
 def test_only_the_admin_formation_view_reads_the_linked_entry():
-    import dashboard
-
     functions = _functions("dashboard.py")
     assert {name for name, used in functions.items() if FORMATION_READ in used} == {
         FORMATION_HELPER
@@ -212,13 +210,8 @@ def test_only_the_admin_formation_view_reads_the_linked_entry():
     assert {name for name, used in functions.items() if FORMATION_HELPER in used} == {
         "leg_overview"
     }
-    # The read is gated on the administrator role and the formation section,
-    # and its argument is the community the membership check accepted.
-    source = inspect.getsource(dashboard.leg_overview)
-    assert (
-        f"{FORMATION_HELPER}(community_id)\n"
-        "        if show_formation and is_admin and vnb_exchange_available"
-    ) in source
+    # Which viewers and pages reach the read is checked by request in
+    # test_only_the_leg_admin_overview_reads_the_directory.
     readers = {
         str(path.relative_to(ROOT))
         for pattern in ("*.py", "store/*.py", "mcp_sidecar/**/*.py")

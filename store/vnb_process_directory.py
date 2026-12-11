@@ -165,22 +165,34 @@ def current_facts_for_community(community_id):
     The caller passes the community id of an authorized LEG context; this read
     never takes an entry id. Sources and admin notes stay out of the result.
     """
+    # One statement, so the link and the facts come from the same snapshot.
     with _get_connection() as conn, conn.cursor() as cur:
         cur.execute(
-            """SELECT e.entry_id, e.vnb_name
+            """SELECT e.vnb_name, f.kind, f.value, f.observed_on,
+                f.verification_status
             FROM vnb_process_links l
             JOIN vnb_process_entries e ON e.entry_id = l.entry_id
-            WHERE l.community_id = %s""",
+            LEFT JOIN LATERAL (
+                SELECT DISTINCT ON (kind) kind, value, observed_on,
+                    verification_status
+                FROM vnb_process_facts WHERE entry_id = e.entry_id
+                ORDER BY kind, version DESC
+            ) f ON true
+            WHERE l.community_id = %s
+            ORDER BY f.kind""",
             (community_id,),
         )
-        entry = cur.fetchone()
-        if entry is None:
-            return None
-        cur.execute(
-            """SELECT DISTINCT ON (kind) kind, value, observed_on, verification_status
-            FROM vnb_process_facts WHERE entry_id = %s
-            ORDER BY kind, version DESC""",
-            (entry["entry_id"],),
-        )
-        facts = [dict(row) for row in cur.fetchall()]
-    return {"vnb_name": entry["vnb_name"], "facts": facts}
+        rows = cur.fetchall()
+    if not rows:
+        return None
+    facts = [
+        {
+            "kind": row["kind"],
+            "value": row["value"],
+            "observed_on": row["observed_on"],
+            "verification_status": row["verification_status"],
+        }
+        for row in rows
+        if row["kind"] is not None
+    ]
+    return {"vnb_name": rows[0]["vnb_name"], "facts": facts}
