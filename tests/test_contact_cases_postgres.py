@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Contact cases through Flask, real PostgreSQL and a recording AgentMail fake."""
 
+import contextlib
 import datetime
 import json
 import re
@@ -1112,6 +1113,45 @@ def test_horizon_follows_the_named_constant(contact, monkeypatch):
     monkeypatch.setattr(contact_case, "CLOSED_CASE_RETENTION_MONTHS", 6)
 
     assert contact_case.purge_closed_cases(now=NOW)["cases_deleted"] == 1
+    assert contact_case.get_case(case_id) is None
+
+
+def _utc(*parts):
+    return datetime.datetime(*parts, tzinfo=datetime.UTC)
+
+
+def test_leap_day_closing_expires_on_february_28_in_utc(contact):
+    # PostgreSQL maps 2024-02-29 + 12 months to 2025-02-28, so the case
+    # leaves on that day at its closing time.
+    case_id = _case_with_status(contact.db, "closed", at=_utc(2024, 2, 29, 12, 0))
+
+    before = contact_case.purge_closed_cases(now=_utc(2025, 2, 28, 11, 59))
+    assert before["cases_deleted"] == 0
+    assert contact_case.purge_closed_cases(now=_utc(2025, 2, 28, 12, 0)) == {
+        "cases_deleted": 1,
+        "cited_cases_kept": 0,
+    }
+    assert contact_case.get_case(case_id) is None
+
+
+def test_horizon_ignores_the_session_time_zone_across_dst(contact, monkeypatch):
+    original_cursor = contact_case._cursor
+
+    @contextlib.contextmanager
+    def zurich_cursor():
+        with original_cursor() as cur:
+            cur.execute("SET LOCAL TIME ZONE 'Europe/Zurich'")
+            yield cur
+
+    monkeypatch.setattr(contact_case, "_cursor", zurich_cursor)
+    # Zurich switches to summer time on 2026-03-29; the UTC anniversary decides.
+    case_id = _case_with_status(contact.db, "closed", at=_utc(2025, 3, 29, 12, 30))
+
+    for early in (_utc(2026, 3, 29, 11, 30), _utc(2026, 3, 29, 12, 29)):
+        assert contact_case.purge_closed_cases(now=early)["cases_deleted"] == 0
+    assert contact_case.get_case(case_id) is not None
+    exact = contact_case.purge_closed_cases(now=_utc(2026, 3, 29, 12, 30))
+    assert exact["cases_deleted"] == 1
     assert contact_case.get_case(case_id) is None
 
 

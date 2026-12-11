@@ -420,6 +420,11 @@ def purge_closed_cases(now=None):
 
     Messages go with their case (ON DELETE CASCADE). Open and answered cases
     and cases a directory fact cites stay. Returns counts only.
+
+    The horizon is calendar months in UTC, whatever the session time zone: a
+    case goes once its UTC closing time plus the retention months is at or
+    before ``now`` in UTC. PostgreSQL clamps to the month's last day, so a
+    case closed on 29 February goes on 28 February a year later.
     """
     now = now or datetime.now(UTC)
     with _cursor() as cur:
@@ -427,11 +432,12 @@ def purge_closed_cases(now=None):
             """
             SELECT id FROM contact_cases
             WHERE status = 'closed'
-              AND closed_at < %s - make_interval(months => %s)
+              AND (closed_at AT TIME ZONE 'UTC') + make_interval(months => %s)
+                  <= (%s::timestamptz AT TIME ZONE 'UTC')
             ORDER BY id
             FOR UPDATE SKIP LOCKED
             """,
-            (now, CLOSED_CASE_RETENTION_MONTHS),
+            (CLOSED_CASE_RETENTION_MONTHS, now),
         )
         expired = [row["id"] for row in cur.fetchall()]
         cited = cited_case_ids(cur, expired) & set(expired)
