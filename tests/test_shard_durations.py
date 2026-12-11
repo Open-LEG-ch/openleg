@@ -454,6 +454,10 @@ UNUSABLE_REPORTS = {
     ),
     "node ID without a name": _report(_case(node_id="tests/test_a.py")),
     "node ID with an empty path": _report(_case(node_id="::test_x")),
+    "node ID property without a value": _report(
+        '<testcase classname="tests.test_a" name="n" time="1"><properties>'
+        '<property name="nodeid"/></properties></testcase>'
+    ),
     "node ID with an empty name": _report(_case(node_id="tests/test_a.py::")),
     "node ID with a padded path": _report(_case(node_id="tests/test_a.py ::test_x")),
     "node ID with a padded name": _report(_case(node_id="tests/test_a.py:: test_x")),

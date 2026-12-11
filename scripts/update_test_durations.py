@@ -71,7 +71,10 @@ def _is_collection_skip(testcase) -> bool:
     )
 
 
-def _is_node_id(value: str) -> bool:
+def _is_node_id(value: str | None) -> bool:
+    # A property element without a value attribute yields None.
+    if not isinstance(value, str):
+        return False
     path, separator, name = value.partition("::")
     return all(part and part == part.strip() for part in (separator, path, name))
 
