@@ -21,7 +21,7 @@
     <dt class="font-semibold">{{ _('Bestätigung') }}</dt>
     <dd>
       {{ case.confirmation_state }}{% if case.confirmation_error %} ({{ case.confirmation_error }}){% endif %}
-      {% if case.confirmation_state != 'sent' %}
+      {% if case.confirmation_state != 'sent' and case.submitter_email %}
       <form method="post" action="{{ url_for('admin.admin_resend_contact_case_confirmation', case_id=case.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit" class="underline">{{ _('Bestätigung erneut senden') }}</button>
@@ -56,6 +56,7 @@
   {% endif %}
 
   {% if case.status != 'closed' %}
+  {% if case.submitter_email %}
   {% if reply_templates %}
   <form method="get" action="{{ url_for('admin.admin_contact_case', case_id=case.id) }}" class="mb-4 flex flex-wrap gap-2 items-end">
     <div>
@@ -76,8 +77,10 @@
     <textarea id="body" name="body" rows="8" maxlength="10000" required class="w-full border rounded-lg px-4 py-2 text-sm">{{ draft }}</textarea>
     <button type="submit" class="underline">{{ _('Antwort senden') }}</button>
   </form>
+  {% endif %}
   <form method="post" action="{{ url_for('admin.admin_close_contact_case', case_id=case.id) }}" class="mt-6">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if messages %}<input type="hidden" name="answers" value="{{ messages[-1].id }}">{% endif %}
     <button type="submit" class="underline">{{ _('Fall schliessen') }}</button>
   </form>
   {% endif %}

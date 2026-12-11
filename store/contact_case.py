@@ -305,21 +305,25 @@ def record_reply(case_id, *, sender, body, provider_message_id, answered_through
 
     Inbound entries logged after the highest id any reply answered stay
     unanswered: the case remains open and waits since the oldest of them. A
-    reply from an older page never lowers that id.
+    reply from an older page never lowers that id. A case closed while the
+    reply was sending stays closed, but the sent reply is still logged.
     """
     with _cursor() as cur:
         # Lock first: the pending query below then sees every inbound entry
         # committed before the lock was granted.
         cur.execute(
             """
-            SELECT GREATEST(answered_through_id, %s) AS through
-            FROM contact_cases WHERE id = %s AND status <> 'closed' FOR UPDATE
+            SELECT status, GREATEST(answered_through_id, %s) AS through
+            FROM contact_cases WHERE id = %s FOR UPDATE
             """,
             (answered_through, case_id),
         )
         row = cur.fetchone()
         if row is None:
             return False
+        if row["status"] == "closed":
+            _insert_outbound(cur, case_id, sender, body, provider_message_id)
+            return True
         through = row["through"]
         cur.execute(
             """
@@ -343,15 +347,19 @@ def record_reply(case_id, *, sender, body, provider_message_id, answered_through
             """,
             {"case": case_id, "through": through, "oldest": oldest},
         )
-        cur.execute(
-            """
-            INSERT INTO contact_case_messages
-                (case_id, direction, sender, body, provider_message_id)
-            VALUES (%s, 'outbound', %s, %s, %s)
-            """,
-            (case_id, sender, _cap(body), provider_message_id),
-        )
+        _insert_outbound(cur, case_id, sender, body, provider_message_id)
     return True
+
+
+def _insert_outbound(cur, case_id, sender, body, provider_message_id):
+    cur.execute(
+        """
+        INSERT INTO contact_case_messages
+            (case_id, direction, sender, body, provider_message_id)
+        VALUES (%s, 'outbound', %s, %s, %s)
+        """,
+        (case_id, sender, _cap(body), provider_message_id),
+    )
 
 
 def _timestamp(value):
@@ -434,21 +442,52 @@ def _log_event(cur, case_id, action):
     )
 
 
-def close_case(case_id):
-    """Close an open or answered case and log the closing on the case."""
+class NewerInboundMessage(RuntimeError):
+    """Inbound mail arrived after the entry the admin saw; the case stays open."""
+
+
+def close_case(case_id, *, seen_through=None):
+    """Close an open or answered case and log the closing on the case.
+
+    ``seen_through`` is the newest log entry id the admin saw. When inbound
+    mail was logged after it, the case is not closed and
+    ``NewerInboundMessage`` is raised. Returns False when already closed.
+    """
     with _cursor() as cur:
+        # Lock first: the check below then sees every inbound entry committed
+        # before the lock was granted.
         cur.execute(
-            """
-            UPDATE contact_cases
-            SET status = 'closed', closed_at = CURRENT_TIMESTAMP,
-                awaiting_since = NULL, attention = NULL, updated_at = CURRENT_TIMESTAMP
-            WHERE id = %s AND status <> 'closed'
-            """,
-            (case_id,),
+            "SELECT status FROM contact_cases WHERE id = %s FOR UPDATE", (case_id,)
         )
-        if cur.rowcount != 1:
+        row = cur.fetchone()
+        if row is None or row["status"] == "closed":
             return False
-        _log_event(cur, case_id, "closed")
+        if seen_through is not None:
+            cur.execute(
+                """
+                SELECT 1 FROM contact_case_messages
+                WHERE case_id = %s AND direction = 'inbound' AND id > %s
+                LIMIT 1
+                """,
+                (case_id, seen_through),
+            )
+            newer = cur.fetchone() is not None
+        else:
+            newer = False
+        if not newer:
+            cur.execute(
+                """
+                UPDATE contact_cases
+                SET status = 'closed', closed_at = CURRENT_TIMESTAMP,
+                    awaiting_since = NULL, attention = NULL,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = %s
+                """,
+                (case_id,),
+            )
+            _log_event(cur, case_id, "closed")
+    if newer:
+        raise NewerInboundMessage
     return True
 
 

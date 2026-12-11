@@ -22376,3 +22376,10 @@ msgstr "Cas par thème et statut"
 #: templates/admin/contact_cases.html:60
 msgid "Wartet seit"
 msgstr "En attente depuis"
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:915
+msgid ""
+"Seit dem Laden der Seite ist eine neue Nachricht eingegangen. Lesen Sie sie, bevor Sie den Fall "
+"schliessen."
+msgstr "Un nouveau message est arrivé depuis le chargement de la page. Lisez-le avant de clore le dossier."

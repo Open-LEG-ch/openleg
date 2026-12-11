@@ -24697,3 +24697,10 @@ msgstr "Cases by topic and status"
 #: templates/admin/contact_cases.html:60
 msgid "Wartet seit"
 msgstr "Waiting since"
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:915
+msgid ""
+"Seit dem Laden der Seite ist eine neue Nachricht eingegangen. Lesen Sie sie, bevor Sie den Fall "
+"schliessen."
+msgstr "A new message arrived after this page loaded. Read it before you close the case."

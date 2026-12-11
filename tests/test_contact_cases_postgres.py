@@ -1541,7 +1541,11 @@ def test_queue_counts_filters_and_sorts_by_the_oldest_unanswered_message(contact
         payload["message"]["timestamp"] = received
         _post_event(client, payload)
     operator.post(
-        f"/admin/contact-cases/{cases['e']['id']}/close", data={"csrf_token": csrf}
+        f"/admin/contact-cases/{cases['e']['id']}/close",
+        data={
+            "csrf_token": csrf,
+            "answers": _shown_through(operator, cases["e"]["id"]),
+        },
     )
 
     listing = operator.get("/admin/contact-cases")
@@ -1644,7 +1648,9 @@ def test_closing_needs_an_admin_session_and_csrf(contact):
     assert contact_case.get_case(case["id"])["status"] == "open"
     assert contact_case.list_events(case["id"]) == []
 
-    assert operator.post(path, data={"csrf_token": csrf}).status_code == 303
+    shown = _shown_through(operator, case["id"])
+    closing = operator.post(path, data={"csrf_token": csrf, "answers": shown})
+    assert closing.status_code == 303
     case = contact_case.get_case(case["id"])
     assert case["status"] == "closed"
     assert case["closed_at"] is not None
@@ -1676,7 +1682,10 @@ def test_an_answered_case_can_be_closed_and_inbound_mail_reopens_it(contact):
     )
     assert contact_case.get_case(case["id"])["status"] == "answered"
 
-    operator.post(f"/admin/contact-cases/{case['id']}/close", data={"csrf_token": csrf})
+    operator.post(
+        f"/admin/contact-cases/{case['id']}/close",
+        data={"csrf_token": csrf, "answers": _shown_through(operator, case["id"])},
+    )
     assert contact_case.get_case(case["id"])["status"] == "closed"
 
     _post_event(client, _inbound(case["thread_id"], message_id="in-late"))
@@ -1710,3 +1719,130 @@ def test_inbound_mail_on_an_answered_case_sets_it_open(contact):
         2026, 12, 10, 9, 30, tzinfo=datetime.UTC
     )
     assert contact_case.list_events(case["id"]) == []
+
+
+def _shown_through(operator, case_id):
+    page = operator.get(f"/admin/contact-cases/{case_id}")
+    return re.search(r'name="answers" value="(\d+)"', page.text)[1]
+
+
+def test_closing_from_a_page_that_missed_new_mail_keeps_the_case_open(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    shown = _shown_through(operator, case["id"])
+    _post_event(client, _inbound("thread-1", message_id="in-unseen"))
+
+    response = operator.post(
+        f"/admin/contact-cases/{case['id']}/close",
+        data={"csrf_token": csrf, "answers": shown},
+    )
+
+    assert response.status_code == 409
+    assert "Lesen Sie sie, bevor Sie den Fall schliessen" in response.text
+    assert "Danke, hier die Details." in response.text
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "open"
+    assert case["awaiting_since"] is not None
+    assert contact_case.list_events(case["id"]) == []
+
+
+def test_inbound_committed_while_a_close_waits_for_the_case_keeps_it_open(contact):
+    import threading
+
+    import database
+
+    _submit(contact.web.test_client())
+    case = _only_case()
+    shown = contact_case.list_messages(case["id"])[-1]["id"]
+    outcome = {}
+
+    def close():
+        try:
+            outcome["closed"] = contact_case.close_case(case["id"], seen_through=shown)
+        except contact_case.NewerInboundMessage:
+            outcome["closed"] = "newer"
+
+    worker = threading.Thread(target=close, daemon=True)
+    with database.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT id FROM contact_cases WHERE id = %s FOR UPDATE", (case["id"],)
+        )
+        cur.execute(
+            """
+            INSERT INTO contact_case_messages
+                (case_id, direction, sender, body, provider_message_id, occurred_at)
+            VALUES (%s, 'inbound', %s, 'Noch etwas', 'in-race',
+                    '2026-12-10T09:30:00Z')
+            """,
+            (case["id"], SUBMITTER),
+        )
+        worker.start()
+        _wait_for_lock_waiter()
+    worker.join(10)
+
+    assert outcome["closed"] == "newer"
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "open"
+    assert case["awaiting_since"] is not None
+
+
+def test_a_reply_accepted_while_the_case_closes_is_logged_and_stays_closed(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    shown = _shown_through(operator, case["id"])
+    closer, closer_csrf = _operator(contact.web)
+    contact.sender.during_send = lambda: closer.post(
+        f"/admin/contact-cases/{case['id']}/close",
+        data={"csrf_token": closer_csrf, "answers": shown},
+    )
+
+    response = operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": "Unterwegs", "csrf_token": csrf, "answers": shown},
+    )
+
+    assert response.status_code == 303
+    assert len(contact.sender.replies) == 1
+    outbound = contact_case.list_messages(case["id"])[-1]
+    assert (outbound["direction"], outbound["body"]) == ("outbound", "Unterwegs")
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "closed"
+    assert case["closed_at"] is not None
+    assert [e["action"] for e in contact_case.list_events(case["id"])] == ["closed"]
+
+
+def test_a_case_without_a_submitter_offers_only_closing(contact):
+    case = contact_case.create_case(
+        topic="vnb_process",
+        submitter_name="",
+        submitter_email="",
+        locale="de",
+        fields={},
+        message="Website-Änderung",
+        form_nonce=None,
+    )
+    path = f"/admin/contact-cases/{case['id']}"
+    operator, csrf = _operator(contact.web)
+
+    page = operator.get(path)
+    assert page.status_code == 200
+    assert f"{path}/reply" not in page.text
+    assert f"{path}/resend-confirmation" not in page.text
+    assert f"{path}/close" in page.text
+
+    reply = operator.post(f"{path}/reply", data={"body": "Hallo", "csrf_token": csrf})
+    resend = operator.post(f"{path}/resend-confirmation", data={"csrf_token": csrf})
+    assert reply.status_code == 409
+    assert resend.status_code == 409
+    assert contact.sender.sent == []
+    assert contact.sender.replies == []
+    assert contact_case.get_case(case["id"])["confirmation_state"] == "pending"
+
+    shown = _shown_through(operator, case["id"])
+    closed = operator.post(f"{path}/close", data={"csrf_token": csrf, "answers": shown})
+    assert closed.status_code == 303
+    assert contact_case.get_case(case["id"])["status"] == "closed"

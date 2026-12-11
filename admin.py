@@ -950,6 +950,14 @@ def _contact_case_or_404(case_id):
     return case
 
 
+def _contact_case_with_submitter_or_409(case_id):
+    # Cases opened without a submitter (no email) take no mail actions.
+    case = _contact_case_or_404(case_id)
+    if not case["submitter_email"]:
+        abort(409)
+    return case
+
+
 def _contact_case_page(case, *, error=None, status=200, draft="", template=None):
     try:
         messages = contact_case.list_messages(case["id"])
@@ -1018,7 +1026,7 @@ def _answered_message_id():
 @admin_bp.post("/admin/contact-cases/<int:case_id>/reply")
 def admin_reply_contact_case(case_id):
     _require_contact_case_admin()
-    case = _contact_case_or_404(case_id)
+    case = _contact_case_with_submitter_or_409(case_id)
     text = (request.form.get("body") or "").replace("\r\n", "\n").strip()
     if not text or len(text) > contact_case.MESSAGE_MAX_CHARS:
         return _contact_case_page(
@@ -1054,19 +1062,28 @@ def admin_reply_contact_case(case_id):
 @admin_bp.post("/admin/contact-cases/<int:case_id>/close")
 def admin_close_contact_case(case_id):
     _require_contact_case_admin()
-    case = _contact_case_or_404(case_id)
-    if case["status"] != "closed":
-        try:
-            contact_case.close_case(case_id)
-        except contact_case.ContactCaseStoreError:
-            abort(503)
+    _contact_case_or_404(case_id)
+    try:
+        # A form without the shown entry id counts as having seen none.
+        contact_case.close_case(case_id, seen_through=_answered_message_id() or 0)
+    except contact_case.NewerInboundMessage:
+        return _contact_case_page(
+            _contact_case_or_404(case_id),
+            error=_(
+                "Seit dem Laden der Seite ist eine neue Nachricht eingegangen. "
+                "Lesen Sie sie, bevor Sie den Fall schliessen."
+            ),
+            status=409,
+        )
+    except contact_case.ContactCaseStoreError:
+        abort(503)
     return redirect(url_for("admin.admin_contact_case", case_id=case_id), code=303)
 
 
 @admin_bp.post("/admin/contact-cases/<int:case_id>/resend-confirmation")
 def admin_resend_contact_case_confirmation(case_id):
     _require_contact_case_admin()
-    case = _contact_case_or_404(case_id)
+    case = _contact_case_with_submitter_or_409(case_id)
     if case["confirmation_state"] == "sent":
         return redirect(url_for("admin.admin_contact_case", case_id=case_id), code=303)
     try:

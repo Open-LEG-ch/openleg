@@ -20987,3 +20987,11 @@ msgstr "Fälle nach Thema und Status"
 #: templates/admin/contact_cases.html:60
 msgid "Wartet seit"
 msgstr "Wartet seit"
+
+#: admin.py:915
+msgid ""
+"Seit dem Laden der Seite ist eine neue Nachricht eingegangen. Lesen Sie sie, bevor Sie den Fall "
+"schliessen."
+msgstr ""
+"Seit dem Laden der Seite ist eine neue Nachricht eingegangen. Lesen Sie sie, bevor Sie den Fall "
+"schliessen."
