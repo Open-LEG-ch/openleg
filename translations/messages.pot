@@ -296,7 +296,7 @@ msgstr ""
 msgid "(Sie)"
 msgstr ""
 
-#: templates/admin/ops.html:70
+#: templates/admin/ops.html:71
 msgid "(aus)"
 msgstr ""
 
@@ -693,6 +693,10 @@ msgstr ""
 msgid "AGPL-3.0-or-later Lizenz"
 msgstr ""
 
+#: vnb_process_directory.py:32
+msgid "API"
+msgstr ""
+
 #: templates/partials/site_footer.html:17
 msgid "API Docs"
 msgstr ""
@@ -741,7 +745,7 @@ msgstr ""
 msgid "Abbrechen"
 msgstr ""
 
-#: templates/admin/ops.html:114
+#: templates/admin/ops.html:115
 msgid "Abdeckungsanfrage"
 msgstr ""
 
@@ -813,7 +817,7 @@ msgstr ""
 msgid "Ablauf der Abrechnung"
 msgstr ""
 
-#: templates/admin/municipality_claims.html:49 templates/admin/ops.html:192
+#: templates/admin/municipality_claims.html:49 templates/admin/ops.html:193
 #: templates/contact_requests.html:52 templates/oauth_consent.html:26
 #: templates/verein/application.html:17
 msgid "Ablehnen"
@@ -823,7 +827,7 @@ msgstr ""
 msgid "Ablehnung prüfen"
 msgstr ""
 
-#: templates/admin/ops.html:15 templates/dashboard.html:37 templates/gemeinde/dashboard.html:29
+#: templates/admin/ops.html:16 templates/dashboard.html:37 templates/gemeinde/dashboard.html:29
 #: templates/utility/dashboard.html:32 templates/verein/member.html:11 templates/verein/queue.html:18
 msgid "Abmelden"
 msgstr ""
@@ -951,7 +955,7 @@ msgstr ""
 msgid "Abweichung prüfen"
 msgstr ""
 
-#: templates/admin/ops.html:159
+#: templates/admin/ops.html:160
 msgid "Abweichung von ElCom"
 msgstr ""
 
@@ -981,6 +985,10 @@ msgstr ""
 
 #: templates/api_docs.html:100
 msgid "Address suggestions"
+msgstr ""
+
+#: templates/admin/vnb_process_entry.html:69 vnb_process_directory.py:57
+msgid "Admin-Notiz"
 msgstr ""
 
 #: templates/admin/login.html:6
@@ -1070,7 +1078,7 @@ msgstr ""
 msgid "Adresse:"
 msgstr ""
 
-#: templates/admin/ops.html:114
+#: templates/admin/ops.html:115
 msgid "Adressprüfung"
 msgstr ""
 
@@ -1079,7 +1087,7 @@ msgstr ""
 msgid "Agent"
 msgstr ""
 
-#: templates/admin/ops.html:209
+#: templates/admin/ops.html:210
 msgid "Agent Health"
 msgstr ""
 
@@ -1111,7 +1119,7 @@ msgstr ""
 msgid "Aggregierte Auswertung für Energieversorger freigeben"
 msgstr ""
 
-#: templates/admin/ops.html:139 templates/agent_confirmation.html:15
+#: templates/admin/ops.html:140 templates/agent_confirmation.html:15
 msgid "Aktion"
 msgstr ""
 
@@ -1904,6 +1912,10 @@ msgstr ""
 msgid "Austrittsantrag"
 msgstr ""
 
+#: templates/admin/vnb_process_entry.html:57
+msgid "Auswahlwerte"
+msgstr ""
+
 #: templates/sandbox/payments.html:28
 msgid "Auszug unter Zahlungen importieren"
 msgstr ""
@@ -1972,7 +1984,7 @@ msgstr ""
 msgid "BFS municipality number"
 msgstr ""
 
-#: templates/admin/municipality_claims.html:16 templates/admin/ops.html:166
+#: templates/admin/municipality_claims.html:16 templates/admin/ops.html:167
 msgid "BFS-Nummer"
 msgstr ""
 
@@ -2245,6 +2257,10 @@ msgstr ""
 
 #: equipment.py:33
 msgid "Benannte Fernzugänge und frühere Installateurkonten prüfen."
+msgstr ""
+
+#: templates/admin/vnb_process_entry.html:24 templates/admin/vnb_process_entry.html:71
+msgid "Beobachtet am"
 msgstr ""
 
 #: templates/dashboard.html:306
@@ -2523,7 +2539,7 @@ msgstr ""
 msgid "Bestätigtes Anbieterguthaben zu Beginn"
 msgstr ""
 
-#: templates/admin/ops.html:46
+#: templates/admin/ops.html:47
 msgid "Bestätigtes LEG-Interesse"
 msgstr ""
 
@@ -2582,6 +2598,14 @@ msgstr ""
 
 #: templates/leg_workspace/correspondence.html:11 templates/leg_workspace/correspondence.html:45
 msgid "Betreff"
+msgstr ""
+
+#: templates/admin/vnb_process_directory.html:17 templates/admin/vnb_process_entry.html:9
+msgid "Betreibername bei der ElCom"
+msgstr ""
+
+#: templates/admin/vnb_process_directory.html:42 templates/admin/vnb_process_entry.html:109
+msgid "Betreibername bei der ElCom (optional)"
 msgstr ""
 
 #: templates/fuer_gemeinden.html:95 templates/open_source.html:66 templates/pricing.html:41
@@ -2710,6 +2734,10 @@ msgid ""
 "%(url)s"
 msgstr ""
 
+#: vnb_process_directory.py:77
+msgid "Bitte füllen Sie alle Pflichtfelder aus."
+msgstr ""
+
 #: templates/partials/form_validation.html:2
 msgid "Bitte füllen Sie dieses Feld aus."
 msgstr ""
@@ -2722,12 +2750,20 @@ msgstr ""
 msgid "Bitte geben Sie die BFS-Gemeindenummer an."
 msgstr ""
 
+#: vnb_process_directory.py:125
+msgid "Bitte geben Sie ein gültiges Datum an."
+msgstr ""
+
 #: templates/partials/form_validation.html:5
 msgid "Bitte geben Sie ein gültiges Datum ein."
 msgstr ""
 
 #: templates/api_docs.html:126
 msgid "Bitte geben Sie eine Adresse an."
+msgstr ""
+
+#: vnb_process_directory.py:93
+msgid "Bitte geben Sie eine Adresse mit http:// oder https:// an."
 msgstr ""
 
 #: templates/gemeinde/onboarding.html:149
@@ -2831,7 +2867,7 @@ msgstr ""
 msgid "Bitte verwenden Sie das verlangte Format."
 msgstr ""
 
-#: templates/admin/ops.html:174 templates/dashboard.html:166 templates/gemeinde/vergleich.html:38
+#: templates/admin/ops.html:175 templates/dashboard.html:166 templates/gemeinde/vergleich.html:38
 #: templates/gemeinde/vergleich.html:47 templates/sandbox/operator.html:15
 msgid "Bitte wählen"
 msgstr ""
@@ -2842,6 +2878,10 @@ msgstr ""
 
 #: registration.py:78 registration.py:84
 msgid "Bitte wählen Sie gültige Rollen aus."
+msgstr ""
+
+#: vnb_process_directory.py:116 vnb_process_directory.py:119
+msgid "Bitte wählen Sie gültige Werte aus."
 msgstr ""
 
 #: templates/gemeinde/onboarding.html:144
@@ -2947,7 +2987,7 @@ msgstr ""
 msgid "Canton code (e.g. ZH) or all"
 msgstr ""
 
-#: templates/admin/ops.html:246
+#: templates/admin/ops.html:247
 msgid "Category"
 msgstr ""
 
@@ -3009,7 +3049,7 @@ msgstr ""
 msgid "Copy-paste Beispiele"
 msgstr ""
 
-#: templates/admin/ops.html:248 templates/admin/ops.html:279
+#: templates/admin/ops.html:249 templates/admin/ops.html:280
 msgid "Created"
 msgstr ""
 
@@ -3073,6 +3113,10 @@ msgid ""
 "sofort mit Eingang wirksam und benötigt keine Bewilligung des Vorstands. Beschwerden können über "
 "den persönlichen Vereinszugang eingereicht werden. Verbindliche Regeln zu Beitragskorrekturen und"
 " Datenaufbewahrung werden vor der Aufnahme geprüft."
+msgstr ""
+
+#: vnb_process_directory.py:127
+msgid "Das Beobachtungsdatum liegt in der Zukunft."
 msgstr ""
 
 #: verein_finance.py:248
@@ -3223,7 +3267,7 @@ msgstr ""
 msgid "Datei hierher ziehen oder"
 msgstr ""
 
-#: templates/admin/ops.html:65
+#: templates/admin/ops.html:66
 msgid "Dateien"
 msgstr ""
 
@@ -3790,7 +3834,7 @@ msgstr ""
 msgid "Der Zugangslink ist ungültig oder bereits verwendet."
 msgstr ""
 
-#: admin.py:751
+#: admin.py:757
 msgid "Der Zugangslink konnte nicht gesendet werden."
 msgstr ""
 
@@ -3882,7 +3926,7 @@ msgstr ""
 msgid "Die Akku-Konfiguration ist unvollständig oder passt nicht zu den abgerechneten Mitgliedern."
 msgstr ""
 
-#: admin.py:630 admin.py:634
+#: admin.py:640 admin.py:644
 msgid "Die Aktion ist fehlgeschlagen. Versuchen Sie es erneut."
 msgstr ""
 
@@ -4121,6 +4165,10 @@ msgid ""
 "      bedarf der vorherigen Zustimmung der Rechteinhaber, soweit nicht gesetzlich zulässig."
 msgstr ""
 
+#: templates/admin/vnb_process_entry.html:59
+msgid "Die Kontaktseite braucht eine Adresse mit http:// oder https://."
+msgstr ""
+
 #: payment_reconciliation.py:325
 msgid "Die Kontoauszugsdatei ist kein gültiges XML."
 msgstr ""
@@ -4231,7 +4279,7 @@ msgid ""
 "Prozent der Anschlussleistung aller teilnehmenden Endverbraucher."
 msgstr ""
 
-#: admin.py:636
+#: admin.py:646
 msgid "Die Lieferung ist nicht mehr aktuell oder bereits geprüft."
 msgstr ""
 
@@ -4726,7 +4774,7 @@ msgid ""
 "Mitgliedermutation ist bereits erfasst."
 msgstr ""
 
-#: admin.py:690 templates/admin/municipality_claims.html:43
+#: admin.py:700 templates/admin/municipality_claims.html:43
 msgid "Diese Anfrage hat eine ungültige E-Mail-Adresse."
 msgstr ""
 
@@ -4808,6 +4856,10 @@ msgstr ""
 
 #: verein_finance.py:434
 msgid "Diese Korrektur würde die Anfangsbestände des folgenden veröffentlichten Quartals ungültig machen."
+msgstr ""
+
+#: admin.py:895
+msgid "Diese LEG existiert nicht."
 msgstr ""
 
 #: templates/advisories.html:44
@@ -4910,7 +4962,7 @@ msgid ""
 "unten."
 msgstr ""
 
-#: admin.py:670
+#: admin.py:680
 msgid "Dieser Eintrag wurde bereits moderiert. Laden Sie die Übersicht neu."
 msgstr ""
 
@@ -5018,6 +5070,14 @@ msgstr ""
 
 #: templates/admin/abrechnungen.html:106 templates/leg_kalkulator.html:181
 msgid "Differenz"
+msgstr ""
+
+#: vnb_process_directory.py:36
+msgid "Digitale Einreichung akzeptiert"
+msgstr ""
+
+#: vnb_process_directory.py:39
+msgid "Digitale Signatur akzeptiert"
 msgstr ""
 
 #: templates/fuer_gemeinden.html:89
@@ -5133,11 +5193,12 @@ msgstr ""
 msgid "Durchsuchen Sie Seiten, Wissen, Gemeinden und LEGs auf OpenLEG."
 msgstr ""
 
-#: billing_policy.py:100 templates/admin/municipality_claims.html:17 templates/admin/ops.html:101
+#: billing_policy.py:100 templates/admin/municipality_claims.html:17 templates/admin/ops.html:102
 #: templates/leg_workspace/correspondence.html:19 templates/leg_workspace/correspondence.html:41
 #: templates/partials/address_intake.html:45 templates/partials/address_intake.html:71
 #: templates/utility/dashboard.html:164 templates/verein/application.html:7
 #: templates/verein/join.html:10 templates/verein/login.html:8 templates/verein/member_access.html:4
+#: vnb_process_directory.py:30
 msgid "E-Mail"
 msgstr ""
 
@@ -5503,6 +5564,10 @@ msgstr ""
 msgid "Eine Bestätigung stellt den Hinweis für eine Stunde zurück. Der Messstatus bleibt sichtbar."
 msgstr ""
 
+#: vnb_process_directory.py:80
+msgid "Eine Eingabe ist zu lang."
+msgstr ""
+
 #: templates/sandbox/formation.html:29
 msgid ""
 "Eine Empfangsbestätigung bestätigt nur den Empfang. Sie erlaubt keinen Betriebsstart. Für die "
@@ -5543,6 +5608,10 @@ msgstr ""
 msgid ""
 "Eine LEG gründen und betreiben. Lernen Sie die Aufgaben kennen, prüfen Sie Ihre Adresse und "
 "bereiten Sie den eigenen Softwarebetrieb vor."
+msgstr ""
+
+#: templates/admin/vnb_process_entry.html:81
+msgid "Eine LEG ist mit höchstens einem Eintrag verknüpft. Eine neue Verknüpfung ersetzt die bisherige."
 msgstr ""
 
 #: templates/release/knowledge.html:20
@@ -5778,6 +5847,10 @@ msgstr ""
 msgid "Einordnung"
 msgstr ""
 
+#: vnb_process_directory.py:27
+msgid "Einreichungskanal"
+msgstr ""
+
 #: templates/release/pricing.html:8
 msgid "Einrichtung und Arbeit"
 msgstr ""
@@ -5814,6 +5887,10 @@ msgstr ""
 msgid "Eintrag beanspruchen: "
 msgstr ""
 
+#: templates/admin/vnb_process_entry.html:104
+msgid "Eintrag bearbeiten"
+msgstr ""
+
 #: templates/registry_verify.html:14
 msgid "Eintrag bestätigen"
 msgstr ""
@@ -5824,6 +5901,10 @@ msgstr ""
 
 #: templates/leg_verzeichnis/beanspruchen_bestaetigt.html:6 templates/leg_verzeichnis/bestaetigt.html:6
 msgid "Eintrag bestätigt: "
+msgstr ""
+
+#: templates/admin/vnb_process_directory.html:37 templates/admin/vnb_process_directory.html:44
+msgid "Eintrag erfassen"
 msgstr ""
 
 #: templates/leg_workspace/correspondence.html:48
@@ -6103,6 +6184,10 @@ msgid ""
 "angegeben; eine Leistung in kW ist eine andere Grösse."
 msgstr ""
 
+#: templates/admin/vnb_process_directory.html:18
+msgid "Erfasste Faktenarten"
+msgstr ""
+
 #: templates/verein/events.html:11
 msgid "Erfasste Treffen"
 msgstr ""
@@ -6294,7 +6379,7 @@ msgstr ""
 msgid "Erwartete Dauer:"
 msgstr ""
 
-#: templates/admin/ops.html:79
+#: templates/admin/ops.html:80
 msgid "Erwartete E66-Absender-EICs"
 msgstr ""
 
@@ -6367,6 +6452,18 @@ msgstr ""
 
 #: templates/index.html:305
 msgid "Fairer Vergleich nach Kanton, Grösse und Dichte"
+msgstr ""
+
+#: templates/admin/vnb_process_entry.html:48
+msgid "Fakt erfassen oder ändern"
+msgstr ""
+
+#: templates/admin/vnb_process_entry.html:12
+msgid "Fakten"
+msgstr ""
+
+#: templates/admin/vnb_process_entry.html:51
+msgid "Faktenart"
 msgstr ""
 
 #: templates/dashboard.html:18
@@ -6724,7 +6821,7 @@ msgid ""
 "Quelldokumente vor der Freigabe."
 msgstr ""
 
-#: templates/admin/ops.html:186
+#: templates/admin/ops.html:187
 msgid "Freischalten"
 msgstr ""
 
@@ -6955,6 +7052,10 @@ msgstr ""
 msgid "Für diesen Messkanal fehlen neue Daten. Prüfen Sie die Messquelle."
 msgstr ""
 
+#: admin.py:806
+msgid "Für diesen VNB gibt es bereits einen Eintrag."
+msgstr ""
+
 #: dashboard.py:1774
 msgid "Für dieses Gültig-ab-Datum existiert bereits eine Version."
 msgstr ""
@@ -7051,7 +7152,7 @@ msgstr ""
 msgid "Ganze Rangliste ansehen"
 msgstr ""
 
-#: admin.py:200
+#: admin.py:210
 msgid "Geben Sie EICs mit 16 Zeichen und gültigem Prüfzeichen ein."
 msgstr ""
 
@@ -7192,8 +7293,8 @@ msgstr ""
 msgid "Gelöscht nach %(idle)s ohne Aktivität"
 msgstr ""
 
-#: site_search_routes.py:86 templates/admin/municipality_claims.html:15 templates/admin/ops.html:102
-#: templates/admin/ops.html:172 templates/fuer_gemeinden.html:54 templates/gemeinde/rangliste.html:83
+#: site_search_routes.py:86 templates/admin/municipality_claims.html:15 templates/admin/ops.html:103
+#: templates/admin/ops.html:173 templates/fuer_gemeinden.html:54 templates/gemeinde/rangliste.html:83
 #: templates/index.html:62 templates/index.html:172 templates/leg_verzeichnis/leg_check.html:23
 #: templates/partials/address_intake.html:77
 msgid "Gemeinde"
@@ -7345,7 +7446,7 @@ msgstr ""
 msgid "Gemeindeverzeichnis | Energieprofile Schweizer Gemeinden | OpenLEG"
 msgstr ""
 
-#: templates/admin/ops.html:186
+#: templates/admin/ops.html:187
 msgid "Gemeindezuordnung speichern"
 msgstr ""
 
@@ -7361,6 +7462,10 @@ msgstr ""
 msgid ""
 "Gemeinsames Journal aller ein- und ausgehenden Briefe und E-Mails, zum Beispiel mit dem "
 "Netzbetreiber. So sieht die ganze LEG, was gesendet wurde und was beantwortet ist."
+msgstr ""
+
+#: vnb_process_directory.py:43
+msgid "Gemeinsames Portal"
 msgstr ""
 
 #: templates/documents/dso_registration.html:17
@@ -7672,7 +7777,7 @@ msgstr ""
 msgid "Git und Docker"
 msgstr ""
 
-#: templates/admin/ops.html:26 templates/admin/ops.html:211
+#: templates/admin/ops.html:27 templates/admin/ops.html:212
 msgid "GitHub Monitor"
 msgstr ""
 
@@ -8839,6 +8944,12 @@ msgstr ""
 msgid "Interner Transfer"
 msgstr ""
 
+#: templates/admin/vnb_process_directory.html:9
+msgid ""
+"Internes Verzeichnis für OpenLEG-Admins. Keine öffentliche Seite, API oder Suche zeigt diese "
+"Einträge."
+msgstr ""
+
 #: equipment.py:40
 msgid "Internet-Erreichbarkeit"
 msgstr ""
@@ -8864,7 +8975,7 @@ msgid "JSON-Inhalt"
 msgstr ""
 
 #: templates/dashboard.html:167 templates/partials/address_intake.html:60
-#: templates/partials/address_intake.html:82
+#: templates/partials/address_intake.html:82 vnb_process_directory.py:15
 msgid "Ja"
 msgstr ""
 
@@ -8969,7 +9080,7 @@ msgstr ""
 msgid "Jetzt hinterlegen"
 msgstr ""
 
-#: templates/admin/ops.html:276
+#: templates/admin/ops.html:277
 msgid "Job"
 msgstr ""
 
@@ -9083,7 +9194,7 @@ msgstr ""
 msgid "Kein Profil zum Einladen angegeben."
 msgstr ""
 
-#: templates/admin/ops.html:74
+#: templates/admin/ops.html:75
 msgid "Kein SDAT-Zeitplan konfiguriert."
 msgstr ""
 
@@ -9139,8 +9250,8 @@ msgstr ""
 msgid "Keine Abrechnungsentwürfe vorhanden"
 msgstr ""
 
-#: templates/admin/ops.html:71 templates/admin/ops.html:72 templates/admin/ops.html:112
-#: templates/admin/ops.html:113 templates/partials/address_intake.html:60
+#: templates/admin/ops.html:72 templates/admin/ops.html:73 templates/admin/ops.html:113
+#: templates/admin/ops.html:114 templates/partials/address_intake.html:60
 #: templates/partials/address_intake.html:82
 msgid "Keine Angabe"
 msgstr ""
@@ -9161,7 +9272,7 @@ msgstr ""
 msgid "Keine Berechtigung."
 msgstr ""
 
-#: templates/admin/ops.html:292
+#: templates/admin/ops.html:293
 msgid "Keine Berichte"
 msgstr ""
 
@@ -9210,7 +9321,7 @@ msgid ""
 " tatsächlichen Bank- und Adressbestätigung sowie der QR-Prüfung bestätigen."
 msgstr ""
 
-#: templates/admin/ops.html:178
+#: templates/admin/ops.html:179
 msgid "Keine Gemeinde"
 msgstr ""
 
@@ -9237,6 +9348,10 @@ msgstr ""
 
 #: templates/member_invoice_detail.html:151
 msgid "Keine Gutschriften."
+msgstr ""
+
+#: templates/admin/vnb_process_entry.html:95
+msgid "Keine LEG verknüpft."
 msgstr ""
 
 #: templates/leg_verzeichnis/liste.html:24
@@ -9295,7 +9410,7 @@ msgstr ""
 msgid "Keine Richtlinienversion gespeichert"
 msgstr ""
 
-#: templates/admin/ops.html:261
+#: templates/admin/ops.html:262
 msgid "Keine Snapshots"
 msgstr ""
 
@@ -9348,7 +9463,7 @@ msgstr ""
 msgid "Keine auffälligen Messfenster"
 msgstr ""
 
-#: templates/admin/ops.html:199
+#: templates/admin/ops.html:200
 msgid "Keine ausstehenden Einträge"
 msgstr ""
 
@@ -9406,7 +9521,7 @@ msgid ""
 "Gemeinde anmelden."
 msgstr ""
 
-#: templates/admin/ops.html:169
+#: templates/admin/ops.html:170
 msgid "Keine passende Gemeinde gefunden."
 msgstr ""
 
@@ -9492,7 +9607,7 @@ msgstr ""
 msgid "Konsument"
 msgstr ""
 
-#: templates/admin/ops.html:137 templates/dashboard.html:232
+#: templates/admin/ops.html:138 templates/dashboard.html:232
 #: templates/documents/dso_registration.html:32 templates/impressum.html:34
 #: templates/partials/site_footer.html:12 templates/release/community.html:3
 #: templates/release/footer.html:8 templates/release/navigation.html:12
@@ -9525,8 +9640,16 @@ msgstr ""
 msgid "Kontaktanfragen |"
 msgstr ""
 
+#: vnb_process_directory.py:58
+msgid "Kontaktfall"
+msgstr ""
+
 #: templates/utility/dashboard.html:160
 msgid "Kontaktperson"
+msgstr ""
+
+#: vnb_process_directory.py:44
+msgid "Kontaktseite"
 msgstr ""
 
 #: templates/verein/finance_edit.html:11
@@ -9703,7 +9826,7 @@ msgstr ""
 msgid "Kündigung"
 msgstr ""
 
-#: templates/admin/ops.html:22 templates/admin/ops.html:210
+#: templates/admin/ops.html:23 templates/admin/ops.html:211
 msgid "LEA Inbox"
 msgstr ""
 
@@ -9838,6 +9961,10 @@ msgstr ""
 msgid "LEG value-gap analysis"
 msgstr ""
 
+#: templates/admin/vnb_process_entry.html:101
+msgid "LEG verknüpfen"
+msgstr ""
+
 #: templates/release/footer.html:10 templates/release/homepage.html:13
 #: templates/release/homepage.html:136
 msgid "LEG vorbereiten"
@@ -9906,7 +10033,7 @@ msgstr ""
 msgid "LEG-Eintrag bestätigen | OpenLEG"
 msgstr ""
 
-#: templates/admin/ops.html:129 templates/admin/registry_error.html:7
+#: templates/admin/ops.html:130 templates/admin/registry_error.html:7
 msgid "LEG-Einträge moderieren"
 msgstr ""
 
@@ -9918,11 +10045,11 @@ msgstr ""
 msgid "LEG-Gründung"
 msgstr ""
 
-#: templates/agent_confirmation.html:24
+#: templates/admin/vnb_process_entry.html:99 templates/agent_confirmation.html:24
 msgid "LEG-ID"
 msgstr ""
 
-#: templates/admin/ops.html:94
+#: templates/admin/ops.html:95
 msgid "LEG-Interessenmeldungen"
 msgstr ""
 
@@ -9971,7 +10098,7 @@ msgstr ""
 msgid "LEG-Verwaltung"
 msgstr ""
 
-#: templates/admin/ops.html:38 templates/api_docs.html:40 templates/fuer_gemeinden.html:107
+#: templates/admin/ops.html:39 templates/api_docs.html:40 templates/fuer_gemeinden.html:107
 #: templates/gemeinde/profil.html:146 templates/leg_verzeichnis/detail.html:57
 #: templates/leg_verzeichnis/leg_check.html:66 templates/release/navigation.html:8
 msgid "LEG-Verzeichnis"
@@ -10171,11 +10298,11 @@ msgstr ""
 msgid "Letzte erfolgreiche manuelle Quellenprüfung:"
 msgstr ""
 
-#: templates/admin/ops.html:64
+#: templates/admin/ops.html:65
 msgid "Letzter Erfolg"
 msgstr ""
 
-#: templates/admin/ops.html:64
+#: templates/admin/ops.html:65
 msgid "Letzter Fehler"
 msgstr ""
 
@@ -10663,7 +10790,7 @@ msgstr ""
 msgid "Messwertablage nicht verfügbar"
 msgstr ""
 
-#: templates/admin/ops.html:65 templates/gemeinde/profil.html:42 templates/sandbox/metering.html:41
+#: templates/admin/ops.html:66 templates/gemeinde/profil.html:42 templates/sandbox/metering.html:41
 msgid "Messwerte"
 msgstr ""
 
@@ -11117,7 +11244,7 @@ msgstr ""
 msgid "Nachweis PV-Anlage(n)"
 msgstr ""
 
-#: templates/admin/ops.html:135 templates/documents/community_agreement.html:18
+#: templates/admin/ops.html:136 templates/documents/community_agreement.html:18
 #: templates/documents/community_agreement.html:37 templates/documents/dso_registration.html:23
 #: templates/gemeinde/verzeichnis.html:51 templates/sandbox/operator.html:13
 #: templates/verein/join.html:9
@@ -11161,7 +11288,7 @@ msgid "Navigation öffnen"
 msgstr ""
 
 #: templates/dashboard.html:168 templates/partials/address_intake.html:60
-#: templates/partials/address_intake.html:82
+#: templates/partials/address_intake.html:82 vnb_process_directory.py:15
 msgid "Nein"
 msgstr ""
 
@@ -11388,6 +11515,10 @@ msgstr ""
 msgid "Neue Version gespeichert."
 msgstr ""
 
+#: templates/admin/vnb_process_entry.html:77
+msgid "Neue Version speichern"
+msgstr ""
+
 #: templates/dashboard.html:22 templates/dashboard.html:63
 msgid "Neuen Link anfordern"
 msgstr ""
@@ -11463,10 +11594,14 @@ msgstr ""
 msgid "Nicht unterstützte Genauigkeit"
 msgstr ""
 
-#: municipality.py:404 templates/admin/ops.html:47 templates/admin/ops.html:51
+#: municipality.py:404 templates/admin/ops.html:48 templates/admin/ops.html:52
 #: templates/gemeinde/pilotgemeinde.html:40 templates/gemeinde/pilotgemeinde.html:46
 #: templates/gemeinde/profil.html:105 templates/gemeinde/profil.html:119
 msgid "Nicht verfügbar"
+msgstr ""
+
+#: vnb_process_directory.py:48
+msgid "Nicht verifiziert"
 msgstr ""
 
 #: templates/sandbox/metering.html:15
@@ -11495,15 +11630,15 @@ msgstr ""
 msgid "No H4 tariff"
 msgstr ""
 
-#: templates/admin/ops.html:222 templates/api_docs.html:67
+#: templates/admin/ops.html:223 templates/api_docs.html:67
 msgid "No data"
 msgstr ""
 
-#: templates/admin/ops.html:230
+#: templates/admin/ops.html:231
 msgid "No snapshot recorded yet."
 msgstr ""
 
-#: templates/admin/ops.html:226
+#: templates/admin/ops.html:227
 msgid "No summary"
 msgstr ""
 
@@ -11544,6 +11679,10 @@ msgstr ""
 msgid "Noch keine Daten"
 msgstr ""
 
+#: templates/admin/vnb_process_directory.html:35
+msgid "Noch keine Einträge."
+msgstr ""
+
 #: templates/verein/recipient_edit.html:9
 msgid "Noch keine Empfänger erfasst."
 msgstr ""
@@ -11556,7 +11695,7 @@ msgstr ""
 msgid "Noch keine Gemeinden in dieser Liga. Filter zurücksetzen oder später erneut prüfen."
 msgstr ""
 
-#: templates/admin/ops.html:119
+#: templates/admin/ops.html:120
 msgid "Noch keine Interessenmeldungen"
 msgstr ""
 
@@ -11650,6 +11789,10 @@ msgstr ""
 
 #: verein_finance.py:263
 msgid "Noch nicht angenommene Finanzierung muss im Fonds held mit Kategorie held stehen."
+msgstr ""
+
+#: templates/admin/vnb_process_entry.html:43
+msgid "Noch nicht erfasst."
 msgstr ""
 
 #: templates/verein/finance_edit.html:13 templates/verein/recipient_edit.html:9
@@ -11833,7 +11976,7 @@ msgstr ""
 msgid "Obwalden"
 msgstr ""
 
-#: templates/admin/ops.html:182
+#: templates/admin/ops.html:183
 msgid "Oder BFS-Nummer eingeben"
 msgstr ""
 
@@ -11884,7 +12027,7 @@ msgstr ""
 msgid "Offene Daten von BFE und BFS"
 msgstr ""
 
-#: templates/admin/ops.html:50
+#: templates/admin/ops.html:51
 msgid "Offene E-Mail-Bestätigungen"
 msgstr ""
 
@@ -12321,7 +12464,7 @@ msgid "Operator-API ausprobieren"
 msgstr ""
 
 #: templates/admin/municipality_claims.html:7 templates/admin/ops.html:12
-#: templates/admin/public_data.html:11
+#: templates/admin/public_data.html:11 templates/admin/vnb_process_directory.html:7
 msgid "Ops Dashboard"
 msgstr ""
 
@@ -12337,9 +12480,13 @@ msgstr ""
 msgid "Originalveröffentlichung öffnen"
 msgstr ""
 
-#: templates/admin/ops.html:136 templates/leg_verzeichnis/eintragen.html:52
+#: templates/admin/ops.html:137 templates/leg_verzeichnis/eintragen.html:52
 #: templates/release/event.html:5 templates/verein/recipient_edit.html:7
 msgid "Ort"
+msgstr ""
+
+#: vnb_process_directory.py:31
+msgid "PDF"
 msgstr ""
 
 #: templates/leg_workspace/formation.html:41
@@ -12358,7 +12505,7 @@ msgstr ""
 msgid "PDF-Download"
 msgstr ""
 
-#: templates/admin/ops.html:103 templates/leg_verzeichnis/eintragen.html:47
+#: templates/admin/ops.html:104 templates/leg_verzeichnis/eintragen.html:47
 #: templates/leg_verzeichnis/liste.html:12 templates/partials/address_intake.html:76
 msgid "PLZ"
 msgstr ""
@@ -12489,6 +12636,10 @@ msgstr ""
 msgid "Population band: small < 5000, medium < 20000, large < 100000, xl from 100000"
 msgstr ""
 
+#: vnb_process_directory.py:29
+msgid "Portal"
+msgstr ""
+
 #: member_invoices.py:705 templates/admin/abrechnungen.html:129
 #: templates/documents/member_invoice.html:23 templates/documents/member_invoice.html:32
 #: templates/leg_kalkulator.html:178 templates/member_invoice_detail.html:48
@@ -12553,7 +12704,7 @@ msgstr ""
 msgid "Private Belegreferenz"
 msgstr ""
 
-#: templates/admin/ops.html:95
+#: templates/admin/ops.html:96
 msgid "Private Betreiberansicht. Diese Daten erscheinen nicht im Gemeinde-Dashboard."
 msgstr ""
 
@@ -12615,7 +12766,7 @@ msgstr ""
 msgid "Private Referenz zur tatsächlichen zweiten Prüfung und Freigabe"
 msgstr ""
 
-#: templates/admin/ops.html:17
+#: templates/admin/ops.html:18
 msgid "Private operator view"
 msgstr ""
 
@@ -13023,7 +13174,8 @@ msgstr ""
 msgid "Quelldorf verwalten"
 msgstr ""
 
-#: templates/admin/ops.html:104 templates/admin/public_data.html:18 templates/gemeinde/methodik.html:38
+#: templates/admin/ops.html:105 templates/admin/public_data.html:18
+#: templates/admin/vnb_process_entry.html:23 templates/gemeinde/methodik.html:38
 #: templates/leg_workspace/payment_entry.html:28 templates/sandbox/payments.html:43
 #: templates/telemetry_dashboard.html:52 templates/telemetry_dashboard.html:126
 #: templates/telemetry_shared.html:50
@@ -13127,8 +13279,16 @@ msgstr ""
 msgid "Quellen und Methodik der Gemeindedaten"
 msgstr ""
 
+#: templates/admin/vnb_process_entry.html:67
+msgid "Quellen-URL"
+msgstr ""
+
 #: templates/leg_gruenden.html:74 templates/partials/leg_facts.html:12
 msgid "Quellen:"
+msgstr ""
+
+#: templates/admin/vnb_process_entry.html:63
+msgid "Quellenart"
 msgstr ""
 
 #: advisories.py:58
@@ -13215,11 +13375,11 @@ msgstr ""
 msgid "Realisierte Ersparnis"
 msgstr ""
 
-#: templates/admin/ops.html:270
+#: templates/admin/ops.html:271
 msgid "Recent LEA Reports"
 msgstr ""
 
-#: templates/admin/ops.html:239
+#: templates/admin/ops.html:240
 msgid "Recent Ops Snapshots"
 msgstr ""
 
@@ -13560,12 +13720,20 @@ msgstr ""
 msgid "SDAT-Dokumente"
 msgstr ""
 
-#: templates/admin/ops.html:57
+#: templates/admin/ops.html:58
 msgid "SDAT-Import"
+msgstr ""
+
+#: vnb_process_directory.py:42
+msgid "SDAT-Kanal"
 msgstr ""
 
 #: meter_data.py:285
 msgid "SDAT-Startzeit fehlt"
+msgstr ""
+
+#: vnb_process_directory.py:41
+msgid "SDAT-fähig"
 msgstr ""
 
 #: templates/sandbox/start_evidence.html:3
@@ -13970,7 +14138,7 @@ msgstr ""
 msgid "Sie können beide Einwilligungen hier jederzeit ändern."
 msgstr ""
 
-#: admin.py:726
+#: admin.py:732
 msgid "Sie können diese Entscheidung für die Anfrage nicht mehr treffen."
 msgstr ""
 
@@ -14360,7 +14528,7 @@ msgstr ""
 msgid "Sortieren nach"
 msgstr ""
 
-#: templates/admin/ops.html:245
+#: templates/admin/ops.html:246
 msgid "Source"
 msgstr ""
 
@@ -14380,7 +14548,8 @@ msgstr ""
 msgid "Speicherkapazität:"
 msgstr ""
 
-#: templates/admin/ops.html:86 templates/leg_invoice_detail.html:136
+#: templates/admin/ops.html:87 templates/admin/vnb_process_entry.html:111
+#: templates/leg_invoice_detail.html:136
 msgid "Speichern"
 msgstr ""
 
@@ -14476,7 +14645,7 @@ msgstr ""
 msgid "Starten Sie mit Ihrer Adresse. Die Karte zeigt Haushalte anonymisiert."
 msgstr ""
 
-#: templates/admin/ops.html:105 templates/admin/ops.html:277 templates/leg_invoice_detail.html:26
+#: templates/admin/ops.html:106 templates/admin/ops.html:278 templates/leg_invoice_detail.html:26
 #: templates/leg_invoice_detail.html:129 templates/leg_invoices.html:35
 #: templates/leg_verzeichnis/detail.html:32 templates/leg_verzeichnis/eintragen.html:66
 #: templates/leg_workspace/attention.html:38 templates/leg_workspace/formation.html:45
@@ -14634,7 +14803,7 @@ msgstr ""
 msgid "Stromtarife, Solarpotenzial und mögliche LEG-Ersparnis für Schweizer Gemeinden."
 msgstr ""
 
-#: templates/admin/ops.html:34 templates/admin/ops.html:213
+#: templates/admin/ops.html:35 templates/admin/ops.html:214
 msgid "Stuck Formations"
 msgstr ""
 
@@ -14697,7 +14866,7 @@ msgstr ""
 msgid "Suchvorschläge"
 msgstr ""
 
-#: templates/admin/ops.html:247 templates/admin/ops.html:278
+#: templates/admin/ops.html:248 templates/admin/ops.html:279
 msgid "Summary"
 msgstr ""
 
@@ -14861,7 +15030,7 @@ msgstr ""
 msgid "Templates, statische Assets und Tests"
 msgstr ""
 
-#: templates/admin/ops.html:63
+#: templates/admin/ops.html:64
 msgid "Tenant"
 msgstr ""
 
@@ -14937,7 +15106,7 @@ msgstr ""
 msgid "Treffen verwalten"
 msgstr ""
 
-#: templates/admin/ops.html:80
+#: templates/admin/ops.html:81
 msgid ""
 "Trennen Sie mehrere EICs durch Kommas. Leeren Sie das Feld, um E66-Importe für das Gebiet zu "
 "sperren."
@@ -14953,6 +15122,10 @@ msgstr ""
 
 #: templates/leg_payments.html:57
 msgid "Trotzdem zuordnen"
+msgstr ""
+
+#: vnb_process_directory.py:56
+msgid "URL"
 msgstr ""
 
 #: templates/contact_requests.html:37
@@ -15047,7 +15220,7 @@ msgstr ""
 msgid "Unbekanntes Verteilmodell."
 msgstr ""
 
-#: templates/admin/ops.html:42
+#: templates/admin/ops.html:43
 msgid "Unbestätigt (LEG-Verzeichnis)"
 msgstr ""
 
@@ -15203,11 +15376,12 @@ msgstr ""
 msgid "Utility Portal"
 msgstr ""
 
-#: templates/dashboard.html:9 templates/release/knowledge.html:11 templates/utility/dashboard.html:63
+#: templates/admin/vnb_process_directory.html:16 templates/dashboard.html:9
+#: templates/release/knowledge.html:11 templates/utility/dashboard.html:63
 msgid "VNB"
 msgstr ""
 
-#: templates/admin/ops.html:30 templates/admin/ops.html:212
+#: templates/admin/ops.html:31 templates/admin/ops.html:213
 msgid "VNB Monitor"
 msgstr ""
 
@@ -15219,8 +15393,18 @@ msgstr ""
 msgid "VNB-Mutation vorübergehend nicht verfügbar."
 msgstr ""
 
-#: templates/admin/ops.html:138
+#: templates/admin/vnb_process_directory.html:40 templates/admin/vnb_process_entry.html:107
+msgid "VNB-Name"
+msgstr ""
+
+#: templates/admin/ops.html:139
 msgid "VNB-Plausibilität"
+msgstr ""
+
+#: templates/admin/ops.html:14 templates/admin/vnb_process_directory.html:3
+#: templates/admin/vnb_process_directory.html:8 templates/admin/vnb_process_directory.html:12
+#: templates/admin/vnb_process_entry.html:3 templates/admin/vnb_process_entry.html:7
+msgid "VNB-Prozessverzeichnis"
 msgstr ""
 
 #: templates/api_docs.html:91
@@ -15237,7 +15421,7 @@ msgstr ""
 
 #: templates/gemeinde/pilotgemeinde.html:37 templates/gemeinde/profil.html:116
 #: templates/gemeinde/verzeichnis.html:103 templates/telemetry_dashboard.html:18
-#: templates/telemetry_dashboard.html:22 templates/telemetry_shared.html:14
+#: templates/telemetry_dashboard.html:22 templates/telemetry_shared.html:14 vnb_process_directory.py:50
 msgid "Veraltet"
 msgstr ""
 
@@ -15428,6 +15612,10 @@ msgstr ""
 msgid "Verifiziert"
 msgstr ""
 
+#: templates/admin/vnb_process_entry.html:25 templates/admin/vnb_process_entry.html:73
+msgid "Verifizierung"
+msgstr ""
+
 #: templates/partials/address_intake.html:103
 msgid "Verkleinern"
 msgstr ""
@@ -15436,10 +15624,18 @@ msgstr ""
 msgid "Verknüpft mit Korrektur:"
 msgstr ""
 
-#: templates/release/finance.html:6 templates/release/finance.html:14 templates/release/finance.html:17
-#: templates/verein/events.html:11 templates/verein/finance_edit.html:13
-#: templates/verein/finance_review.html:3 templates/verein/recipient_edit.html:9
-#: templates/verein/recipient_review.html:3
+#: templates/admin/vnb_process_directory.html:19 templates/admin/vnb_process_entry.html:80
+msgid "Verknüpfte LEGs"
+msgstr ""
+
+#: templates/admin/vnb_process_entry.html:89
+msgid "Verknüpfung lösen"
+msgstr ""
+
+#: templates/admin/vnb_process_entry.html:21 templates/release/finance.html:6
+#: templates/release/finance.html:14 templates/release/finance.html:17 templates/verein/events.html:11
+#: templates/verein/finance_edit.html:13 templates/verein/finance_review.html:3
+#: templates/verein/recipient_edit.html:9 templates/verein/recipient_review.html:3
 msgid "Version"
 msgstr ""
 
@@ -15618,7 +15814,7 @@ msgstr ""
 msgid "Veröffentlicht am"
 msgstr ""
 
-#: templates/admin/ops.html:148
+#: templates/admin/ops.html:149
 msgid "Veröffentlicht, Gemeinde fehlt"
 msgstr ""
 
@@ -15697,6 +15893,10 @@ msgstr ""
 
 #: templates/unsubscribe.html:22
 msgid "Vom Service abmelden"
+msgstr ""
+
+#: vnb_process_directory.py:49
+msgid "Vom VNB bestätigt"
 msgstr ""
 
 #: templates/leg_workspace/payment_entry.html:9
@@ -16192,7 +16392,8 @@ msgstr ""
 msgid "Werkzeuge und Betrieb"
 msgstr ""
 
-#: templates/admin/abrechnungen.html:112
+#: templates/admin/abrechnungen.html:112 templates/admin/vnb_process_entry.html:22
+#: templates/admin/vnb_process_entry.html:55
 msgid "Wert"
 msgstr ""
 
@@ -16568,7 +16769,7 @@ msgstr ""
 msgid "Wählen Sie eine andere Oberflächensprache und laden Sie das Dashboard neu."
 msgstr ""
 
-#: admin.py:674
+#: admin.py:684
 msgid "Wählen Sie eine gültige Gemeinde oder bestätigen Sie «Keine Gemeinde»."
 msgstr ""
 
@@ -16719,7 +16920,7 @@ msgstr ""
 msgid "Zeitangabe prüfen"
 msgstr ""
 
-#: templates/admin/ops.html:63
+#: templates/admin/ops.html:64
 msgid "Zeitplan"
 msgstr ""
 
@@ -16727,7 +16928,7 @@ msgstr ""
 msgid "Zeitplan auslösen"
 msgstr ""
 
-#: templates/admin/ops.html:58
+#: templates/admin/ops.html:59
 msgid "Zeitplan und letzter Lauf pro Tenant. Hinweise zu Fehlercodes stehen in der Betriebsdokumentation."
 msgstr ""
 
@@ -17124,6 +17325,10 @@ msgstr ""
 msgid "aktiv"
 msgstr ""
 
+#: templates/admin/vnb_process_entry.html:31
+msgid "aktuell"
+msgstr ""
+
 #: templates/leg_kalkulator.html:252
 msgid "aktuelle API-Daten"
 msgstr ""
@@ -17152,7 +17357,7 @@ msgstr ""
 msgid "besitzt Verbindungsaufbau und Migrationen. Fachlich zusammengehörige Abfragen liegen in"
 msgstr ""
 
-#: templates/admin/ops.html:115
+#: templates/admin/ops.html:116
 msgid "bestätigt"
 msgstr ""
 
@@ -17350,7 +17555,7 @@ msgstr ""
 msgid "oder"
 msgstr ""
 
-#: templates/admin/ops.html:115
+#: templates/admin/ops.html:116
 msgid "offen"
 msgstr ""
 
@@ -17401,7 +17606,7 @@ msgstr ""
 msgid "planung"
 msgstr ""
 
-#: templates/admin/ops.html:157
+#: templates/admin/ops.html:158
 msgid "plausibel"
 msgstr ""
 
@@ -17439,7 +17644,7 @@ msgstr ""
 msgid "und bleiben über"
 msgstr ""
 
-#: templates/admin/ops.html:155
+#: templates/admin/ops.html:156
 msgid "ungeprüft"
 msgstr ""
 
@@ -17701,7 +17906,7 @@ msgstr ""
 msgid "Öffentliche Datenlieferung prüfen"
 msgstr ""
 
-#: templates/admin/ops.html:16 templates/admin/public_data.html:6 templates/admin/public_data.html:12
+#: templates/admin/ops.html:17 templates/admin/public_data.html:6 templates/admin/public_data.html:12
 msgid "Öffentliche Datenlieferungen"
 msgstr ""
 
