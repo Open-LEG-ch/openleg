@@ -689,6 +689,20 @@ def test_reply_from_a_stale_page_answers_only_what_the_page_showed(contact):
     assert case["awaiting_since"] is not None
 
 
+@pytest.mark.parametrize("answers", ["\u00b2", "\u0661", "abc"])
+def test_a_malformed_answers_field_is_treated_as_missing(contact, answers):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+
+    response = operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": "Danke", "csrf_token": csrf, "answers": answers},
+    )
+
+    assert response.status_code < 500
+
+
 @pytest.fixture
 def clock(monkeypatch):
     now = SimpleNamespace(value=1_000_000.9)

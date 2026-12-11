@@ -995,7 +995,9 @@ def admin_contact_case(case_id):
 def _answered_message_id():
     """The newest message log id the reply form showed, or None."""
     value = request.form.get("answers", "")
-    return int(value) if value.isdigit() and len(value) <= 18 else None
+    if value.isascii() and value.isdigit() and len(value) <= 18:
+        return int(value)
+    return None
 
 
 @admin_bp.post("/admin/contact-cases/<int:case_id>/reply")
