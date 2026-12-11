@@ -132,3 +132,42 @@ def test_harness_forwards_extra_pytest_arguments(tmp_path, mode, expected):
     )
     assert result.returncode == 0, result.stderr
     assert json.loads(record.read_text()) == [*expected, "--shard=3/6"]
+
+
+WORKER_STARTED_IN_PROCESS = (
+    "tests/test_private_access_logging.py::"
+    "test_token_route_inventory_covers_the_sandbox_worker"
+)
+USES_THE_MANUAL_HANDOVER = (
+    "tests/test_vnb_exchange.py::test_authenticated_membership_flow_is_community_scoped"
+)
+
+
+def test_a_sandbox_worker_started_in_process_leaves_the_vnb_registry_unchanged():
+    """A later test in the same process still sees the manual handover adapter.
+
+    Shards group tests differently as timings change, so no test may depend on
+    which other tests ran before it.
+    """
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "-o",
+            "addopts=",
+            "-p",
+            "no:cacheprovider",
+            WORKER_STARTED_IN_PROCESS,
+            USES_THE_MANUAL_HANDOVER,
+        ],
+        check=False,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env={**os.environ, "PYTEST_ADDOPTS": ""},
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "2 passed" in result.stdout
