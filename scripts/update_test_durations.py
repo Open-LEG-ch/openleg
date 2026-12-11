@@ -71,13 +71,20 @@ def _is_collection_skip(testcase) -> bool:
     )
 
 
+def _is_node_id(value: str) -> bool:
+    path, separator, name = value.partition("::")
+    return all(part and part == part.strip() for part in (separator, path, name))
+
+
 def _node_id(path: Path, testcase) -> str | None:
     """Return the testcase's node ID, or None for a collection skip record.
 
     pytest writes a module skipped during collection as a testcase with an
     empty classname, no properties and only a "collection skipped" skip. It
     is not a test and has no ID. Every other testcase needs exactly one node
-    ID of the form ``path::name`` without surrounding whitespace.
+    ID of the form ``path::name``: a nonempty path and name, split at the
+    first ``::``, neither with surrounding whitespace. The name may hold
+    further ``::``, as in ``path::Class::test[a::b]``.
     """
     if _is_collection_skip(testcase):
         return None
@@ -86,7 +93,7 @@ def _node_id(path: Path, testcase) -> str | None:
         for prop in testcase.iterfind("properties/property")
         if prop.get("name") == JUNIT_NODE_ID_PROPERTY
     ]
-    if len(ids) != 1 or "::" not in ids[0] or ids[0] != ids[0].strip():
+    if len(ids) != 1 or not _is_node_id(ids[0]):
         raise ValueError(
             f"{path.name}: testcase {testcase.get('classname')!r}"
             f" {testcase.get('name')!r} needs one node ID, not {ids!r}"

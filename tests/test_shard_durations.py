@@ -453,6 +453,10 @@ UNUSABLE_REPORTS = {
         _case(node_id=" tests/test_a.py::test_x ")
     ),
     "node ID without a name": _report(_case(node_id="tests/test_a.py")),
+    "node ID with an empty path": _report(_case(node_id="::test_x")),
+    "node ID with an empty name": _report(_case(node_id="tests/test_a.py::")),
+    "node ID with a padded path": _report(_case(node_id="tests/test_a.py ::test_x")),
+    "node ID with a padded name": _report(_case(node_id="tests/test_a.py:: test_x")),
     "time over six hours": _report(_case(time=' time="21600.5"')),
     "huge distinct times": _report(
         _case("t::a", ' time="1e308"'), _case("t::b", ' time="1e308"')
