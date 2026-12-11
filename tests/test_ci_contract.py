@@ -87,6 +87,7 @@ def test_ci_test_runs_six_shards_and_reports_their_joint_result():
     shard = jobs["shard"]
     assert shard["name"] == SHARD_PREFIX + "${{ matrix.shard }}"
     assert shard["strategy"] == {"fail-fast": False, "matrix": {"shard": SHARDS}}
+    assert SHARDS == list(range(1, update_test_durations.SHARD_COUNT + 1))
     run = next(step for step in shard["steps"] if step.get("name") == "Run tests")
     assert run["env"]["SHARD"] == "${{ matrix.shard }}"
     assert "--shard" not in run["env"]["PYTEST_ADDOPTS"]

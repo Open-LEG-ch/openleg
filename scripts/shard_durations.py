@@ -9,7 +9,6 @@ that file from the JUnit XML of a CI run.
 
 import heapq
 import json
-import math
 import statistics
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -24,6 +23,9 @@ DEFAULT_SECONDS = 1.0
 # Decimal places kept in the durations file.
 PRECISION = 2
 
+# No test can take longer than a GitHub-hosted job may run.
+MAX_SECONDS = 6 * 60 * 60
+
 # The JUnit XML testcase property that carries the exact pytest node ID.
 JUNIT_NODE_ID_PROPERTY = "nodeid"
 
@@ -35,8 +37,8 @@ class DurationsFileError(ValueError):
 def load_durations(path: Path = DURATIONS_PATH) -> dict[str, float]:
     """Read node ID -> seconds from ``path``. A missing file has no entries.
 
-    Raises DurationsFileError unless the file is a JSON object of finite,
-    non-negative numbers.
+    Raises DurationsFileError unless the file is a JSON object of numbers
+    from 0 to MAX_SECONDS.
     """
     try:
         text = path.read_text(encoding="utf-8")
@@ -51,14 +53,15 @@ def load_durations(path: Path = DURATIONS_PATH) -> dict[str, float]:
             f"{path} must hold a JSON object of node ID to seconds"
         )
     for node_id, seconds in data.items():
+        # NaN fails every comparison, and an int too large for a float
+        # compares exactly, so the range check also rejects both.
         if (
             isinstance(seconds, bool)
             or not isinstance(seconds, int | float)
-            or not math.isfinite(seconds)
-            or seconds < 0
+            or not 0 <= seconds <= MAX_SECONDS
         ):
             raise DurationsFileError(
-                f"{path}: {node_id!r} needs a finite number of seconds >= 0,"
+                f"{path}: {node_id!r} needs seconds from 0 to {MAX_SECONDS},"
                 f" not {seconds!r}"
             )
     return {node_id: float(seconds) for node_id, seconds in data.items()}
