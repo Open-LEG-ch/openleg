@@ -2,6 +2,7 @@
 import dataclasses
 import hashlib
 import json
+import math
 import re
 
 import numpy as np
@@ -36,7 +37,12 @@ def _lookup_results(response, *, strict):
 
 
 def _is_number(value):
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    """A finite JSON number; JSON can still decode 1e999 to infinity."""
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+    )
 
 
 def _normalize_address_suggestions(suggestions):

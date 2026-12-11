@@ -399,6 +399,34 @@ _MUNICIPALITY = {
             ],
             id="solar-yield",
         ),
+        pytest.param(
+            [{"attrs": {"lat": float("inf"), "lon": 8.3, "plz": 5400}}],
+            id="lat-infinite",
+        ),
+        pytest.param(
+            [
+                _COORDINATES,
+                _MUNICIPALITY,
+                {"attributes": {"building_id": 123}},
+                {
+                    "featureId": 1,
+                    "attributes": {"building_id": 123, "stromertrag": float("inf")},
+                },
+            ],
+            id="solar-yield-infinite",
+        ),
+        pytest.param(
+            [
+                _COORDINATES,
+                _MUNICIPALITY,
+                {"attributes": {"building_id": 123}},
+                {
+                    "featureId": 1,
+                    "attributes": {"building_id": 123, "stromertrag": float("nan")},
+                },
+            ],
+            id="solar-yield-nan",
+        ),
     ],
 )
 def test_incomplete_address_lookup_is_unavailable(
