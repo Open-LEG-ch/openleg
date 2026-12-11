@@ -173,7 +173,7 @@ TOPICS = {
                 gettext_noop("Wie ist der Stand?"),
                 kind="choice",
                 choices=(
-                    ("accepted", gettext_noop("Angenommen")),
+                    ("accepted", gettext_noop("Akzeptiert")),
                     ("more_requested", gettext_noop("Unterlagen nachgefordert")),
                     ("rejected", gettext_noop("Abgelehnt")),
                     ("waiting", gettext_noop("Noch keine Antwort")),
@@ -395,7 +395,7 @@ def _past_date(value):
         day = datetime.date.fromisoformat(value)
     except ValueError:
         return False
-    return len(value) == 10 and day <= datetime.datetime.now(_SWISS_TIME).date()
+    return value == day.isoformat() and day <= datetime.datetime.now(_SWISS_TIME).date()
 
 
 def validate(topic, form):

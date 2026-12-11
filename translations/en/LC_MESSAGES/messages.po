@@ -24104,16 +24104,6 @@ msgstr ""
 "messages on our behalf."
 
 #. Draft translation; native language and domain review pending.
-#: templates/datenschutz.html:90
-#, python-format
-msgid ""
-"Wir löschen einen Kontaktfall %(months)s Monate nachdem wir ihn abgeschlossen haben. Offene Fälle"
-" bleiben gespeichert, bis wir sie abschliessen."
-msgstr ""
-"We delete a contact case %(months)s months after we close it. Open cases stay stored until we "
-"close them."
-
-#. Draft translation; native language and domain review pending.
 #: templates/admin/contact_case.html:3 templates/admin/contact_case.html:8
 #, python-format
 msgid "Kontaktfall %(reference)s"
@@ -24209,12 +24199,6 @@ msgid ""
 msgstr ""
 "We send and receive the emails for this case through AgentMail. AgentMail processes the messages "
 "on our behalf."
-
-#. Draft translation; native language and domain review pending.
-#: templates/contact/topic_form.html:66
-#, python-format
-msgid "Wir löschen den Fall %(months)s Monate nachdem wir ihn abgeschlossen haben."
-msgstr "We delete the case %(months)s months after we close it."
 
 #. Draft translation; native language and domain review pending.
 #: templates/contact/topic_form.html:67
@@ -24416,3 +24400,42 @@ msgstr ""
 "Depending on the form, your details are: the distribution system operator and how a LEG files "
 "with it; the channel, date and status of your own filing; or your organisation and whether it is "
 "a distribution system operator or a LEG. We do not ask for customer data or metering data."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:176
+msgid "Akzeptiert"
+msgstr "Accepted"
+
+#. Draft translation; native language and domain review pending.
+#: templates/datenschutz.html:93
+#, python-format
+msgid ""
+"Offene Fälle bleiben gespeichert, bis wir sie abschliessen. Abgeschlossene Fälle bleiben "
+"gespeichert, bis die automatische Löschung eingerichtet ist. Danach löschen wir einen Kontaktfall"
+" %(months)s Monate nachdem wir ihn abgeschlossen haben, ausser er ist im VNB-Prozessverzeichnis "
+"als Quelle angegeben."
+msgstr ""
+"Open cases are kept until we close them. Closed cases are kept until automatic deletion is in "
+"place. After that, we delete a contact case %(months)s months after we close it, unless it is "
+"cited as a source in the DSO process directory."
+
+#. Draft translation; native language and domain review pending.
+#: templates/contact/topic_form.html:70
+#, python-format
+msgid ""
+"Abgeschlossene Fälle bleiben gespeichert, bis die automatische Löschung eingerichtet ist. Danach "
+"löschen wir einen Fall %(months)s Monate nachdem wir ihn abgeschlossen haben, ausser er ist im "
+"VNB-Prozessverzeichnis als Quelle angegeben."
+msgstr ""
+"Closed cases are kept until automatic deletion is in place. After that, we delete a case "
+"%(months)s months after we close it, unless it is cited as a source in the DSO process directory."
+
+#. Draft translation; native language and domain review pending.
+#: templates/release/community.html:8
+msgid "Formulare für Verteilnetzbetreiber und LEGs"
+msgstr "Forms for distribution system operators and LEGs"
+
+#. Draft translation; native language and domain review pending.
+#: templates/release/community.html:8
+msgid "Wählen Sie das Formular, das zu Ihrem Anliegen passt. Wir antworten per E-Mail."
+msgstr "Choose the form that fits your request. We reply by email."

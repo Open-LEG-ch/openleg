@@ -1431,3 +1431,60 @@ def test_filing_report_needs_a_past_iso_date(contact, filed_on):
     )
     assert response.status_code == 422
     assert contact_case.list_cases() == []
+
+
+def test_filing_report_rejects_a_week_date(contact):
+    response = _submit_topic(
+        contact.web.test_client(), "filing_report", filed_on="2026-W01-1"
+    )
+    assert response.status_code == 422
+    assert contact_case.list_cases() == []
+
+
+def test_filing_report_shows_acceptance_as_accepted_in_english(contact, monkeypatch):
+    monkeypatch.setitem(contact.web.config, "SITE_RELEASE_ENABLED", True)
+    path = PUBLIC_TOPICS["filing_report"].path
+    page = contact.web.test_client().get(path + "?lang=en")
+    assert page.status_code == 200
+    assert '<option value="accepted"' in page.text
+    assert "Accepted" in page.text
+    assert "Adopted" not in page.text
+
+
+NEW_TOPIC_PATHS = (
+    "/kontakt/anmeldung-melden",
+    "/kontakt/sdat-onboarding",
+    "/kontakt/pilot-anmeldepaket",
+)
+
+
+def test_contact_page_links_the_topic_forms_only_while_sending_works(
+    contact, monkeypatch
+):
+    monkeypatch.setitem(contact.web.config, "SITE_RELEASE_ENABLED", True)
+    client = contact.web.test_client()
+    page = client.get("/kontakt")
+    assert page.status_code == 200
+    for path in NEW_TOPIC_PATHS:
+        assert f'href="{path}"' in page.text
+    assert "Erfahrung mit einer LEG-Anmeldung melden" in page.text
+
+    french = client.get("/kontakt?lang=fr-CH")
+    for path in NEW_TOPIC_PATHS:
+        assert f'href="{path}?lang=fr-CH"' in french.text
+    assert "Erfahrung mit einer LEG-Anmeldung melden" not in french.text
+
+    contact.web.extensions[agentmail_sender.EXTENSION] = None
+    off = client.get("/kontakt")
+    assert off.status_code == 200
+    for path in NEW_TOPIC_PATHS:
+        assert path not in off.text
+
+
+@pytest.mark.parametrize("path", [FORM, *NEW_TOPIC_PATHS, "/datenschutz"])
+def test_retention_notice_matches_the_unimplemented_purge(contact, path):
+    text = contact.web.test_client().get(path).text
+    assert "bis die automatische Löschung" in text
+    assert "VNB-Prozessverzeichnis" in text
+    assert "Wir löschen den Fall 12 Monate" not in text
+    assert "Wir löschen einen Kontaktfall 12 Monate" not in text

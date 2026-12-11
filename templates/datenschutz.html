@@ -90,7 +90,7 @@
       {{ _("E-Mails zu einem Kontaktfall versenden und empfangen wir über AgentMail. AgentMail bearbeitet die Nachrichten in unserem Auftrag.") }}
     </p>
     <p class="mb-4">
-      {{ _("Wir löschen einen Kontaktfall %(months)s Monate nachdem wir ihn abgeschlossen haben. Offene Fälle bleiben gespeichert, bis wir sie abschliessen.", months=contact_case_retention_months) }}
+      {{ _("Offene Fälle bleiben gespeichert, bis wir sie abschliessen. Abgeschlossene Fälle bleiben gespeichert, bis die automatische Löschung eingerichtet ist. Danach löschen wir einen Kontaktfall %(months)s Monate nachdem wir ihn abgeschlossen haben, ausser er ist im VNB-Prozessverzeichnis als Quelle angegeben.", months=contact_case_retention_months) }}
     </p>
     {% endif %}
 

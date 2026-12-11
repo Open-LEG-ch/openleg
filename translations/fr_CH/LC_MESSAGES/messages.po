@@ -21772,16 +21772,6 @@ msgstr ""
 "messages sur notre mandat."
 
 #. Draft translation; native language and domain review pending.
-#: templates/datenschutz.html:90
-#, python-format
-msgid ""
-"Wir löschen einen Kontaktfall %(months)s Monate nachdem wir ihn abgeschlossen haben. Offene Fälle"
-" bleiben gespeichert, bis wir sie abschliessen."
-msgstr ""
-"Nous supprimons un cas de contact %(months)s mois après l'avoir clôturé. Les cas ouverts restent "
-"enregistrés jusqu'à leur clôture."
-
-#. Draft translation; native language and domain review pending.
 #: templates/admin/contact_case.html:3 templates/admin/contact_case.html:8
 #, python-format
 msgid "Kontaktfall %(reference)s"
@@ -21881,12 +21871,6 @@ msgid ""
 msgstr ""
 "Nous envoyons et recevons les e-mails de ce cas via AgentMail. AgentMail traite les messages sur "
 "notre mandat."
-
-#. Draft translation; native language and domain review pending.
-#: templates/contact/topic_form.html:66
-#, python-format
-msgid "Wir löschen den Fall %(months)s Monate nachdem wir ihn abgeschlossen haben."
-msgstr "Nous supprimons le cas %(months)s mois après l'avoir clôturé."
 
 #. Draft translation; native language and domain review pending.
 #: templates/contact/topic_form.html:67
@@ -22092,3 +22076,44 @@ msgstr ""
 "manière dont une CEL s’annonce auprès de lui; le canal, la date et l’état de votre propre "
 "annonce; ou votre organisation et s’il s’agit d’un gestionnaire de réseau de distribution ou "
 "d’une CEL. Nous ne demandons ni données de clientes et clients ni données de mesure."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:176
+msgid "Akzeptiert"
+msgstr "Accepté"
+
+#. Draft translation; native language and domain review pending.
+#: templates/datenschutz.html:93
+#, python-format
+msgid ""
+"Offene Fälle bleiben gespeichert, bis wir sie abschliessen. Abgeschlossene Fälle bleiben "
+"gespeichert, bis die automatische Löschung eingerichtet ist. Danach löschen wir einen Kontaktfall"
+" %(months)s Monate nachdem wir ihn abgeschlossen haben, ausser er ist im VNB-Prozessverzeichnis "
+"als Quelle angegeben."
+msgstr ""
+"Les cas ouverts restent enregistrés jusqu'à leur clôture. Les cas clôturés restent enregistrés "
+"jusqu'à la mise en place de la suppression automatique. Ensuite, nous supprimons un cas de "
+"contact %(months)s mois après l'avoir clôturé, sauf s'il est cité comme source dans le répertoire"
+" des processus GRD."
+
+#. Draft translation; native language and domain review pending.
+#: templates/contact/topic_form.html:70
+#, python-format
+msgid ""
+"Abgeschlossene Fälle bleiben gespeichert, bis die automatische Löschung eingerichtet ist. Danach "
+"löschen wir einen Fall %(months)s Monate nachdem wir ihn abgeschlossen haben, ausser er ist im "
+"VNB-Prozessverzeichnis als Quelle angegeben."
+msgstr ""
+"Les cas clôturés restent enregistrés jusqu'à la mise en place de la suppression automatique. "
+"Ensuite, nous supprimons un cas %(months)s mois après l'avoir clôturé, sauf s'il est cité comme "
+"source dans le répertoire des processus GRD."
+
+#. Draft translation; native language and domain review pending.
+#: templates/release/community.html:8
+msgid "Formulare für Verteilnetzbetreiber und LEGs"
+msgstr "Formulaires pour les gestionnaires de réseau et les CEL"
+
+#. Draft translation; native language and domain review pending.
+#: templates/release/community.html:8
+msgid "Wählen Sie das Formular, das zu Ihrem Anliegen passt. Wir antworten per E-Mail."
+msgstr "Choisissez le formulaire qui correspond à votre demande. Nous répondons par e-mail."
