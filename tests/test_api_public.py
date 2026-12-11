@@ -112,6 +112,7 @@ class TestRegistryReadEndpoints:
             q="Baden",
             moderation_status="published",
             limit=50,
+            strict=True,
         )
         serialized = repr(payload)
         assert "private@example.ch" not in serialized
@@ -309,7 +310,9 @@ class TestTariffsEndpoint:
         data = resp.get_json()
         assert data["kanton"] == "all"
         assert data["count"] >= 2
-        mock_db.get_all_elcom_tariffs.assert_called_once_with(year=2026, kanton=None)
+        mock_db.get_all_elcom_tariffs.assert_called_once_with(
+            year=2026, kanton=None, strict=True
+        )
         mock_db.get_elcom_tariffs.assert_not_called()
 
     @patch("api_public.db")
@@ -319,7 +322,9 @@ class TestTariffsEndpoint:
         assert resp.status_code == 200
         data = resp.get_json()
         assert data["kanton"] == "all"
-        mock_db.get_all_elcom_tariffs.assert_called_once_with(year=2026, kanton=None)
+        mock_db.get_all_elcom_tariffs.assert_called_once_with(
+            year=2026, kanton=None, strict=True
+        )
 
 
 class TestRankingsEndpoint:
@@ -376,7 +381,7 @@ class TestPublicSitePvRankings:
             "count": 2,
             "limit": 1,
         }
-        mock_ranking.load.assert_called_once_with()
+        mock_ranking.load.assert_called_once_with(strict=True)
         mock_ranking.load.return_value.standings.assert_called_once_with(
             kanton="AG", size="large", density="mid"
         )
@@ -416,7 +421,7 @@ class TestPublicSitePvRankings:
         }
         mock_ranking.assert_called_once_with([])
         mock_ranking.return_value.movers.assert_called_once_with(
-            kanton="AG", size=None, density=None
+            kanton="AG", size=None, density=None, strict=True
         )
 
     @patch("api_public.db")

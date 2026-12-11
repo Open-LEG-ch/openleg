@@ -99,9 +99,13 @@ class _ContextEncoder:
 
 
 def value_gap(bfs, *, year=PROFILE_TARIFF_YEAR, grid_reduction_pct=40.0):
-    """Return a projection, or None when there is no usable H4 tariff."""
+    """Return a projection, or None when there is no usable H4 tariff.
+
+    A failed tariff read raises PublicDataUnavailable.
+    """
     _, gap = public_data.select_h4_tariff(
-        db.get_elcom_tariffs(bfs, year=year), grid_reduction_pct=grid_reduction_pct
+        db.get_elcom_tariffs(bfs, year=year, strict=True),
+        grid_reduction_pct=grid_reduction_pct,
     )
     return gap
 

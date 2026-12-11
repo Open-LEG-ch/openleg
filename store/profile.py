@@ -14,10 +14,12 @@ import logging
 from contextlib import contextmanager
 from math import isfinite
 
+from store.unavailable import PublicDataUnavailable
+
 logger = logging.getLogger(__name__)
 
 
-class MunicipalityProfileUnavailable(RuntimeError):
+class MunicipalityProfileUnavailable(PublicDataUnavailable):
     """The municipality profile lookup could not be completed."""
 
 
@@ -126,8 +128,10 @@ def _upsert_elcom_tariffs(
     return len(tariffs), list(persisted.values())
 
 
-def get_elcom_tariffs(bfs_number: int, year: int | None = None) -> list[dict]:
-    """Get ElCom tariffs for a municipality."""
+def get_elcom_tariffs(
+    bfs_number: int, year: int | None = None, *, strict: bool = False
+) -> list[dict]:
+    """Get ElCom tariffs for a municipality. Strict readers raise on failure."""
     try:
         with _get_connection() as conn, conn.cursor() as cur:
             if year:
@@ -151,11 +155,15 @@ def get_elcom_tariffs(bfs_number: int, year: int | None = None) -> list[dict]:
             return [dict(row) for row in cur.fetchall()]
     except Exception as e:
         logger.error(f"[DB] Error getting ElCom tariffs: {e}")
+        if strict:
+            raise PublicDataUnavailable from e
         return []
 
 
-def get_all_elcom_tariffs(*, year: int, kanton: str | None = None) -> list[dict]:
-    """Load tariffs with municipality names in one query."""
+def get_all_elcom_tariffs(
+    *, year: int, kanton: str | None = None, strict: bool = False
+) -> list[dict]:
+    """Load tariffs with municipality names. Strict readers raise on failure."""
     try:
         with _get_connection() as conn, conn.cursor() as cur:
             query = """
@@ -173,6 +181,8 @@ def get_all_elcom_tariffs(*, year: int, kanton: str | None = None) -> list[dict]
             return [dict(row) for row in cur.fetchall()]
     except Exception as e:
         logger.error(f"[DB] Error getting all ElCom tariffs: {e}")
+        if strict:
+            raise PublicDataUnavailable from e
         return []
 
 
@@ -325,9 +335,16 @@ def _get_municipality_profile(cur, bfs_number: int):
 
 
 def get_all_municipality_profiles(
-    kanton: str | None = None, order_by: str = "name", *, descending: bool = False
+    kanton: str | None = None,
+    order_by: str = "name",
+    *,
+    descending: bool = False,
+    strict: bool = False,
 ) -> list[dict]:
-    """Get all municipality profiles, optionally filtered by kanton."""
+    """Get all municipality profiles, optionally filtered by kanton.
+
+    Strict readers raise PublicDataUnavailable instead of returning [].
+    """
     # Build ORDER BY from fixed SQL expressions and direction keywords.
     order_columns = {
         "name": "name",
@@ -359,6 +376,8 @@ def get_all_municipality_profiles(
             return [_profile_from_row(row) for row in cur.fetchall()]
     except Exception as e:
         logger.error(f"[DB] Error getting municipality profiles: {e}")
+        if strict:
+            raise PublicDataUnavailable from e
         return []
 
 
@@ -461,8 +480,8 @@ def _save_sonnendach_municipal(cur, data):
     return True
 
 
-def get_sonnendach_municipal(bfs_number: int) -> dict | None:
-    """Get sonnendach data for a municipality."""
+def get_sonnendach_municipal(bfs_number: int, *, strict: bool = False) -> dict | None:
+    """Get sonnendach data for a municipality. Strict readers raise on failure."""
     try:
         with _get_connection() as conn, conn.cursor() as cur:
             cur.execute(
@@ -473,4 +492,6 @@ def get_sonnendach_municipal(bfs_number: int) -> dict | None:
             return dict(row) if row else None
     except Exception as e:
         logger.error(f"[DB] Error getting sonnendach data: {e}")
+        if strict:
+            raise PublicDataUnavailable from e
         return None

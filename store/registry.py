@@ -17,6 +17,7 @@ from typing import Literal
 
 import action_token
 from locale_policy import require_recipient_locale
+from store.unavailable import PublicDataUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -154,11 +155,12 @@ def get_registry_entry(entry_id: int) -> dict | None:
         return None
 
 
-def get_registry_entry_by_slug(slug: str) -> dict | None:
+def get_registry_entry_by_slug(slug: str, *, strict: bool = False) -> dict | None:
     """Get a registry entry by slug, regardless of moderation status.
 
     Callers that serve public pages must filter on moderation_status
-    themselves; this helper does not apply that filter.
+    themselves; this helper does not apply that filter. Strict readers raise
+    PublicDataUnavailable instead of returning None.
     """
     try:
         with _get_connection() as conn, conn.cursor() as cur:
@@ -167,6 +169,8 @@ def get_registry_entry_by_slug(slug: str) -> dict | None:
             return dict(row) if row else None
     except Exception as e:
         logger.error(f"[DB] Error getting registry entry by slug: {e}")
+        if strict:
+            raise PublicDataUnavailable from e
         return None
 
 
@@ -178,12 +182,15 @@ def list_registry_entries(
     moderation_status: str = "published",
     limit: int = 250,
     bfs_number: int | None = None,
+    *,
+    strict: bool = False,
 ) -> list[dict]:
     """List registry entries, defaulting to published-only.
 
     Every caller that serves a public page must rely on this default (or
     pass moderation_status='published' explicitly) rather than trust a
-    client-supplied moderation status.
+    client-supplied moderation status. Strict readers raise
+    PublicDataUnavailable instead of returning [].
     """
     try:
         with _get_connection() as conn, conn.cursor() as cur:
@@ -219,6 +226,8 @@ def list_registry_entries(
             return [dict(row) for row in cur.fetchall()]
     except Exception as e:
         logger.error(f"[DB] Error listing registry entries: {e}")
+        if strict:
+            raise PublicDataUnavailable from e
         return []
 
 
