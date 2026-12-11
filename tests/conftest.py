@@ -87,6 +87,25 @@ def pytest_collection_modifyitems(config, items):
     return result
 
 
+# === Process-wide registries ===
+
+
+@pytest.fixture(autouse=True)
+def _restore_vnb_adapters():
+    """Undo VNB adapters a test installs, so later tests see the real registry.
+
+    Tests that start sandbox_worker.py in-process run sandbox_formation.install,
+    which replaces the manual handover with a delivering simulation for the rest
+    of the process. Collection imports vnb_exchange in a full or sharded run.
+    """
+    module = sys.modules.get("vnb_exchange")
+    saved = dict(module.ADAPTERS) if module is not None else None
+    yield
+    if saved is not None:
+        module.ADAPTERS.clear()
+        module.ADAPTERS.update(saved)
+
+
 # === Mock Data ===
 
 MOCK_ELCOM_TARIFFS = [
