@@ -489,6 +489,51 @@ def test_address_suggest_hides_non_finite_coordinates(
     assert (suggestion["lat"], suggestion["lon"]) == (None, 8.3)
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        pytest.param("lat", 10**309, id="lat-too-large"),
+        pytest.param("plz", float("inf"), id="plz-infinite"),
+    ],
+)
+def test_address_suggest_hides_unusable_numbers(
+    client, validate_public_api_responses, field, value
+):
+    live = [{"label": "Example Address 12", "lat": 47.5, "lon": 8.3, "plz": 5400}]
+    live[0][field] = value
+    with patch("data_enricher.get_address_suggestions", return_value=live):
+        response = client.get("/api/v1/address/suggest?q=Example")
+
+    assert response.status_code == 200
+    assert response.get_json()["suggestions"][0][field] is None
+
+
+@pytest.mark.parametrize("strict", [True, False])
+def test_coordinate_lookup_ignores_a_postcode_that_is_not_a_postcode(strict):
+    row = {"attrs": {"lat": 47.5, "lon": 8.3, "plz": float("inf"), "label": "5400"}}
+    upstream = Mock(**{"json.return_value": {"results": [row]}})
+    with patch("data_enricher.requests.get", return_value=upstream):
+        assert data_enricher.get_coordinates_from_address(
+            "Example Address 12", strict=strict
+        ) == (47.5, 8.3, 5400)
+
+
+def test_legacy_potential_treats_an_overflowing_yield_as_zero():
+    facets = [
+        {
+            "featureId": feature_id,
+            "attributes": {"building_id": 123, "stromertrag": 1e308},
+        }
+        for feature_id in (1, 2)
+    ]
+    upstream = [
+        Mock(**{"json.return_value": {"results": rows}})
+        for rows in ([{"attributes": {"building_id": 123}}], facets)
+    ]
+    with patch("data_enricher.requests.get", side_effect=upstream):
+        assert data_enricher.get_pv_potential_from_coords(47.5, 8.3) == (0, 0)
+
+
 def test_explicit_zero_solar_yield_is_a_live_answer(client):
     upstream = [
         Mock(**{"json.return_value": {"results": [row]}})

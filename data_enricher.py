@@ -38,11 +38,21 @@ def _lookup_results(response, *, strict):
 
 def _is_number(value):
     """A finite JSON number; JSON can still decode 1e999 to infinity."""
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and math.isfinite(value)
-    )
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:  # an integer too large for a float
+        return False
+
+
+def _postcode(value):
+    """A postcode as the public schema types it: integer, string or None."""
+    if isinstance(value, str) or (
+        isinstance(value, int) and not isinstance(value, bool)
+    ):
+        return value
+    return None
 
 
 def _normalize_address_suggestions(suggestions):
@@ -63,7 +73,7 @@ def _normalize_address_suggestions(suggestions):
                 # JSON has no infinity, and the schema allows null coordinates.
                 "lat": lat if _is_number(lat := suggestion.get("lat")) else None,
                 "lon": lon if _is_number(lon := suggestion.get("lon")) else None,
-                "plz": suggestion.get("plz"),
+                "plz": _postcode(suggestion.get("plz")),
             }
         )
     return normalized
@@ -303,7 +313,7 @@ def get_coordinates_from_address(address_string, *, strict=False):
             # A hit without coordinates is an incomplete answer, not a miss.
             raise AddressUpstreamUnavailable
         # LV95 Koordinaten (Y = lat, X = lon)
-        plz = attrs.get("plz")
+        plz = _postcode(attrs.get("plz"))
         if not plz:
             # Versuche PLZ aus dem Label zu extrahieren
             label = attrs.get("label", "")
@@ -461,8 +471,9 @@ def get_pv_potential_from_coords(lat, lon, *, strict=False):
             facet.get("attributes", {}).get("stromertrag", 0) or 0
             for facet in roof_facets.values()
         )
-        if strict and not math.isfinite(potential_kwh_pa):
-            # Finite yields can still overflow when added up.
+        if not math.isfinite(potential_kwh_pa):
+            # Finite yields can still overflow when added up. The handler
+            # below turns this into an outage, or zero in lenient mode.
             raise AddressUpstreamUnavailable
         # Heuristik: 1 kWp produziert ca. 1000 kWh/a
         potential_kwp = potential_kwh_pa / 1000.0
