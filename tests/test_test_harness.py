@@ -143,6 +143,47 @@ USES_THE_MANUAL_HANDOVER = (
 )
 
 
+LIMITER_STORE_UNREACHABLE = (
+    "tests/test_rate_limiting.py::TestFailOpen::"
+    "test_an_unreachable_limiter_store_never_locks_out_normal_traffic"
+)
+LIMITER_ALIVE_PROBE = """\
+def test_the_shared_limiter_uses_its_primary_storage():
+    from security_extensions import limiter
+
+    assert limiter._storage_dead is False
+"""
+
+
+def test_a_failed_limiter_store_does_not_outlive_its_test(tmp_path):
+    """A later test starts on the primary store, not the fail-open fallback."""
+    probe = tmp_path / "test_limiter_probe.py"
+    probe.write_text(LIMITER_ALIVE_PROBE, encoding="utf-8")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "-o",
+            "addopts=",
+            "-p",
+            "no:cacheprovider",
+            f"--rootdir={ROOT}",
+            LIMITER_STORE_UNREACHABLE,
+            str(probe),
+        ],
+        check=False,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env={**os.environ, "PYTEST_ADDOPTS": ""},
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "2 passed" in result.stdout
+
+
 def test_a_sandbox_worker_started_in_process_leaves_the_vnb_registry_unchanged():
     """A later test in the same process still sees the manual handover adapter.
 

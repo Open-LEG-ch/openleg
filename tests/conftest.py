@@ -106,6 +106,23 @@ def _restore_vnb_adapters():
         module.ADAPTERS.update(saved)
 
 
+@pytest.fixture(autouse=True)
+def _restore_limiter_storage_state():
+    """Undo a dead-storage mark a test leaves on the shared rate limiter.
+
+    Flask-Limiter marks its storage dead when a backend fails, for example the
+    fail-open tests' unreachable Redis, and clears the mark only after a timed
+    recovery check. A later test would then switch from the fallback store to
+    the primary one partway through and lose the counts it had made.
+    """
+    module = sys.modules.get("security_extensions")
+    saved = module.limiter._storage_dead if module is not None else False
+    yield
+    module = sys.modules.get("security_extensions")
+    if module is not None:
+        module.limiter._storage_dead = saved
+
+
 # === Mock Data ===
 
 MOCK_ELCOM_TARIFFS = [
