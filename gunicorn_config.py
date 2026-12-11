@@ -11,6 +11,7 @@ from private_http import (
     is_address_query_route,
     mentions_address_route,
     protect_request_logs,
+    redact_address_text,
     redact_url_credentials,
 )
 
@@ -40,13 +41,18 @@ class PrivateAccessLogger(Logger):
         # access format starts using fields beyond Gunicorn's defaults. A Referer
         # can name an address route while the request itself does not.
         for key, value in atoms.items():
-            if isinstance(value, str):
-                private_parameters = (
-                    ADDRESS_QUERY_PARAMETERS
-                    if address_request or mentions_address_route(value)
-                    else frozenset()
-                )
-                atoms[key] = redact_url_credentials(value, private_parameters)
+            if not isinstance(value, str):
+                continue
+            if not (address_request or mentions_address_route(value)):
+                atoms[key] = redact_url_credentials(value)
+            elif key == "r":
+                # Gunicorn splits the request line on spaces, so its target
+                # holds no decoded space and its protocol can stay.
+                atoms[key] = redact_url_credentials(value, ADDRESS_QUERY_PARAMETERS)
+            else:
+                # A header such as Referer can carry a decoded address with
+                # spaces, so hide everything from the address value onwards.
+                atoms[key] = redact_address_text(value)
         return atoms
 
 

@@ -452,6 +452,9 @@ def get_pv_potential_from_coords(lat, lon, *, strict=False):
                 raise AddressUpstreamUnavailable
             return 0, 0
 
+        if strict and not roof_facets:
+            # The building exists, so an empty facet list is incomplete data.
+            raise AddressUpstreamUnavailable
         # 'stromertrag' = Jährliche Stromproduktion je Dachfläche (kWh)
         potential_kwh_pa = sum(
             facet.get("attributes", {}).get("stromertrag", 0) or 0

@@ -427,12 +427,19 @@ _MUNICIPALITY = {
             ],
             id="solar-yield-nan",
         ),
+        pytest.param(
+            [_COORDINATES, _MUNICIPALITY, {"attributes": {"building_id": 123}}, None],
+            id="solar-empty-page",
+        ),
     ],
 )
 def test_incomplete_address_lookup_is_unavailable(
     client, validate_public_api_responses, payloads
 ):
-    upstream = [Mock(**{"json.return_value": {"results": [row]}}) for row in payloads]
+    upstream = [
+        Mock(**{"json.return_value": {"results": [] if row is None else [row]}})
+        for row in payloads
+    ]
     with patch("data_enricher.requests.get", side_effect=upstream):
         response = client.get(
             "/api/v1/address/profile", query_string={"address": "Example Address 12"}

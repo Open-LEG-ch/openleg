@@ -211,6 +211,11 @@ def _mentions_address_route(text: str) -> bool:
     return any(_ADDRESS_ROUTE_MENTION.search(view) for view in (text, unquote(text)))
 
 
+def redact_address_text(value: str) -> str:
+    """Redact credentials, and everything from the first address value onwards."""
+    return _redact_address_values(value, ADDRESS_QUERY_PARAMETERS)
+
+
 def mentions_address_route(text: str) -> bool:
     """Whether a logged value, such as a Referer URL, names an address route."""
     return _mentions_address_route(text)

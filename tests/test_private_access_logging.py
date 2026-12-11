@@ -817,3 +817,14 @@ def test_a_long_slash_run_is_scanned_in_linear_time():
     assert not mentions_address_route(text)
     assert time.perf_counter() - start < 0.2
     assert mentions_address_route("//api//v1/address/profile?address=x")
+
+
+def test_access_log_redacts_a_decoded_address_with_spaces_in_a_referer():
+    record = _access_record(
+        "/livez",
+        referer="https://example.invalid/api/v1/address/profile?address=Example Street 1",
+        status="200 OK",
+    )
+
+    assert "Example" not in record
+    assert "Street" not in record
