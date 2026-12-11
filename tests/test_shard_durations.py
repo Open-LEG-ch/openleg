@@ -169,6 +169,9 @@ def test_missing_durations_file_has_no_entries(tmp_path):
         '{"t": Infinity}',
         '{"t": true}',
         '{"t": "1"}',
+        '{"t": 21601}',
+        '{"t": 1e308}',
+        '{"t": 1' + "0" * 309 + "}",
     ],
 )
 def test_malformed_durations_file_is_rejected(tmp_path, text):
@@ -345,7 +348,7 @@ def _junit(*cases):
 
 COLLECTION_SKIP = (
     '<testcase classname="" name="tests.test_c" time="0.000">'
-    '<skipped message="module skipped"/></testcase>'
+    '<skipped message="collection skipped"/></testcase>'
 )
 
 
@@ -435,6 +438,38 @@ UNUSABLE_REPORTS = {
     "fewer testcases than declared": _report(_case(), suite=' tests="2"'),
     "more testcases than declared": _report(_case(), _case("t::b"), suite=' tests="1"'),
     "no declared count": _report(_case(), suite=' tests=""'),
+    "ordinary skip posing as a collection skip": _report(
+        _case(),
+        '<testcase classname="" name="tests.test_c" time="0">'
+        '<skipped type="pytest.skip" message="collection skipped"/></testcase>',
+    ),
+    "collection skip with another message": _report(
+        _case(),
+        '<testcase classname="" name="tests.test_c" time="0">'
+        '<skipped message="not collected"/></testcase>',
+    ),
+    "whitespace node ID": _report(_case(node_id=" ")),
+    "node ID with surrounding whitespace": _report(
+        _case(node_id=" tests/test_a.py::test_x ")
+    ),
+    "node ID without a name": _report(_case(node_id="tests/test_a.py")),
+    "time over six hours": _report(_case(time=' time="21600.5"')),
+    "huge distinct times": _report(
+        _case("t::a", ' time="1e308"'), _case("t::b", ' time="1e308"')
+    ),
+    "testcase outside a suite": (
+        f'<?xml version="1.0"?><testsuites><testsuite tests="1">{_case()}'
+        f"</testsuite>{_case('t::b')}</testsuites>"
+    ),
+    "suite inside a suite": (
+        f'<?xml version="1.0"?><testsuites><testsuite tests="1">{_case()}'
+        f'<testsuite tests="1">{_case("t::b")}</testsuite></testsuite></testsuites>'
+    ),
+    "a bare testsuite root": f'<?xml version="1.0"?><testsuite tests="1">{_case()}</testsuite>',
+    "suite counts that cancel out": (
+        f'<?xml version="1.0"?><testsuites><testsuite tests="0">{_case()}'
+        f'</testsuite><testsuite tests="2">{_case("t::b")}</testsuite></testsuites>'
+    ),
 }
 
 
@@ -577,6 +612,7 @@ def fake_gh(tmp_path, monkeypatch):
     monkeypatch.setenv("GH_ARTIFACTS", str(artifacts))
     monkeypatch.setenv("GH_CALLS", str(calls))
     monkeypatch.setenv("GH_RUN", json.dumps(_run(_job(1), _job(2))))
+    monkeypatch.setattr(update_test_durations, "SHARD_COUNT", 2)
     return calls
 
 
@@ -637,19 +673,43 @@ def test_refresh_refuses_a_run_that_is_not_a_successful_ci_test(
     assert "successful 'CI Test' run" in capsys.readouterr().err
 
 
+def test_shard_jobs_must_be_one_success_per_shard_of_the_matrix():
+    """Every multiset of shard jobs but one success each for 1..6 is refused."""
+    for counts in itertools.product(range(3), repeat=7):
+        jobs = [
+            _job(shard)
+            for shard, count in enumerate(counts, start=1)
+            for _ in range(count)
+        ]
+        if list(counts) == [1, 1, 1, 1, 1, 1, 0]:
+            update_test_durations.check_shard_jobs(jobs, 6)
+        else:
+            with pytest.raises(ValueError, match="shards 1 to 6"):
+                update_test_durations.check_shard_jobs(jobs, 6)
+    with pytest.raises(ValueError, match="'cancelled'"):
+        update_test_durations.check_shard_jobs(
+            [*map(_job, range(1, 6)), _job(6, "cancelled")], 6
+        )
+
+
 @pytest.mark.parametrize(
-    "jobs",
+    ("jobs", "missing_artifact"),
     [
-        pytest.param([_job(1)], id="artifact-without-shard-job"),
-        pytest.param([_job(1), _job(2), _job(3)], id="shard-job-without-artifact"),
-        pytest.param([_job(1), _job(2, "failure")], id="failed-shard-job"),
-        pytest.param([], id="no-shard-jobs"),
+        pytest.param([_job(1)], None, id="artifact-without-shard-job"),
+        pytest.param([_job(1)], 2, id="shard-without-job-or-artifact"),
+        pytest.param([_job(1), _job(2)], 2, id="shard-job-without-artifact"),
+        pytest.param([_job(1), _job(2), _job(3)], None, id="extra-shard-job"),
+        pytest.param([_job(1), _job(2), _job(2)], None, id="repeated-shard-job"),
+        pytest.param([_job(1), _job(2, "failure")], None, id="failed-shard-job"),
+        pytest.param([], None, id="no-shard-jobs"),
     ],
 )
 def test_refresh_needs_a_report_from_every_passing_shard_job(
-    tmp_path, fake_gh, monkeypatch, capsys, jobs
+    tmp_path, fake_gh, monkeypatch, capsys, jobs, missing_artifact
 ):
     monkeypatch.setenv("GH_RUN", json.dumps(_run(*jobs)))
+    if missing_artifact is not None:
+        shutil.rmtree(tmp_path / "artifacts" / f"junit-shard-{missing_artifact}")
     output = tmp_path / "durations.json"
     output.write_text("{}\n", encoding="utf-8")
 

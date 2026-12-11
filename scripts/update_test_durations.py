@@ -20,6 +20,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 from xml.etree.ElementTree import ParseError
@@ -29,11 +30,17 @@ from defusedxml import ElementTree
 from scripts.shard_durations import (
     DURATIONS_PATH,
     JUNIT_NODE_ID_PROPERTY,
+    MAX_SECONDS,
     format_durations,
 )
 
 ARTIFACT_PREFIX = "junit-shard-"
 SHARD_JOB = re.compile(r"ci/test shard ([1-9][0-9]*)")
+# The size of the shard matrix in .github/workflows/deploy.yml.
+SHARD_COUNT = 6
+# pytest's marker on the record of a module skipped during collection. An
+# ordinary skip also has a type attribute.
+COLLECTION_SKIPPED = "collection skipped"
 WORKFLOW = "CI Test"
 REPOSITORY = "Open-LEG-ch/openleg"
 
@@ -44,30 +51,42 @@ def _seconds(path: Path, testcase, node_id: str) -> float:
         seconds = float(text)
     except (TypeError, ValueError):
         seconds = math.nan
-    if not math.isfinite(seconds) or seconds < 0:
+    if not 0 <= seconds <= MAX_SECONDS:
         raise ValueError(
-            f"{path.name}: {node_id!r} needs a finite time >= 0, not {text!r}"
+            f"{path.name}: {node_id!r} needs a time from 0 to {MAX_SECONDS},"
+            f" not {text!r}"
         )
     return seconds
+
+
+def _is_collection_skip(testcase) -> bool:
+    children = [child for child in testcase if child.tag != "properties"]
+    return (
+        testcase.get("classname") == ""
+        and testcase.find("properties") is None
+        and len(children) == 1
+        and children[0].tag == "skipped"
+        and children[0].get("message") == COLLECTION_SKIPPED
+        and children[0].get("type") is None
+    )
 
 
 def _node_id(path: Path, testcase) -> str | None:
     """Return the testcase's node ID, or None for a collection skip record.
 
     pytest writes a module skipped during collection as a testcase with an
-    empty classname and a skipped element. It is not a test and has no ID.
+    empty classname, no properties and only a "collection skipped" skip. It
+    is not a test and has no ID. Every other testcase needs exactly one node
+    ID of the form ``path::name`` without surrounding whitespace.
     """
+    if _is_collection_skip(testcase):
+        return None
     ids = [
         prop.get("value")
         for prop in testcase.iterfind("properties/property")
         if prop.get("name") == JUNIT_NODE_ID_PROPERTY
     ]
-    collection_skip = (
-        testcase.get("classname") == "" and testcase.find("skipped") is not None
-    )
-    if not ids and collection_skip:
-        return None
-    if len(ids) != 1 or not ids[0]:
+    if len(ids) != 1 or "::" not in ids[0] or ids[0] != ids[0].strip():
         raise ValueError(
             f"{path.name}: testcase {testcase.get('classname')!r}"
             f" {testcase.get('name')!r} needs one node ID, not {ids!r}"
@@ -78,28 +97,37 @@ def _node_id(path: Path, testcase) -> str | None:
 def read_junit(path: Path) -> dict[str, float]:
     """Return node ID -> seconds for the tests in one passing JUnit XML file.
 
-    Raises ValueError unless the report passed and accounts for every test
-    once: no failure or error, as many testcases as the suites declare, one
-    node ID per testcase except collection skip records, no node ID twice, a
-    finite time >= 0 for every test, and at least one test.
+    Raises ValueError unless the report has pytest's shape, passed, and
+    accounts for every test once: testsuite elements directly under
+    testsuites, testcases directly under a suite, as many testcases in each
+    suite as it declares, no failure or error, one node ID per testcase
+    except collection skip records, no node ID twice, a time from 0 to
+    MAX_SECONDS for every test, and at least one test.
     """
     root = ElementTree.parse(path).getroot()
-    suites = list(root.iter("testsuite"))
-    testcases = list(root.iter("testcase"))
+    suites = root.findall("testsuite")
+    testcases = [testcase for suite in suites for testcase in suite.findall("testcase")]
+    if (
+        root.tag != "testsuites"
+        or len(suites) != len(list(root.iter("testsuite")))
+        or len(testcases) != len(list(root.iter("testcase")))
+    ):
+        raise ValueError(
+            f"{path.name} needs testsuites > testsuite > testcase elements only"
+        )
     for suite in suites:
         if suite.get("failures", "0") != "0" or suite.get("errors", "0") != "0":
             raise ValueError(
                 f"{path.name} records {suite.get('failures')} failures and"
                 f" {suite.get('errors')} errors"
             )
-    declared = [suite.get("tests", "") for suite in suites]
-    if not all(count.isdigit() for count in declared) or sum(map(int, declared)) != len(
-        testcases
-    ):
-        raise ValueError(
-            f"{path.name} holds {len(testcases)} testcases, but its suites"
-            f" declare {declared!r}"
-        )
+        declared = suite.get("tests", "")
+        held = len(suite.findall("testcase"))
+        if declared != str(held):
+            raise ValueError(
+                f"{path.name}: a suite holds {held} testcases, but declares"
+                f" {declared!r}"
+            )
     durations: dict[str, float] = {}
     for testcase in testcases:
         if testcase.find("failure") is not None or testcase.find("error") is not None:
@@ -130,12 +158,12 @@ def merge_shards(shards: Mapping[str, Mapping[str, float]]) -> dict[str, float]:
     return merged
 
 
-def shard_jobs(jobs: Iterable[Mapping[str, object]]) -> set[int]:
-    """Return the shard numbers of a run's ``ci/test shard N`` jobs.
+def check_shard_jobs(jobs: Iterable[Mapping[str, object]], count: int) -> None:
+    """Require one successful ``ci/test shard N`` job for each N in 1..count.
 
-    Each of those jobs must have succeeded.
+    Raises ValueError for a missing, repeated, extra or unsuccessful shard job.
     """
-    shards: set[int] = set()
+    found: Counter[int] = Counter()
     for job in jobs:
         name = job.get("name")
         match = SHARD_JOB.fullmatch(name) if isinstance(name, str) else None
@@ -143,17 +171,19 @@ def shard_jobs(jobs: Iterable[Mapping[str, object]]) -> set[int]:
             continue
         if job.get("conclusion") != "success":
             raise ValueError(f"{name} concluded {job.get('conclusion')!r}")
-        shards.add(int(match[1]))
-    if not shards:
-        raise ValueError("the run has no 'ci/test shard N' jobs")
-    return shards
+        found[int(match[1])] += 1
+    if sorted(found.elements()) != list(range(1, count + 1)):
+        raise ValueError(
+            f"expected one successful job for each of shards 1 to {count},"
+            f" found {sorted(found.elements())}"
+        )
 
 
 def find_shards(directory: Path, expected: Collection[int]) -> dict[str, Path]:
     """Map ``shard N`` to the JUnit XML in each ``junit-shard-N`` directory.
 
-    The artifacts must cover exactly the ``expected`` shards, the shard jobs
-    of the run, with one XML file each.
+    The artifacts must cover exactly the ``expected`` shards, with one XML
+    file each.
     """
     found: dict[int, Path] = {}
     for artifact in directory.iterdir():
@@ -177,7 +207,8 @@ def find_shards(directory: Path, expected: Collection[int]) -> dict[str, Path]:
 def download(run_id: str, repo: str, directory: Path) -> dict[str, Path]:
     """Download the shard artifacts of a successful CI Test run.
 
-    Every shard job of the run must have succeeded and uploaded its report.
+    The run must hold one successful job and one report for each of the
+    SHARD_COUNT shards.
     """
     view = subprocess.run(
         [
@@ -200,7 +231,7 @@ def download(run_id: str, repo: str, directory: Path) -> dict[str, Path]:
             f"run {run_id} is {run.get('workflowName')!r} with conclusion"
             f" {run.get('conclusion')!r}; use a successful {WORKFLOW!r} run"
         )
-    expected = shard_jobs(run.get("jobs") or [])
+    check_shard_jobs(run.get("jobs") or [], SHARD_COUNT)
     subprocess.run(
         [
             "gh",
@@ -216,7 +247,7 @@ def download(run_id: str, repo: str, directory: Path) -> dict[str, Path]:
         ],
         check=True,
     )
-    return find_shards(directory, expected)
+    return find_shards(directory, range(1, SHARD_COUNT + 1))
 
 
 def main(argv: list[str] | None = None) -> int:
