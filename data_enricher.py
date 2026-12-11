@@ -639,5 +639,5 @@ if __name__ == "__main__":
     print("Dieses Skript ist ein Modul und sollte von app.py importiert werden.")
     print("Testaufruf der ECHTEN API mit 'Bundesplatz, 3011 Bern':")
     estimates, _ = get_energy_profile_for_address("Bundesplatz, 3011 Bern")
-    print("\nErgebnis des Testaufrufs:")
-    print(estimates)
+    # Profile data stays out of stdout; only report whether the call worked.
+    print("Testaufruf erfolgreich." if estimates else "Testaufruf ohne Ergebnis.")
