@@ -60,8 +60,9 @@ def _normalize_address_suggestions(suggestions):
         normalized.append(
             {
                 "label": label,
-                "lat": suggestion.get("lat"),
-                "lon": suggestion.get("lon"),
+                # JSON has no infinity, and the schema allows null coordinates.
+                "lat": lat if _is_number(lat := suggestion.get("lat")) else None,
+                "lon": lon if _is_number(lon := suggestion.get("lon")) else None,
                 "plz": suggestion.get("plz"),
             }
         )
@@ -460,6 +461,9 @@ def get_pv_potential_from_coords(lat, lon, *, strict=False):
             facet.get("attributes", {}).get("stromertrag", 0) or 0
             for facet in roof_facets.values()
         )
+        if strict and not math.isfinite(potential_kwh_pa):
+            # Finite yields can still overflow when added up.
+            raise AddressUpstreamUnavailable
         # Heuristik: 1 kWp produziert ca. 1000 kWh/a
         potential_kwp = potential_kwh_pa / 1000.0
         print(

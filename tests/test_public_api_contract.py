@@ -431,13 +431,38 @@ _MUNICIPALITY = {
             [_COORDINATES, _MUNICIPALITY, {"attributes": {"building_id": 123}}, None],
             id="solar-empty-page",
         ),
+        pytest.param(
+            [
+                _COORDINATES,
+                _MUNICIPALITY,
+                {"attributes": {"building_id": 123}},
+                [
+                    {
+                        "featureId": feature_id,
+                        "attributes": {"building_id": 123, "stromertrag": 1e308},
+                    }
+                    for feature_id in (1, 2)
+                ],
+            ],
+            id="solar-yield-overflow",
+        ),
     ],
 )
 def test_incomplete_address_lookup_is_unavailable(
     client, validate_public_api_responses, payloads
 ):
     upstream = [
-        Mock(**{"json.return_value": {"results": [] if row is None else [row]}})
+        Mock(
+            **{
+                "json.return_value": {
+                    "results": []
+                    if row is None
+                    else row
+                    if isinstance(row, list)
+                    else [row]
+                }
+            }
+        )
         for row in payloads
     ]
     with patch("data_enricher.requests.get", side_effect=upstream):
@@ -447,6 +472,21 @@ def test_incomplete_address_lookup_is_unavailable(
 
     assert response.status_code == 503
     assert response.get_json()["live_status"] == "upstream_failure"
+
+
+def test_address_suggest_hides_non_finite_coordinates(
+    client, validate_public_api_responses
+):
+    live = [
+        {"label": "Example Address 12", "lat": float("inf"), "lon": 8.3, "plz": 5400}
+    ]
+    with patch("data_enricher.get_address_suggestions", return_value=live):
+        response = client.get("/api/v1/address/suggest?q=Example")
+
+    assert response.status_code == 200
+    assert "Infinity" not in response.get_data(as_text=True)
+    suggestion = response.get_json()["suggestions"][0]
+    assert (suggestion["lat"], suggestion["lon"]) == (None, 8.3)
 
 
 def test_explicit_zero_solar_yield_is_a_live_answer(client):
