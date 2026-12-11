@@ -251,7 +251,9 @@ def get_address_suggestions(query_string, limit=10, plz_ranges=None, *, strict=F
         suggestions = []
         for result in results:
             attrs = result.get("attrs", {})
-            label = attrs.get("label", "")
+            label = attrs.get("label")
+            if not isinstance(label, str):
+                label = ""
 
             # Filter by PLZ ranges
             plz = attrs.get("plz")
@@ -260,7 +262,7 @@ def get_address_suggestions(query_string, limit=10, plz_ranges=None, *, strict=F
                     plz_int = int(plz)
                     if not _plz_in_ranges(plz_int, plz_ranges):
                         continue
-                except (ValueError, TypeError):
+                except (ValueError, TypeError, OverflowError):
                     plz_match = re.search(r"\b(\d{4})\b", label)
                     if not plz_match:
                         continue
@@ -316,8 +318,10 @@ def get_coordinates_from_address(address_string, *, strict=False):
         plz = _postcode(attrs.get("plz"))
         if not plz:
             # Versuche PLZ aus dem Label zu extrahieren
-            label = attrs.get("label", "")
-            plz_match = re.search(r"\b(\d{4})\b", label)
+            label = attrs.get("label")
+            plz_match = (
+                re.search(r"\b(\d{4})\b", label) if isinstance(label, str) else None
+            )
             plz = int(plz_match.group(1)) if plz_match else None
         return attrs["lat"], attrs["lon"], plz
     except Exception:

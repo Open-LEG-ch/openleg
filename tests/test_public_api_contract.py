@@ -518,6 +518,33 @@ def test_coordinate_lookup_ignores_a_postcode_that_is_not_a_postcode(strict):
         ) == (47.5, 8.3, 5400)
 
 
+@pytest.mark.parametrize("strict", [True, False])
+def test_coordinate_lookup_keeps_coordinates_without_a_label(strict):
+    row = {"attrs": {"lat": 47.5, "lon": 8.3, "plz": float("inf"), "label": None}}
+    upstream = Mock(**{"json.return_value": {"results": [row]}})
+    with patch("data_enricher.requests.get", return_value=upstream):
+        assert data_enricher.get_coordinates_from_address(
+            "Example Address 12", strict=strict
+        ) == (47.5, 8.3, None)
+
+
+def test_address_suggestions_skip_an_unusable_postcode_and_keep_the_rest():
+    rows = [
+        {"attrs": {"label": "Example Address 12 5400 Baden", "plz": float("inf")}},
+        {"attrs": {"label": "Example Address 14", "plz": 5400}},
+        {"attrs": {"label": None, "plz": None}},
+    ]
+    upstream = Mock(**{"json.return_value": {"results": rows}})
+    with patch("data_enricher.requests.get", return_value=upstream):
+        labels = [
+            suggestion["label"]
+            for suggestion in data_enricher.get_address_suggestions(
+                "Example", strict=True
+            )
+        ]
+    assert labels == ["Example Address 12 5400 Baden", "Example Address 14"]
+
+
 def test_legacy_potential_treats_an_overflowing_yield_as_zero():
     facets = [
         {
