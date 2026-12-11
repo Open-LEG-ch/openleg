@@ -369,3 +369,81 @@ def test_decimal_store_metrics_match_public_contract(
     if path == "/site/home":
         payload = payload["ranking"]
     assert payload[collection][0][field] == wire_value
+
+
+_COORDINATES = {"attrs": {"lat": 47.5, "lon": 8.3, "plz": 5400}}
+_MUNICIPALITY = {
+    "attributes": {
+        "is_current_jahr": True,
+        "gde_nr": 4021,
+        "gemname": "Baden",
+        "kanton": "AG",
+    }
+}
+
+
+@pytest.mark.parametrize(
+    "payloads",
+    [
+        pytest.param([{"attrs": {"lat": None, "lon": 8.3, "plz": 5400}}], id="lat"),
+        pytest.param([_COORDINATES, {}], id="municipality-row"),
+        pytest.param(
+            [_COORDINATES, {"attributes": {"gde_nr": 4021}}], id="municipality-year"
+        ),
+        pytest.param(
+            [
+                _COORDINATES,
+                _MUNICIPALITY,
+                {"attributes": {"building_id": 123}},
+                {"featureId": 1, "attributes": {"building_id": 123}},
+            ],
+            id="solar-yield",
+        ),
+    ],
+)
+def test_incomplete_address_lookup_is_unavailable(
+    client, validate_public_api_responses, payloads
+):
+    upstream = [Mock(**{"json.return_value": {"results": [row]}}) for row in payloads]
+    with patch("data_enricher.requests.get", side_effect=upstream):
+        response = client.get(
+            "/api/v1/address/profile", query_string={"address": "Example Address 12"}
+        )
+
+    assert response.status_code == 503
+    assert response.get_json()["live_status"] == "upstream_failure"
+
+
+def test_explicit_zero_solar_yield_is_a_live_answer(client):
+    upstream = [
+        Mock(**{"json.return_value": {"results": [row]}})
+        for row in [
+            _COORDINATES,
+            _MUNICIPALITY,
+            {"attributes": {"building_id": 123}},
+            {"featureId": 1, "attributes": {"building_id": 123, "stromertrag": 0}},
+        ]
+    ]
+    with patch("data_enricher.requests.get", side_effect=upstream):
+        response = client.get(
+            "/api/v1/address/profile", query_string={"address": "Example Address 12"}
+        )
+
+    assert response.status_code == 200
+    assert response.get_json()["live_status"] == "success"
+
+
+def test_historical_municipality_rows_are_a_genuine_miss(client):
+    upstream = [
+        Mock(**{"json.return_value": {"results": [row]}})
+        for row in [
+            _COORDINATES,
+            {"attributes": {"is_current_jahr": False, "gde_nr": 4021}},
+        ]
+    ]
+    with patch("data_enricher.requests.get", side_effect=upstream):
+        response = client.get(
+            "/api/v1/address/profile", query_string={"address": "Example Address 12"}
+        )
+
+    assert response.status_code != 503

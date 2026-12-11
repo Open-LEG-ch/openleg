@@ -793,3 +793,27 @@ def test_live_development_server_keeps_addresses_out_of_every_record(
     assert werkzeug_records.records
     assert "Example" not in werkzeug_records.text
     assert "Bern" not in werkzeug_records.text
+
+
+def test_access_log_redacts_an_address_url_in_the_referer_of_another_route():
+    record = _access_record(
+        "/livez?q=Baden",
+        referer="https://example.invalid/api/v1/address/profile?address=Example+Street+1",
+        status="200 OK",
+    )
+
+    assert "Example" not in record
+    assert "/api/v1/address/profile?address=[redacted]" in record
+    assert '"GET /livez?q=Baden HTTP/1.1" 200 123' in record
+
+
+def test_a_long_slash_run_is_scanned_in_linear_time():
+    import time
+
+    from private_http import mentions_address_route
+
+    text = "/a" + "/" * 32768 + "x"
+    start = time.perf_counter()
+    assert not mentions_address_route(text)
+    assert time.perf_counter() - start < 0.2
+    assert mentions_address_route("//api//v1/address/profile?address=x")

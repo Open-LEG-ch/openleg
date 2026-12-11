@@ -9,6 +9,7 @@ from gunicorn.util import split_request_uri
 from private_http import (
     ADDRESS_QUERY_PARAMETERS,
     is_address_query_route,
+    mentions_address_route,
     protect_request_logs,
     redact_url_credentials,
 )
@@ -34,14 +35,17 @@ class PrivateAccessLogger(Logger):
 
     def atoms(self, resp, req, environ, request_time):
         atoms = super().atoms(resp, req, environ, request_time)
-        path = _access_path(req, environ)
-        private_parameters = (
-            ADDRESS_QUERY_PARAMETERS if is_address_query_route(path) else frozenset()
-        )
+        address_request = is_address_query_route(_access_path(req, environ))
         # Include URI, Referer and environment/header atoms, even when a future
-        # access format starts using fields beyond Gunicorn's defaults.
+        # access format starts using fields beyond Gunicorn's defaults. A Referer
+        # can name an address route while the request itself does not.
         for key, value in atoms.items():
             if isinstance(value, str):
+                private_parameters = (
+                    ADDRESS_QUERY_PARAMETERS
+                    if address_request or mentions_address_route(value)
+                    else frozenset()
+                )
                 atoms[key] = redact_url_credentials(value, private_parameters)
         return atoms
 

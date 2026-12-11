@@ -74,8 +74,10 @@ _CLOSING_QUOTE = r"""["']\)*(?:\s|$)"""
 _PATH_VALUE = re.compile(rf"(?:(?!{_CLOSING_QUOTE})[^/?#\s\x1b])*", re.ASCII)
 _QUERY_VALUE = re.compile(rf"(?:(?!{_CLOSING_QUOTE})[^&#\s\x1b])*", re.ASCII)
 _PERCENT_ESCAPE = re.compile(r"%([0-9a-fA-F]{2})")
+# Like _TOKEN_PATH, match only from the first slash of a run, so a long run of
+# slashes is not rescanned from each of its positions.
 _ADDRESS_ROUTE_MENTION = re.compile(
-    "(?:"
+    "(?<!/)(?:"
     + "|".join(
         re.escape(route).replace("/", "/+") for route in sorted(ADDRESS_QUERY_ROUTES)
     )
@@ -207,6 +209,11 @@ def is_address_query_route(path: str) -> bool:
 
 def _mentions_address_route(text: str) -> bool:
     return any(_ADDRESS_ROUTE_MENTION.search(view) for view in (text, unquote(text)))
+
+
+def mentions_address_route(text: str) -> bool:
+    """Whether a logged value, such as a Referer URL, names an address route."""
+    return _mentions_address_route(text)
 
 
 _ADDRESS_PARAMETER = _query_parameter_pattern(ADDRESS_QUERY_PARAMETERS)

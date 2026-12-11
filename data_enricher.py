@@ -35,6 +35,10 @@ def _lookup_results(response, *, strict):
     return results
 
 
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
 def _normalize_address_suggestions(suggestions):
     """Return the public address-suggestion field set with safe labels."""
     normalized = []
@@ -286,6 +290,11 @@ def get_coordinates_from_address(address_string, *, strict=False):
             print("  [GEO FEHLER] Adresse nicht gefunden.")
             return None, None, None
         attrs = results[0]["attrs"]
+        if strict and not (
+            _is_number(attrs.get("lat")) and _is_number(attrs.get("lon"))
+        ):
+            # A hit without coordinates is an incomplete answer, not a miss.
+            raise AddressUpstreamUnavailable
         # LV95 Koordinaten (Y = lat, X = lon)
         plz = attrs.get("plz")
         if not plz:
@@ -320,6 +329,14 @@ def get_municipality_from_coords(lat, lon, *, strict=False):
             timeout=5,
         )
         results = _lookup_results(response, strict=strict)
+        if strict and not all(
+            isinstance(item, dict)
+            and isinstance(item.get("attributes"), dict)
+            and isinstance(item["attributes"].get("is_current_jahr"), bool)
+            for item in results
+        ):
+            # Rows must say whether they are current; historical rows are a miss.
+            raise AddressUpstreamUnavailable
         current = next(
             (
                 item
@@ -410,6 +427,11 @@ def get_pv_potential_from_coords(lat, lon, *, strict=False):
                     if strict:
                         raise AddressUpstreamUnavailable
                     return 0, 0
+                if strict and not _is_number(
+                    (facet.get("attributes") or {}).get("stromertrag")
+                ):
+                    # A facet without a yield would count as 0 kWh.
+                    raise AddressUpstreamUnavailable
                 roof_facets[feature_id] = facet
             if len(page) < SOLAR_PAGE_SIZE:
                 break
