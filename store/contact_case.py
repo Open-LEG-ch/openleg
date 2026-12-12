@@ -3,7 +3,8 @@
 
 A case holds the topic, the submitter's name, email and locale, the topic's
 structured fields, its status, the AgentMail thread identifier and the
-confirmation delivery state. Its message log is append-only. The original
+confirmation delivery state. Its message log is append-only, and so is its
+event log of closings and reopenings. The original
 submission is the first entry, and every entry body is capped at
 ``MESSAGE_MAX_CHARS``.
 """
@@ -20,6 +21,7 @@ MESSAGE_MAX_CHARS = 10_000
 STATUSES = ("open", "answered", "closed")
 # Attention reasons an admin must act on; cleared by a full reply or closing.
 BODY_UNAVAILABLE = "body_unavailable"
+EVENT_ACTIONS = ("closed", "reopened")
 CONFIRMATION_STATES = ("pending", "sending", "sent", "failed")
 # A claim older than this belongs to an attempt that died mid-send.
 CONFIRMATION_CLAIM_MINUTES = 10
@@ -84,6 +86,14 @@ def create_tables(cur):
         );
         CREATE INDEX IF NOT EXISTS contact_case_messages_case
             ON contact_case_messages (case_id, id);
+        CREATE TABLE IF NOT EXISTS contact_case_events (
+            id BIGSERIAL PRIMARY KEY,
+            case_id BIGINT NOT NULL REFERENCES contact_cases ON DELETE CASCADE,
+            action TEXT NOT NULL CHECK (action IN ('closed', 'reopened')),
+            occurred_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS contact_case_events_case
+            ON contact_case_events (case_id, id);
     """)
 
 
@@ -165,6 +175,30 @@ def list_cases(*, status=None, topic=None, limit=200):
             LIMIT %(limit)s
             """,
             {"status": status, "topic": topic, "limit": limit},
+        )
+        return [dict(row) for row in cur.fetchall()]
+
+
+def count_cases():
+    """Case counts keyed by (topic, status)."""
+    with _cursor() as cur:
+        cur.execute(
+            """
+            SELECT topic, status, count(*) AS cases
+            FROM contact_cases GROUP BY topic, status
+            """
+        )
+        return {(row["topic"], row["status"]): row["cases"] for row in cur.fetchall()}
+
+
+def list_events(case_id):
+    with _cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, action, occurred_at
+            FROM contact_case_events WHERE case_id = %s ORDER BY id
+            """,
+            (case_id,),
         )
         return [dict(row) for row in cur.fetchall()]
 
@@ -271,21 +305,31 @@ def record_reply(case_id, *, sender, body, provider_message_id, answered_through
 
     Inbound entries logged after the highest id any reply answered stay
     unanswered: the case remains open and waits since the oldest of them. A
-    reply from an older page never lowers that id.
+    reply from an older page never lowers that id. A case closed while the
+    reply was sending stays closed, but the sent reply is still logged.
     """
     with _cursor() as cur:
         # Lock first: the pending query below then sees every inbound entry
         # committed before the lock was granted.
         cur.execute(
             """
-            SELECT GREATEST(answered_through_id, %s) AS through
-            FROM contact_cases WHERE id = %s AND status <> 'closed' FOR UPDATE
+            SELECT status, GREATEST(answered_through_id, %s) AS through
+            FROM contact_cases WHERE id = %s FOR UPDATE
             """,
             (answered_through, case_id),
         )
         row = cur.fetchone()
         if row is None:
             return False
+        if row["status"] == "closed":
+            # Stay closed, but keep the boundary: a later reopening must not
+            # count messages this reply already answered as waiting.
+            cur.execute(
+                "UPDATE contact_cases SET answered_through_id = %s WHERE id = %s",
+                (row["through"], case_id),
+            )
+            _insert_outbound(cur, case_id, sender, body, provider_message_id)
+            return True
         through = row["through"]
         cur.execute(
             """
@@ -309,15 +353,19 @@ def record_reply(case_id, *, sender, body, provider_message_id, answered_through
             """,
             {"case": case_id, "through": through, "oldest": oldest},
         )
-        cur.execute(
-            """
-            INSERT INTO contact_case_messages
-                (case_id, direction, sender, body, provider_message_id)
-            VALUES (%s, 'outbound', %s, %s, %s)
-            """,
-            (case_id, sender, _cap(body), provider_message_id),
-        )
+        _insert_outbound(cur, case_id, sender, body, provider_message_id)
     return True
+
+
+def _insert_outbound(cur, case_id, sender, body, provider_message_id):
+    cur.execute(
+        """
+        INSERT INTO contact_case_messages
+            (case_id, direction, sender, body, provider_message_id)
+        VALUES (%s, 'outbound', %s, %s, %s)
+        """,
+        (case_id, sender, _cap(body), provider_message_id),
+    )
 
 
 def _timestamp(value):
@@ -354,7 +402,7 @@ def append_inbound(
     occurred_at = _timestamp(received_at)
     with _cursor() as cur:
         cur.execute(
-            "SELECT id FROM contact_cases WHERE thread_id = %s FOR UPDATE",
+            "SELECT id, status FROM contact_cases WHERE thread_id = %s FOR UPDATE",
             (thread_id,),
         )
         row = cur.fetchone()
@@ -388,21 +436,65 @@ def append_inbound(
                 """,
                 (occurred_at, attention, case_id),
             )
+            if row["status"] == "closed":
+                _log_event(cur, case_id, "reopened")
     return case_id
 
 
-def close_case(case_id):
+def _log_event(cur, case_id, action):
+    cur.execute(
+        "INSERT INTO contact_case_events (case_id, action) VALUES (%s, %s)",
+        (case_id, action),
+    )
+
+
+class NewerInboundMessage(RuntimeError):
+    """Inbound mail arrived after the entry the admin saw; the case stays open."""
+
+
+def close_case(case_id, *, seen_through=None):
+    """Close an open or answered case and log the closing on the case.
+
+    ``seen_through`` is the newest log entry id the admin saw. When inbound
+    mail was logged after it, the case is not closed and
+    ``NewerInboundMessage`` is raised. Returns False when already closed.
+    """
     with _cursor() as cur:
+        # Lock first: the check below then sees every inbound entry committed
+        # before the lock was granted.
         cur.execute(
-            """
-            UPDATE contact_cases
-            SET status = 'closed', closed_at = CURRENT_TIMESTAMP,
-                awaiting_since = NULL, attention = NULL, updated_at = CURRENT_TIMESTAMP
-            WHERE id = %s AND status <> 'closed'
-            """,
-            (case_id,),
+            "SELECT status FROM contact_cases WHERE id = %s FOR UPDATE", (case_id,)
         )
-        return cur.rowcount == 1
+        row = cur.fetchone()
+        if row is None or row["status"] == "closed":
+            return False
+        if seen_through is not None:
+            cur.execute(
+                """
+                SELECT 1 FROM contact_case_messages
+                WHERE case_id = %s AND direction = 'inbound' AND id > %s
+                LIMIT 1
+                """,
+                (case_id, seen_through),
+            )
+            newer = cur.fetchone() is not None
+        else:
+            newer = False
+        if not newer:
+            cur.execute(
+                """
+                UPDATE contact_cases
+                SET status = 'closed', closed_at = CURRENT_TIMESTAMP,
+                    awaiting_since = NULL, attention = NULL,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = %s
+                """,
+                (case_id,),
+            )
+            _log_event(cur, case_id, "closed")
+    if newer:
+        raise NewerInboundMessage
+    return True
 
 
 def cited_case_ids(cur, case_ids):

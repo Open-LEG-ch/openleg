@@ -177,8 +177,8 @@ workspace reset or expiry; they do not enter regulated meter or billing tables.
 
 ## store/contact_case
 
-- **Tables:** `contact_cases`, `contact_case_messages` (schema in
-  `store/contact_case.py`, called by `store/schema.py`).
+- **Tables:** `contact_cases`, `contact_case_messages`, `contact_case_events`
+  (schema in `store/contact_case.py`, called by `store/schema.py`).
 - **Holds:** one case per public topic-form submission: `topic`, `status`
   (`open`, `answered`, `closed`), `submitter_name`, `submitter_email`, `locale`,
   the topic's structured `fields` (VNB process: VNB, filing channel, source
@@ -192,7 +192,8 @@ workspace reset or expiry; they do not enter regulated meter or billing tables.
   could not be loaded from AgentMail, or its HTML held no readable text within
   the cap, and a placeholder was stored). The append-only message log holds each
   entry's `direction`, `sender`, `body` (capped at `MESSAGE_MAX_CHARS`) and
-  time. The submission is the first entry.
+  time. The submission is the first entry. The append-only event log records
+  when an admin closed the case and when inbound mail reopened it.
 - **Purpose:** answer the submitter, record what OpenLEG learns about VNB
   processes and filings, and follow up on SDAT onboarding questions and pilot
   offers for the open filing packet. Outbound mail goes only through

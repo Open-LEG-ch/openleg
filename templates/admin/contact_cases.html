@@ -6,6 +6,27 @@
 <div class="max-w-7xl mx-auto px-4 py-8">
   <a class="text-brand underline" href="{{ url_for('admin.admin_ops') }}">{{ _('Ops Dashboard') }}</a>
   <h1 class="text-2xl font-bold mb-6">{{ _('Kontaktfälle') }}</h1>
+  <div class="overflow-x-auto mb-6 focus-visible:outline-2 focus-visible:outline-brand focus-visible:-outline-offset-2" role="region" tabindex="0" aria-label="{{ _('Fälle nach Thema und Status') }}">
+    <table class="text-sm bg-white">
+      <caption class="text-left font-semibold mb-2">{{ _('Fälle nach Thema und Status') }}</caption>
+      <thead class="bg-sky">
+        <tr>
+          <th scope="col" class="px-4 py-2 text-left">{{ _('Thema') }}</th>
+          {% for status in statuses %}<th scope="col" class="px-4 py-2 text-right">{{ status }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200">
+      {% for key, topic in topics.items() %}
+        <tr>
+          <th scope="row" class="px-4 py-2 text-left">{{ _(topic.title) }}</th>
+          {% for status in statuses %}
+          <td class="px-4 py-2 text-right"><a class="text-brand underline" href="{{ url_for('admin.admin_contact_cases', topic=key, status=status) }}" data-count="{{ key }}:{{ status }}">{{ counts.get((key, status), 0) }}</a></td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
   <form method="get" class="mb-6 flex flex-wrap gap-4 items-end">
     <div>
       <label for="status" class="block text-sm font-medium mb-1">{{ _('Status') }}</label>
@@ -36,6 +57,7 @@
           <th scope="col" class="text-left">{{ _('Thema') }}</th>
           <th scope="col" class="text-left">{{ _('Status') }}</th>
           <th scope="col" class="text-left">{{ _('Bestätigung') }}</th>
+          <th scope="col" class="text-left">{{ _('Wartet seit') }}</th>
           <th scope="col" class="text-left">{{ _('Eingereicht am') }}</th>
         </tr>
       </thead>
@@ -46,6 +68,7 @@
           <td>{{ _(topics[case.topic].title) if case.topic in topics else case.topic }}</td>
           <td>{{ case.status }}{% if case.attention %} · <strong>{{ _('Nachrichtentext fehlt') }}</strong>{% endif %}</td>
           <td>{{ case.confirmation_state }}</td>
+          <td>{% if case.awaiting_since %}<time datetime="{{ case.awaiting_since.isoformat() }}">{{ case.awaiting_since.strftime('%d.%m.%Y %H:%M') }}</time>{% else %}-{% endif %}</td>
           <td><time datetime="{{ case.created_at.isoformat() }}">{{ case.created_at.strftime('%d.%m.%Y %H:%M') }}</time></td>
         </tr>
       {% endfor %}

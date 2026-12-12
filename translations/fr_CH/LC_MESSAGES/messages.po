@@ -22117,3 +22117,287 @@ msgstr "Formulaires pour les gestionnaires de réseau et les CEL"
 #: templates/release/community.html:8
 msgid "Wählen Sie das Formular, das zu Ihrem Anliegen passt. Wir antworten per E-Mail."
 msgstr "Choisissez le formulaire qui correspond à votre demande. Nous répondons par e-mail."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:149
+msgid "Rückfrage zum Prozess"
+msgstr "Question sur le processus"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:151
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Angaben zum LEG-Prozess (Fall %(reference)s). Damit wir den Prozess richtig "
+"erfassen, haben wir eine Rückfrage:\n"
+"\n"
+"[Ihre Frage]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Bonjour %(name)s\n"
+"\n"
+"Merci pour vos indications sur le processus d’annonce des CEL (cas %(reference)s). Pour bien "
+"saisir le processus, nous avons une question:\n"
+"\n"
+"[Votre question]\n"
+"\n"
+"Meilleures salutations\n"
+"L’équipe OpenLEG"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:158
+msgid "Angaben übernommen"
+msgstr "Indications reprises"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:160
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Angaben zum LEG-Prozess (Fall %(reference)s). Wir haben sie geprüft und "
+"übernommen. LEGs in Ihrem Gebiet erhalten so die richtigen Schritte.\n"
+"\n"
+"Wenn sich Ihr Prozess ändert, antworten Sie einfach auf diese E-Mail.\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Bonjour %(name)s\n"
+"\n"
+"Merci pour vos indications sur le processus d’annonce des CEL (cas %(reference)s). Nous les avons"
+" vérifiées et reprises. Les CEL de votre zone reçoivent ainsi les bonnes étapes.\n"
+"\n"
+"Si votre processus change, répondez simplement à cet e-mail.\n"
+"\n"
+"Meilleures salutations\n"
+"L’équipe OpenLEG"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:218
+msgid "Rückfrage zur Anmeldung"
+msgstr "Question sur l’annonce"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:220
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Meldung zur LEG-Anmeldung (Fall %(reference)s). Wir haben eine Rückfrage:\n"
+"\n"
+"[Ihre Frage]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Bonjour %(name)s\n"
+"\n"
+"Merci pour votre retour sur l’annonce de votre CEL (cas %(reference)s). Nous avons une question:\n"
+"\n"
+"[Votre question]\n"
+"\n"
+"Meilleures salutations\n"
+"L’équipe OpenLEG"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:227
+msgid "Danke für die Meldung"
+msgstr "Merci pour le retour"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:229
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Meldung zur LEG-Anmeldung (Fall %(reference)s). Ihre Erfahrung hilft der nächsten "
+"LEG in diesem Gebiet.\n"
+"\n"
+"Wenn sich am Stand Ihrer Anmeldung etwas ändert, antworten Sie einfach auf diese E-Mail.\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Bonjour %(name)s\n"
+"\n"
+"Merci pour votre retour sur l’annonce de votre CEL (cas %(reference)s). Votre expérience aide la "
+"prochaine CEL de cette zone.\n"
+"\n"
+"Si l’état de votre annonce change, répondez simplement à cet e-mail.\n"
+"\n"
+"Meilleures salutations\n"
+"L’équipe OpenLEG"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:264
+msgid "Antwort auf die Frage"
+msgstr "Réponse à la question"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:266
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Frage zu SDAT und Messdaten (Fall %(reference)s).\n"
+"\n"
+"[Ihre Antwort]\n"
+"\n"
+"Wenn noch etwas offen ist, antworten Sie einfach auf diese E-Mail.\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Bonjour %(name)s\n"
+"\n"
+"Merci pour votre question sur SDAT et les données de mesure (cas %(reference)s).\n"
+"\n"
+"[Votre réponse]\n"
+"\n"
+"Si un point reste ouvert, répondez simplement à cet e-mail.\n"
+"\n"
+"Meilleures salutations\n"
+"L’équipe OpenLEG"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:273 contact_cases.py:311
+msgid "Gespräch vorschlagen"
+msgstr "Proposer un entretien"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:275
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihre Frage zu SDAT und Messdaten (Fall %(reference)s). Am besten klären wir sie in "
+"einem kurzen Gespräch. Passt Ihnen einer dieser Termine?\n"
+"\n"
+"[Terminvorschläge]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Bonjour %(name)s\n"
+"\n"
+"Merci pour votre question sur SDAT et les données de mesure (cas %(reference)s). Le mieux est "
+"d’en parler lors d’un court entretien. L’une de ces dates vous convient-elle?\n"
+"\n"
+"[Propositions de dates]\n"
+"\n"
+"Meilleures salutations\n"
+"L’équipe OpenLEG"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:313
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihr Interesse am Pilot mit dem offenen Anmeldepaket (Fall %(reference)s). Wir "
+"besprechen die nächsten Schritte gerne in einem kurzen Gespräch. Passt Ihnen einer dieser "
+"Termine?\n"
+"\n"
+"[Terminvorschläge]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Bonjour %(name)s\n"
+"\n"
+"Merci pour votre intérêt pour le pilote du dossier d’annonce ouvert (cas %(reference)s). Nous "
+"discutons volontiers des prochaines étapes lors d’un court entretien. L’une de ces dates vous "
+"convient-elle?\n"
+"\n"
+"[Propositions de dates]\n"
+"\n"
+"Meilleures salutations\n"
+"L’équipe OpenLEG"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:320
+msgid "Rückfrage zum Pilot"
+msgstr "Question sur le pilote"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:322
+#, python-format
+msgid ""
+"Guten Tag %(name)s\n"
+"\n"
+"Danke für Ihr Interesse am Pilot mit dem offenen Anmeldepaket (Fall %(reference)s). Damit wir den"
+" Pilot planen können, haben wir eine Rückfrage:\n"
+"\n"
+"[Ihre Frage]\n"
+"\n"
+"Freundliche Grüsse\n"
+"OpenLEG-Team"
+msgstr ""
+"Bonjour %(name)s\n"
+"\n"
+"Merci pour votre intérêt pour le pilote du dossier d’annonce ouvert (cas %(reference)s). Pour "
+"planifier le pilote, nous avons une question:\n"
+"\n"
+"[Votre question]\n"
+"\n"
+"Meilleures salutations\n"
+"L’équipe OpenLEG"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:46
+msgid "Verlauf"
+msgstr "Historique"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:50
+msgid "Wieder geöffnet"
+msgstr "Rouvert"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:68
+msgid "Vorlage einfügen"
+msgstr "Insérer le modèle"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:79
+msgid "Fall schliessen"
+msgstr "Fermer le cas"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_cases.html:9 templates/admin/contact_cases.html:11
+msgid "Fälle nach Thema und Status"
+msgstr "Cas par thème et statut"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_cases.html:60
+msgid "Wartet seit"
+msgstr "En attente depuis"
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:915
+msgid ""
+"Seit dem Laden der Seite ist eine neue Nachricht eingegangen. Lesen Sie sie, bevor Sie den Fall "
+"schliessen."
+msgstr "Un nouveau message est arrivé depuis le chargement de la page. Lisez-le avant de clore le dossier."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:1058
+#, python-format
+msgid "Ersetzen Sie den Platzhalter %(placeholder)s, bevor Sie die Antwort senden."
+msgstr "Remplacez l’espace réservé %(placeholder)s avant d’envoyer la réponse."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:1029
+msgid ""
+"Der Fall wurde inzwischen geschlossen. Ihr Entwurf wurde nicht gesendet und steht unten zum "
+"Kopieren bereit."
+msgstr "Le cas a été fermé entre-temps. Votre brouillon n’a pas été envoyé et figure ci-dessous pour que vous puissiez le copier."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:60
+msgid "Nicht gesendeter Entwurf"
+msgstr "Brouillon non envoyé"

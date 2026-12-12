@@ -21,7 +21,7 @@
     <dt class="font-semibold">{{ _('Bestätigung') }}</dt>
     <dd>
       {{ case.confirmation_state }}{% if case.confirmation_error %} ({{ case.confirmation_error }}){% endif %}
-      {% if case.confirmation_state != 'sent' %}
+      {% if case.confirmation_state != 'sent' and case.submitter_email %}
       <form method="post" action="{{ url_for('admin.admin_resend_contact_case_confirmation', case_id=case.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit" class="underline">{{ _('Bestätigung erneut senden') }}</button>
@@ -43,13 +43,51 @@
     {% endfor %}
   </ol>
 
+  {% if events %}
+  <h2 class="text-xl font-semibold mb-2">{{ _('Verlauf') }}</h2>
+  <ul class="mb-8 text-sm">
+    {% for event in events %}
+    <li>
+      {{ _('Geschlossen') if event.action == 'closed' else _('Wieder geöffnet') }},
+      <time datetime="{{ event.occurred_at.isoformat() }}">{{ event.occurred_at.strftime('%d.%m.%Y %H:%M') }}</time>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if case.status == 'closed' and draft %}
+  {# A draft from a form sent after the case closed stays readable. #}
+  <label for="unsent-draft" class="block text-sm font-medium">{{ _('Nicht gesendeter Entwurf') }}</label>
+  <textarea id="unsent-draft" rows="8" readonly class="w-full border rounded-lg px-4 py-2 text-sm mb-6">{{ draft }}</textarea>
+  {% endif %}
   {% if case.status != 'closed' %}
+  {% if case.submitter_email %}
   <form method="post" action="{{ url_for('admin.admin_reply_contact_case', case_id=case.id) }}" class="space-y-2">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if messages %}<input type="hidden" name="answers" value="{{ messages[-1].id }}">{% endif %}
     <label for="body" class="block text-sm font-medium">{{ _('Antwort') }}</label>
     <textarea id="body" name="body" rows="8" maxlength="10000" required class="w-full border rounded-lg px-4 py-2 text-sm">{{ draft }}</textarea>
+    {% if reply_templates %}
+    <div class="flex flex-wrap gap-2 items-end">
+      <div>
+        <label for="template" class="block text-sm font-medium mb-1">{{ _('Vorlage') }}</label>
+        <select id="template" name="template" class="border rounded-lg px-3 py-2 text-sm bg-white">
+          {% for template in reply_templates %}
+          <option value="{{ template.key }}"{% if template.key == selected_template %} selected{% endif %}>{{ _(template.label) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {# Inserting keeps the typed draft and adds the template below it. #}
+      <button type="submit" formaction="{{ url_for('admin.admin_insert_contact_case_template', case_id=case.id) }}" formnovalidate class="underline">{{ _('Vorlage einfügen') }}</button>
+    </div>
+    {% endif %}
     <button type="submit" class="underline">{{ _('Antwort senden') }}</button>
+  </form>
+  {% endif %}
+  <form method="post" action="{{ url_for('admin.admin_close_contact_case', case_id=case.id) }}" class="mt-6">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if messages %}<input type="hidden" name="answers" value="{{ messages[-1].id }}">{% endif %}
+    <button type="submit" class="underline">{{ _('Fall schliessen') }}</button>
   </form>
   {% endif %}
 </div>
