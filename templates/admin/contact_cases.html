@@ -65,7 +65,9 @@
       {% for case in cases %}
         <tr>
           <th scope="row" class="px-4 py-3 text-left"><a class="text-brand underline" href="{{ url_for('admin.admin_contact_case', case_id=case.id) }}">{{ case.reference }}</a></th>
-          <td>{{ _(topics[case.topic].title) if case.topic in topics else case.topic }}</td>
+          <td>{{ _(topics[case.topic].title) if case.topic in topics else case.topic }}{% if case.topic == 'website_change' %}:
+            <a class="text-brand underline" href="{{ case.fields.page_url }}" rel="noopener noreferrer">{{ case.fields.vnb_name }}</a>{% if case.fields.entry_id %}
+            (<a class="text-brand underline" href="{{ url_for('admin.admin_vnb_process_entry', entry_id=case.fields.entry_id) }}">{{ _('VNB-Prozesseintrag') }}</a>){% endif %}{% endif %}</td>
           <td>{{ case.status }}{% if case.attention %} · <strong>{{ _('Nachrichtentext fehlt') }}</strong>{% endif %}</td>
           <td>{{ case.confirmation_state }}</td>
           <td>{% if case.awaiting_since %}<time datetime="{{ case.awaiting_since.isoformat() }}">{{ case.awaiting_since.strftime('%d.%m.%Y %H:%M') }}</time>{% else %}-{% endif %}</td>

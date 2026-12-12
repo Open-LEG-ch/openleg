@@ -25023,3 +25023,8 @@ msgstr "Salva come fatto con questa richiesta come fonte"
 #: templates/admin/contact_case.html:99
 msgid "Legen Sie zuerst einen VNB-Prozesseintrag an."
 msgstr "Crei prima una voce nell’elenco dei processi GRD."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:344
+msgid "Website-Änderung"
+msgstr "Modifica del sito web"

@@ -51,3 +51,41 @@ The directory pages accept only the admin browser session, not the
 `X-Admin-Token` header alone. Apart from that formation view, no page, API,
 sitemap, site search, registry page or community archive export reads the
 directory.
+
+### Website change reports
+
+The website monitor, an internal job, reports changes on VNB pages that describe
+the LEG process. Each report opens a contact case with the **Website-Änderung**
+topic in the case queue. A report never changes the directory. An admin who
+confirms the change applies it from the case page, with the case as its source.
+
+The monitor sends `POST /api/internal/website-changes` with the
+`X-Internal-Token` header and a JSON object:
+
+| Field | Required | Rule |
+|---|---|---|
+| `vnb_name` | yes | Text, 1 to 200 characters |
+| `page_url` | yes | `http` or `https` URL, at most 500 characters, no user name or password |
+| `observed_at` | yes | ISO 8601 date and time with a UTC offset, at most 5 minutes in the future |
+| `content_fingerprint` | yes | 8 to 128 characters from `A-Z a-z 0-9 : _ + / = . -`, for example `sha256:<hex>` |
+| `summary` | yes | Short excerpt or summary of the change, 1 to 2000 characters |
+| `entry_id` | no | Integer ID of an existing VNB process entry |
+
+Other fields are refused. Answers:
+
+- `201 {"ok": true, "created": true, "reference": "..."}`: a new case.
+- `200 {"ok": true, "created": false, "reference": "..."}`: a case for the same
+  `page_url` and `content_fingerprint` already exists. Resending is safe.
+- `400 {"error": "invalid_report", "field": "..."}`: a missing, unknown or
+  malformed field.
+- `400 {"error": "unknown_entry", "field": "entry_id"}`: no such entry.
+- `422 {"error": "personal_data", "field": "..."}`: the name, summary or URL
+  holds an email address, or the name or summary a phone number. Website change
+  cases hold no personal data; leave contact details out of the summary.
+- `403` without a valid internal token, `404` when contact cases are off
+  because AgentMail sending is not configured.
+
+The case has no submitter email, so no confirmation is sent and the case page
+has no reply form. It follows the contact case retention: once closed for 12
+months and cited by no fact, it is purged, and a later report for the same page
+and fingerprint opens a new case.

@@ -16,7 +16,14 @@
     <dt class="font-semibold">{{ _('E-Mail') }}</dt><dd>{{ case.submitter_email }}</dd>
     <dt class="font-semibold">{{ _('Sprache') }}</dt><dd>{{ case.locale }}</dd>
     {% for key, value in case.fields.items() %}
-    <dt class="font-semibold">{{ key }}</dt><dd>{{ value }}</dd>
+    <dt class="font-semibold">{{ key }}</dt>
+    {% if case.topic == 'website_change' and key == 'page_url' %}
+    <dd><a class="text-brand underline" href="{{ value }}" rel="noopener noreferrer">{{ value }}</a></dd>
+    {% elif case.topic == 'website_change' and key == 'entry_id' %}
+    <dd><a class="text-brand underline" href="{{ url_for('admin.admin_vnb_process_entry', entry_id=value) }}">{{ _('VNB-Prozesseintrag') }} {{ value }}</a></dd>
+    {% else %}
+    <dd>{{ value }}</dd>
+    {% endif %}
     {% endfor %}
     <dt class="font-semibold">{{ _('Bestätigung') }}</dt>
     <dd>

@@ -649,6 +649,7 @@ create_vnb_process_entry = _vnb_process_directory.create_entry
 update_vnb_process_entry = _vnb_process_directory.update_entry
 list_vnb_process_entries = _vnb_process_directory.list_entries
 get_vnb_process_entry = _vnb_process_directory.get_entry
+vnb_process_entry_exists = _vnb_process_directory.entry_exists
 record_vnb_process_fact = _vnb_process_directory.record_fact
 VnbProcessSourceCaseMissing = _vnb_process_directory.SourceCaseMissing
 list_vnb_process_facts_citing_case = _vnb_process_directory.facts_citing_case

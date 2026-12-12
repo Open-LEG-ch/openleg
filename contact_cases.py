@@ -334,6 +334,22 @@ TOPICS = {
 }
 _BY_SLUG = {topic.slug: topic for topic in TOPICS.values()}
 
+# Topics that only internal jobs open. They have no public form, no submitter
+# email and therefore no confirmation or reply (see website_changes.py).
+WEBSITE_CHANGE = "website_change"
+INTERNAL_TOPICS = {
+    WEBSITE_CHANGE: Topic(
+        key=WEBSITE_CHANGE,
+        slug="",
+        title=gettext_noop("Website-Änderung"),
+        intro="",
+        next_step="",
+        fields=(),
+    ),
+}
+# Every topic the admin case list can filter by.
+ADMIN_TOPICS = {**TOPICS, **INTERNAL_TOPICS}
+
 
 def enabled():
     """Contact cases exist only where AgentMail sending is configured."""
@@ -345,7 +361,7 @@ def topic_for_slug(slug):
 
 
 def topic_title(key):
-    topic = TOPICS.get(key)
+    topic = ADMIN_TOPICS.get(key)
     return topic.title if topic else key
 
 

@@ -1,0 +1,229 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The website monitor reports VNB page changes as contact cases (#1186)."""
+
+import pytest
+
+from store import contact_case
+from store import vnb_process_directory as directory_store
+from tests import test_contact_cases_postgres as contact_tests
+
+app_module = contact_tests.app_module
+interest_database = contact_tests.interest_database
+contact = contact_tests.contact
+
+INTERNAL_TOKEN = contact_tests.INTERNAL_TOKEN
+_operator = contact_tests._operator
+
+pytestmark = pytest.mark.integration
+
+PATH = "/api/internal/website-changes"
+
+
+def _report(**overrides):
+    report = {
+        "vnb_name": "Netz Beispiel AG",
+        "page_url": "https://netz.example.ch/leg",
+        "observed_at": "2026-12-10T06:00:00+01:00",
+        "content_fingerprint": "sha256:" + "a1" * 32,
+        "summary": "Der Abschnitt zur LEG-Anmeldung nennt neu ein Online-Portal.",
+    }
+    report.update(overrides)
+    return {key: value for key, value in report.items() if value is not None}
+
+
+def _post(client, payload, token=INTERNAL_TOKEN):
+    headers = {"X-Internal-Token": token} if token is not None else {}
+    return client.post(PATH, json=payload, headers=headers)
+
+
+def _fact_count(db):
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT count(*) AS n FROM vnb_process_facts")
+        return cur.fetchone()["n"]
+
+
+def test_a_report_without_the_internal_token_creates_nothing(contact):
+    client = contact.web.test_client()
+
+    assert _post(client, _report(), token=None).status_code == 403
+    assert _post(client, _report(), token="wrong").status_code == 403
+    assert contact_case.list_cases() == []
+
+
+def test_a_valid_report_opens_one_website_change_case(contact):
+    entry_id = directory_store.create_entry("Netz Beispiel AG", None, created_by="t")
+    client = contact.web.test_client()
+
+    response = _post(client, _report(entry_id=entry_id))
+
+    assert response.status_code == 201
+    body = response.get_json()
+    assert body["created"] is True
+    (case,) = contact_case.list_cases()
+    assert body["reference"] == case["reference"]
+    assert case["topic"] == "website_change"
+    assert case["status"] == "open"
+    assert case["submitter_email"] == ""
+    assert case["fields"] == {
+        "vnb_name": "Netz Beispiel AG",
+        "page_url": "https://netz.example.ch/leg",
+        "observed_at": "2026-12-10T05:00:00+00:00",
+        "content_fingerprint": "sha256:" + "a1" * 32,
+        "entry_id": entry_id,
+    }
+    (message,) = contact_case.list_messages(case["id"])
+    assert message["body"].startswith("Der Abschnitt zur LEG-Anmeldung")
+    assert contact.sender.sent == []
+    assert contact.sender.replies == []
+    assert _fact_count(contact.db) == 0
+
+    operator, _csrf = _operator(contact.web)
+    page = operator.get(f"/admin/contact-cases/{case['id']}").text
+    assert 'id="body"' not in page
+    assert 'href="https://netz.example.ch/leg"' in page
+    assert f'href="/admin/vnb-process-directory/{entry_id}"' in page
+
+
+def test_the_same_page_and_fingerprint_opens_no_second_case(contact):
+    client = contact.web.test_client()
+    first = _post(client, _report())
+
+    again = _post(client, _report(summary="Anders formuliert."))
+    changed = _post(client, _report(content_fingerprint="sha256:" + "b2" * 32))
+    other_page = _post(client, _report(page_url="https://netz.example.ch/leg-2"))
+
+    assert first.status_code == 201
+    assert again.status_code == 200
+    assert again.get_json() == {
+        "ok": True,
+        "created": False,
+        "reference": first.get_json()["reference"],
+    }
+    assert changed.status_code == 201
+    assert other_page.status_code == 201
+    assert len(contact_case.list_cases()) == 3
+
+
+@pytest.mark.parametrize(
+    ("overrides", "field"),
+    [
+        ({"vnb_name": ""}, "vnb_name"),
+        ({"vnb_name": "x" * 201}, "vnb_name"),
+        ({"page_url": "ftp://netz.example.ch/leg"}, "page_url"),
+        ({"page_url": "https://user@netz.example.ch/leg"}, "page_url"),
+        ({"page_url": None}, "page_url"),
+        ({"observed_at": "2026-12-10"}, "observed_at"),
+        ({"observed_at": "2026-12-10T06:00:00"}, "observed_at"),
+        ({"observed_at": "2999-01-01T00:00:00+00:00"}, "observed_at"),
+        ({"content_fingerprint": "not a fingerprint!"}, "content_fingerprint"),
+        ({"content_fingerprint": 12}, "content_fingerprint"),
+        ({"summary": ""}, "summary"),
+        ({"summary": "x" * 2001}, "summary"),
+        ({"entry_id": "3"}, "entry_id"),
+        ({"entry_id": True}, "entry_id"),
+        ({"extra": "field"}, "extra"),
+    ],
+)
+def test_a_malformed_report_is_rejected_with_its_field(contact, overrides, field):
+    response = _post(contact.web.test_client(), _report(**overrides))
+
+    assert response.status_code == 400
+    assert response.get_json() == {"error": "invalid_report", "field": field}
+    assert contact_case.list_cases() == []
+
+
+def test_a_report_that_is_not_an_object_is_rejected(contact):
+    client = contact.web.test_client()
+    response = client.post(
+        PATH,
+        data="[]",
+        headers={"X-Internal-Token": INTERNAL_TOKEN},
+        content_type="application/json",
+    )
+
+    assert response.status_code == 400
+    assert contact_case.list_cases() == []
+
+
+def test_an_unknown_entry_is_rejected(contact):
+    response = _post(contact.web.test_client(), _report(entry_id=999999))
+
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "unknown_entry"
+    assert contact_case.list_cases() == []
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"summary": "Kontakt neu: anmeldung@netz.example.ch"},
+        {"summary": "Fragen unter 044 123 45 67."},
+        {"summary": "Telefon +41 44 123 45 67"},
+        {"vnb_name": "Netz AG, Tel. 0041 44 123 45 67"},
+        {"page_url": "https://netz.example.ch/leg?mail=anmeldung@netz.example.ch"},
+    ],
+)
+def test_a_report_with_personal_data_is_rejected(contact, overrides):
+    response = _post(contact.web.test_client(), _report(**overrides))
+
+    assert response.status_code == 422
+    assert response.get_json()["error"] == "personal_data"
+    assert contact_case.list_cases() == []
+
+
+def test_dates_and_fingerprints_are_not_mistaken_for_phone_numbers(contact):
+    response = _post(
+        contact.web.test_client(),
+        _report(summary="Stand 2026-12-10 10:30, Version 20261210103000."),
+    )
+
+    assert response.status_code == 201
+
+
+def test_the_case_list_filters_and_links_website_changes(contact):
+    entry_id = directory_store.create_entry("Netz Beispiel AG", None, created_by="t")
+    client = contact.web.test_client()
+    assert _post(client, _report(entry_id=entry_id)).status_code == 201
+    contact_tests._submit(contact.web.test_client())
+    operator, _csrf = _operator(contact.web)
+
+    page = operator.get("/admin/contact-cases?topic=website_change").text
+
+    assert '<option value="website_change" selected>' in page
+    assert page.count('href="/admin/contact-cases/') == 1
+    assert 'href="https://netz.example.ch/leg"' in page
+    assert f'href="/admin/vnb-process-directory/{entry_id}"' in page
+    assert "Website-Änderung" in page
+
+
+def test_a_website_change_is_applied_like_any_other_case(contact):
+    entry_id = directory_store.create_entry("Netz Beispiel AG", None, created_by="t")
+    response = _post(contact.web.test_client(), _report(entry_id=entry_id))
+    (case,) = contact_case.list_cases()
+    operator, csrf = _operator(contact.web)
+
+    applied = operator.post(
+        f"/admin/contact-cases/{case['id']}/facts",
+        data={
+            "entry_id": str(entry_id),
+            "kind": "filing_channel",
+            "value": "portal",
+            "observed_on": "2026-12-10",
+            "verification_status": "unverified",
+            "csrf_token": csrf,
+        },
+    )
+
+    assert response.status_code == 201
+    assert applied.status_code == 303
+    (fact,) = directory_store.get_entry(entry_id)["facts"]
+    assert fact["source_case_id"] == str(case["id"])
+
+
+def test_reports_do_not_exist_without_agentmail_sending(contact):
+    import agentmail_sender
+
+    contact.web.extensions[agentmail_sender.EXTENSION] = None
+
+    assert _post(contact.web.test_client(), _report()).status_code == 404
+    assert contact_case.list_cases() == []

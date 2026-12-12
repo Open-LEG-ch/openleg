@@ -21032,3 +21032,7 @@ msgstr "Als Fakt mit diesem Fall als Quelle speichern"
 #: templates/admin/contact_case.html:99
 msgid "Legen Sie zuerst einen VNB-Prozesseintrag an."
 msgstr "Legen Sie zuerst einen VNB-Prozesseintrag an."
+
+#: contact_cases.py:344
+msgid "Website-Änderung"
+msgstr "Website-Änderung"

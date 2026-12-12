@@ -147,6 +147,14 @@ def create_case(
     return case
 
 
+def case_by_nonce(form_nonce):
+    """The case opened with this nonce, or None."""
+    with _cursor() as cur:
+        cur.execute("SELECT * FROM contact_cases WHERE form_nonce = %s", (form_nonce,))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
 def form_nonce_used(form_nonce):
     """True when a case was opened with this form token nonce."""
     with _cursor() as cur:
