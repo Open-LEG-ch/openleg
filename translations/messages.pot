@@ -1308,6 +1308,10 @@ msgstr ""
 msgid "Alle offenen Rechnungen"
 msgstr ""
 
+#: templates/admin/contact_case.html:96
+msgid "Als Fakt mit diesem Fall als Quelle speichern"
+msgstr ""
+
 #: templates/utility/register.html:92
 msgid "Als Netzbetreiber erhalten Sie:"
 msgstr ""
@@ -1612,7 +1616,7 @@ msgstr ""
 msgid "Anträge und Mitglieder filtern"
 msgstr ""
 
-#: templates/admin/contact_case.html:68 templates/api_docs.html:108
+#: templates/admin/contact_case.html:112 templates/api_docs.html:108
 #: templates/leg_invoice_detail.html:125 templates/leg_workspace/members.html:47
 #: templates/member_invoice_detail.html:196 templates/sandbox/questions.html:27
 msgid "Antwort"
@@ -1630,7 +1634,7 @@ msgstr ""
 msgid "Antwort oder Status ist erforderlich."
 msgstr ""
 
-#: templates/admin/contact_case.html:84
+#: templates/admin/contact_case.html:128
 msgid "Antwort senden"
 msgstr ""
 
@@ -2295,8 +2299,8 @@ msgstr ""
 msgid "Benannte Fernzugänge und frühere Installateurkonten prüfen."
 msgstr ""
 
-#: templates/admin/vnb_process_entry.html:24 templates/admin/vnb_process_entry.html:71
-#: templates/leg_workspace/formation.html:76
+#: templates/admin/contact_case.html:90 templates/admin/vnb_process_entry.html:24
+#: templates/admin/vnb_process_entry.html:71 templates/leg_workspace/formation.html:76
 msgid "Beobachtet am"
 msgstr ""
 
@@ -2795,7 +2799,7 @@ msgstr ""
 msgid "Bitte geben Sie die BFS-Gemeindenummer an."
 msgstr ""
 
-#: vnb_process_directory.py:125
+#: vnb_process_directory.py:128
 msgid "Bitte geben Sie ein gültiges Datum an."
 msgstr ""
 
@@ -2926,7 +2930,7 @@ msgstr ""
 msgid "Bitte wählen Sie gültige Rollen aus."
 msgstr ""
 
-#: vnb_process_directory.py:116 vnb_process_directory.py:119
+#: admin.py:1156 vnb_process_directory.py:119 vnb_process_directory.py:122 vnb_process_directory.py:151
 msgid "Bitte wählen Sie gültige Werte aus."
 msgstr ""
 
@@ -3165,7 +3169,7 @@ msgid ""
 " Datenaufbewahrung werden vor der Aufnahme geprüft."
 msgstr ""
 
-#: vnb_process_directory.py:127
+#: vnb_process_directory.py:130
 msgid "Das Beobachtungsdatum liegt in der Zukunft."
 msgstr ""
 
@@ -3629,7 +3633,7 @@ msgstr ""
 msgid "Der Entwurf wurde zur Freigabe vorbereitet."
 msgstr ""
 
-#: admin.py:1047
+#: admin.py:1062
 msgid ""
 "Der Fall wurde inzwischen geschlossen. Ihr Entwurf wurde nicht gesendet und steht unten zum "
 "Kopieren bereit."
@@ -3925,7 +3929,7 @@ msgstr ""
 msgid "Der Zugangslink ist ungültig oder bereits verwendet."
 msgstr ""
 
-#: admin.py:791
+#: admin.py:792
 msgid "Der Zugangslink konnte nicht gesendet werden."
 msgstr ""
 
@@ -4017,7 +4021,7 @@ msgstr ""
 msgid "Die Akku-Konfiguration ist unvollständig oder passt nicht zu den abgerechneten Mitgliedern."
 msgstr ""
 
-#: admin.py:674 admin.py:678
+#: admin.py:675 admin.py:679
 msgid "Die Aktion ist fehlgeschlagen. Versuchen Sie es erneut."
 msgstr ""
 
@@ -4083,7 +4087,7 @@ msgstr ""
 msgid "Die Anteile müssen zusammen 100 Prozent ergeben."
 msgstr ""
 
-#: admin.py:1108
+#: admin.py:1123
 msgid "Die Antwort konnte nicht gesendet werden."
 msgstr ""
 
@@ -4116,7 +4120,7 @@ msgid ""
 "Die zweite Prüfung ist keine gesetzliche Revision. Eine Buchung belegt keine Ausgabenfreigabe."
 msgstr ""
 
-#: admin.py:1152
+#: admin.py:1197
 msgid "Die Bestätigung konnte nicht gesendet werden."
 msgstr ""
 
@@ -4378,7 +4382,7 @@ msgid ""
 "Prozent der Anschlussleistung aller teilnehmenden Endverbraucher."
 msgstr ""
 
-#: admin.py:680
+#: admin.py:681
 msgid "Die Lieferung ist nicht mehr aktuell oder bereits geprüft."
 msgstr ""
 
@@ -4873,7 +4877,7 @@ msgid ""
 "Mitgliedermutation ist bereits erfasst."
 msgstr ""
 
-#: admin.py:734 templates/admin/municipality_claims.html:43
+#: admin.py:735 templates/admin/municipality_claims.html:43
 msgid "Diese Anfrage hat eine ungültige E-Mail-Adresse."
 msgstr ""
 
@@ -4957,7 +4961,7 @@ msgstr ""
 msgid "Diese Korrektur würde die Anfangsbestände des folgenden veröffentlichten Quartals ungültig machen."
 msgstr ""
 
-#: admin.py:931
+#: admin.py:932
 msgid "Diese LEG existiert nicht."
 msgstr ""
 
@@ -5061,7 +5065,7 @@ msgid ""
 "unten."
 msgstr ""
 
-#: admin.py:714
+#: admin.py:715
 msgid "Dieser Eintrag wurde bereits moderiert. Laden Sie die Übersicht neu."
 msgstr ""
 
@@ -5069,6 +5073,10 @@ msgstr ""
 msgid ""
 "Dieser Entwurf ist nicht freigabebereit: Der Abgleich weicht ab oder Quelldokumente fehlen. Die "
 "Freigabe ist erst nach einem vollständigen Abgleich möglich."
+msgstr ""
+
+#: templates/admin/contact_case.html:71
+msgid "Dieser Fall belegt noch keine Fakten."
 msgstr ""
 
 #: templates/sandbox/account_unavailable.html:6
@@ -6436,7 +6444,7 @@ msgstr ""
 msgid "Ersatzstrom getrennt erfassen"
 msgstr ""
 
-#: admin.py:1086
+#: admin.py:1101
 #, python-format
 msgid "Ersetzen Sie den Platzhalter %(placeholder)s, bevor Sie die Antwort senden."
 msgstr ""
@@ -6595,11 +6603,15 @@ msgstr ""
 msgid "Fakten"
 msgstr ""
 
-#: templates/admin/vnb_process_entry.html:51
+#: templates/admin/contact_case.html:58
+msgid "Fakten aus diesem Fall"
+msgstr ""
+
+#: templates/admin/contact_case.html:81 templates/admin/vnb_process_entry.html:51
 msgid "Faktenart"
 msgstr ""
 
-#: templates/admin/contact_case.html:90
+#: templates/admin/contact_case.html:134
 msgid "Fall schliessen"
 msgstr ""
 
@@ -7209,7 +7221,7 @@ msgstr ""
 msgid "Für diese Route ist eine geprüfte Empfängeradresse in CH oder LI erforderlich."
 msgstr ""
 
-#: admin.py:1099
+#: admin.py:1114
 msgid "Für diesen Fall gibt es keinen offenen E-Mail-Verlauf. Senden Sie zuerst die Bestätigung erneut."
 msgstr ""
 
@@ -7221,7 +7233,7 @@ msgstr ""
 msgid "Für diesen Netzbetreiber sind noch keine Angaben erfasst."
 msgstr ""
 
-#: admin.py:840
+#: admin.py:841
 msgid "Für diesen VNB gibt es bereits einen Eintrag."
 msgstr ""
 
@@ -7321,7 +7333,7 @@ msgstr ""
 msgid "Ganze Rangliste ansehen"
 msgstr ""
 
-#: admin.py:221
+#: admin.py:222
 msgid "Geben Sie EICs mit 16 Zeichen und gültigem Prüfzeichen ein."
 msgstr ""
 
@@ -10611,6 +10623,10 @@ msgstr ""
 msgid "Legen Sie das Aktivierungsdatum fest."
 msgstr ""
 
+#: templates/admin/contact_case.html:99
+msgid "Legen Sie zuerst einen VNB-Prozesseintrag an."
+msgstr ""
+
 #: templates/telemetry_dashboard.html:16
 msgid "Leistung"
 msgstr ""
@@ -11967,7 +11983,7 @@ msgstr ""
 msgid "Nicht geeignet"
 msgstr ""
 
-#: templates/admin/contact_case.html:60
+#: templates/admin/contact_case.html:104
 msgid "Nicht gesendeter Entwurf"
 msgstr ""
 
@@ -14265,7 +14281,7 @@ msgid ""
 "Messdaten."
 msgstr ""
 
-#: admin.py:1077
+#: admin.py:1092
 msgid "Schreiben Sie eine Antwort mit höchstens 10'000 Zeichen."
 msgstr ""
 
@@ -14400,7 +14416,7 @@ msgid ""
 "durch die Gründung. Kostenlos, Open Source, gehostet in der Schweiz."
 msgstr ""
 
-#: admin.py:1128
+#: admin.py:1173
 msgid ""
 "Seit dem Laden der Seite ist eine neue Nachricht eingegangen. Lesen Sie sie, bevor Sie den Fall "
 "schliessen."
@@ -14594,7 +14610,7 @@ msgstr ""
 msgid "Sie können beide Einwilligungen hier jederzeit ändern."
 msgstr ""
 
-#: admin.py:766
+#: admin.py:767
 msgid "Sie können diese Entscheidung für die Anfrage nicht mehr treffen."
 msgstr ""
 
@@ -15892,6 +15908,10 @@ msgstr ""
 msgid "VNB-Plausibilität"
 msgstr ""
 
+#: templates/admin/contact_case.html:77
+msgid "VNB-Prozesseintrag"
+msgstr ""
+
 #: templates/admin/ops.html:14 templates/admin/vnb_process_directory.html:3
 #: templates/admin/vnb_process_directory.html:8 templates/admin/vnb_process_directory.html:12
 #: templates/admin/vnb_process_entry.html:3 templates/admin/vnb_process_entry.html:7
@@ -16103,7 +16123,8 @@ msgstr ""
 msgid "Verifiziert"
 msgstr ""
 
-#: templates/admin/vnb_process_entry.html:25 templates/admin/vnb_process_entry.html:73
+#: templates/admin/contact_case.html:92 templates/admin/vnb_process_entry.html:25
+#: templates/admin/vnb_process_entry.html:73
 msgid "Verifizierung"
 msgstr ""
 
@@ -16127,10 +16148,11 @@ msgstr ""
 msgid "Verlauf"
 msgstr ""
 
-#: templates/admin/vnb_process_entry.html:21 templates/release/finance.html:6
-#: templates/release/finance.html:14 templates/release/finance.html:17 templates/verein/events.html:11
-#: templates/verein/finance_edit.html:13 templates/verein/finance_review.html:3
-#: templates/verein/recipient_edit.html:9 templates/verein/recipient_review.html:3
+#: templates/admin/contact_case.html:65 templates/admin/vnb_process_entry.html:21
+#: templates/release/finance.html:6 templates/release/finance.html:14 templates/release/finance.html:17
+#: templates/verein/events.html:11 templates/verein/finance_edit.html:13
+#: templates/verein/finance_review.html:3 templates/verein/recipient_edit.html:9
+#: templates/verein/recipient_review.html:3
 msgid "Version"
 msgstr ""
 
@@ -16539,11 +16561,11 @@ msgid ""
 "Nachbarschaft. Auf Anfrage."
 msgstr ""
 
-#: templates/admin/contact_case.html:73 templates/sandbox/manage.html:13
+#: templates/admin/contact_case.html:117 templates/sandbox/manage.html:13
 msgid "Vorlage"
 msgstr ""
 
-#: templates/admin/contact_case.html:81
+#: templates/admin/contact_case.html:125
 msgid "Vorlage einfügen"
 msgstr ""
 
@@ -16919,8 +16941,8 @@ msgstr ""
 msgid "Werkzeuge und Betrieb"
 msgstr ""
 
-#: templates/admin/abrechnungen.html:112 templates/admin/vnb_process_entry.html:22
-#: templates/admin/vnb_process_entry.html:55
+#: templates/admin/abrechnungen.html:112 templates/admin/contact_case.html:85
+#: templates/admin/vnb_process_entry.html:22 templates/admin/vnb_process_entry.html:55
 msgid "Wert"
 msgstr ""
 
@@ -17338,7 +17360,7 @@ msgstr ""
 msgid "Wählen Sie eine der Möglichkeiten."
 msgstr ""
 
-#: admin.py:718
+#: admin.py:719
 msgid "Wählen Sie eine gültige Gemeinde oder bestätigen Sie «Keine Gemeinde»."
 msgstr ""
 

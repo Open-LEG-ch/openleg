@@ -24722,3 +24722,28 @@ msgstr "The case has been closed in the meantime. Your draft was not sent and is
 #: templates/admin/contact_case.html:60
 msgid "Nicht gesendeter Entwurf"
 msgstr "Unsent draft"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:58
+msgid "Fakten aus diesem Fall"
+msgstr "Facts from this case"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:71
+msgid "Dieser Fall belegt noch keine Fakten."
+msgstr "This case is not yet the source of any fact."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:77
+msgid "VNB-Prozesseintrag"
+msgstr "DSO process entry"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:96
+msgid "Als Fakt mit diesem Fall als Quelle speichern"
+msgstr "Save as a fact with this case as its source"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:99
+msgid "Legen Sie zuerst einen VNB-Prozesseintrag an."
+msgstr "Create a DSO process entry first."

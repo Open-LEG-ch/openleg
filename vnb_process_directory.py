@@ -50,8 +50,8 @@ VERIFICATION_STATUSES = {
     "outdated": gettext_noop("Veraltet"),
 }
 
-# A contact case source is stored but not offered here; a moderated update
-# from a contact case records it.
+# A contact case source is not offered in the entry form: an admin applies a
+# fact from the case page, which names that case as the source.
 SOURCE_KINDS = {
     "url": gettext_noop("URL"),
     "admin_note": gettext_noop("Admin-Notiz"),
@@ -103,15 +103,18 @@ def parse_entry(form):
     )
 
 
-def parse_fact(form, *, today):
-    """Return the fact fields for ``store.vnb_process_directory.record_fact``."""
+def parse_fact(form, *, today, case_id=None):
+    """Return the fact fields for ``store.vnb_process_directory.record_fact``.
+
+    With ``case_id`` the source is that contact case, whatever the form says.
+    """
     kind = FACT_KINDS.get(form.get("kind", ""))
     status = form.get("verification_status", "")
-    source_kind = form.get("source_kind", "")
+    source_kind = "contact_case" if case_id is not None else form.get("source_kind", "")
     if (
         kind is None
         or status not in VERIFICATION_STATUSES
-        or source_kind not in FORM_SOURCE_KINDS
+        or (case_id is None and source_kind not in FORM_SOURCE_KINDS)
     ):
         raise InvalidInput(gettext_noop("Bitte wählen Sie gültige Werte aus."))
     value = _text(form, "value", VALUE_MAX)
@@ -132,11 +135,21 @@ def parse_fact(form, *, today):
         "verification_status": status,
         "source_kind": source_kind,
     }
-    if source_kind == "url":
+    if case_id is not None:
+        fact["source_case_id"] = str(case_id)
+    elif source_kind == "url":
         fact["source_url"] = _web_url(_text(form, "source_url", URL_MAX))
     else:
         fact["source_note"] = _text(form, "source_note", NOTE_MAX)
     return fact
+
+
+def parse_entry_id(form):
+    """The VNB process entry a case fact goes to."""
+    value = form.get("entry_id", "")
+    if not (value.isascii() and value.isdigit() and len(value) <= 9):
+        raise InvalidInput(gettext_noop("Bitte wählen Sie gültige Werte aus."))
+    return int(value)
 
 
 def parse_community_id(form):
