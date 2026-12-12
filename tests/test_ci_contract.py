@@ -115,11 +115,14 @@ def test_sarif_upload_skips_merge_groups_but_report_artifact_does_not():
     """The queue deletes a group ref once the group resolves.
 
     Code scanning rejects uploads for a deleted ref, so merge groups keep their
-    findings only in the report artifact.
+    findings only in the report artifact. It uploads on every event, including
+    after gitleaks fails on a leak.
     """
     steps = _security_steps()
     assert "github.event_name != 'merge_group'" in steps["Upload SARIF"]["if"]
-    assert "merge_group" not in steps["Upload report artifact"]["if"]
+    assert steps["Upload report artifact"]["if"] == (
+        "always() && hashFiles('gitleaks.sarif') != ''"
+    )
 
 
 @pytest.mark.parametrize("event", ["pull_request", "merge_group", "push"])
