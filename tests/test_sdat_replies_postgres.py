@@ -277,6 +277,65 @@ def test_repeated_passes_check_every_publishing_reply_in_turn(interest_database)
     assert len(set(seen)) == 3
 
 
+def test_a_publishing_row_locked_elsewhere_does_not_stall_pending_sends(
+    interest_database,
+):
+    from concurrent.futures import ThreadPoolExecutor, wait
+
+    assert interest_database.upsert_tenant("dietikon", {})
+    header = sdat_replies.read_header(SAMPLE)
+    _record(replace(header, document_id="HELD"))
+    (held,) = ledger.unsent_replies()
+    assert ledger.mark_publishing(held.id, sdat_replies.PENDING)
+    _record(replace(header, document_id="WAITING"))
+
+    pool = ThreadPoolExecutor(1)
+    try:
+        with interest_database.get_connection() as conn, conn.cursor() as cur:
+            # An operator session holds the publishing row while it settles it.
+            cur.execute(
+                "SELECT id FROM sdat_replies WHERE id = %s FOR UPDATE", (held.id,)
+            )
+            pass_ = pool.submit(ledger.unsent_replies)
+            done, _ = wait([pass_], timeout=10)
+        # Leaving the block released the lock, so a stalled pass finishes now.
+        replies = pass_.result()
+    finally:
+        pool.shutdown(wait=True)
+
+    assert done, "the send pass waited on the locked publishing row"
+    assert [reply.state for reply in replies] == [sdat_replies.PENDING]
+
+
+def test_release_migration_repairs_a_reply_table_from_the_previous_revision(
+    interest_database,
+):
+    from store.schema_migrations import SCHEMA_REVISION, apply_migrations
+
+    def has_column():
+        with interest_database.get_connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT count(*) AS n FROM information_schema.columns"
+                " WHERE table_name = 'sdat_replies' AND column_name = 'last_checked_at'"
+            )
+            return cur.fetchone()["n"] == 1
+
+    with interest_database.get_connection() as conn:
+        apply_migrations(conn, "public")
+    with interest_database.get_connection() as conn, conn.cursor() as cur:
+        cur.execute("ALTER TABLE sdat_replies DROP COLUMN last_checked_at")
+        cur.execute(
+            "UPDATE openleg_schema_revision SET revision = %s",
+            (SCHEMA_REVISION - 1,),
+        )
+    assert not has_column()
+
+    with interest_database.get_connection() as conn:
+        apply_migrations(conn, "public")
+
+    assert has_column()
+
+
 def test_migration_adds_last_checked_at_to_an_earlier_reply_table(interest_database):
     with interest_database.get_connection() as conn, conn.cursor() as cur:
         cur.execute("ALTER TABLE sdat_replies DROP COLUMN last_checked_at")

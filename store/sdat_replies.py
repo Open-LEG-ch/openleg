@@ -127,7 +127,8 @@ def unsent_replies(limit: int = 200, *, conn=None) -> list[Reply]:
     replies form their own batch, least recently checked first, and are
     stamped as checked when selected, so unconfirmed rows that stay
     publishing never hold back a reply still to send, and repeated passes
-    reach every publishing row in turn.
+    reach every publishing row in turn. A publishing row another session
+    holds, such as an operator settling it, waits for a later pass.
     """
     with _connection(conn) as db, db.cursor() as cur:
         cur.execute(
@@ -149,7 +150,7 @@ def unsent_replies(limit: int = 200, *, conn=None) -> list[Reply]:
                 WHERE state = %s
                 ORDER BY last_checked_at NULLS FIRST, id
                 LIMIT %s
-                FOR UPDATE
+                FOR UPDATE SKIP LOCKED
             )
             RETURNING *
             """,
