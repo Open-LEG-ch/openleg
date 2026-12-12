@@ -13,6 +13,7 @@ fingerprint open one case; the monitor may resend a report safely.
 
 import datetime
 import hashlib
+import ipaddress
 import re
 from urllib.parse import parse_qsl, unquote, urlsplit
 
@@ -37,13 +38,21 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\ud800-\udfff]")
 _EMAIL = re.compile(r"[^\s@<>()\[\],;:\"']+@[^\s@<>()\[\],;:\"']+\.[A-Za-z]{2,}")
 # Dates and times are removed before looking for phone numbers, so that
 # "01.12.2026 10:30" or an ISO time is not read as one.
+# A "+" or digit right before it means the text is part of a number such as
+# +41.44.123.45.67, not a date.
 _DATE_OR_TIME = re.compile(
-    r"\b\d{4}-\d{2}-\d{2}(?=\b|T)|\b\d{1,2}\.\d{1,2}\.\d{2,4}\b"
-    r"|\b\d{1,2}:\d{2}(?::\d{2})?\b"
+    r"(?<![+\d.])(?:"
+    r"\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?=\b|T)"
+    r"|(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])\.(?:\d{4}|\d{2})\b"
+    r"|(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\b)"
 )
 # A run of digits with the separators people write phone numbers with:
 # 044 123 45 67, (044) 123 45 67, +41 (0)44 123 45 67, 0041 44 123 45 67.
+# A run may hold several numbers ("044 123 45 67 / 043 222 33 44"), so each
+# stretch of up to _MAX_GROUPS digit groups inside it is judged on its own.
 _DIGIT_RUN = re.compile(r"(?<![\w+])[+(]?\d[\d ()./-]*\d(?!\w)")
+_GROUP = re.compile(r"\d+")
+_MAX_GROUPS = 8
 _TEL_SEGMENTS = {"tel", "phone", "telefon", "telephone", "telefono", "fax"}
 _HOST_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 _HOST = re.compile(rf"(?:{_HOST_LABEL}\.)*{_HOST_LABEL}")
@@ -91,6 +100,14 @@ def _page_url(report):
 
 
 def _valid_host(host):
+    if ":" in host:
+        try:
+            ipaddress.IPv6Address(host)
+        except ValueError:
+            return False
+        return True
+    # A fully qualified name may end with the root dot.
+    host = host.removesuffix(".")
     try:
         ascii_host = host.encode("idna").decode("ascii")
     except UnicodeError:
@@ -141,10 +158,24 @@ def _is_phone(run, *, international_only=False):
     return digits.startswith("0") and 10 <= len(digits) <= 12
 
 
+def _run_holds_phone(run, *, international_only):
+    groups = list(_GROUP.finditer(run))
+    for i, first in enumerate(groups):
+        start = first.start()
+        # Keep a "+" or "(" written right before the group.
+        while start > 0 and run[start - 1] in "+(":
+            start -= 1
+        for last in groups[i : i + _MAX_GROUPS]:
+            candidate = run[start : last.end()]
+            if _is_phone(candidate, international_only=international_only):
+                return True
+    return False
+
+
 def _phone_numbers(text, *, international_only=False):
     text = _DATE_OR_TIME.sub(" ", text)
     return any(
-        _is_phone(match.group(), international_only=international_only)
+        _run_holds_phone(match.group(), international_only=international_only)
         for match in _DIGIT_RUN.finditer(text)
     )
 
@@ -157,8 +188,15 @@ def _url_holds_personal_data(url):
     if _EMAIL.search(unquote(url)):
         return True
     parts = urlsplit(url)
+    # Read the query both as form data ("+" is a space) and literally ("+" is
+    # the international prefix).
     pairs = parse_qsl(parts.query, keep_blank_values=True)
+    literal = [
+        unquote(text) for item in parts.query.split("&") for text in item.split("=", 1)
+    ]
     if any(contains_personal_data(text) for pair in pairs for text in pair):
+        return True
+    if any(contains_personal_data(text) for text in literal):
         return True
     if contains_personal_data(unquote(parts.fragment)):
         return True
