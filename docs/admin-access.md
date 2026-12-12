@@ -83,7 +83,9 @@ Other fields are refused. Answers:
   fingerprint or URL holds an email address or phone number. Dates and times
   are not read as phone numbers. In the URL, query values and the fragment are
   checked after decoding; a path segment counts only as an international
-  number (`+41…`, `0041…`) or after a segment such as `/tel/`. Website change
+  number (`+41…`, `0041…`) or after a segment such as `/tel/`. Phone links
+  (`tel:`, `wa.me/…`, WhatsApp `phone=`) and query fields such as `phone=` or
+  `tel=` count with bare digits too. Website change
   cases hold no personal data; leave contact details out of the summary.
 - `403` without a valid internal token, `404` when contact cases are off
   because AgentMail sending is not configured.

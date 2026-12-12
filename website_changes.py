@@ -38,13 +38,17 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\ud800-\udfff]")
 _EMAIL = re.compile(r"[^\s@<>()\[\],;:\"']+@[^\s@<>()\[\],;:\"']+\.[A-Za-z]{2,}")
 # Dates and times are removed before looking for phone numbers, so that
 # "01.12.2026 10:30" or an ISO time is not read as one.
+_DOTTED_TIME = r"(?:[01]?\d|2[0-3])\.[0-5]\d"
 # A "+" or digit right before it means the text is part of a number such as
 # +41.44.123.45.67, not a date.
 _DATE_OR_TIME = re.compile(
     r"(?<![+\d.])(?:"
     r"\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?=\b|T)"
     r"|(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])\.(?:\d{4}|\d{2})\b"
-    r"|(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\b)"
+    r"|(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\b"
+    # Opening hours with dotted times: "08.00-11.30", "8.00 Uhr".
+    rf"|{_DOTTED_TIME}\s*-\s*{_DOTTED_TIME}(?![\d.])"
+    rf"|{_DOTTED_TIME}(?=\s*(?:Uhr|h)\b))"
 )
 # A run of digits with the separators people write phone numbers with:
 # 044 123 45 67, (044) 123 45 67, +41 (0)44 123 45 67, 0041 44 123 45 67.
@@ -58,6 +62,16 @@ _SPACE_LIKE = re.compile(r"[\s\u200b-\u200d\u2060\ufeff]")
 _DASH_LIKE = re.compile(r"[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]")
 _MAX_GROUPS = 8
 _TEL_SEGMENTS = {"tel", "phone", "telefon", "telephone", "telefono", "fax"}
+# Query fields that name a phone number, and links that carry one as bare
+# digits in international form (WhatsApp writes 41441234567 without "+").
+_TEL_FIELDS = _TEL_SEGMENTS | {"mobile", "mobil", "natel", "whatsapp", "number"}
+_PHONE_LINK = re.compile(
+    r"(?:\bwa\.me/|whatsapp\.com/send/?\?(?:[^\s#]*&)?phone=|\b(?:tel|callto|sms):)"
+    r"\s*\+?\d(?:[ ./()-]?\d){7,14}",
+    re.IGNORECASE,
+)
+_PHONE_HOSTS = {"wa.me", "api.whatsapp.com", "whatsapp.com", "www.whatsapp.com"}
+_LONG_DIGITS = re.compile(r"\d(?:[ ./()-]?\d){8,14}")
 _HOST_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 _HOST = re.compile(rf"(?:{_HOST_LABEL}\.)*{_HOST_LABEL}")
 # ISO 8601 date and time with seconds optional and a valid UTC offset.
@@ -186,13 +200,21 @@ def _phone_numbers(text, *, international_only=False):
 
 
 def contains_personal_data(text):
-    return bool(_EMAIL.search(text)) or _phone_numbers(text)
+    return (
+        bool(_EMAIL.search(text))
+        or bool(_PHONE_LINK.search(text))
+        or _phone_numbers(text)
+    )
 
 
 def _url_holds_personal_data(url):
-    if _EMAIL.search(unquote(url)):
+    if _EMAIL.search(unquote(url)) or _PHONE_LINK.search(unquote(url)):
         return True
     parts = urlsplit(url)
+    if (parts.hostname or "").removesuffix(".") in _PHONE_HOSTS and (
+        _LONG_DIGITS.search(unquote(f"{parts.path} {parts.query}"))
+    ):
+        return True
     # Read the query both as form data ("+" is a space) and literally ("+" is
     # the international prefix).
     pairs = parse_qsl(parts.query, keep_blank_values=True)
@@ -202,6 +224,11 @@ def _url_holds_personal_data(url):
     if any(contains_personal_data(text) for pair in pairs for text in pair):
         return True
     if any(contains_personal_data(text) for text in literal):
+        return True
+    if any(
+        key.lower() in _TEL_FIELDS and _LONG_DIGITS.search(value)
+        for key, value in pairs
+    ):
         return True
     if contains_personal_data(unquote(parts.fragment)):
         return True
