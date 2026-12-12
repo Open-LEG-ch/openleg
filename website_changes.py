@@ -14,6 +14,7 @@ fingerprint open one case; the monitor may resend a report safely.
 import datetime
 import hashlib
 import ipaddress
+import itertools
 import re
 from urllib.parse import parse_qsl, unquote, urlsplit
 
@@ -35,7 +36,10 @@ _FINGERPRINT = re.compile(r"[A-Za-z0-9:_+/=.-]{8,128}")
 # Control characters and lone UTF-16 surrogates, which JSON can carry but
 # PostgreSQL text cannot store.
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\ud800-\udfff]")
-_EMAIL = re.compile(r"[^\s@<>()\[\],;:\"']+@[^\s@<>()\[\],;:\"']+\.[A-Za-z]{2,}")
+# Emails are found per token, split on "@" without backtracking, so the check
+# stays linear on hostile input.
+_TOKEN = re.compile(r"[^\s<>()\[\],;:\"']+")
+_DOMAIN = re.compile(r"[^.@]\.[A-Za-z]{2}")
 # Dates and times are removed before looking for phone numbers, so that
 # "01.12.2026 10:30" or an ISO time is not read as one.
 _DOTTED_TIME = r"(?:[01]?\d|2[0-3])\.[0-5]\d"
@@ -55,7 +59,9 @@ _DATE_OR_TIME = re.compile(
 # 044 123 45 67, (044) 123 45 67, +41 (0)44 123 45 67, 0041 44 123 45 67.
 # A run may hold several numbers ("044 123 45 67 / 043 222 33 44"), so each
 # stretch of up to _MAX_GROUPS digit groups inside it is judged on its own.
-_DIGIT_RUN = re.compile(r"(?<![\w+])[+(]?\d[\d ()./-]*\d(?!\w)")
+# Matched possessively; the boundaries are checked in _digit_runs.
+_DIGIT_RUN = re.compile(r"[+(]?\d[\d ()./-]*+")
+_SEPARATORS = " ()./-"
 _GROUP = re.compile(r"\d+")
 # Web pages often write numbers with non-breaking or thin spaces, zero-width
 # characters and typographic hyphens; read them as plain separators.
@@ -67,7 +73,7 @@ _TEL_SEGMENTS = {"tel", "phone", "telefon", "telephone", "telefono", "fax"}
 # digits in international form (WhatsApp writes 41441234567 without "+").
 _TEL_FIELDS = _TEL_SEGMENTS | {"mobile", "mobil", "natel", "whatsapp", "number"}
 _PHONE_LINK = re.compile(
-    r"(?:\bwa\.me/|whatsapp\.com/send/?\?(?:[^\s#]*&)?phone=|\b(?:tel|callto|sms):)"
+    r"(?:\bwa\.me/|[?&]phone=|\b(?:tel|callto|sms):)"
     r"\s*\+?\d(?:[ ./()-]?\d){7,14}",
     re.IGNORECASE,
 )
@@ -194,25 +200,42 @@ def _run_holds_phone(run, *, international_only):
     return False
 
 
+def _has_email(text):
+    for token in _TOKEN.findall(text):
+        parts = token.split("@")
+        for local, domain in itertools.pairwise(parts):
+            if local and _DOMAIN.search(domain):
+                return True
+    return False
+
+
+def _digit_runs(text):
+    """Digit runs not glued to a word or a "+" on either side."""
+    for match in _DIGIT_RUN.finditer(text):
+        start, run = match.start(), match.group().rstrip(_SEPARATORS)
+        end = start + len(run)
+        if start and (text[start - 1].isalnum() or text[start - 1] in "_+"):
+            continue
+        if end < len(text) and (text[end].isalnum() or text[end] == "_"):
+            continue
+        yield run
+
+
 def _phone_numbers(text, *, international_only=False):
     text = _DASH_LIKE.sub("-", _SPACE_LIKE.sub(" ", text))
     text = _DATE_OR_TIME.sub(" ", text)
     return any(
-        _run_holds_phone(match.group(), international_only=international_only)
-        for match in _DIGIT_RUN.finditer(text)
+        _run_holds_phone(run, international_only=international_only)
+        for run in _digit_runs(text)
     )
 
 
 def contains_personal_data(text):
-    return (
-        bool(_EMAIL.search(text))
-        or bool(_PHONE_LINK.search(text))
-        or _phone_numbers(text)
-    )
+    return _has_email(text) or bool(_PHONE_LINK.search(text)) or _phone_numbers(text)
 
 
 def _url_holds_personal_data(url):
-    if _EMAIL.search(unquote(url)) or _PHONE_LINK.search(unquote(url)):
+    if _has_email(unquote(url)) or _PHONE_LINK.search(unquote(url)):
         return True
     parts = urlsplit(url)
     if (parts.hostname or "").removesuffix(".") in _PHONE_HOSTS and (
