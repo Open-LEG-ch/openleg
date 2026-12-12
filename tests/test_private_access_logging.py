@@ -63,6 +63,8 @@ def test_token_route_inventory_covers_the_sandbox_gateway(monkeypatch, tmp_path)
 
 
 def test_token_route_inventory_covers_the_sandbox_worker(monkeypatch, tmp_path):
+    from sandbox_metering_fixtures import SENDER_EIC, TERRITORY
+
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("OPENLEG_SANDBOX_WORKER", "1")
     monkeypatch.setenv("OPENLEG_SANDBOX_DIRECTORY", str(tmp_path))
@@ -72,6 +74,11 @@ def test_token_route_inventory_covers_the_sandbox_worker(monkeypatch, tmp_path):
     monkeypatch.setattr("sandbox_network.deny_internet", lambda: None)
     monkeypatch.setattr("database.init_db", lambda: True)
     monkeypatch.setattr("database.is_db_available", lambda: True)
+    # Configured already, so startup does not reach for the database.
+    monkeypatch.setattr(
+        "database.list_sdat_sender_eics",
+        lambda: [{"territory": TERRITORY, "sender_eics": [SENDER_EIC]}],
+    )
     monkeypatch.setattr("sandbox_seed.seed_village", lambda db, directory: {})
     # The worker installs simulation adapters into the process-wide registry.
     import vnb_exchange
