@@ -767,7 +767,8 @@ def _run_gitleaks_step(workflow, repo, tmp_path, env=None):
     gitleaks runs `git log -p -U0` with --log-opts split on spaces, or with
     `--full-history --all` when --log-opts is absent. When git log fails it
     still exits 0, reporting no leaks. The stand-in does the same and prints
-    the patch instead of scanning it.
+    the patch instead of scanning it. An added `marker-leak` line counts as a
+    finding.
     """
     _, _, step = _gitleaks_step(workflow)
     bin_dir = tmp_path / "bin"
@@ -778,7 +779,10 @@ def _run_gitleaks_step(workflow, repo, tmp_path, env=None):
         "import subprocess, sys\n"
         "opts = [a[len('--log-opts='):] for a in sys.argv if a.startswith('--log-opts=')]\n"
         "log = opts[0].split(' ') if opts else ['--full-history', '--all']\n"
-        "subprocess.run(['git', 'log', '-p', '-U0', *log])\n"
+        "out = subprocess.run(['git', 'log', '-p', '-U0', *log],"
+        " capture_output=True, text=True).stdout\n"
+        "sys.stdout.write(out)\n"
+        "sys.exit(1 if '\\n+marker-leak\\n' in '\\n' + out else 0)\n"
     )
     gitleaks.chmod(0o755)
     return subprocess.run(
@@ -886,11 +890,11 @@ def test_ci_security_fails_instead_of_scanning_nothing(branches, tmp_path, env):
     assert "diff --git" not in result.stdout
 
 
-def test_ci_security_scans_what_an_octopus_merge_adds(branches, tmp_path):
-    """A remerge diff is empty for an octopus, so it is diffed against each parent."""
+def test_ci_security_refuses_an_octopus_merge_in_a_pr(branches, tmp_path):
+    """A remerge diff is empty for an octopus merge, so a PR must not contain one."""
     repo, shas = branches
 
-    pull_request = _scanned_markers(
+    result = _run_gitleaks_step(
         "secret-scan.yml",
         repo,
         tmp_path,
@@ -900,25 +904,29 @@ def test_ci_security_scans_what_an_octopus_merge_adds(branches, tmp_path):
             "PR_HEAD_SHA": shas["octopus"],
         },
     )
-    push = _scanned_markers(
+
+    assert result.returncode != 0
+    assert "octopus merge" in result.stdout
+    assert shas["octopus"] in result.stdout
+    assert "diff --git" not in result.stdout
+
+
+def test_ci_security_push_passes_over_an_octopus_in_history(branches, tmp_path):
+    """Only a PR range is refused. main requires linear history, so no merge reaches it."""
+    repo, shas = branches
+
+    assert _scanned_markers(
         "secret-scan.yml",
         repo,
         tmp_path,
         {"EVENT_NAME": "push", "RUN_SHA": shas["octopus"]},
-    )
-
-    assert pull_request == ["octopus-result", "one", "two"]
-    assert push == ["base", "main-later", "octopus-result", "one", "two"]
+    ) == ["base", "main-later", "one", "two"]
 
 
 SCANS = {
     "pr": (
         "secret-scan.yml",
         {"EVENT_NAME": "pull_request", "PR_BASE_SHA": "main", "PR_HEAD_SHA": "pr"},
-    ),
-    "pr-octopus": (
-        "secret-scan.yml",
-        {"EVENT_NAME": "pull_request", "PR_BASE_SHA": "main", "PR_HEAD_SHA": "octopus"},
     ),
     "push": ("secret-scan.yml", {"EVENT_NAME": "push", "RUN_SHA": "main"}),
     "nightly": ("secret-scan-all-branches.yml", {}),
@@ -930,7 +938,6 @@ SCANS = {
     [
         ("pr", "pr:pr-change.txt"),
         ("pr", "base"),
-        ("pr-octopus", "octopus:octopus-result.txt"),
         ("push", "main:main-later.txt"),
         ("push", "base"),
         ("nightly", "other:other-branch.txt"),
@@ -972,6 +979,20 @@ def test_every_branch_is_scanned_nightly_without_gating_merges(branches, tmp_pat
         "pr-change",
         "two",
     ]
+
+
+def test_nightly_scan_finishes_every_pass_before_failing(branches, tmp_path):
+    """A finding in the first pass still lets the octopus pass report its own."""
+    repo, _ = branches
+    _git(repo, "checkout", "-q", "other")
+    _commit(repo, "leak")
+    _git(repo, "checkout", "-q", "main")
+
+    result = _run_gitleaks_step("secret-scan-all-branches.yml", repo, tmp_path)
+
+    assert result.returncode != 0
+    assert "\n+marker-leak\n" in result.stdout
+    assert result.stdout.count("\n+marker-octopus-result\n") > 1
 
 
 def test_scorecard_publishes_from_the_default_branch():
