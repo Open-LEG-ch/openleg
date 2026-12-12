@@ -1764,7 +1764,7 @@ def test_a_placeholder_inside_the_submitter_name_does_not_block_a_reply(contact)
     assert response.status_code == 303
 
 
-@pytest.mark.parametrize("name", ["Ihre", "Frage", "["])
+@pytest.mark.parametrize("name", ["Ihre", "Frage", "[", "[Ihre Frage]"])
 def test_a_name_inside_a_placeholder_still_catches_the_placeholder(contact, name):
     _submit(contact.web.test_client(), name=name)
     case = _only_case()
