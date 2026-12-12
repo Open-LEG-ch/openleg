@@ -890,7 +890,10 @@ Reset, discard and expiry remove the entire capture directory and database.
   OpenLEG admin pages read and write everything else. No public page, public
   API, sitemap, site search, registry page or community archive export reads
   it.
-- **Consent gate:** none; access is the admin browser session and CSRF token.
+- **Consent gate:** none. The admin pages need the OpenLEG admin browser
+  session, and their writes the CSRF token. The formation view needs a member
+  session with the community administrator role in the linked LEG and shows
+  only that LEG's current facts, read-only.
 - **Retention:** no automatic deletion. Fact versions are never changed or
   deleted, so earlier versions stay readable. Community deletion removes that
   LEG's link.
