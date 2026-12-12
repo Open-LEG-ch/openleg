@@ -70,6 +70,110 @@ def test_exactly_three_required_check_workflows_with_expected_job_names():
     assert seen_job_names == expected_jobs, seen_job_names
 
 
+REQUIRED_CHECKS = {
+    "deploy.yml": "ci/test",
+    "lint.yml": "ci/lint",
+    "secret-scan.yml": "ci/security",
+}
+
+
+@pytest.mark.parametrize(("workflow", "check"), sorted(REQUIRED_CHECKS.items()))
+def test_required_checks_run_on_merge_queue_groups(workflow, check):
+    """A merge queue needs every required check to report on each merge group.
+
+    A check that never runs on merge_group holds the group until the queue
+    times out, and a skipped job would count as passed without running.
+    """
+    data = yaml.safe_load((WORKFLOWS_DIR / workflow).read_text(encoding="utf-8"))
+    assert "merge_group" in _on_section(data), workflow
+    (job,) = [job for job in data["jobs"].values() if job.get("name") == check]
+    assert job.get("if", "always()") == "always()", workflow
+
+
+def _render_github_context(script, context):
+    """Render ${{ github.* }} lookups like Actions: a missing property is empty."""
+
+    def lookup(match):
+        value = context
+        for key in match.group(1).split("."):
+            value = value.get(key) if isinstance(value, dict) else None
+        return value if isinstance(value, str) else ""
+
+    rendered = re.sub(r"\$\{\{\s*github\.([\w.]+)\s*\}\}", lookup, script)
+    assert "${{" not in rendered
+    return rendered
+
+
+def _security_steps():
+    data = yaml.safe_load(
+        (WORKFLOWS_DIR / "secret-scan.yml").read_text(encoding="utf-8")
+    )
+    return {step.get("name"): step for step in data["jobs"]["security"]["steps"]}
+
+
+def test_sarif_upload_skips_merge_groups_but_report_artifact_does_not():
+    """The queue deletes a group ref once the group resolves.
+
+    Code scanning rejects uploads for a deleted ref, so merge groups keep their
+    findings only in the report artifact. It uploads on every event, including
+    after gitleaks fails on a leak.
+    """
+    steps = _security_steps()
+    assert "github.event_name != 'merge_group'" in steps["Upload SARIF"]["if"]
+    assert steps["Upload report artifact"]["if"] == (
+        "always() && hashFiles('gitleaks.sarif') != ''"
+    )
+
+
+@pytest.mark.parametrize("event", ["pull_request", "merge_group", "push"])
+def test_forbidden_path_policy_diffs_each_event_against_its_base(tmp_path, event):
+    """Only paths added since the event's base commit count as changed."""
+    policy = _security_steps()["Enforce forbidden path policy"]
+    env = _git_env()
+
+    def git(*args):
+        return _git(tmp_path, *args)
+
+    git("init", "-q")
+    (tmp_path / ".github").mkdir()
+    shutil.copy(PROJECT_ROOT / ".github" / "forbidden-paths.txt", tmp_path / ".github")
+    (tmp_path / "PIVOT.md").write_text("already on main\n")
+    git("add", ".")
+    git("commit", "-qm", "base")
+    base = git("rev-parse", "HEAD")
+    (tmp_path / "CLAUDE.md").write_text("added by the change\n")
+    git("add", ".")
+    git("commit", "-qm", "head")
+    head = git("rev-parse", "HEAD")
+    contexts = {
+        "pull_request": {
+            "pull_request": {"base": {"sha": base}, "head": {"sha": head}}
+        },
+        "merge_group": {"merge_group": {"base_sha": base, "head_sha": head}},
+        "push": {"before": base},
+    }
+    script = _render_github_context(
+        policy["run"],
+        {"event_name": event, "event": contexts[event], "sha": head},
+    )
+
+    completed = subprocess.run(
+        ["bash", "-c", script],
+        cwd=tmp_path,
+        env=env,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+
+    output = completed.stdout + completed.stderr
+    assert completed.returncode == 1, output
+    assert "::error file=CLAUDE.md::Changed forbidden path" in output
+    assert "::error file=PIVOT.md::Tracked forbidden path" in output
+    assert "file=PIVOT.md::Changed" not in output
+
+
 def _ci_test_jobs():
     data = yaml.safe_load((WORKFLOWS_DIR / "deploy.yml").read_text(encoding="utf-8"))
     jobs = data["jobs"]
@@ -996,6 +1100,20 @@ def test_a_scan_fails_when_git_log_reports_an_error_but_exits_0(
 
     assert result.returncode != 0, result.stdout + result.stderr
     assert "gitleaks could not read all of" in result.stdout
+
+
+def test_a_merge_group_scans_only_its_own_history(branches, tmp_path):
+    """A leak in another queue group or branch fails that one, not this group."""
+    repo, shas = branches
+
+    merge_group = _scanned_markers(
+        "secret-scan.yml",
+        repo,
+        tmp_path,
+        {"EVENT_NAME": "merge_group", "RUN_SHA": shas["pr"]},
+    )
+
+    assert merge_group == ["base", "main-later", "merge-resolution", "pr-change"]
 
 
 def test_every_branch_is_scanned_nightly_without_gating_merges(branches, tmp_path):
