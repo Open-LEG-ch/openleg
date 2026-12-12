@@ -39,7 +39,8 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\ud800-\udfff]")
 # Emails are found per token, split on "@" without backtracking, so the check
 # stays linear on hostile input.
 _TOKEN = re.compile(r"[^\s<>()\[\],;:\"']+")
-_DOMAIN = re.compile(r"[^.@]\.[A-Za-z]{2}")
+# A top-level domain of two letters in any script (.ch, .рф).
+_DOMAIN = re.compile(r"[^.@]\.[^\W\d_]{2}")
 # Dates and times are removed before looking for phone numbers, so that
 # "01.12.2026 10:30" or an ISO time is not read as one.
 _DOTTED_TIME = r"(?:[01]?\d|2[0-3])\.[0-5]\d"
@@ -63,6 +64,7 @@ _DATE_OR_TIME = re.compile(
 _DIGIT_RUN = re.compile(r"[+(]?\d[\d ()./-]*+")
 _SEPARATORS = " ()./-"
 _GROUP = re.compile(r"\d+")
+_AREA_CODE = re.compile(r"\(\d{2,4}\)")
 # Web pages often write numbers with non-breaking or thin spaces, zero-width
 # characters and typographic hyphens; read them as plain separators.
 _SPACE_LIKE = re.compile(r"[\s\u200b-\u200d\u2060\ufeff]")
@@ -175,18 +177,22 @@ def _entry_id(report):
     return value
 
 
-def _is_phone(run, *, international_only=False):
+def _is_phone(run, *, international_only=False, formatted_only=False):
     digits = re.sub(r"\D", "", run)
     if run.startswith("+"):
         return 9 <= len(digits) <= 15
     if digits.startswith("00"):
         return 9 <= len(digits) - 2 <= 15
-    if international_only:
+    if international_only or (formatted_only and digits == run):
         return False
+    # A bracketed area code marks a national number without a trunk zero,
+    # such as (212) 555-1234.
+    if _AREA_CODE.match(run):
+        return 10 <= len(digits) <= 12
     return digits.startswith("0") and 10 <= len(digits) <= 12
 
 
-def _run_holds_phone(run, *, international_only):
+def _run_holds_phone(run, **kinds):
     groups = list(_GROUP.finditer(run))
     for i, first in enumerate(groups):
         start = first.start()
@@ -195,7 +201,7 @@ def _run_holds_phone(run, *, international_only):
             start -= 1
         for last in groups[i : i + _MAX_GROUPS]:
             candidate = run[start : last.end()]
-            if _is_phone(candidate, international_only=international_only):
+            if _is_phone(candidate, **kinds):
                 return True
     return False
 
@@ -221,13 +227,10 @@ def _digit_runs(text):
         yield run
 
 
-def _phone_numbers(text, *, international_only=False):
+def _phone_numbers(text, **kinds):
     text = _DASH_LIKE.sub("-", _SPACE_LIKE.sub(" ", text))
     text = _DATE_OR_TIME.sub(" ", text)
-    return any(
-        _run_holds_phone(run, international_only=international_only)
-        for run in _digit_runs(text)
-    )
+    return any(_run_holds_phone(run, **kinds) for run in _digit_runs(text))
 
 
 def contains_personal_data(text):
@@ -259,13 +262,17 @@ def _url_holds_personal_data(url):
         return True
     if contains_personal_data(unquote(parts.fragment)):
         return True
-    # Paths often hold long digit runs (document numbers), so a path segment
-    # counts only in international form or after a segment such as /tel/.
+    # Paths often hold long digit runs (document numbers), so a bare national
+    # digit run in a path segment is allowed. An international number, a
+    # national one written with separators (044-123-45-67) and any number
+    # after a segment such as /tel/ count.
     segments = [unquote(segment) for segment in parts.path.split("/")]
     for before, segment in zip(["", *segments], segments, strict=False):
-        if before.lower() in _TEL_SEGMENTS and contains_personal_data(segment):
+        if before.lower() in _TEL_SEGMENTS and (
+            contains_personal_data(segment) or _FIELD_PHONE.fullmatch(segment.strip())
+        ):
             return True
-        if _phone_numbers(segment, international_only=True):
+        if _phone_numbers(segment, formatted_only=True):
             return True
     return False
 

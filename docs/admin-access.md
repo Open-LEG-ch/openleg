@@ -82,8 +82,10 @@ Other fields are refused. Answers:
 - `422 {"error": "personal_data", "field": "..."}`: the name, summary,
   fingerprint or URL holds an email address or phone number. Dates and times
   are not read as phone numbers. In the URL, query values and the fragment are
-  checked after decoding; a path segment counts only as an international
-  number (`+41…`, `0041…`) or after a segment such as `/tel/`. Phone links
+  checked after decoding. In the path, an international number (`+41…`,
+  `0041…`), a national number written with separators (`044-123-45-67`) and
+  any number after a segment such as `/tel/` count; a bare run of digits such
+  as a document number (`/docs/0441234567.pdf`) does not. Phone links
   (`tel:`, `wa.me/…`, WhatsApp `phone=`) and query fields such as `phone=` or
   `tel=` count with bare digits too. Website change
   cases hold no personal data; leave contact details out of the summary.
