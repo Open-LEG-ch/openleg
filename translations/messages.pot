@@ -536,6 +536,10 @@ msgstr ""
 msgid "10-year financial projection"
 msgstr ""
 
+#: templates/datenschutz.html:82
+msgid "10. Kontaktformulare"
+msgstr ""
+
 #: templates/leg_kalkulator.html:90
 msgid "15'000 kWh"
 msgstr ""
@@ -1036,11 +1040,11 @@ msgstr ""
 msgid "Adresse ist zu kurz"
 msgstr ""
 
-#: app.py:541
+#: app.py:543
 msgid "Adresse konnte nicht analysiert werden."
 msgstr ""
 
-#: app.py:533
+#: app.py:535
 msgid "Adresse konnte nicht eindeutig geprüft werden."
 msgstr ""
 
@@ -1192,7 +1196,7 @@ msgstr ""
 msgid "All tariffs"
 msgstr ""
 
-#: dashboard.py:1005
+#: dashboard.py:1005 templates/admin/contact_cases.html:13 templates/admin/contact_cases.html:22
 msgid "Alle"
 msgstr ""
 
@@ -1373,6 +1377,10 @@ msgstr ""
 msgid "Anderes"
 msgstr ""
 
+#: contact_cases.py:100
+msgid "Anders oder noch nicht festgelegt"
+msgstr ""
+
 #: verein_finance.py:333
 msgid ""
 "Anfangsbestand plus Buchungen stimmt für dieses Konto und diesen Fonds nicht mit dem "
@@ -1468,7 +1476,7 @@ msgstr ""
 msgid "Anlagenhinweise"
 msgstr ""
 
-#: app.py:147 formation_guide.py:65
+#: app.py:149 formation_guide.py:65
 msgid "Anleitung zum eigenen Betrieb"
 msgstr ""
 
@@ -1588,9 +1596,9 @@ msgstr ""
 msgid "Anträge und Mitglieder filtern"
 msgstr ""
 
-#: templates/api_docs.html:108 templates/leg_invoice_detail.html:125
-#: templates/leg_workspace/members.html:47 templates/member_invoice_detail.html:196
-#: templates/sandbox/questions.html:27
+#: templates/admin/contact_case.html:50 templates/api_docs.html:108
+#: templates/leg_invoice_detail.html:125 templates/leg_workspace/members.html:47
+#: templates/member_invoice_detail.html:196 templates/sandbox/questions.html:27
 msgid "Antwort"
 msgstr ""
 
@@ -1600,6 +1608,10 @@ msgstr ""
 
 #: dashboard.py:1889
 msgid "Antwort oder Status ist erforderlich."
+msgstr ""
+
+#: templates/admin/contact_case.html:52
+msgid "Antwort senden"
 msgstr ""
 
 #: templates/sandbox/questions.html:30
@@ -1820,6 +1832,10 @@ msgstr ""
 
 #: templates/verein/events.html:9
 msgid "Ausgebucht"
+msgstr ""
+
+#: templates/admin/contact_case.html:38
+msgid "Ausgehend"
 msgstr ""
 
 #: templates/partials/operator_actor.html:3
@@ -2548,6 +2564,14 @@ msgstr ""
 msgid "Bestätigtes Startdatum"
 msgstr ""
 
+#: templates/admin/contact_case.html:21 templates/admin/contact_cases.html:38
+msgid "Bestätigung"
+msgstr ""
+
+#: templates/admin/contact_case.html:27
+msgid "Bestätigung erneut senden"
+msgstr ""
+
 #: templates/datenschutz.html:44
 msgid "Bestätigung per E-Mail und Benachrichtigung bei neuen bestätigten Interessenmeldungen"
 msgstr ""
@@ -2868,8 +2892,9 @@ msgstr ""
 msgid "Bitte verwenden Sie das verlangte Format."
 msgstr ""
 
-#: templates/admin/ops.html:175 templates/dashboard.html:166 templates/gemeinde/vergleich.html:38
-#: templates/gemeinde/vergleich.html:47 templates/sandbox/operator.html:15
+#: templates/admin/ops.html:175 templates/contact/topic_form.html:52 templates/dashboard.html:166
+#: templates/gemeinde/vergleich.html:38 templates/gemeinde/vergleich.html:47
+#: templates/sandbox/operator.html:15
 msgid "Bitte wählen"
 msgstr ""
 
@@ -2893,7 +2918,7 @@ msgstr ""
 msgid "Bitte zwei Gemeinden mit verfügbaren Daten wählen."
 msgstr ""
 
-#: app.py:91 formation_guide.py:9
+#: app.py:93 formation_guide.py:9
 msgid "Brauchen die Teilnehmenden eigene Smart Meter?"
 msgstr ""
 
@@ -3076,7 +3101,7 @@ msgstr ""
 msgid "Danke für die Bestätigung"
 msgstr ""
 
-#: app.py:126 formation_guide.py:44
+#: app.py:128 formation_guide.py:44
 msgid "Darf ich OpenLEG installieren, anpassen oder forken?"
 msgstr ""
 
@@ -3146,6 +3171,12 @@ msgstr ""
 msgid "Das Energieprofil konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
 msgstr ""
 
+#: templates/contact/topic_form.html:29
+msgid ""
+"Das Formular ist abgelaufen. Ihre Angaben sind noch da. Prüfen Sie sie und senden Sie die Meldung"
+" erneut."
+msgstr ""
+
 #: dashboard_routes.py:1230
 msgid "Das Formular ist abgelaufen. Öffnen Sie die Buchung erneut."
 msgstr ""
@@ -3176,6 +3207,12 @@ msgid ""
 "Das Matching ordnet %(value_0f_format_plant_match_rate_float)s %% der PV-Anlagen deterministisch "
 "einer Gemeinde zu. Rund 23 %% bleiben ungematcht, meist wegen ungelöster Orts- oder Fusionsnamen."
 " Sie fehlen im Zähler und drücken den Score nach unten."
+msgstr ""
+
+#: contact_cases.py:84
+msgid ""
+"Das OpenLEG-Team prüft Ihre Angaben. Wenn wir Fragen haben, antworten wir in diesem E-Mail-"
+"Verlauf."
 msgstr ""
 
 #: billing_policy.py:227
@@ -3347,10 +3384,11 @@ msgstr ""
 msgid "Datenqualität"
 msgstr ""
 
-#: templates/datenschutz.html:21 templates/emails/day_0_welcome.html:63
-#: templates/emails/day_14_formation.html:86 templates/emails/day_3_smartmeter.html:45
-#: templates/emails/day_7_consumption.html:60 templates/partials/site_footer.html:13
-#: templates/release/donations.html:7 templates/release/footer.html:11 templates/verein/join.html:15
+#: templates/contact/topic_form.html:67 templates/datenschutz.html:21
+#: templates/emails/day_0_welcome.html:63 templates/emails/day_14_formation.html:86
+#: templates/emails/day_3_smartmeter.html:45 templates/emails/day_7_consumption.html:60
+#: templates/partials/site_footer.html:13 templates/release/donations.html:7
+#: templates/release/footer.html:11 templates/verein/join.html:15
 msgid "Datenschutz"
 msgstr ""
 
@@ -3753,7 +3791,7 @@ msgid ""
 "teilnehmenden Endverbraucher erreichen."
 msgstr ""
 
-#: app.py:117 formation_guide.py:35
+#: app.py:119 formation_guide.py:35
 msgid ""
 "Der Verteilnetzbetreiber rechnet Netznutzung und Messung ab, bei Teilnehmenden in der "
 "Grundversorgung auch den übrigen Strombezug. Die LEG oder ihr Dienstleister rechnet den innerhalb"
@@ -3839,7 +3877,7 @@ msgstr ""
 msgid "Der Zugangslink ist ungültig oder bereits verwendet."
 msgstr ""
 
-#: admin.py:757
+#: admin.py:776
 msgid "Der Zugangslink konnte nicht gesendet werden."
 msgstr ""
 
@@ -3864,7 +3902,7 @@ msgid ""
 "anschliessend."
 msgstr ""
 
-#: app.py:819
+#: app.py:821
 msgid ""
 "Der mit diesem Link verknüpfte Eintrag (Adressprofil oder offene Gebietsanfrage) ist jetzt "
 "erfolgreich gelöscht."
@@ -3931,7 +3969,7 @@ msgstr ""
 msgid "Die Akku-Konfiguration ist unvollständig oder passt nicht zu den abgerechneten Mitgliedern."
 msgstr ""
 
-#: admin.py:640 admin.py:644
+#: admin.py:659 admin.py:663
 msgid "Die Aktion ist fehlgeschlagen. Versuchen Sie es erneut."
 msgstr ""
 
@@ -3997,6 +4035,10 @@ msgstr ""
 msgid "Die Anteile müssen zusammen 100 Prozent ergeben."
 msgstr ""
 
+#: admin.py:1032
+msgid "Die Antwort konnte nicht gesendet werden."
+msgstr ""
+
 #: templates/admin/public_data.html:27
 msgid "Die Anzahl Datensätze ist stark gesunken."
 msgstr ""
@@ -4024,6 +4066,10 @@ msgid ""
 "Die Berichte zeigen Bankguthaben, bestätigte Anbieterguthaben und noch unbestätigte Zahlungen "
 "getrennt. Reserve, Zweckbindung und unbezahlte Verpflichtungen begrenzen das verfügbare Budget. "
 "Die zweite Prüfung ist keine gesetzliche Revision. Eine Buchung belegt keine Ausgabenfreigabe."
+msgstr ""
+
+#: admin.py:1055
+msgid "Die Bestätigung konnte nicht gesendet werden."
 msgstr ""
 
 #: templates/unsubscribe.html:27
@@ -4284,7 +4330,7 @@ msgid ""
 "Prozent der Anschlussleistung aller teilnehmenden Endverbraucher."
 msgstr ""
 
-#: admin.py:646
+#: admin.py:665
 msgid "Die Lieferung ist nicht mehr aktuell oder bereits geprüft."
 msgstr ""
 
@@ -4779,7 +4825,7 @@ msgid ""
 "Mitgliedermutation ist bereits erfasst."
 msgstr ""
 
-#: admin.py:700 templates/admin/municipality_claims.html:43
+#: admin.py:719 templates/admin/municipality_claims.html:43
 msgid "Diese Anfrage hat eine ungültige E-Mail-Adresse."
 msgstr ""
 
@@ -4863,7 +4909,7 @@ msgstr ""
 msgid "Diese Korrektur würde die Anfangsbestände des folgenden veröffentlichten Quartals ungültig machen."
 msgstr ""
 
-#: admin.py:897
+#: admin.py:916
 msgid "Diese LEG existiert nicht."
 msgstr ""
 
@@ -4967,7 +5013,7 @@ msgid ""
 "unten."
 msgstr ""
 
-#: admin.py:680
+#: admin.py:699
 msgid "Dieser Eintrag wurde bereits moderiert. Laden Sie die Übersicht neu."
 msgstr ""
 
@@ -5027,6 +5073,10 @@ msgstr ""
 msgid "Dieser Teilnehmer führt Ladung und Entladung des Speichers über seinen eigenen Messpunkt."
 msgstr ""
 
+#: contact_cases.py:284
+msgid "Dieser Text ist zu lang."
+msgstr ""
+
 #: utility_portal.py:319
 msgid "Dieser Zugang ist nicht aktiv."
 msgstr ""
@@ -5052,6 +5102,10 @@ msgstr ""
 msgid ""
 "Dieses Dorf wurde beendet oder zurückgesetzt. Dieser Tab kann keine Änderungen mehr speichern. "
 "Öffnen Sie Ihr aktuelles Dorf oder starten Sie neu."
+msgstr ""
+
+#: templates/contact/topic_form.html:39
+msgid "Dieses Feld leer lassen"
 msgstr ""
 
 #: templates/release/event.html:6
@@ -5198,7 +5252,8 @@ msgstr ""
 msgid "Durchsuchen Sie Seiten, Wissen, Gemeinden und LEGs auf OpenLEG."
 msgstr ""
 
-#: billing_policy.py:100 templates/admin/municipality_claims.html:17 templates/admin/ops.html:102
+#: billing_policy.py:100 templates/admin/contact_case.html:16
+#: templates/admin/municipality_claims.html:17 templates/admin/ops.html:102
 #: templates/leg_workspace/correspondence.html:19 templates/leg_workspace/correspondence.html:41
 #: templates/partials/address_intake.html:45 templates/partials/address_intake.html:71
 #: templates/utility/dashboard.html:164 templates/verein/application.html:7
@@ -5248,6 +5303,18 @@ msgstr ""
 
 #: templates/impressum.html:36
 msgid "E-Mail:"
+msgstr ""
+
+#: templates/contact/topic_form.html:69
+msgid ""
+"E-Mails zu diesem Fall versenden und empfangen wir über AgentMail. AgentMail bearbeitet die "
+"Nachrichten in unserem Auftrag."
+msgstr ""
+
+#: templates/datenschutz.html:87
+msgid ""
+"E-Mails zu einem Kontaktfall versenden und empfangen wir über AgentMail. AgentMail bearbeitet die"
+" Nachrichten in unserem Auftrag."
 msgstr ""
 
 #: templates/sandbox/entry_standard.html:29
@@ -5789,6 +5856,10 @@ msgstr ""
 msgid "Eingegangen, sofort wirksam"
 msgstr ""
 
+#: templates/admin/contact_case.html:38
+msgid "Eingehend"
+msgstr ""
+
 #: templates/contact_requests.html:35
 #, python-format
 msgid "Eingehende Anfrage vom %(date)s UTC"
@@ -5798,7 +5869,7 @@ msgstr ""
 msgid "Eingeladen"
 msgstr ""
 
-#: templates/admin/municipality_claims.html:18
+#: templates/admin/contact_cases.html:39 templates/admin/municipality_claims.html:18
 msgid "Eingereicht am"
 msgstr ""
 
@@ -6471,11 +6542,15 @@ msgstr ""
 msgid "Faktenart"
 msgstr ""
 
+#: templates/admin/contact_cases.html:35
+msgid "Fallnummer"
+msgstr ""
+
 #: templates/dashboard.html:18
 msgid "Falls Sie keinen gültigen Link mehr haben, senden wir Ihnen einen neuen Zugang per E-Mail."
 msgstr ""
 
-#: app.py:753 dashboard_routes.py:425 municipality.py:213 verein_routes.py:82
+#: app.py:755 dashboard_routes.py:425 municipality.py:213 verein_routes.py:82
 msgid ""
 "Falls die Adresse berechtigt ist und wir eine E-Mail senden können, erhalten Sie einen Link. "
 "Falls keine E-Mail ankommt, versuchen Sie es in einer Stunde erneut."
@@ -6495,7 +6570,7 @@ msgstr ""
 msgid "Falls wir Ihre Anfrage freigeben, senden wir Ihnen einen Zugangslink per E-Mail."
 msgstr ""
 
-#: app.py:600 interest_intake.py:85 verein_routes.py:237
+#: app.py:602 interest_intake.py:85 verein_routes.py:237
 msgid ""
 "Falls wir eine E-Mail an diese Adresse senden können, erhalten Sie einen Bestätigungslink. "
 "Versuchen Sie es später erneut, falls keine E-Mail ankommt."
@@ -6595,6 +6670,10 @@ msgstr ""
 msgid ""
 "Fiktives Quartier mit Wohnhäusern, einem Mehrfamilienhaus, einer Werkstatt und Bäumen. Die "
 "Solardächer zeigen die Idee der gemeinsamen Stromnutzung."
+msgstr ""
+
+#: templates/admin/contact_cases.html:28
+msgid "Filtern"
 msgstr ""
 
 #: templates/api_docs.html:95
@@ -6885,6 +6964,10 @@ msgstr ""
 msgid "Förderbeitrag"
 msgstr ""
 
+#: contact_cases.py:280
+msgid "Füllen Sie dieses Feld aus."
+msgstr ""
+
 #: templates/leg_workspace/attention.html:26
 #, python-format
 msgid "Für %(year)s liegen noch keine Abrechnungen vor."
@@ -7053,6 +7136,10 @@ msgstr ""
 msgid "Für diese Route ist eine geprüfte Empfängeradresse in CH oder LI erforderlich."
 msgstr ""
 
+#: admin.py:1023
+msgid "Für diesen Fall gibt es keinen offenen E-Mail-Verlauf. Senden Sie zuerst die Bestätigung erneut."
+msgstr ""
+
 #: templates/telemetry_dashboard.html:32
 msgid "Für diesen Messkanal fehlen neue Daten. Prüfen Sie die Messquelle."
 msgstr ""
@@ -7061,7 +7148,7 @@ msgstr ""
 msgid "Für diesen Netzbetreiber sind noch keine Angaben erfasst."
 msgstr ""
 
-#: admin.py:806
+#: admin.py:825
 msgid "Für diesen VNB gibt es bereits einen Eintrag."
 msgstr ""
 
@@ -7161,7 +7248,7 @@ msgstr ""
 msgid "Ganze Rangliste ansehen"
 msgstr ""
 
-#: admin.py:210
+#: admin.py:217
 msgid "Geben Sie EICs mit 16 Zeichen und gültigem Prüfzeichen ein."
 msgstr ""
 
@@ -7213,6 +7300,10 @@ msgstr ""
 msgid "Geben Sie eine gültige BFS-Gemeindenummer ein."
 msgstr ""
 
+#: contact_cases.py:291
+msgid "Geben Sie eine gültige E-Mail-Adresse ein."
+msgstr ""
+
 #: verein_payments.py:87
 msgid "Geben Sie eine gültige gewöhnliche CH- oder LI-IBAN an."
 msgstr ""
@@ -7227,6 +7318,10 @@ msgid ""
 "ein oder lassen Sie das Feld leer."
 msgstr ""
 
+#: contact_cases.py:295
+msgid "Geben Sie einen Link ein, der mit https:// beginnt."
+msgstr ""
+
 #: store/formation_activation.py:86
 msgid "Geben Sie einen gültigen Beleg und ein Startdatum an."
 msgstr ""
@@ -7239,7 +7334,7 @@ msgstr ""
 msgid "Gebiet und Voraussetzungen prüfen"
 msgstr ""
 
-#: app.py:703
+#: app.py:705
 msgid "Gebäude nicht gefunden."
 msgstr ""
 
@@ -7986,6 +8081,24 @@ msgstr ""
 msgid "Gründungsstand lesen"
 msgstr ""
 
+#: contact_cases.py:340
+#, python-format
+msgid ""
+"Guten Tag\n"
+"\n"
+"Wir haben Ihre Meldung zum Thema «%(topic)s» erhalten.\n"
+"\n"
+"Fallnummer: %(reference)s\n"
+"\n"
+"Nächster Schritt: %(next_step)s\n"
+"\n"
+"Sie können direkt auf diese E-Mail antworten. Ihre Antwort kommt zum gleichen Fall.\n"
+"\n"
+"Wie wir Ihre Angaben bearbeiten und wie lange wir sie aufbewahren: %(privacy_url)s\n"
+"\n"
+"OpenLEG"
+msgstr ""
+
 #: public_mail.py:149
 #, python-format
 msgid ""
@@ -8429,6 +8542,10 @@ msgid ""
 "%(contact)s."
 msgstr ""
 
+#: contact_cases.py:69
+msgid "Ihr Name"
+msgstr ""
+
 #: templates/index.html:205
 msgid "Ihr Recht"
 msgstr ""
@@ -8519,6 +8636,10 @@ msgstr ""
 msgid "Ihre Daten, Ihre Kontrolle"
 msgstr ""
 
+#: contact_cases.py:70
+msgid "Ihre E-Mail-Adresse"
+msgstr ""
+
 #: templates/leg_kalkulator.html:45
 msgid "Ihre Gemeinde"
 msgstr ""
@@ -8574,6 +8695,11 @@ msgstr ""
 #: email_automation.py:57 templates/emails/formation_nudge.html:6
 #: templates/emails/formation_nudge.html:28
 msgid "Ihre LEG-Gründung wartet"
+msgstr ""
+
+#: contact_cases.py:335
+#, python-format
+msgid "Ihre Meldung an OpenLEG: %(reference)s"
 msgstr ""
 
 #: templates/self_host.html:73
@@ -8971,7 +9097,7 @@ msgstr ""
 msgid "Ist Ihr LEG-Eintrag bei OpenLEG noch aktuell?"
 msgstr ""
 
-#: app.py:154 formation_guide.py:72
+#: app.py:156 formation_guide.py:72
 msgid "Ist OpenLEG an einen bestimmten Netzbetreiber gebunden?"
 msgstr ""
 
@@ -8988,7 +9114,7 @@ msgstr ""
 msgid "Ja"
 msgstr ""
 
-#: app.py:130 formation_guide.py:48
+#: app.py:132 formation_guide.py:48
 msgid ""
 "Ja. Unter der Lizenz AGPL-3.0-or-later dürfen Sie OpenLEG installieren, nutzen und anpassen. Auch"
 " ein Fork ist erlaubt. Wenn Sie eine veränderte Version über ein Netzwerk anbieten, müssen Sie "
@@ -9121,11 +9247,11 @@ msgstr ""
 msgid "Kanal"
 msgstr ""
 
-#: app.py:165 formation_guide.py:83
+#: app.py:167 formation_guide.py:83
 msgid "Kann OpenLEG unsere Gruppe persönlich unterstützen?"
 msgstr ""
 
-#: app.py:103 formation_guide.py:21
+#: app.py:105 formation_guide.py:21
 msgid "Kann eine LEG mehrere Gemeinden oder VNB-Gebiete umfassen?"
 msgstr ""
 
@@ -9301,7 +9427,7 @@ msgstr ""
 msgid "Keine Datei ausgewählt"
 msgstr ""
 
-#: app.py:518 app.py:570 app.py:625
+#: app.py:520 app.py:572 app.py:627
 msgid "Keine Daten empfangen."
 msgstr ""
 
@@ -9357,6 +9483,10 @@ msgstr ""
 
 #: templates/member_invoice_detail.html:151
 msgid "Keine Gutschriften."
+msgstr ""
+
+#: templates/admin/contact_cases.html:56
+msgid "Keine Kontaktfälle."
 msgstr ""
 
 #: templates/admin/vnb_process_entry.html:95
@@ -9476,7 +9606,7 @@ msgstr ""
 msgid "Keine ausstehenden Einträge"
 msgstr ""
 
-#: app.py:548
+#: app.py:550
 msgid "Keine direkten Partner gefunden."
 msgstr ""
 
@@ -9651,6 +9781,16 @@ msgstr ""
 
 #: vnb_process_directory.py:58
 msgid "Kontaktfall"
+msgstr ""
+
+#: templates/admin/contact_case.html:3 templates/admin/contact_case.html:8
+#, python-format
+msgid "Kontaktfall %(reference)s"
+msgstr ""
+
+#: templates/admin/contact_case.html:7 templates/admin/contact_cases.html:3
+#: templates/admin/contact_cases.html:8 templates/admin/contact_cases.html:31
+msgid "Kontaktfälle"
 msgstr ""
 
 #: templates/utility/dashboard.html:160
@@ -10083,6 +10223,10 @@ msgstr ""
 msgid "LEG-Preis"
 msgstr ""
 
+#: contact_cases.py:76
+msgid "LEG-Prozess beschreiben oder korrigieren"
+msgstr ""
+
 #: templates/leg_kalkulator.html:240
 msgid "LEG-Rabatt:"
 msgstr ""
@@ -10351,6 +10495,10 @@ msgstr ""
 msgid "Link teilen, Interessierte sammeln"
 msgstr ""
 
+#: contact_cases.py:105
+msgid "Link zur Seite mit Ihrem Prozess (optional)"
+msgstr ""
+
 #: templates/api_docs.html:56
 msgid "List all municipalities"
 msgstr ""
@@ -10368,7 +10516,7 @@ msgstr ""
 msgid "Lizenz"
 msgstr ""
 
-#: app.py:139 formation_guide.py:57 templates/release/pricing.html:6
+#: app.py:141 formation_guide.py:57 templates/release/pricing.html:6
 msgid "Lizenz lesen"
 msgstr ""
 
@@ -10544,6 +10692,10 @@ msgstr ""
 msgid "Max number of results"
 msgstr ""
 
+#: templates/contact/topic_form.html:71
+msgid "Mehr in der Datenschutzerklärung"
+msgstr ""
+
 #: templates/leg_kalkulator.html:471
 msgid "Mehr zur Abrechnungsrichtlinie"
 msgstr ""
@@ -10692,6 +10844,10 @@ msgstr ""
 
 #: templates/meter_upload.html:49
 msgid "Melden Sie sich im EKZ-Kundenportal an"
+msgstr ""
+
+#: templates/contact/topic_form.html:74
+msgid "Meldung senden"
 msgstr ""
 
 #: templates/admin/abrechnungen.html:134
@@ -10926,6 +11082,10 @@ msgstr ""
 
 #: templates/fuer_gemeinden.html:106
 msgid "Mit einem prüfbaren Schritt beginnen"
+msgstr ""
+
+#: contact_cases.py:98
+msgid "Mit einem unterschriebenen PDF"
 msgstr ""
 
 #: templates/release/sandbox_preview.html:18
@@ -11240,6 +11400,14 @@ msgstr ""
 msgid "Nachricht"
 msgstr ""
 
+#: templates/admin/contact_case.html:33
+msgid "Nachrichten"
+msgstr ""
+
+#: templates/admin/contact_case.html:14 templates/admin/contact_cases.html:47
+msgid "Nachrichtentext fehlt"
+msgstr ""
+
 #: templates/index.html:90
 msgid "Nachvollziehbare Daten"
 msgstr ""
@@ -11253,10 +11421,10 @@ msgstr ""
 msgid "Nachweis PV-Anlage(n)"
 msgstr ""
 
-#: templates/admin/ops.html:136 templates/documents/community_agreement.html:18
-#: templates/documents/community_agreement.html:37 templates/documents/dso_registration.html:23
-#: templates/gemeinde/verzeichnis.html:51 templates/sandbox/operator.html:13
-#: templates/verein/join.html:9
+#: templates/admin/contact_case.html:15 templates/admin/ops.html:136
+#: templates/documents/community_agreement.html:18 templates/documents/community_agreement.html:37
+#: templates/documents/dso_registration.html:23 templates/gemeinde/verzeichnis.html:51
+#: templates/sandbox/operator.html:13 templates/verein/join.html:9
 msgid "Name"
 msgstr ""
 
@@ -11270,6 +11438,10 @@ msgstr ""
 
 #: templates/utility/register.html:36
 msgid "Name des Netzbetreibers"
+msgstr ""
+
+#: contact_cases.py:90
+msgid "Name des Verteilnetzbetreibers"
 msgstr ""
 
 #: templates/leg_verzeichnis/liste.html:11
@@ -11307,13 +11479,13 @@ msgid ""
 "Ihre Anschlüsse passen, klären Sie mit dem Netzbetreiber."
 msgstr ""
 
-#: app.py:107 formation_guide.py:25
+#: app.py:109 formation_guide.py:25
 msgid ""
 "Nein. Eine LEG bleibt innerhalb einer politischen Gemeinde und im Netzgebiet eines "
 "Verteilnetzbetreibers. Für mehrere Gemeinden oder VNB-Gebiete braucht es separate lokale LEGs."
 msgstr ""
 
-#: app.py:94 formation_guide.py:12
+#: app.py:96 formation_guide.py:12
 msgid ""
 "Nein. Vorhandene gesetzeskonforme Smart Meter des Verteilnetzbetreibers werden weiterverwendet. "
 "Fehlende erforderliche Geräte installiert der Verteilnetzbetreiber nach einem gültigen Antrag. "
@@ -12281,7 +12453,7 @@ msgid ""
 " Gemeinden und Entwickler, ohne Lizenzkosten oder Datenverkauf."
 msgstr ""
 
-#: app.py:158 formation_guide.py:76 templates/leg_gruenden.html:87
+#: app.py:160 formation_guide.py:76 templates/leg_gruenden.html:87
 msgid ""
 "OpenLEG ist ohne Bindung an einen bestimmten VNB konzipiert. Noch ist nicht jede VNB-Anbindung "
 "fertig umgesetzt. Anmeldung und Datenlieferung müssen pro VNB konfiguriert werden."
@@ -12472,8 +12644,9 @@ msgstr ""
 msgid "Operator-API ausprobieren"
 msgstr ""
 
-#: templates/admin/municipality_claims.html:7 templates/admin/ops.html:12
-#: templates/admin/public_data.html:11 templates/admin/vnb_process_directory.html:7
+#: templates/admin/contact_cases.html:7 templates/admin/municipality_claims.html:7
+#: templates/admin/ops.html:12 templates/admin/public_data.html:11
+#: templates/admin/vnb_process_directory.html:7
 msgid "Ops Dashboard"
 msgstr ""
 
@@ -12571,7 +12744,7 @@ msgstr ""
 msgid "Part of the municipality name"
 msgstr ""
 
-#: app.py:555
+#: app.py:557
 msgid "Partner gefunden!"
 msgstr ""
 
@@ -12579,7 +12752,11 @@ msgstr ""
 msgid "Passwort"
 msgstr ""
 
-#: app.py:1022
+#: contact_cases.py:97
+msgid "Per E-Mail"
+msgstr ""
+
+#: app.py:1024
 msgid "Period not found"
 msgstr ""
 
@@ -13056,6 +13233,10 @@ msgstr ""
 
 #: templates/leg_gruenden.html:216
 msgid "Prüfen Sie die Vorgaben für Ihren Fall bei den zuständigen Stellen:"
+msgstr ""
+
+#: templates/contact/topic_form.html:33
+msgid "Prüfen Sie die markierten Felder."
 msgstr ""
 
 #: dashboard.py:1147
@@ -13614,7 +13795,7 @@ msgstr ""
 msgid "Registrierung fehlgeschlagen. Bitte versuchen Sie es erneut."
 msgstr ""
 
-#: app.py:143 formation_guide.py:61
+#: app.py:145 formation_guide.py:61
 msgid "Repository öffnen"
 msgstr ""
 
@@ -13845,6 +14026,10 @@ msgid ""
 "Messdaten."
 msgstr ""
 
+#: admin.py:1013
+msgid "Schreiben Sie eine Antwort mit höchstens 10'000 Zeichen."
+msgstr ""
+
 #: templates/oauth_consent.html:18
 msgid "Schreibrechte"
 msgstr ""
@@ -14033,11 +14218,11 @@ msgid ""
 "es können laufende Kosten entstehen."
 msgstr ""
 
-#: app.py:713 app.py:720
+#: app.py:715 app.py:722
 msgid "Server-Fehler beim Verarbeiten der Messdaten."
 msgstr ""
 
-#: app.py:563
+#: app.py:565
 msgid "Server-Fehler. Bitte später erneut versuchen."
 msgstr ""
 
@@ -14069,6 +14254,13 @@ msgstr ""
 #: templates/telemetry_shared.html:40
 #, python-format
 msgid "Sichtbare Profile: %(visible)s. Geeignete Profile: %(eligible)s. In der Summe: %(included)s."
+msgstr ""
+
+#: contact_cases.py:78
+msgid ""
+"Sie arbeiten bei einem Verteilnetzbetreiber? Beschreiben Sie, wie eine LEG bei Ihnen angemeldet "
+"wird, oder korrigieren Sie, was OpenLEG darüber weiss. Wir nutzen Ihre Angaben, damit LEGs in "
+"Ihrem Gebiet die richtigen Schritte gehen."
 msgstr ""
 
 #: templates/release/how_it_works.html:33
@@ -14147,7 +14339,7 @@ msgstr ""
 msgid "Sie können beide Einwilligungen hier jederzeit ändern."
 msgstr ""
 
-#: admin.py:732
+#: admin.py:751
 msgid "Sie können diese Entscheidung für die Anfrage nicht mehr treffen."
 msgstr ""
 
@@ -14578,8 +14770,9 @@ msgstr ""
 msgid "Spende"
 msgstr ""
 
-#: templates/http_error.html:10 templates/partials/language_switcher.html:1
-#: templates/product_base.html:21 templates/release/navigation.html:23
+#: templates/admin/contact_case.html:17 templates/http_error.html:10
+#: templates/partials/language_switcher.html:1 templates/product_base.html:21
+#: templates/release/navigation.html:23
 msgid "Sprache"
 msgstr ""
 
@@ -14662,13 +14855,14 @@ msgstr ""
 msgid "Starten Sie mit Ihrer Adresse. Die Karte zeigt Haushalte anonymisiert."
 msgstr ""
 
-#: templates/admin/ops.html:106 templates/admin/ops.html:278 templates/leg_invoice_detail.html:26
-#: templates/leg_invoice_detail.html:129 templates/leg_invoices.html:35
-#: templates/leg_verzeichnis/detail.html:32 templates/leg_verzeichnis/eintragen.html:66
-#: templates/leg_workspace/attention.html:38 templates/leg_workspace/formation.html:45
-#: templates/leg_workspace/members.html:10 templates/sandbox/questions.html:28
-#: templates/utility/dashboard.html:55 templates/verein/application.html:8
-#: templates/verein/member.html:4
+#: templates/admin/contact_case.html:13 templates/admin/contact_cases.html:11
+#: templates/admin/contact_cases.html:37 templates/admin/ops.html:106 templates/admin/ops.html:278
+#: templates/leg_invoice_detail.html:26 templates/leg_invoice_detail.html:129
+#: templates/leg_invoices.html:35 templates/leg_verzeichnis/detail.html:32
+#: templates/leg_verzeichnis/eintragen.html:66 templates/leg_workspace/attention.html:38
+#: templates/leg_workspace/formation.html:45 templates/leg_workspace/members.html:10
+#: templates/sandbox/questions.html:28 templates/utility/dashboard.html:55
+#: templates/verein/application.html:8 templates/verein/member.html:4
 msgid "Status"
 msgstr ""
 
@@ -15067,6 +15261,10 @@ msgstr ""
 msgid "Tests und Beiträge"
 msgstr ""
 
+#: templates/admin/contact_cases.html:20 templates/admin/contact_cases.html:36
+msgid "Thema"
+msgstr ""
+
 #: templates/verein/events.html:10
 msgid "Themen"
 msgstr ""
@@ -15353,7 +15551,7 @@ msgstr ""
 msgid "Unterstützt werden nur camt.053 und camt.054."
 msgstr ""
 
-#: app.py:172 formation_guide.py:90
+#: app.py:174 formation_guide.py:90
 msgid "Unterstützung anfragen"
 msgstr ""
 
@@ -15851,6 +16049,10 @@ msgstr ""
 msgid "Veröffentlichung"
 msgstr ""
 
+#: templates/contact/topic_form.html:23
+msgid "Vielen Dank für Ihre Meldung"
+msgstr ""
+
 #: templates/sandbox/metering.html:11
 msgid ""
 "Vier Haushalte verbrauchen je 0.250 kWh pro Intervall. Ein Produktionspunkt liefert 0.500 kWh. "
@@ -16077,7 +16279,7 @@ msgstr ""
 msgid "Vorschläge sind gerade nicht verfügbar. Mit Enter öffnen Sie die Trefferseite."
 msgstr ""
 
-#: app.py:168 formation_guide.py:86
+#: app.py:170 formation_guide.py:86
 msgid ""
 "Vorträge, Workshops und Projektunterstützung bieten wir nach vorgängiger Vereinbarung gegen "
 "Honorar an."
@@ -16361,6 +16563,14 @@ msgid ""
 "an."
 msgstr ""
 
+#: templates/datenschutz.html:84
+msgid ""
+"Wenn Sie uns über ein Kontaktformular schreiben, speichern wir Ihren Namen, Ihre E-Mail-Adresse, "
+"Ihre Sprache, Ihre Angaben im Formular und den folgenden E-Mail-Verlauf als Kontaktfall. Wir "
+"nutzen diese Daten nur, um Ihre Meldung zu bearbeiten und Ihnen zu antworten. Wir veröffentlichen"
+" sie nicht."
+msgstr ""
+
 #: templates/release/how_it_works.html:28
 msgid "Wenn die LEG ihn beauftragt, übernimmt er Verwaltung, Abrechnung oder den Betrieb der Software."
 msgstr ""
@@ -16397,7 +16607,7 @@ msgstr ""
 msgid "Wer handelt mit diesem Schlüssel?"
 msgstr ""
 
-#: app.py:114 formation_guide.py:32
+#: app.py:116 formation_guide.py:32
 msgid "Wer ist für die Abrechnung zuständig?"
 msgstr ""
 
@@ -16481,8 +16691,16 @@ msgstr ""
 msgid "Wie legt eine LEG den internen Strompreis fest?"
 msgstr ""
 
+#: contact_cases.py:112
+msgid "Wie läuft die Anmeldung einer LEG bei Ihnen ab?"
+msgstr ""
+
 #: templates/role_access.html:19
 msgid "Wie möchten Sie OpenLEG nutzen?"
+msgstr ""
+
+#: contact_cases.py:93
+msgid "Wie reicht eine LEG die Anmeldung ein?"
 msgstr ""
 
 #: templates/index.html:330
@@ -16561,7 +16779,11 @@ msgid ""
 "erhalten Sie die nächsten Schritte."
 msgstr ""
 
-#: app.py:807
+#: templates/contact/topic_form.html:24
+msgid "Wir haben Ihre Angaben erhalten. Sie bekommen eine Bestätigung mit Ihrer Fallnummer per E-Mail."
+msgstr ""
+
+#: app.py:809
 msgid ""
 "Wir haben den mit diesem Link verknüpften Eintrag (Adressprofil oder offene Gebietsanfrage) nicht"
 " gelöscht. Der Link ist möglicherweise abgelaufen. Fordern Sie einen neuen Bestätigungslink an."
@@ -16581,10 +16803,28 @@ msgstr ""
 msgid "Wir konnten die Adresse nicht prüfen."
 msgstr ""
 
+#: templates/contact/topic_form.html:70
+#, python-format
+msgid "Wir löschen den Fall %(months)s Monate nachdem wir ihn abgeschlossen haben."
+msgstr ""
+
+#: templates/datenschutz.html:90
+#, python-format
+msgid ""
+"Wir löschen einen Kontaktfall %(months)s Monate nachdem wir ihn abgeschlossen haben. Offene Fälle"
+" bleiben gespeichert, bis wir sie abschliessen."
+msgstr ""
+
 #: templates/partials/address_intake.html:40
 msgid ""
 "Wir nutzen Ihre Adresse nur für die Prüfung. Ihre Smart-Meter-Daten bleiben in Ihrer LEG, wir "
 "verkaufen sie nicht."
+msgstr ""
+
+#: templates/contact/topic_form.html:68
+msgid ""
+"Wir nutzen Ihre Angaben nur, um Ihre Meldung zu bearbeiten und Ihnen zu antworten. Wir "
+"veröffentlichen sie nicht."
 msgstr ""
 
 #: templates/leg_kalkulator.html:237
@@ -16790,7 +17030,11 @@ msgstr ""
 msgid "Wählen Sie eine andere Oberflächensprache und laden Sie das Dashboard neu."
 msgstr ""
 
-#: admin.py:684
+#: contact_cases.py:298
+msgid "Wählen Sie eine der Möglichkeiten."
+msgstr ""
+
+#: admin.py:703
 msgid "Wählen Sie eine gültige Gemeinde oder bestätigen Sie «Keine Gemeinde»."
 msgstr ""
 
@@ -17010,7 +17254,7 @@ msgstr ""
 msgid "Zu meinen Solargeräten"
 msgstr ""
 
-#: app.py:216 templates/partials/address_intake.html:112
+#: app.py:218 templates/partials/address_intake.html:112
 msgid "Zu viele Anfragen. Bitte warten Sie eine Minute und versuchen Sie es erneut."
 msgstr ""
 
@@ -17104,6 +17348,12 @@ msgstr ""
 
 #: templates/operator_credentials.html:16
 msgid "Zuletzt verwendet"
+msgstr ""
+
+#: contact_cases.py:116
+msgid ""
+"Zum Beispiel Unterlagen, Unterschriften, Fristen und Ansprechstellen. Schreiben Sie keine Daten "
+"von Kundinnen und Kunden in dieses Feld."
 msgstr ""
 
 #: templates/equipment_error.html:13
@@ -17245,7 +17495,7 @@ msgstr ""
 msgid "Zurück zur Rangliste"
 msgstr ""
 
-#: templates/datenschutz.html:81 templates/impressum.html:54 templates/unsubscribe.html:69
+#: templates/datenschutz.html:94 templates/impressum.html:54 templates/unsubscribe.html:69
 msgid "Zurück zur Startseite"
 msgstr ""
 
@@ -17400,7 +17650,7 @@ msgstr ""
 msgid "bis 40"
 msgstr ""
 
-#: app.py:697
+#: app.py:699
 msgid "building_id und csv_content erforderlich."
 msgstr ""
 
@@ -17653,7 +17903,7 @@ msgid ""
 "einen Abrechnungslauf und definitive Rechnungsdokumente sind noch kein durchgängiger Ablauf."
 msgstr ""
 
-#: app.py:694
+#: app.py:696
 msgid "tier muss 1, 2 oder 3 sein."
 msgstr ""
 
@@ -18048,6 +18298,14 @@ msgstr ""
 
 #: templates/agent_confirmation.html:18
 msgid "Über den VNB-Adapter senden"
+msgstr ""
+
+#: contact_cases.py:96
+msgid "Über ein Online-Portal"
+msgstr ""
+
+#: contact_cases.py:99
+msgid "Über eine Schnittstelle (API)"
 msgstr ""
 
 #: templates/leg_payments.html:43
