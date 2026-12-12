@@ -249,6 +249,17 @@ def test_invalid_submission_shows_errors_and_saves_nothing(contact):
     assert contact.sender.sent == []
 
 
+def test_each_field_error_describes_its_input(contact):
+    page = _submit(contact.web.test_client(), email="kein-mail", message="").text
+
+    for name in ("email", "message"):
+        control = re.search(rf'<(?:input|textarea)[^>]*\bid="{name}"[^>]*>', page)
+        assert control, name
+        described = re.search(r'aria-describedby="([^"]+)"', control.group(0))
+        assert described and f"{name}-error" in described.group(1).split()
+        assert f'id="{name}-error"' in page
+
+
 def test_failed_confirmation_keeps_the_case_and_an_admin_can_resend(contact):
     contact.sender.fail = True
     response = _submit(contact.web.test_client())

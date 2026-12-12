@@ -797,7 +797,7 @@ msgstr ""
 msgid "Abgeschlossen"
 msgstr ""
 
-#: templates/contact/topic_form.html:70
+#: templates/contact/topic_form.html:71
 #, python-format
 msgid ""
 "Abgeschlossene Fälle bleiben gespeichert, bis die automatische Löschung eingerichtet ist. Danach "
@@ -2904,7 +2904,7 @@ msgstr ""
 msgid "Bitte verwenden Sie das verlangte Format."
 msgstr ""
 
-#: templates/admin/ops.html:175 templates/contact/topic_form.html:52 templates/dashboard.html:166
+#: templates/admin/ops.html:175 templates/contact/topic_form.html:53 templates/dashboard.html:166
 #: templates/gemeinde/vergleich.html:38 templates/gemeinde/vergleich.html:47
 #: templates/sandbox/operator.html:15
 msgid "Bitte wählen"
@@ -3414,7 +3414,7 @@ msgstr ""
 msgid "Datenqualität"
 msgstr ""
 
-#: templates/contact/topic_form.html:67 templates/datenschutz.html:21
+#: templates/contact/topic_form.html:68 templates/datenschutz.html:21
 #: templates/emails/day_0_welcome.html:63 templates/emails/day_14_formation.html:86
 #: templates/emails/day_3_smartmeter.html:45 templates/emails/day_7_consumption.html:60
 #: templates/partials/site_footer.html:13 templates/release/donations.html:7
@@ -5335,7 +5335,7 @@ msgstr ""
 msgid "E-Mail:"
 msgstr ""
 
-#: templates/contact/topic_form.html:69
+#: templates/contact/topic_form.html:70
 msgid ""
 "E-Mails zu diesem Fall versenden und empfangen wir über AgentMail. AgentMail bearbeitet die "
 "Nachrichten in unserem Auftrag."
@@ -10750,7 +10750,7 @@ msgstr ""
 msgid "Max number of results"
 msgstr ""
 
-#: templates/contact/topic_form.html:71
+#: templates/contact/topic_form.html:72
 msgid "Mehr in der Datenschutzerklärung"
 msgstr ""
 
@@ -10904,7 +10904,7 @@ msgstr ""
 msgid "Melden Sie sich im EKZ-Kundenportal an"
 msgstr ""
 
-#: templates/contact/topic_form.html:74
+#: templates/contact/topic_form.html:75
 msgid "Meldung senden"
 msgstr ""
 
@@ -16934,7 +16934,7 @@ msgid ""
 "verkaufen sie nicht."
 msgstr ""
 
-#: templates/contact/topic_form.html:68
+#: templates/contact/topic_form.html:69
 msgid ""
 "Wir nutzen Ihre Angaben nur, um Ihre Meldung zu bearbeiten und Ihnen zu antworten. Wir "
 "veröffentlichen sie nicht."
