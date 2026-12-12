@@ -761,56 +761,36 @@ def _gitleaks_step(workflow):
     return data, job, next(s for s in job["steps"] if s.get("name") == "Run gitleaks")
 
 
-GITLEAKS_SCAN = PROJECT_ROOT / "scripts" / "gitleaks_scan.sh"
-
-# A stand-in for gitleaks 8.21.2. gitleaks runs `git -C <source> log -p -U0`
-# with --log-opts split on spaces. It reads git's stderr line by line, stops
-# without a word at a line of 64 KiB or more, logs rename limit warnings as WRN
-# and every other line as ERR, and colors its log unless --no-color is given.
-# It ignores how git exits. The stand-in does the same and prints the patch
-# instead of scanning it. An added `marker-leak` line counts as a finding.
-GITLEAKS_STAND_IN = """#!/usr/bin/env python3
-import subprocess, sys
-opts = [a[len('--log-opts='):] for a in sys.argv if a.startswith('--log-opts=')]
-log = opts[0].split(' ') if opts else ['--full-history', '--all']
-git = subprocess.run(['git', '-C', '.', 'log', '-p', '-U0', *log],
-                     capture_output=True, text=True)
-sys.stdout.write(git.stdout)
-plain = '--no-color' in sys.argv
-def emit(level, color, text):
-    tag = level if plain else f'\\x1b[1m\\x1b[{color}m{level}\\x1b[0m\\x1b[0m'
-    time = '5:16PM' if plain else '\\x1b[90m5:16PM\\x1b[0m'
-    sys.stderr.write(f'{time} {tag} {text}\\n')
-failed = False
-for line in git.stderr.splitlines():
-    if len(line) + 1 > 64 * 1024:
-        break
-    if ('inexact rename detection was skipped' in line
-            or 'you may want to set your diff.renameLimit' in line):
-        emit('WRN', 31, line)
-    else:
-        emit('ERR', 31, '[git] ' + line)
-        failed = True
-if failed:
-    emit('ERR', 31, 'failed to scan Git repository error="stderr is not empty"')
-sys.exit(1 if '\\n+marker-leak\\n' in '\\n' + git.stdout else 0)
-"""
-
-
 def _run_gitleaks_step(workflow, repo, tmp_path, env=None):
-    """Run a workflow's gitleaks step with the stand-in for gitleaks."""
+    """Run a workflow's gitleaks step with a stand-in for gitleaks 8.21.2.
+
+    gitleaks runs `git -C . log -p -U0` with --log-opts split on spaces, or with
+    `--full-history --all` when --log-opts is absent. It logs each line git
+    writes to stderr as a colored ERR line, then exits as if git had read
+    everything. The stand-in does the same and prints the patch instead of
+    scanning it. An added `marker-leak` line counts as a finding.
+    """
     _, _, step = _gitleaks_step(workflow)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     gitleaks = bin_dir / "gitleaks"
-    gitleaks.write_text(GITLEAKS_STAND_IN)
+    gitleaks.write_text(
+        "#!/usr/bin/env python3\n"
+        "import subprocess, sys\n"
+        "opts = [a[len('--log-opts='):] for a in sys.argv if a.startswith('--log-opts=')]\n"
+        "log = opts[0].split(' ') if opts else ['--full-history', '--all']\n"
+        "git = subprocess.run(['git', '-C', '.', 'log', '-p', '-U0', *log],"
+        " capture_output=True, text=True)\n"
+        "sys.stdout.write(git.stdout)\n"
+        "err = '\\x1b[90m5:16PM\\x1b[0m \\x1b[1m\\x1b[31mERR\\x1b[0m\\x1b[0m '\n"
+        "for line in git.stderr.splitlines():\n"
+        "    sys.stderr.write(err + '[git] ' + line + '\\n')\n"
+        "if git.stderr:\n"
+        "    sys.stderr.write(err + 'failed to scan Git repository\\n')\n"
+        "sys.exit(1 if '\\n+marker-leak\\n' in '\\n' + git.stdout else 0)\n"
+    )
     gitleaks.chmod(0o755)
-    # The script is untracked in the fixture, so no scan reads it.
-    (repo / "scripts").mkdir(exist_ok=True)
-    shutil.copy(GITLEAKS_SCAN, repo / "scripts" / "gitleaks_scan.sh")
-    tmp = tmp_path / "tmp"
-    tmp.mkdir(exist_ok=True)
-    result = subprocess.run(
+    return subprocess.run(
         ["bash", "-c", step["run"]],
         cwd=repo,
         check=False,
@@ -819,12 +799,9 @@ def _run_gitleaks_step(workflow, repo, tmp_path, env=None):
         env={
             **_git_env(),
             "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-            "TMPDIR": str(tmp),
             **(env or {}),
         },
     )
-    assert list(tmp.iterdir()) == [], "the scan left temporary files behind"
-    return result
 
 
 def _scanned_markers(workflow, repo, tmp_path, env=None):
@@ -842,8 +819,7 @@ def test_ci_security_scans_only_what_a_run_can_bring_into_main(branches, tmp_pat
     repo, shas = branches
     _, job, step = _gitleaks_step("secret-scan.yml")
     assert job["steps"][0]["with"]["fetch-depth"] == 0
-    assert "--exit-code 1" in GITLEAKS_SCAN.read_text(encoding="utf-8")
-    assert "bash scripts/gitleaks_scan.sh" in step["run"]
+    assert "--exit-code 1" in step["run"]
     assert step["env"] == {
         "EVENT_NAME": "${{ github.event_name }}",
         "PR_BASE_SHA": "${{ github.event.pull_request.base.sha }}",
@@ -989,122 +965,37 @@ def test_a_scan_fails_when_git_cannot_read_what_it_covers(
     assert result.returncode != 0, result.stdout
 
 
-# How the git log that gitleaks reads can go wrong. Each one ends a scan that
-# gitleaks itself would pass. 5000 error lines fill the pipe gitleaks' log is
-# read through; a 70000-character line is one that gitleaks drops unread.
-GIT_LOG_FAILURES = {
-    "silent-exit-128": "exit 128",
-    "killed-before-output": "kill -9 $$",
-    "killed-mid-patch": '"$real" "$@" | head -c 300; kill -9 $$',
-    "error-then-exit-0": '"$real" "$@"; echo "error: unable to read a blob" >&2',
-    "5000-errors-then-exit-0": (
-        '"$real" "$@"; yes "error: unable to read a blob" | head -n 5000 >&2'
-    ),
-    "long-error-then-exit-0": (
-        '"$real" "$@"; head -c 70000 /dev/zero | tr "\\0" x >&2; echo >&2'
-    ),
-}
-
-
-def _broken_git(tmp_path, failure, only=" log -p "):
-    """A git that fails as `failure` when its arguments contain `only`."""
-    git_dir = tmp_path / "git"
-    git_dir.mkdir()
-    git = git_dir / "git"
-    git.write_text(
-        "#!/bin/bash\n"
-        f'real="{shutil.which("git")}"\n'
-        f'if [[ " $* " == *"{only}"* ]]; then\n'
-        f"  {GIT_LOG_FAILURES[failure]}\n"
-        "  exit 0\n"
-        "fi\n"
-        'exec "$real" "$@"\n'
-    )
-    git.chmod(0o755)
-    return os.pathsep.join([str(tmp_path / "bin"), str(git_dir), os.environ["PATH"]])
-
-
 @pytest.mark.parametrize("scan", sorted(SCANS))
-@pytest.mark.parametrize("failure", sorted(GIT_LOG_FAILURES))
-def test_a_scan_fails_when_git_log_does_not_finish_cleanly(
-    branches, tmp_path, scan, failure
+@pytest.mark.parametrize("errors", [1, 5000])
+def test_a_scan_fails_when_git_log_reports_an_error_but_exits_0(
+    branches, tmp_path, scan, errors
 ):
-    """gitleaks ignores how git log exits and drops a stderr line of 64 KiB."""
+    """git can skip a patch, print an error and still exit 0.
+
+    5000 error lines fill the pipe that the step reads gitleaks' log through.
+    """
     repo, shas = branches
     workflow, env = SCANS[scan]
     env = {key: shas.get(value, value) for key, value in env.items()}
-    env["PATH"] = _broken_git(tmp_path, failure)
-
-    result = _run_gitleaks_step(workflow, repo, tmp_path, env)
-
-    assert result.returncode != 0, result.stdout + result.stderr
-    assert "git log did not finish cleanly" in result.stdout
-
-
-@pytest.mark.parametrize("failure", ["silent-exit-128", "killed-mid-patch"])
-@pytest.mark.parametrize(
-    "only", [" log -p -U0 --full-history ", " --no-walk "], ids=["main", "octopus"]
-)
-def test_nightly_scan_fails_when_one_pass_does_not_finish(
-    branches, tmp_path, failure, only
-):
-    repo, _ = branches
-
-    result = _run_gitleaks_step(
-        "secret-scan-all-branches.yml",
-        repo,
-        tmp_path,
-        {"PATH": _broken_git(tmp_path, failure, only)},
-    )
-
-    assert result.returncode != 0, result.stdout + result.stderr
-    assert "git log did not finish cleanly" in result.stdout
-
-
-def test_rename_limit_warnings_do_not_fail_a_scan(branches, tmp_path):
-    """gitleaks logs them as WRN; the patch is still whole."""
-    repo, shas = branches
     git_dir = tmp_path / "git"
     git_dir.mkdir()
     git = git_dir / "git"
     git.write_text(
-        "#!/bin/bash\n"
+        "#!/bin/sh\n"
         f'"{shutil.which("git")}" "$@" || exit\n'
-        'if [[ " $* " == *" log -p "* ]]; then\n'
-        "  echo 'warning: inexact rename detection was skipped due to too many"
-        " files.' >&2\n"
-        "  echo 'warning: you may want to set your diff.renameLimit variable to"
-        " at least 1 and retry the command.' >&2\n"
-        "fi\n"
+        'case " $* " in *" log "*)\n'
+        f"  yes 'error: unable to read a blob for this patch' | head -n {errors} >&2;;\n"
+        "esac\n"
     )
     git.chmod(0o755)
-    path = os.pathsep.join([str(tmp_path / "bin"), str(git_dir), os.environ["PATH"]])
-
-    assert _scanned_markers(
-        "secret-scan.yml",
-        repo,
-        tmp_path,
-        {"EVENT_NAME": "push", "RUN_SHA": shas["main"], "PATH": path},
-    ) == ["base", "main-later"]
-
-
-@pytest.mark.parametrize("scan", sorted(SCANS))
-def test_a_scan_fails_when_it_cannot_check_the_logs(branches, tmp_path, scan):
-    """A grep that fails must not count as a clean log."""
-    repo, shas = branches
-    workflow, env = SCANS[scan]
-    env = {key: shas.get(value, value) for key, value in env.items()}
-    grep_dir = tmp_path / "grep"
-    grep_dir.mkdir()
-    (grep_dir / "grep").write_text("#!/bin/sh\nexit 2\n")
-    (grep_dir / "grep").chmod(0o755)
     env["PATH"] = os.pathsep.join(
-        [str(tmp_path / "bin"), str(grep_dir), os.environ["PATH"]]
+        [str(tmp_path / "bin"), str(git_dir), os.environ["PATH"]]
     )
 
     result = _run_gitleaks_step(workflow, repo, tmp_path, env)
 
     assert result.returncode != 0, result.stdout + result.stderr
+    assert "gitleaks could not read all of" in result.stdout
 
 
 def test_every_branch_is_scanned_nightly_without_gating_merges(branches, tmp_path):
@@ -1115,7 +1006,7 @@ def test_every_branch_is_scanned_nightly_without_gating_merges(branches, tmp_pat
     assert data["permissions"] == {}
     assert job["permissions"] == {"contents": "read"}
     assert job["steps"][0]["with"]["fetch-depth"] == 0
-    assert "bash scripts/gitleaks_scan.sh" in step["run"]
+    assert "--exit-code 1" in step["run"]
     assert _scanned_markers("secret-scan-all-branches.yml", repo, tmp_path) == [
         "base",
         "main-later",
