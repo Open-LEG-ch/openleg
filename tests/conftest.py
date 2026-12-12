@@ -11,6 +11,14 @@ import pytest
 # Ensure project root is on path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# Imported after the path setup, so --import-mode=importlib finds scripts.
+from scripts.shard_durations import (
+    JUNIT_NODE_ID_PROPERTY,
+    DurationsFileError,
+    assign_shards,
+    load_durations,
+)
+
 # Mock database before importing app
 os.environ.setdefault("DATABASE_URL", "")
 os.environ.setdefault("ADMIN_TOKEN", "test-admin-token")
@@ -24,11 +32,14 @@ def pytest_addoption(parser):
     parser.addoption(
         "--shard",
         metavar="INDEX/COUNT",
-        help="Run every COUNT-th selected test, starting with test INDEX (1-based).",
+        help=(
+            "Run shard INDEX of COUNT (1-based). Shards balance the seconds"
+            " recorded in tests/shard_durations.json."
+        ),
     )
 
 
-_SHARD = pytest.StashKey[tuple[int, int]]()
+_SHARD = pytest.StashKey[tuple[int, int, dict[str, float]]]()
 
 
 def pytest_configure(config):
@@ -41,21 +52,75 @@ def pytest_configure(config):
     index, count = int(match[1]), int(match[2])
     if not 1 <= index <= count:
         raise pytest.UsageError(f"--shard needs 1 <= INDEX <= COUNT, not {value!r}")
-    config.stash[_SHARD] = index, count
+    try:
+        durations = load_durations()
+    except DurationsFileError as error:
+        raise pytest.UsageError(f"--shard: {error}") from None
+    config.stash[_SHARD] = index, count, durations
 
 
-@pytest.hookimpl(trylast=True)
+# The outermost wrapper resumes after every other implementation, so each
+# shard splits the same final selection and keeps its part in that order.
+@pytest.hookimpl(wrapper=True, tryfirst=True)
 def pytest_collection_modifyitems(config, items):
-    """Keep one round-robin slice so slow neighbouring tests spread across shards."""
-    if _SHARD not in config.stash:
-        return
-    index, count = config.stash[_SHARD]
-    selected = items[index - 1 :: count]
-    kept = {id(item) for item in selected}
-    config.hook.pytest_deselected(
-        items=[item for item in items if id(item) not in kept]
-    )
-    items[:] = selected
+    """Keep this shard's tests after every other hook has selected and sorted."""
+    result = yield
+    if _SHARD in config.stash:
+        index, count, durations = config.stash[_SHARD]
+        shards = assign_shards([item.nodeid for item in items], durations, count)
+        selected = [
+            item
+            for item, shard in zip(items, shards, strict=True)
+            if shard == index - 1
+        ]
+        kept = {id(item) for item in selected}
+        config.hook.pytest_deselected(
+            items=[item for item in items if id(item) not in kept]
+        )
+        items[:] = selected
+    if config.getoption("xmlpath", None):
+        # JUnit XML keeps only a dotted classname and a name, which do not map
+        # back to a node ID reliably. scripts/update_test_durations.py reads
+        # this property instead.
+        for item in items:
+            item.user_properties.append((JUNIT_NODE_ID_PROPERTY, item.nodeid))
+    return result
+
+
+# === Process-wide registries ===
+
+
+@pytest.fixture(autouse=True)
+def _restore_vnb_adapters():
+    """Undo VNB adapters a test installs, so later tests see the real registry.
+
+    Tests that start sandbox_worker.py in-process run sandbox_formation.install,
+    which replaces the manual handover with a delivering simulation for the rest
+    of the process. Collection imports vnb_exchange in a full or sharded run.
+    """
+    module = sys.modules.get("vnb_exchange")
+    saved = dict(module.ADAPTERS) if module is not None else None
+    yield
+    if saved is not None:
+        module.ADAPTERS.clear()
+        module.ADAPTERS.update(saved)
+
+
+@pytest.fixture(autouse=True)
+def _restore_limiter_storage_state():
+    """Undo a dead-storage mark a test leaves on the shared rate limiter.
+
+    Flask-Limiter marks its storage dead when a backend fails, for example the
+    fail-open tests' unreachable Redis, and clears the mark only after a timed
+    recovery check. A later test would then switch from the fallback store to
+    the primary one partway through and lose the counts it had made.
+    """
+    module = sys.modules.get("security_extensions")
+    saved = module.limiter._storage_dead if module is not None else False
+    yield
+    module = sys.modules.get("security_extensions")
+    if module is not None:
+        module.limiter._storage_dead = saved
 
 
 # === Mock Data ===

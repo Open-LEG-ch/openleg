@@ -16,6 +16,7 @@ from zipfile import ZipFile
 import pytest
 import yaml
 
+from scripts import update_test_durations
 from scripts.contributor_workbench import setup_environment
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -86,10 +87,13 @@ def test_ci_test_runs_six_shards_and_reports_their_joint_result():
     shard = jobs["shard"]
     assert shard["name"] == SHARD_PREFIX + "${{ matrix.shard }}"
     assert shard["strategy"] == {"fail-fast": False, "matrix": {"shard": SHARDS}}
+    assert SHARDS == list(range(1, update_test_durations.SHARD_COUNT + 1))
     run = next(step for step in shard["steps"] if step.get("name") == "Run tests")
     assert run["env"]["SHARD"] == "${{ matrix.shard }}"
     assert "--shard" not in run["env"]["PYTEST_ADDOPTS"]
-    assert run["run"] == 'bash scripts/test.sh full --shard="${SHARD}/6"'
+    assert run["run"] == (
+        'bash scripts/test.sh full --shard="${SHARD}/6" --junitxml="${JUNIT_XML}"'
+    )
     assert run["env"]["OPENLEG_REQUIRE_ATHERIS"] == "1"
 
     assert required["needs"] == "shard"
@@ -101,6 +105,32 @@ def test_ci_test_runs_six_shards_and_reports_their_joint_result():
     assert check["env"]["RUN"] == "${{ github.run_id }}"
     assert check["env"]["RUN_ATTEMPT"] == "${{ github.run_attempt }}"
     assert "${{" not in check["run"]
+
+
+def test_ci_test_shards_upload_the_timings_the_refresh_script_reads():
+    """Each shard uploads its JUnit XML under the name the refresh script downloads."""
+    jobs, _ = _ci_test_jobs()
+    steps = jobs["shard"]["steps"]
+    names = [step.get("name") for step in steps]
+    run = steps[names.index("Run tests")]
+    upload = steps[names.index("Upload test timings")]
+    assert names.index("Upload test timings") == names.index("Run tests") + 1
+    report = "${{ runner.temp }}/junit-shard-${{ matrix.shard }}.xml"
+    assert run["env"]["JUNIT_XML"] == report
+    assert "--junitxml" not in run["env"]["PYTEST_ADDOPTS"]
+    assert "if" not in upload, "a failed shard must not upload its timings"
+    assert upload["uses"] == (
+        "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+    )
+    assert upload["with"] == {
+        "name": update_test_durations.ARTIFACT_PREFIX + "${{ matrix.shard }}",
+        "path": report,
+        "if-no-files-found": "error",
+        "retention-days": 30,
+        "overwrite": True,
+    }
+    deploy = (WORKFLOWS_DIR / "deploy.yml").read_text(encoding="utf-8")
+    assert yaml.safe_load(deploy)["name"] == update_test_durations.WORKFLOW
 
 
 def test_ci_test_installs_the_pinned_fuzzing_engine_before_the_tests():

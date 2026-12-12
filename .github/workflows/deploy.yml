@@ -15,8 +15,10 @@ permissions:
   contents: read
 
 jobs:
-  # Each shard runs a round-robin slice of the suite on its own runner, with
-  # its own PostgreSQL and Redis. The COUNT in --shard must equal the matrix size.
+  # Each shard runs its part of the suite on its own runner, with its own
+  # PostgreSQL and Redis. The COUNT in --shard must equal the matrix size.
+  # Shards balance the seconds in tests/shard_durations.json; each shard uploads
+  # its JUnit XML so scripts/update_test_durations.py can refresh that file.
   shard:
     name: ci/test shard ${{ matrix.shard }}
     runs-on: ubuntu-24.04
@@ -88,8 +90,22 @@ jobs:
           SHARD: ${{ matrix.shard }}
           # tests/test_e66_fuzz.py fails instead of skipping without atheris.
           OPENLEG_REQUIRE_ATHERIS: "1"
-        # Pass the shard as an argument: child pytest runs inherit PYTEST_ADDOPTS.
-        run: bash scripts/test.sh full --shard="${SHARD}/6"
+          JUNIT_XML: ${{ runner.temp }}/junit-shard-${{ matrix.shard }}.xml
+        # Pass the shard and the report path as arguments: child pytest runs
+        # inherit PYTEST_ADDOPTS.
+        run: bash scripts/test.sh full --shard="${SHARD}/6" --junitxml="${JUNIT_XML}"
+
+      # Only a passing shard uploads its timings, so no failed attempt's report
+      # can outlive a rerun. A pass without a report fails the shard.
+      - name: Upload test timings
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/junit-shard-${{ matrix.shard }}.xml
+          if-no-files-found: error
+          retention-days: 30
+          # A rerun of this shard replaces the previous attempt's report.
+          overwrite: true
 
   # The required check. It always runs, so a failed or cancelled shard can
   # never leave ci/test skipped (GitHub treats a skipped check as passing).
