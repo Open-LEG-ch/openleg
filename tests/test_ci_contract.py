@@ -676,6 +676,23 @@ def test_ctl_verification_snippets_run_on_their_own(tmp_path):
         assert recorded and "${version}" not in recorded and "X.Y.Z" in recorded
 
 
+def _git_env():
+    """Git with no inherited repository, configuration or identity."""
+    return {
+        **{
+            key: value
+            for key, value in os.environ.items()
+            if not key.startswith("GIT_")
+        },
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@example.invalid",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@example.invalid",
+    }
+
+
 def _git(repo, *args):
     return subprocess.run(
         ["git", "-c", "commit.gpgsign=false", *args],
@@ -683,48 +700,61 @@ def _git(repo, *args):
         check=True,
         capture_output=True,
         text=True,
-        env={
-            **os.environ,
-            "GIT_CONFIG_GLOBAL": os.devnull,
-            "GIT_AUTHOR_NAME": "t",
-            "GIT_AUTHOR_EMAIL": "t@example.invalid",
-            "GIT_COMMITTER_NAME": "t",
-            "GIT_COMMITTER_EMAIL": "t@example.invalid",
-        },
+        env=_git_env(),
     ).stdout.strip()
+
+
+def _commit(repo, name):
+    """Commit a file whose only line is `marker-<name>`."""
+    (repo / f"{name}.txt").write_text(f"marker-{name}\n", encoding="utf-8")
+    _git(repo, "add", f"{name}.txt")
+    _git(repo, "commit", "-q", "-m", name)
+    return _git(repo, "rev-parse", "HEAD")
 
 
 @pytest.fixture
 def branches(tmp_path):
-    """main, a PR branch and an unrelated branch, as a full-depth checkout has them."""
+    """main, a PR branch and an unrelated branch, as a full-depth checkout has them.
+
+    The PR branch ends in a merge of main whose resolution adds
+    `marker-merge-resolution`, a line neither parent has.
+    """
     repo = tmp_path / "repo"
     repo.mkdir()
     _git(repo, "init", "-q", "-b", "main")
-
-    def commit(subject):
-        _git(repo, "commit", "-q", "--allow-empty", "-m", subject)
-        return _git(repo, "rev-parse", "HEAD")
-
-    shas = {"base": commit("base")}
-    _git(repo, "checkout", "-q", "-b", "pr")
-    shas["pr"] = commit("pr-change")
-    _git(repo, "checkout", "-q", "-b", "other", shas["base"])
-    commit("other-branch")
+    shas = {"base": _commit(repo, "base")}
+    _git(repo, "checkout", "-q", "-b", "other")
+    _commit(repo, "other-branch")
     _git(repo, "checkout", "-q", "main")
-    shas["main"] = commit("main-later")
+    shas["main"] = _commit(repo, "main-later")
+    _git(repo, "checkout", "-q", "-b", "pr", shas["base"])
+    _commit(repo, "pr-change")
+    _git(repo, "merge", "-q", "--no-commit", "main")
+    (repo / "merge-resolution.txt").write_text(
+        "marker-merge-resolution\n", encoding="utf-8"
+    )
+    _git(repo, "add", "merge-resolution.txt")
+    _git(repo, "commit", "-q", "-m", "merge main")
+    shas["pr"] = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "checkout", "-q", "main")
     return repo, shas
 
 
-def _scanned_commits(workflow, repo, tmp_path, env=None):
-    """Run a workflow's gitleaks step and list the commits it would scan.
-
-    gitleaks 8 reads `git log -p -U0 <--log-opts split on spaces>`, or
-    `--full-history --all` without --log-opts. The stand-in runs that log and
-    prints each commit subject instead of scanning it.
-    """
+def _gitleaks_step(workflow):
     data = yaml.safe_load((WORKFLOWS_DIR / workflow).read_text(encoding="utf-8"))
     (job,) = data["jobs"].values()
-    step = next(step for step in job["steps"] if step.get("name") == "Run gitleaks")
+    return data, job, next(s for s in job["steps"] if s.get("name") == "Run gitleaks")
+
+
+def _run_gitleaks_step(workflow, repo, tmp_path, env=None):
+    """Run a workflow's gitleaks step with a stand-in for gitleaks 8.21.2.
+
+    gitleaks runs `git log -p -U0` with --log-opts split on spaces, or with
+    `--full-history --all` when --log-opts is absent. When git log fails it
+    still exits 0, reporting no leaks. The stand-in does the same and prints
+    the patch instead of scanning it.
+    """
+    _, _, step = _gitleaks_step(workflow)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     gitleaks = bin_dir / "gitleaks"
@@ -733,35 +763,39 @@ def _scanned_commits(workflow, repo, tmp_path, env=None):
         "import subprocess, sys\n"
         "opts = [a[len('--log-opts='):] for a in sys.argv if a.startswith('--log-opts=')]\n"
         "log = opts[0].split(' ') if opts else ['--full-history', '--all']\n"
-        "subprocess.run(['git', 'log', '--format=%s', *log], check=True)\n"
+        "subprocess.run(['git', 'log', '-p', '-U0', *log])\n"
     )
     gitleaks.chmod(0o755)
-    result = subprocess.run(
+    return subprocess.run(
         ["bash", "-c", step["run"]],
         cwd=repo,
-        check=True,
+        check=False,
         capture_output=True,
         text=True,
         env={
-            **os.environ,
+            **_git_env(),
             "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
             **(env or {}),
         },
     )
-    return result.stdout.split()
+
+
+def _scanned_markers(workflow, repo, tmp_path, env=None):
+    result = _run_gitleaks_step(workflow, repo, tmp_path, env)
+    assert result.returncode == 0, result.stdout + result.stderr
+    return sorted(set(re.findall(r"^\+marker-([\w-]+)$", result.stdout, re.MULTILINE)))
 
 
 def test_ci_security_scans_only_what_a_run_can_bring_into_main(branches, tmp_path):
-    """A leak on another branch fails that branch's own PR, not every PR (#1191)."""
+    """A leak on another branch fails that branch's own PR, not every PR (#1191).
+
+    A line added while resolving a merge reaches main in a squash merge, so the
+    PR scan reads it too.
+    """
     repo, shas = branches
-    data = yaml.safe_load(
-        (WORKFLOWS_DIR / "secret-scan.yml").read_text(encoding="utf-8")
-    )
-    step = next(
-        step
-        for step in data["jobs"]["security"]["steps"]
-        if step.get("name") == "Run gitleaks"
-    )
+    _, job, step = _gitleaks_step("secret-scan.yml")
+    assert job["steps"][0]["with"]["fetch-depth"] == 0
+    assert "--exit-code 1" in step["run"]
     assert step["env"] == {
         "EVENT_NAME": "${{ github.event_name }}",
         "PR_BASE_SHA": "${{ github.event.pull_request.base.sha }}",
@@ -769,7 +803,7 @@ def test_ci_security_scans_only_what_a_run_can_bring_into_main(branches, tmp_pat
         "RUN_SHA": "${{ github.sha }}",
     }
 
-    pull_request = _scanned_commits(
+    pull_request = _scanned_markers(
         "secret-scan.yml",
         repo,
         tmp_path,
@@ -779,29 +813,100 @@ def test_ci_security_scans_only_what_a_run_can_bring_into_main(branches, tmp_pat
             "PR_HEAD_SHA": shas["pr"],
         },
     )
-    push = _scanned_commits(
+    push = _scanned_markers(
         "secret-scan.yml",
         repo,
         tmp_path,
         {"EVENT_NAME": "push", "RUN_SHA": shas["main"]},
     )
 
-    assert pull_request == ["pr-change"]
-    assert push == ["main-later", "base"]
+    assert pull_request == ["merge-resolution", "pr-change"]
+    assert push == ["base", "main-later"]
+
+
+UNKNOWN_SHA = "f" * 40
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"EVENT_NAME": "pull_request", "PR_BASE_SHA": "", "PR_HEAD_SHA": "pr"},
+        {"EVENT_NAME": "pull_request", "PR_BASE_SHA": "main", "PR_HEAD_SHA": ""},
+        {"EVENT_NAME": "pull_request", "PR_BASE_SHA": "", "PR_HEAD_SHA": ""},
+        {"EVENT_NAME": "pull_request", "PR_BASE_SHA": UNKNOWN_SHA, "PR_HEAD_SHA": "pr"},
+        {
+            "EVENT_NAME": "pull_request",
+            "PR_BASE_SHA": "main",
+            "PR_HEAD_SHA": UNKNOWN_SHA,
+        },
+        {"EVENT_NAME": "pull_request", "PR_BASE_SHA": "main", "PR_HEAD_SHA": "HEAD"},
+        {"EVENT_NAME": "push", "RUN_SHA": ""},
+        {"EVENT_NAME": "push", "RUN_SHA": UNKNOWN_SHA},
+        {"EVENT_NAME": "merge_group", "RUN_SHA": ""},
+    ],
+    ids=[
+        "pr-no-base",
+        "pr-no-head",
+        "pr-neither",
+        "pr-unknown-base",
+        "pr-unknown-head",
+        "pr-head-not-a-sha",
+        "push-no-sha",
+        "push-unknown-sha",
+        "merge-group-no-sha",
+    ],
+)
+def test_ci_security_fails_instead_of_scanning_nothing(branches, tmp_path, env):
+    repo, shas = branches
+    env = {key: shas.get(value, value) for key, value in env.items()}
+
+    result = _run_gitleaks_step("secret-scan.yml", repo, tmp_path, env)
+
+    assert result.returncode != 0
+    assert "is not a commit in this checkout" in result.stdout
+    assert "diff --git" not in result.stdout
+
+
+def test_ci_security_refuses_an_octopus_merge(branches, tmp_path):
+    """A remerge diff shows nothing for an octopus merge, so it cannot be scanned."""
+    repo, shas = branches
+    for name in ("one", "two"):
+        _git(repo, "checkout", "-q", "-b", name, shas["main"])
+        _commit(repo, name)
+    _git(repo, "checkout", "-q", "-b", "octopus", shas["main"])
+    _git(repo, "merge", "-q", "--no-ff", "-m", "octopus", "one", "two")
+    octopus = _git(repo, "rev-parse", "HEAD")
+    assert len(_git(repo, "rev-list", "--parents", "-n1", octopus).split()) == 4
+
+    result = _run_gitleaks_step(
+        "secret-scan.yml",
+        repo,
+        tmp_path,
+        {
+            "EVENT_NAME": "pull_request",
+            "PR_BASE_SHA": shas["main"],
+            "PR_HEAD_SHA": octopus,
+        },
+    )
+
+    assert result.returncode != 0
+    assert "octopus merge" in result.stdout
+    assert "diff --git" not in result.stdout
 
 
 def test_every_branch_is_scanned_nightly_without_gating_merges(branches, tmp_path):
     repo, _ = branches
-    data = yaml.safe_load(
-        (WORKFLOWS_DIR / "secret-scan-all-branches.yml").read_text(encoding="utf-8")
-    )
+    data, job, step = _gitleaks_step("secret-scan-all-branches.yml")
 
     assert set(_on_section(data)) == {"schedule", "workflow_dispatch"}
     assert data["permissions"] == {}
-    assert data["jobs"]["scan"]["permissions"] == {"contents": "read"}
-    assert sorted(_scanned_commits("secret-scan-all-branches.yml", repo, tmp_path)) == [
+    assert job["permissions"] == {"contents": "read"}
+    assert job["steps"][0]["with"]["fetch-depth"] == 0
+    assert "--exit-code 1" in step["run"]
+    assert _scanned_markers("secret-scan-all-branches.yml", repo, tmp_path) == [
         "base",
         "main-later",
+        "merge-resolution",
         "other-branch",
         "pr-change",
     ]
