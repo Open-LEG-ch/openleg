@@ -216,6 +216,8 @@ class TestAdminOpsRoutes:
             patch("database._connection_pool", MagicMock()),
             patch("database.is_db_available", return_value=True),
             patch("database.save_ops_snapshot", return_value=True) as save_snapshot,
+            # The mocked pool would match any thread; this mail has no case.
+            patch("store.contact_case.append_inbound", return_value=None),
         ):
             from app import create_app
 
@@ -253,6 +255,49 @@ class TestAdminOpsRoutes:
             assert (
                 kwargs["payload"]["text_preview"] == "Bitte um Informationen zur LEG."
             )
+
+    @pytest.mark.parametrize(
+        ("store_fails", "fallback_saved", "status"),
+        [(True, False, 503), (True, True, 200), (False, False, 200)],
+    )
+    def test_internal_agentmail_asks_for_a_retry_only_when_the_mail_is_lost(
+        self, store_fails, fallback_saved, status
+    ):
+        from store import contact_case
+
+        threaded = (
+            {"side_effect": contact_case.ContactCaseStoreError("down")}
+            if store_fails
+            else {"return_value": False}
+        )
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "DATABASE_URL": "postgresql://x:x@localhost/x",
+                    "ADMIN_TOKEN": "test123",
+                    "INTERNAL_TOKEN": "secret-internal",
+                },
+            ),
+            patch("database.init_db", return_value=True),
+            patch("database._connection_pool", MagicMock()),
+            patch("database.is_db_available", return_value=True),
+            patch("database.save_ops_snapshot", return_value=fallback_saved),
+            patch("contact_cases.thread_inbound", **threaded),
+        ):
+            from app import create_app
+
+            app = create_app(load_environment=False)
+
+            resp = app.test_client().post(
+                "/api/internal/agentmail",
+                json={
+                    "event_type": "message.received",
+                    "message": {"thread_id": "thd_1", "text": "Antwort"},
+                },
+                headers={"X-Internal-Token": "secret-internal"},
+            )
+            assert resp.status_code == status
 
 
 class TestAdminOpsRouteExists:

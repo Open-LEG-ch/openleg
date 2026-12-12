@@ -175,6 +175,32 @@ workspace reset or expiry; they do not enter regulated meter or billing tables.
   carry `no-store` and `no-referrer`. Notifications go separately to each person
   and contain no other participant's identity or contact details.
 
+## store/contact_case
+
+- **Tables:** `contact_cases`, `contact_case_messages` (schema in
+  `store/contact_case.py`, called by `store/schema.py`).
+- **Holds:** one case per public topic-form submission: `topic`, `status`
+  (`open`, `answered`, `closed`), `submitter_name`, `submitter_email`, `locale`,
+  the topic's structured `fields`, the AgentMail `thread_id`, the confirmation
+  delivery state and timestamps, and `form_nonce`, the random one-time value
+  from the signed form token that stops a token opening a second case,
+  `answered_through_id`, the newest message log entry a team reply has
+  answered, and `attention` (`body_unavailable` when an inbound body above the
+  webhook's inline limit could not be loaded from AgentMail, or its HTML held
+  no readable text within the cap, and a placeholder was stored). The append-only message log holds each
+  entry's `direction`, `sender`, `body` (capped at `MESSAGE_MAX_CHARS`) and
+  time. The submission is the first entry.
+- **Purpose:** answer the submitter and record what OpenLEG learns about VNB
+  processes. Outbound mail goes only through `agentmail_sender.py`; inbound
+  replies arrive through the verified AgentMail webhook, matched by thread.
+- **Owner:** the platform operator.
+- **Sensitivity:** personal contact data and free text the submitter chose to
+  send. The confirmation email never repeats submitted text. Unmatched inbound
+  mail stays in `store/ops` with only the short preview.
+- **Resident-visible:** no; the public form writes, only OpenLEG admin pages read.
+- **Consent gate:** none; the form names the purpose, AgentMail as processor
+  and the retention horizon before submission.
+
 ## store/cluster
 
 - **Tables:** `clusters`, `cluster_info`

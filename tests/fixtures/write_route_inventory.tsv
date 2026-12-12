@@ -16,6 +16,8 @@ default,oauth,worker	admin.admin_unlink_vnb_process_entry	/admin/vnb-process-dir
 default,oauth,worker	admin.admin_set_sdat_sender_eics	/admin/sdat-schedules/<territory>/sender-eics	OPTIONS POST	session_csrf	Operator browser session and CSRF token.
 default,oauth,worker	admin.admin_registry_approve	/admin/registry/<int:entry_id>/approve	OPTIONS POST	session_csrf	Admin session and CSRF, or X-Admin-Token, through require_admin.
 default,oauth,worker	admin.admin_registry_reject	/admin/registry/<int:entry_id>/reject	OPTIONS POST	session_csrf	Admin session and CSRF, or X-Admin-Token, through require_admin.
+default,oauth,worker	admin.admin_reply_contact_case	/admin/contact-cases/<int:case_id>/reply	OPTIONS POST	session_csrf	Operator browser session and CSRF token; not found without AgentMail sending.
+default,oauth,worker	admin.admin_resend_contact_case_confirmation	/admin/contact-cases/<int:case_id>/resend-confirmation	OPTIONS POST	session_csrf	Operator browser session and CSRF token; not found without AgentMail sending.
 default,oauth,worker	admin.admin_run_sdat_schedule	/admin/sdat-schedules/<territory>/run	OPTIONS POST	token	X-Admin-Token required by require_admin for machine endpoints.
 default,oauth,worker	admin.admin_session	/admin/session	OPTIONS POST	token	X-Admin-Token establishes the short-lived browser grant.
 default,oauth,worker	admin.admin_update_sdat_schedule	/admin/sdat-schedules/<territory>	OPTIONS PUT	token	X-Admin-Token required by require_admin for machine endpoints.
@@ -37,6 +39,7 @@ gateway	archive_open	/v/<identifier>/sandbox/archive/open	OPTIONS POST	session_c
 gateway	archive_prepare	/v/<identifier>/sandbox/archive/prepare	OPTIONS POST	session_csrf	Gateway workspace ownership and source worker archive CSRF and authority checks.
 gateway	archive_restore	/v/<identifier>/sandbox/archive/restore	OPTIONS POST	session_csrf	Gateway workspace ownership and source worker archive CSRF and authority checks.
 worker	change_persona	/sandbox/persona	OPTIONS POST	session_csrf	Village session token on the persona-switch form.
+default,oauth,worker	contact.topic_form	/kontakt/<slug>	GET HEAD OPTIONS POST	public	Public topic form; honeypot, minimum fill time, per-address limit and recipient mail quota. Not found without AgentMail sending.
 default,oauth,worker	cron.api_cron_backfill_elcom	/api/cron/backfill-elcom	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
 default,oauth,worker	cron.api_cron_cleanup_interest	/api/cron/cleanup-interest	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.
 default,oauth,worker	cron.api_cron_cleanup_telemetry	/api/cron/cleanup-telemetry	OPTIONS POST	token	X-Cron-Secret required by _require_cron_secret.

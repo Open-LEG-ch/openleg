@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "partials/page_meta.html" import page_meta with context %}
+
+{% block meta %}
+{{ page_meta(
+  title=_(topic.title) ~ " | OpenLEG",
+  description=_(topic.intro),
+  path=request.path,
+  robots="noindex, nofollow",
+  site_url=site_url,
+) }}
+{% endblock %}
+
+{% block content %}
+  <div class="max-w-2xl mx-auto px-4 py-12">
+    <header class="mb-8">
+      <h1 class="text-3xl font-bold tracking-tight mb-3">{{ _(topic.title) }}</h1>
+      <p class="text-ink-muted">{{ _(topic.intro) }}</p>
+    </header>
+
+    {% if submitted %}
+    <div role="status" class="border-y border-slate-200 py-6">
+      <h2 class="font-semibold mb-1">{{ _("Vielen Dank für Ihre Meldung") }}</h2>
+      <p class="text-sm">{{ _("Wir haben Ihre Angaben erhalten. Sie bekommen eine Bestätigung mit Ihrer Fallnummer per E-Mail.") }}</p>
+    </div>
+    {% else %}
+
+    {% if expired %}
+    <div role="alert" class="border-l-2 border-brand pl-3 py-2 mb-6 text-sm">{{ _("Das Formular ist abgelaufen. Ihre Angaben sind noch da. Prüfen Sie sie und senden Sie die Meldung erneut.") }}</div>
+    {% endif %}
+
+    {% if errors %}
+    <div role="alert" class="border-l-2 border-brand pl-3 py-2 mb-6 text-sm">{{ _("Prüfen Sie die markierten Felder.") }}</div>
+    {% endif %}
+
+    <form method="post" class="space-y-4" novalidate>
+      <input type="hidden" name="{{ timing_field }}" value="{{ form_token }}">
+      <div class="sr-only" aria-hidden="true">
+        <label for="{{ honeypot_field }}">{{ _("Dieses Feld leer lassen") }}</label>
+        <input type="text" id="{{ honeypot_field }}" name="{{ honeypot_field }}" value="" tabindex="-1" autocomplete="off">
+      </div>
+      {% for field in topic.fields %}
+      {% set error = errors.get(field.name) %}
+      <div>
+        <label class="block text-sm font-medium mb-1" for="{{ field.name }}">{{ _(field.label) }}{% if field.required %} *{% endif %}</label>
+        {% if field.kind == "textarea" %}
+        <textarea id="{{ field.name }}" name="{{ field.name }}" rows="8" maxlength="{{ field.max_length }}"{% if field.required %} required{% endif %}{% if field.hint %} aria-describedby="{{ field.name }}-hint"{% endif %}{% if error %} aria-invalid="true"{% endif %}
+          class="w-full border rounded-lg px-4 py-2 text-sm focus:outline-solid focus:outline-2 focus:outline-brand">{{ values.get(field.name, '') }}</textarea>
+        {% elif field.kind == "choice" %}
+        <select id="{{ field.name }}" name="{{ field.name }}"{% if field.required %} required{% endif %}{% if error %} aria-invalid="true"{% endif %}
+          class="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:outline-solid focus:outline-2 focus:outline-brand">
+          <option value="">{{ _("Bitte wählen") }}</option>
+          {% for value, label in field.choices %}
+          <option value="{{ value }}"{% if values.get(field.name) == value %} selected{% endif %}>{{ _(label) }}</option>
+          {% endfor %}
+        </select>
+        {% else %}
+        <input type="{{ 'email' if field.kind == 'email' else 'url' if field.kind == 'url' else 'text' }}" id="{{ field.name }}" name="{{ field.name }}" maxlength="{{ field.max_length }}" value="{{ values.get(field.name, '') }}"{% if field.required %} required{% endif %}{% if error %} aria-invalid="true"{% endif %}
+          class="w-full border rounded-lg px-4 py-2 text-sm focus:outline-solid focus:outline-2 focus:outline-brand">
+        {% endif %}
+        {% if field.hint %}<p id="{{ field.name }}-hint" class="text-xs text-ink-muted mt-1">{{ _(field.hint) }}</p>{% endif %}
+        {% if error %}<p class="text-sm mt-1" role="alert">{{ _(error) }}</p>{% endif %}
+      </div>
+      {% endfor %}
+
+      <section aria-labelledby="contact-privacy-heading" class="border-y border-slate-200 py-4 text-sm">
+        <h2 id="contact-privacy-heading" class="font-semibold mb-1">{{ _("Datenschutz") }}</h2>
+        <p class="mb-2">{{ _("Wir nutzen Ihre Angaben nur, um Ihre Meldung zu bearbeiten und Ihnen zu antworten. Wir veröffentlichen sie nicht.") }}</p>
+        <p class="mb-2">{{ _("E-Mails zu diesem Fall versenden und empfangen wir über AgentMail. AgentMail bearbeitet die Nachrichten in unserem Auftrag.") }}</p>
+        <p class="mb-2">{{ _("Wir löschen den Fall %(months)s Monate nachdem wir ihn abgeschlossen haben.", months=contact_case_retention_months) }}</p>
+        <p><a href="/datenschutz#kontaktformulare" class="text-brand underline">{{ _("Mehr in der Datenschutzerklärung") }}</a></p>
+      </section>
+
+      <button type="submit" class="bg-brand text-white font-semibold px-5 py-2 rounded-lg focus:outline-solid focus:outline-2 focus:outline-offset-2 focus:outline-brand">{{ _("Meldung senden") }}</button>
+    </form>
+    {% endif %}
+  </div>
+{% endblock %}

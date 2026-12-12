@@ -1,0 +1,1047 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Contact cases through Flask, real PostgreSQL and a recording AgentMail fake."""
+
+import datetime
+import json
+import re
+from types import SimpleNamespace
+
+import pytest
+
+import agentmail_sender
+import contact_cases
+from store import contact_case
+from tests import security_review_fixtures
+from tests import test_interest_postgres as interest_postgres_tests
+
+app_module = security_review_fixtures.app_module
+interest_database = interest_postgres_tests.interest_database
+
+pytestmark = pytest.mark.integration
+
+FORM = "/kontakt/vnb-prozess"
+ADMIN_TOKEN = "synthetic-admin-credential"
+INTERNAL_TOKEN = "synthetic-internal-credential"
+WEBHOOK_SECRET = "whsec_" + "B" * 43 + "="
+SUBMITTER = "prozess@vnb.example.ch"
+
+
+class RecordingSender:
+    """Deterministic thread identifiers; set ``fail`` to refuse sends."""
+
+    def __init__(self):
+        self.sent = []
+        self.replies = []
+        self.fail = False
+        self.during_send = None
+        self.stored = {}
+        self._count = 0
+
+    def _next(self):
+        if self.fail:
+            raise agentmail_sender.AgentMailSendError("refused by the fake")
+        self._count += 1
+        return self._count
+
+    def send(self, *, to, subject, text, idempotency_key=None):
+        if self.during_send is not None:
+            hook, self.during_send = self.during_send, None
+            hook()
+        number = self._next()
+        self.sent.append(
+            {
+                "to": to,
+                "subject": subject,
+                "text": text,
+                "idempotency_key": idempotency_key,
+            }
+        )
+        return agentmail_sender.SentMessage(f"msg-{number}", f"thread-{number}")
+
+    def reply(self, *, message_id, to, text):
+        if self.during_send is not None:
+            hook, self.during_send = self.during_send, None
+            hook()
+        number = self._next()
+        self.replies.append({"message_id": message_id, "to": to, "text": text})
+        return agentmail_sender.SentMessage(f"reply-{number}", "thread-reply")
+
+    def get_message(self, message_id):
+        if message_id not in self.stored:
+            raise agentmail_sender.AgentMailSendError("not found by the fake")
+        return self.stored[message_id]
+
+
+@pytest.fixture
+def contact(app_module, interest_database, monkeypatch):
+    monkeypatch.setenv("ADMIN_TOKEN", ADMIN_TOKEN)
+    monkeypatch.setenv("INTERNAL_TOKEN", INTERNAL_TOKEN)
+    monkeypatch.setenv("AGENTMAIL_WEBHOOK_SECRET", "")
+    monkeypatch.setattr(contact_cases, "MIN_FILL_SECONDS", 0)
+    sender = RecordingSender()
+    web = app_module.web
+    web.extensions[agentmail_sender.EXTENSION] = sender
+    return SimpleNamespace(web=web, sender=sender, db=interest_database)
+
+
+def _form_token(client, path=FORM):
+    page = client.get(path)
+    assert page.status_code == 200
+    return re.search(r'name="form_token" value="([^"]+)"', page.text)[1]
+
+
+def _fields(**overrides):
+    return {
+        "name": "Erika Muster",
+        "email": SUBMITTER,
+        "vnb_name": "Netz Beispiel AG",
+        "filing_channel": "portal",
+        "source_url": "https://netz.example.ch/leg",
+        "message": "Die LEG meldet sich über unser Portal an.",
+        **overrides,
+    }
+
+
+def _submit(client, **overrides):
+    data = {"form_token": _form_token(client), "website": "", **_fields()}
+    data.update(overrides)
+    return client.post(FORM, data=data)
+
+
+def _without_nonce(response):
+    return re.sub(rb' nonce="[^"]+"', b"", response.data)
+
+
+def _operator(web):
+    client = web.test_client()
+    response = client.post("/admin/session", headers={"X-Admin-Token": ADMIN_TOKEN})
+    assert response.status_code == 302
+    with client.session_transaction() as state:
+        csrf = state["admin_csrf"]
+    return client, csrf
+
+
+def _only_case():
+    cases = contact_case.list_cases()
+    assert len(cases) == 1
+    return cases[0]
+
+
+def _inbound(thread_id, *, message_id="in-1", text="Danke, hier die Details."):
+    return {
+        "event_type": "message.received",
+        "message": {
+            "message_id": message_id,
+            "thread_id": thread_id,
+            "from": [SUBMITTER],
+            "subject": "Re: Ihre Meldung",
+            "timestamp": "2026-12-10T09:30:00Z",
+            "text": text,
+        },
+    }
+
+
+def _post_event(client, payload):
+    return client.post(
+        "/api/internal/agentmail",
+        json=payload,
+        headers={"X-Internal-Token": INTERNAL_TOKEN},
+    )
+
+
+# --- Public form -----------------------------------------------------------------
+
+
+def test_form_shows_privacy_notice_in_german_and_french(contact):
+    client = contact.web.test_client()
+    german = client.get(FORM)
+    assert german.status_code == 200
+    assert "LEG-Prozess beschreiben oder korrigieren" in german.text
+    assert "AgentMail" in german.text
+    assert "12 Monate" in german.text
+    assert 'href="/datenschutz#kontaktformulare"' in german.text
+
+    french = client.get(FORM + "?lang=fr-CH")
+    assert french.status_code == 200
+    assert "LEG-Prozess beschreiben" not in french.text
+    assert "AgentMail" in french.text
+    assert "12 mois" in french.text
+
+    privacy = client.get("/datenschutz")
+    assert 'id="kontaktformulare"' in privacy.text
+    assert "AgentMail" in privacy.text
+
+
+def test_unknown_topic_is_not_found(contact):
+    assert contact.web.test_client().get("/kontakt/unbekannt").status_code == 404
+
+
+def test_valid_submission_opens_one_case_and_starts_its_thread(contact):
+    client = contact.web.test_client()
+    response = _submit(client)
+
+    assert response.status_code == 200
+    assert "Vielen Dank für Ihre Meldung" in response.text
+    case = _only_case()
+    assert case["topic"] == "vnb_process"
+    assert case["status"] == "open"
+    assert case["submitter_name"] == "Erika Muster"
+    assert case["submitter_email"] == SUBMITTER
+    assert case["locale"] == "de_CH"
+    assert case["fields"] == {
+        "vnb_name": "Netz Beispiel AG",
+        "filing_channel": "portal",
+        "source_url": "https://netz.example.ch/leg",
+    }
+    assert case["confirmation_state"] == "sent"
+    assert case["thread_id"] == "thread-1"
+    messages = contact_case.list_messages(case["id"])
+    assert [(m["direction"], m["sender"], m["body"]) for m in messages] == [
+        ("inbound", SUBMITTER, "Die LEG meldet sich über unser Portal an.")
+    ]
+    assert [mail["to"] for mail in contact.sender.sent] == [SUBMITTER]
+
+
+def test_confirmation_never_contains_submitted_text(contact):
+    written = {
+        "name": "Name-ZX81",
+        "vnb_name": "Betreiber-QW77",
+        "source_url": "https://evil.example.com/phish-RT55",
+        "message": "Klicken Sie hier: https://evil.example.com/phish-RT55 NACHRICHT-PL44",
+    }
+    _submit(contact.web.test_client(), **written)
+
+    (mail,) = contact.sender.sent
+    case = _only_case()
+    combined = mail["subject"] + "\n" + mail["text"]
+    for value in written.values():
+        assert value not in combined
+    for token in ("ZX81", "QW77", "RT55", "PL44", "evil.example.com"):
+        assert token not in combined
+    assert case["reference"] in mail["subject"]
+    assert case["reference"] in mail["text"]
+    assert "LEG-Prozess beschreiben oder korrigieren" in mail["text"]
+    assert "Nächster Schritt" in mail["text"]
+    assert "/datenschutz" in mail["text"]
+
+
+def test_french_submission_gets_a_french_confirmation(contact):
+    client = contact.web.test_client()
+    token = _form_token(client, FORM + "?lang=fr-CH")
+    client.post(
+        FORM + "?lang=fr-CH", data={"form_token": token, "website": "", **_fields()}
+    )
+
+    case = _only_case()
+    assert case["locale"] == "fr_CH"
+    (mail,) = contact.sender.sent
+    assert "Nächster Schritt" not in mail["text"]
+    assert "lang=fr-CH" in mail["text"]
+
+
+def test_invalid_submission_shows_errors_and_saves_nothing(contact):
+    response = _submit(contact.web.test_client(), email="kein-mail", message="")
+
+    assert response.status_code == 422
+    assert contact_case.list_cases() == []
+    assert contact.sender.sent == []
+
+
+def test_failed_confirmation_keeps_the_case_and_an_admin_can_resend(contact):
+    contact.sender.fail = True
+    response = _submit(contact.web.test_client())
+
+    assert response.status_code == 200
+    assert "Vielen Dank für Ihre Meldung" in response.text
+    case = _only_case()
+    assert case["confirmation_state"] == "failed"
+    assert case["confirmation_error"] == "send_failed"
+    assert case["thread_id"] is None
+
+    operator, csrf = _operator(contact.web)
+    page = operator.get(f"/admin/contact-cases/{case['id']}")
+    assert page.status_code == 200
+    assert "send_failed" in page.text
+    assert "Bestätigung erneut senden" in page.text
+
+    contact.sender.fail = False
+    resend = operator.post(
+        f"/admin/contact-cases/{case['id']}/resend-confirmation",
+        data={"csrf_token": csrf},
+    )
+    assert resend.status_code == 303
+    case = contact_case.get_case(case["id"])
+    assert case["confirmation_state"] == "sent"
+    assert case["thread_id"] == "thread-1"
+    assert len(contact.sender.sent) == 1
+
+
+# --- Abuse controls ----------------------------------------------------------------
+
+
+def test_honeypot_returns_the_success_page_without_case_or_mail(contact):
+    client = contact.web.test_client()
+    trapped = _submit(client, website="https://spam.example.com")
+    assert contact_case.list_cases() == []
+    assert contact.sender.sent == []
+
+    genuine = _submit(client)
+    assert trapped.status_code == genuine.status_code == 200
+    assert _without_nonce(trapped) == _without_nonce(genuine)
+
+
+def test_too_fast_or_unsigned_submit_returns_success_without_case_or_mail(
+    contact, monkeypatch
+):
+    monkeypatch.setattr(contact_cases, "MIN_FILL_SECONDS", 3600)
+    client = contact.web.test_client()
+    fast = _submit(client)
+    missing = client.post(FORM, data={"website": "", **_fields()})
+    forged = _submit(client, form_token="forged.token")
+
+    for response in (fast, missing, forged):
+        assert response.status_code == 200
+        assert "Vielen Dank für Ihre Meldung" in response.text
+    assert contact_case.list_cases() == []
+    assert contact.sender.sent == []
+
+
+@pytest.fixture
+def limited(interest_database, monkeypatch):
+    from security_extensions import limiter
+
+    monkeypatch.setattr(limiter, "enabled", True)
+    monkeypatch.setenv("ADMIN_TOKEN", ADMIN_TOKEN)
+    monkeypatch.setattr(contact_cases, "MIN_FILL_SECONDS", 0)
+    web = security_review_fixtures.make_web()
+    sender = RecordingSender()
+    web.extensions[agentmail_sender.EXTENSION] = sender
+    return SimpleNamespace(web=web, sender=sender)
+
+
+def test_submits_are_rate_limited_per_client_address(limited):
+    client = limited.web.test_client()
+    statuses = [
+        client.post(FORM, data={"website": "trap"}).status_code for _ in range(6)
+    ]
+    assert statuses == [200] * 5 + [429]
+    other = limited.web.test_client()
+    assert (
+        other.post(
+            FORM, data={"website": "trap"}, environ_base={"REMOTE_ADDR": "10.0.0.9"}
+        ).status_code
+        == 200
+    )
+
+
+def test_confirmation_mail_is_capped_per_recipient(limited):
+    for number in range(4):
+        # Separate client addresses keep the per-address submit limit apart.
+        client = limited.web.test_client()
+        client.post(
+            FORM,
+            data={
+                "form_token": _form_token(client),
+                "website": "",
+                **_fields(message=f"Meldung {number}"),
+            },
+            environ_base={"REMOTE_ADDR": f"10.0.1.{number}"},
+        )
+
+    cases = contact_case.list_cases()
+    assert len(cases) == 4
+    states = sorted(
+        (case["confirmation_state"], case["confirmation_error"]) for case in cases
+    )
+    assert states == [("failed", "recipient_limit")] + [("sent", None)] * 3
+    assert len(limited.sender.sent) == 3
+
+
+# --- Admin pages -----------------------------------------------------------------
+
+
+def test_admin_case_pages_require_an_admin_session(contact):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    anonymous = contact.web.test_client()
+    header_only = {"X-Admin-Token": ADMIN_TOKEN}
+
+    assert anonymous.get("/admin/contact-cases").status_code == 403
+    assert anonymous.get(f"/admin/contact-cases/{case['id']}").status_code == 403
+    # Case pages accept only the browser session, not the machine header.
+    assert anonymous.get("/admin/contact-cases", headers=header_only).status_code == 403
+
+    operator, _csrf = _operator(contact.web)
+    listing = operator.get("/admin/contact-cases")
+    assert listing.status_code == 200
+    assert case["reference"] in listing.text
+    assert (
+        operator.get("/admin/contact-cases?status=closed").text.count(case["reference"])
+        == 0
+    )
+    detail = operator.get(f"/admin/contact-cases/{case['id']}")
+    assert "Die LEG meldet sich über unser Portal an." in detail.text
+
+
+def test_reply_requires_csrf_and_is_sent_in_the_case_thread(contact):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+
+    assert operator.post(path, data={"body": "Danke"}).status_code == 403
+    assert (
+        operator.post(path, data={"body": "Danke", "csrf_token": "x"}).status_code
+        == 403
+    )
+    assert contact.sender.replies == []
+
+    response = operator.post(
+        path, data={"body": "Danke für die Angaben.", "csrf_token": csrf}
+    )
+    assert response.status_code == 303
+    assert contact.sender.replies == [
+        {"message_id": "msg-1", "to": SUBMITTER, "text": "Danke für die Angaben."}
+    ]
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "answered"
+    outbound = contact_case.list_messages(case["id"])[-1]
+    assert (outbound["direction"], outbound["body"]) == (
+        "outbound",
+        "Danke für die Angaben.",
+    )
+
+
+def test_a_failed_reply_changes_nothing(contact):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    contact.sender.fail = True
+
+    response = operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": "Danke", "csrf_token": csrf},
+    )
+    assert response.status_code == 503
+    assert contact_case.get_case(case["id"])["status"] == "open"
+    assert len(contact_case.list_messages(case["id"])) == 1
+
+
+# --- Webhook threading -------------------------------------------------------------
+
+
+def test_inbound_reply_on_a_matching_thread_reopens_the_case(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": "Welches Portal?", "csrf_token": csrf},
+    )
+    long_text = "x" * (contact_case.MESSAGE_MAX_CHARS + 500)
+
+    response = _post_event(client, _inbound("thread-1", text=long_text))
+
+    assert response.status_code == 200
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "open"
+    inbound = contact_case.list_messages(case["id"])[-1]
+    assert inbound["direction"] == "inbound"
+    assert inbound["sender"] == SUBMITTER
+    assert inbound["body"] == "x" * contact_case.MESSAGE_MAX_CHARS
+    assert inbound["occurred_at"] == datetime.datetime(
+        2026, 12, 10, 9, 30, tzinfo=datetime.UTC
+    )
+    assert contact.db.get_ops_snapshots(limit=10) == []
+
+    # A repeated delivery of the same provider message appends nothing.
+    _post_event(client, _inbound("thread-1", text=long_text))
+    assert len(contact_case.list_messages(case["id"])) == 3
+
+
+def test_reply_answers_the_latest_inbound_message(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    _post_event(client, _inbound("thread-1", message_id="in-7"))
+    operator, csrf = _operator(contact.web)
+    operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": "Danke", "csrf_token": csrf},
+    )
+    assert contact.sender.replies[-1]["message_id"] == "in-7"
+
+
+def test_inbound_reply_on_a_closed_case_is_recorded_and_reopens_it(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    assert contact_case.close_case(case["id"])
+
+    _post_event(client, _inbound("thread-1"))
+
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "open"
+    assert case["closed_at"] is None
+    assert contact_case.list_messages(case["id"])[-1]["body"] == (
+        "Danke, hier die Details."
+    )
+
+
+def test_unknown_thread_keeps_the_preview_only_ops_snapshot(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    long_text = "Vorschau " + "y" * 2000
+
+    response = _post_event(client, _inbound("thread-unknown", text=long_text))
+
+    assert response.status_code == 200
+    (snapshot,) = contact.db.get_ops_snapshots(limit=10)
+    assert snapshot["category"] == "lea_inbox"
+    payload = snapshot["payload"]
+    if isinstance(payload, str):
+        payload = json.loads(payload)
+    assert "body_text" not in payload
+    assert payload["text_preview"] == long_text[:280]
+    assert long_text[:281] not in json.dumps(snapshot, default=str)
+    assert len(contact_case.list_messages(case["id"])) == 1
+
+
+def _signed(body):
+    from svix.webhooks import Webhook
+
+    timestamp = datetime.datetime.now(datetime.UTC)
+    return {
+        "svix-id": "msg_contact",
+        "svix-timestamp": str(int(timestamp.timestamp())),
+        "svix-signature": Webhook(WEBHOOK_SECRET).sign(
+            "msg_contact", timestamp, body.decode()
+        ),
+    }
+
+
+def test_signed_events_thread_and_bad_signatures_are_rejected(contact, monkeypatch):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    monkeypatch.setenv("AGENTMAIL_WEBHOOK_SECRET", WEBHOOK_SECRET)
+    body = json.dumps(_inbound("thread-1", message_id="in-signed")).encode()
+    tampered = json.dumps(
+        _inbound("thread-1", message_id="in-tampered", text="Gefälscht")
+    ).encode()
+
+    unsigned = client.post(
+        "/api/internal/agentmail", data=body, content_type="application/json"
+    )
+    forged = client.post(
+        "/api/internal/agentmail",
+        data=tampered,
+        content_type="application/json",
+        headers=_signed(body),
+    )
+    assert unsigned.status_code == 403
+    assert forged.status_code == 403
+    assert len(contact_case.list_messages(case["id"])) == 1
+
+    signed = client.post(
+        "/api/internal/agentmail",
+        data=body,
+        content_type="application/json",
+        headers=_signed(body),
+    )
+    assert signed.status_code == 200
+    assert len(contact_case.list_messages(case["id"])) == 2
+
+
+# --- Not configured ----------------------------------------------------------------
+
+
+def test_without_agentmail_sending_forms_and_case_pages_are_not_found(contact):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    contact.web.extensions[agentmail_sender.EXTENSION] = None
+    anonymous = contact.web.test_client()
+
+    assert anonymous.get(FORM).status_code == 404
+    assert anonymous.post(FORM, data=_fields()).status_code == 404
+    assert operator.get("/admin/contact-cases").status_code == 404
+    assert operator.get(f"/admin/contact-cases/{case['id']}").status_code == 404
+    assert (
+        operator.post(
+            f"/admin/contact-cases/{case['id']}/reply",
+            data={"body": "x", "csrf_token": csrf},
+        ).status_code
+        == 404
+    )
+    assert 'id="kontaktformulare"' not in anonymous.get("/datenschutz").text
+
+
+# --- Review regressions ------------------------------------------------------------
+
+
+def test_head_with_form_data_never_writes(contact):
+    client = contact.web.test_client()
+    data = {"form_token": _form_token(client), "website": "", **_fields()}
+
+    response = client.open(FORM, method="HEAD", data=data)
+
+    assert response.status_code == 200
+    assert contact_case.list_cases() == []
+    assert contact.sender.sent == []
+
+
+def test_signed_reply_reopens_its_case_while_sending_is_off(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    assert contact_case.close_case(case["id"])
+    contact.web.extensions[agentmail_sender.EXTENSION] = None
+
+    response = _post_event(client, _inbound("thread-1", message_id="in-off"))
+
+    assert response.status_code == 200
+    assert contact_case.get_case(case["id"])["status"] == "open"
+    assert contact_case.list_messages(case["id"])[-1]["body"] == (
+        "Danke, hier die Details."
+    )
+    assert contact.db.get_ops_snapshots(limit=10) == []
+
+
+def test_overlapping_confirmation_resends_send_once(contact):
+    contact.sender.fail = True
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/resend-confirmation"
+    contact.sender.fail = False
+    overlapping = []
+    contact.sender.during_send = lambda: overlapping.append(
+        operator.post(path, data={"csrf_token": csrf})
+    )
+
+    first = operator.post(path, data={"csrf_token": csrf})
+
+    assert first.status_code == 303
+    assert overlapping[0].status_code == 303
+    assert len(contact.sender.sent) == 1
+    case = contact_case.get_case(case["id"])
+    assert case["confirmation_state"] == "sent"
+    assert case["thread_id"] == "thread-1"
+
+
+def test_confirmation_retries_reuse_one_provider_idempotency_key(contact):
+    contact.sender.fail = True
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    contact.sender.fail = False
+
+    operator.post(
+        f"/admin/contact-cases/{case['id']}/resend-confirmation",
+        data={"csrf_token": csrf},
+    )
+
+    (mail,) = contact.sender.sent
+    assert mail["idempotency_key"] == f"contact-case-{case['reference']}-confirmation"
+
+
+def test_inbound_during_a_reply_send_stays_unanswered(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    contact.sender.during_send = lambda: _post_event(
+        client, _inbound("thread-1", message_id="in-late")
+    )
+
+    operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": "Danke", "csrf_token": csrf},
+    )
+
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "open"
+    assert case["awaiting_since"] == datetime.datetime(
+        2026, 12, 10, 9, 30, tzinfo=datetime.UTC
+    )
+
+
+def test_reply_from_a_stale_page_answers_only_what_the_page_showed(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    page = operator.get(f"/admin/contact-cases/{case['id']}")
+    answers = re.search(r'name="answers" value="(\d+)"', page.text)[1]
+    _post_event(client, _inbound("thread-1", message_id="in-unread"))
+
+    operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": "Danke", "csrf_token": csrf, "answers": answers},
+    )
+
+    assert contact.sender.replies[-1]["message_id"] == "msg-1"
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "open"
+    assert case["awaiting_since"] is not None
+
+
+@pytest.mark.parametrize("answers", ["\u00b2", "\u0661", "abc"])
+def test_a_malformed_answers_field_is_treated_as_missing(contact, answers):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+
+    response = operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": "Danke", "csrf_token": csrf, "answers": answers},
+    )
+
+    assert response.status_code < 500
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    now = SimpleNamespace(value=1_000_000.9)
+    monkeypatch.setattr(contact_cases, "_clock", lambda: now.value)
+    monkeypatch.setattr(contact_cases, "MIN_FILL_SECONDS", 4)
+    return now
+
+
+def _post_form(client, token, **overrides):
+    return client.post(
+        FORM, data={"form_token": token, "website": "", **_fields(**overrides)}
+    )
+
+
+def test_minimum_fill_time_keeps_fractions(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += 3.1
+    response = _post_form(client, token)
+
+    assert response.status_code == 200
+    assert contact_case.list_cases() == []
+    clock.value += 1
+    _post_form(client, token)
+    assert len(contact_case.list_cases()) == 1
+
+
+def test_form_token_is_single_use(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += 5
+
+    first = _post_form(client, token)
+    replay = _post_form(client, token, message="Noch einmal")
+
+    assert first.status_code == replay.status_code == 200
+    assert "Vielen Dank für Ihre Meldung" in replay.text
+    assert len(contact_case.list_cases()) == 1
+    assert len(contact.sender.sent) == 1
+
+
+def test_form_token_is_bound_to_the_browser_session(contact, clock):
+    token = _form_token(contact.web.test_client())
+    clock.value += 5
+
+    response = _post_form(contact.web.test_client(), token)
+
+    assert response.status_code == 200
+    assert contact_case.list_cases() == []
+    assert contact.sender.sent == []
+
+
+def test_form_token_expires(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += contact_cases.MAX_FORM_AGE_SECONDS + 1
+
+    _post_form(client, token)
+
+    assert contact_case.list_cases() == []
+
+
+def _large_inbound(message_id):
+    payload = _inbound("thread-1", message_id=message_id)
+    del payload["message"]["text"]
+    payload["message"]["body_url"] = "https://files.example/body"
+    return payload
+
+
+def test_an_omitted_large_body_is_fetched_as_capped_text(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    contact.sender.stored["in-large"] = {
+        "html": "<p>Lange Antwort</p>" + "<p>" + "w" * 70_000 + "</p>"
+    }
+
+    _post_event(client, _large_inbound("in-large"))
+
+    body = contact_case.list_messages(case["id"])[-1]["body"]
+    assert body.startswith("Lange Antwort\nwww")
+    assert len(body) == contact_case.MESSAGE_MAX_CHARS
+    assert contact_case.get_case(case["id"])["attention"] is None
+
+
+@pytest.mark.parametrize("configured", [True, False])
+def test_an_unfetchable_large_body_is_flagged_for_an_admin(contact, configured):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    if not configured:
+        contact.web.extensions[agentmail_sender.EXTENSION] = None
+
+    _post_event(client, _large_inbound("in-missing"))
+
+    body = contact_case.list_messages(case["id"])[-1]["body"]
+    assert body == contact_cases.BODY_UNAVAILABLE
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "open"
+    assert case["attention"] == "body_unavailable"
+    if configured:
+        operator, _csrf = _operator(contact.web)
+        assert "Nachrichtentext fehlt" in operator.get("/admin/contact-cases").text
+        page = operator.get(f"/admin/contact-cases/{case['id']}")
+        assert "Nachrichtentext fehlt" in page.text
+
+
+def _wait_for_lock_waiter(timeout=10):
+    import time
+
+    import database
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        with database.get_connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT count(*) AS waiting FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                """
+            )
+            if cur.fetchone()["waiting"]:
+                return
+        time.sleep(0.02)
+    raise AssertionError("the reply never waited for the case lock")
+
+
+def test_inbound_committed_while_a_reply_waits_for_the_case_stays_unanswered(
+    contact,
+):
+    import threading
+
+    import database
+
+    _submit(contact.web.test_client())
+    case = _only_case()
+    through = contact_case.list_messages(case["id"])[-1]["id"]
+    outcome = {}
+
+    def reply():
+        outcome["recorded"] = contact_case.record_reply(
+            case["id"],
+            sender="OpenLEG",
+            body="Danke",
+            provider_message_id="reply-late",
+            answered_through=through,
+        )
+
+    worker = threading.Thread(target=reply, daemon=True)
+    with database.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT id FROM contact_cases WHERE id = %s FOR UPDATE", (case["id"],)
+        )
+        cur.execute(
+            """
+            INSERT INTO contact_case_messages
+                (case_id, direction, sender, body, provider_message_id, occurred_at)
+            VALUES (%s, 'inbound', %s, 'Noch etwas', 'in-race',
+                    '2026-12-10T09:30:00Z')
+            """,
+            (case["id"], SUBMITTER),
+        )
+        cur.execute(
+            """
+            UPDATE contact_cases
+            SET status = 'open', attention = 'body_unavailable',
+                awaiting_since = COALESCE(awaiting_since, '2026-12-10T09:30:00Z')
+            WHERE id = %s
+            """,
+            (case["id"],),
+        )
+        worker.start()
+        _wait_for_lock_waiter()
+    worker.join(10)
+
+    assert outcome["recorded"] is True
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "open"
+    assert case["attention"] == "body_unavailable"
+    assert case["awaiting_since"] is not None
+
+
+def test_a_reply_from_an_older_page_keeps_a_newer_answer(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    path = f"/admin/contact-cases/{case['id']}"
+    operator, csrf = _operator(contact.web)
+    old = re.search(r'name="answers" value="(\d+)"', operator.get(path).text)[1]
+    _post_event(client, _inbound("thread-1", message_id="in-new"))
+    new = re.search(r'name="answers" value="(\d+)"', operator.get(path).text)[1]
+
+    operator.post(
+        f"{path}/reply", data={"body": "Neu", "csrf_token": csrf, "answers": new}
+    )
+    operator.post(
+        f"{path}/reply", data={"body": "Alt", "csrf_token": csrf, "answers": old}
+    )
+
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "answered"
+    assert case["awaiting_since"] is None
+
+
+def test_html_truncated_before_any_text_is_flagged_for_an_admin(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    image = '<img src="data:image/png;base64,' + "A" * 1_000_000
+    payload = _inbound("thread-1", message_id="in-image")
+    del payload["message"]["text"]
+    payload["message"]["html"] = "<p>" + image + '"><p>Antwort</p>'
+    contact.sender.stored["in-image"] = {"html": payload["message"]["html"]}
+
+    _post_event(client, payload)
+
+    body = contact_case.list_messages(case["id"])[-1]["body"]
+    assert body == contact_cases.BODY_UNAVAILABLE
+    assert contact_case.get_case(case["id"])["attention"] == "body_unavailable"
+
+
+def test_an_expired_form_keeps_the_draft_and_asks_to_send_again(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += contact_cases.MAX_FORM_AGE_SECONDS + 1
+
+    response = _post_form(client, token, message="Mein langer Entwurf")
+
+    assert "Vielen Dank für Ihre Meldung" not in response.text
+    assert "Das Formular ist abgelaufen" in response.text
+    assert "Mein langer Entwurf" in response.text
+    fresh = re.search(r'name="form_token" value="([^"]+)"', response.text)[1]
+    assert fresh != token
+    assert contact_case.list_cases() == []
+    assert contact.sender.sent == []
+
+    clock.value += 5
+    _post_form(client, fresh, message="Mein langer Entwurf")
+    assert len(contact_case.list_cases()) == 1
+
+
+def test_a_consumed_token_replayed_after_expiry_stays_silent(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += 5
+    _post_form(client, token)
+    clock.value += contact_cases.MAX_FORM_AGE_SECONDS
+
+    replay = _post_form(client, token, message="Noch einmal")
+
+    assert "Vielen Dank für Ihre Meldung" in replay.text
+    assert len(contact_case.list_cases()) == 1
+    assert len(contact.sender.sent) == 1
+
+
+def _expire_browser_session(client):
+    """Drop the signed session, as Flask does once it outlives its lifetime."""
+    with client.session_transaction() as state:
+        state.clear()
+
+
+def test_an_expired_session_keeps_the_draft_and_sends_on_resubmit(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += 3601
+    _expire_browser_session(client)
+
+    response = _post_form(client, token, message="Mein langer Entwurf")
+
+    assert "Vielen Dank für Ihre Meldung" not in response.text
+    assert "Das Formular ist abgelaufen" in response.text
+    assert "Mein langer Entwurf" in response.text
+    assert contact_case.list_cases() == []
+    assert contact.sender.sent == []
+
+    fresh = re.search(r'name="form_token" value="([^"]+)"', response.text)[1]
+    clock.value += 5
+    sent = _post_form(client, fresh, message="Mein langer Entwurf")
+    assert "Vielen Dank für Ihre Meldung" in sent.text
+    assert len(contact_case.list_cases()) == 1
+    assert len(contact.sender.sent) == 1
+
+
+def test_a_renewed_draft_keeps_its_nonce_across_retries(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += 3601
+    _expire_browser_session(client)
+
+    first = _post_form(client, token, message="Mein langer Entwurf")
+    fresh = re.search(r'name="form_token" value="([^"]+)"', first.text)[1]
+    clock.value += 5
+    _post_form(client, fresh, message="Mein langer Entwurf")
+    _expire_browser_session(client)
+    retry = _post_form(client, token, message="Mein langer Entwurf")
+    again = re.search(r'name="form_token" value="([^"]+)"', retry.text)
+    if again:
+        clock.value += 5
+        _post_form(client, again[1], message="Mein langer Entwurf")
+
+    assert len(contact_case.list_cases()) == 1
+    assert len(contact.sender.sent) == 1
+
+
+def test_a_too_fast_submit_from_another_session_stays_silent(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += 1
+    _expire_browser_session(client)
+
+    response = _post_form(client, token)
+
+    assert "Vielen Dank für Ihre Meldung" in response.text
+    assert contact_case.list_cases() == []
+
+
+def test_a_restored_draft_keeps_its_fill_time(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += contact_cases.MAX_FORM_AGE_SECONDS + 1
+    restored = _post_form(client, token)
+    fresh = re.search(r'name="form_token" value="([^"]+)"', restored.text)[1]
+
+    clock.value += 1
+    _post_form(client, fresh)
+
+    assert len(contact_case.list_cases()) == 1
+    assert len(contact.sender.sent) == 1
+
+
+def test_a_corrected_submission_keeps_its_fill_time(contact, clock):
+    client = contact.web.test_client()
+    token = _form_token(client)
+    clock.value += 5
+    rejected = _post_form(client, token, email="kein-mail")
+    assert rejected.status_code == 422
+    fresh = re.search(r'name="form_token" value="([^"]+)"', rejected.text)[1]
+
+    clock.value += 1
+    _post_form(client, fresh)
+
+    assert len(contact_case.list_cases()) == 1

@@ -78,6 +78,19 @@
       {{ _("Für Anfragen wenden Sie sich bitte an:") }} <a href="mailto:{{ contact_email }}" class="underline">{{ contact_email }}</a>
     </p>
 
+    {% if contact_cases_enabled is defined and contact_cases_enabled %}
+    <h2 id="kontaktformulare" class="text-xl font-semibold mt-6 mb-2">{{ _("10. Kontaktformulare") }}</h2>
+    <p class="mb-4">
+      {{ _("Wenn Sie uns über ein Kontaktformular schreiben, speichern wir Ihren Namen, Ihre E-Mail-Adresse, Ihre Sprache, Ihre Angaben im Formular und den folgenden E-Mail-Verlauf als Kontaktfall. Wir nutzen diese Daten nur, um Ihre Meldung zu bearbeiten und Ihnen zu antworten. Wir veröffentlichen sie nicht.") }}
+    </p>
+    <p class="mb-4">
+      {{ _("E-Mails zu einem Kontaktfall versenden und empfangen wir über AgentMail. AgentMail bearbeitet die Nachrichten in unserem Auftrag.") }}
+    </p>
+    <p class="mb-4">
+      {{ _("Wir löschen einen Kontaktfall %(months)s Monate nachdem wir ihn abgeschlossen haben. Offene Fälle bleiben gespeichert, bis wir sie abschliessen.", months=contact_case_retention_months) }}
+    </p>
+    {% endif %}
+
     <a href="/" class="inline-block mt-6 text-sm underline">{{ _("Zurück zur Startseite") }}</a>
   </div>
 {% endblock %}

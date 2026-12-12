@@ -27,8 +27,10 @@ from flask import (
 from redis.exceptions import RedisError
 
 import agentmail_event
+import agentmail_sender
 import billing_workspace
 import calculated_values_intake
+import contact_cases
 import database as db
 import leg_registry
 import municipality
@@ -41,6 +43,7 @@ import vnb_process_directory as directory
 from i18n import gettext as _
 from security_extensions import limiter
 from security_utils import log_security_event
+from store import contact_case
 from translation_markers import gettext_noop
 
 try:
@@ -86,6 +89,10 @@ _ADMIN_BROWSER_ENDPOINTS = frozenset(
         "admin.admin_record_vnb_process_fact",
         "admin.admin_link_vnb_process_entry",
         "admin.admin_unlink_vnb_process_entry",
+        "admin.admin_contact_cases",
+        "admin.admin_contact_case",
+        "admin.admin_reply_contact_case",
+        "admin.admin_resend_contact_case_confirmation",
         "admin.admin_logout",
     }
 )
@@ -523,21 +530,33 @@ def api_internal_ops_snapshot():
 @admin_bp.route("/api/internal/agentmail", methods=["POST"])
 def api_internal_agentmail():
     _verify_agentmail_request()
-    event = agentmail_event.build_event(request.get_json(silent=True))
+    event = agentmail_event.build_thread_event(request.get_json(silent=True))
     if event["event_type"] not in {
         "message.received",
         "message.received.unauthenticated",
         "inbound_email.received",
     }:
         return jsonify({"ok": True, "ignored": True})
+    store_failed = False
+    try:
+        threaded = contact_cases.thread_inbound(event, event["body_text"])
+    except contact_case.ContactCaseStoreError:
+        # Keep the mail visible in the ops inbox when case storage fails.
+        threaded, store_failed = False, True
+    if threaded:
+        return jsonify({"ok": True})
+    event = agentmail_event.snapshot_payload(event)
     summary = event.get("subject") or event.get("from_email") or "Inbound LEA mail"
-    db.save_ops_snapshot(
+    saved = db.save_ops_snapshot(
         source="agentmail",
         category="lea_inbox",
         summary_text=summary,
         status="received",
         payload=event,
     )
+    if store_failed and not saved:
+        # Neither store kept the mail; a 503 makes AgentMail deliver it again.
+        return jsonify({"ok": False}), 503
     return jsonify({"ok": True})
 
 
@@ -911,6 +930,132 @@ def admin_unlink_vnb_process_entry(entry_id):
     except psycopg2.Error:
         abort(503)
     return redirect(url_for("admin.admin_vnb_process_entry", entry_id=entry_id))
+
+
+def _require_contact_case_admin():
+    # Without AgentMail sending there are no contact cases to administer.
+    if not contact_cases.enabled():
+        abort(404)
+    require_admin(session_only=True)
+
+
+def _contact_case_or_404(case_id):
+    try:
+        case = contact_case.get_case(case_id)
+    except contact_case.ContactCaseStoreError:
+        abort(503)
+    if case is None:
+        abort(404)
+    return case
+
+
+def _contact_case_page(case, *, error=None, status=200, draft=""):
+    try:
+        messages = contact_case.list_messages(case["id"])
+    except contact_case.ContactCaseStoreError:
+        abort(503)
+    return render_template(
+        "admin/contact_case.html",
+        case=case,
+        messages=messages,
+        topic_title=contact_cases.topic_title(case["topic"]),
+        csrf_token=session["admin_csrf"],
+        error=error,
+        draft=draft,
+    ), status
+
+
+@admin_bp.get("/admin/contact-cases")
+def admin_contact_cases():
+    _require_contact_case_admin()
+    status = request.args.get("status") or None
+    topic = request.args.get("topic") or None
+    if status not in (None, *contact_case.STATUSES):
+        status = None
+    if topic not in (None, *contact_cases.TOPICS):
+        topic = None
+    try:
+        cases = contact_case.list_cases(status=status, topic=topic)
+    except contact_case.ContactCaseStoreError:
+        abort(503)
+    return render_template(
+        "admin/contact_cases.html",
+        cases=cases,
+        topics=contact_cases.TOPICS,
+        statuses=contact_case.STATUSES,
+        selected_status=status,
+        selected_topic=topic,
+    )
+
+
+@admin_bp.get("/admin/contact-cases/<int:case_id>")
+def admin_contact_case(case_id):
+    _require_contact_case_admin()
+    return _contact_case_page(_contact_case_or_404(case_id))
+
+
+def _answered_message_id():
+    """The newest message log id the reply form showed, or None."""
+    value = request.form.get("answers", "")
+    if value.isascii() and value.isdigit() and len(value) <= 18:
+        return int(value)
+    return None
+
+
+@admin_bp.post("/admin/contact-cases/<int:case_id>/reply")
+def admin_reply_contact_case(case_id):
+    _require_contact_case_admin()
+    case = _contact_case_or_404(case_id)
+    text = (request.form.get("body") or "").replace("\r\n", "\n").strip()
+    if not text or len(text) > contact_case.MESSAGE_MAX_CHARS:
+        return _contact_case_page(
+            case,
+            error=_("Schreiben Sie eine Antwort mit höchstens 10'000 Zeichen."),
+            status=422,
+            draft=text,
+        )
+    try:
+        contact_cases.reply(case, text, answering=_answered_message_id())
+    except contact_cases.ReplyUnavailable:
+        return _contact_case_page(
+            case,
+            error=_(
+                "Für diesen Fall gibt es keinen offenen E-Mail-Verlauf. Senden "
+                "Sie zuerst die Bestätigung erneut."
+            ),
+            status=409,
+            draft=text,
+        )
+    except agentmail_sender.AgentMailSendError:
+        return _contact_case_page(
+            case,
+            error=_("Die Antwort konnte nicht gesendet werden."),
+            status=503,
+            draft=text,
+        )
+    except contact_case.ContactCaseStoreError:
+        abort(503)
+    return redirect(url_for("admin.admin_contact_case", case_id=case_id), code=303)
+
+
+@admin_bp.post("/admin/contact-cases/<int:case_id>/resend-confirmation")
+def admin_resend_contact_case_confirmation(case_id):
+    _require_contact_case_admin()
+    case = _contact_case_or_404(case_id)
+    if case["confirmation_state"] == "sent":
+        return redirect(url_for("admin.admin_contact_case", case_id=case_id), code=303)
+    try:
+        sent = contact_cases.send_confirmation(case)
+    except contact_case.ContactCaseStoreError:
+        abort(503)
+    # None: another attempt is sending right now; the case page shows it.
+    if sent is False:
+        return _contact_case_page(
+            _contact_case_or_404(case_id),
+            error=_("Die Bestätigung konnte nicht gesendet werden."),
+            status=503,
+        )
+    return redirect(url_for("admin.admin_contact_case", case_id=case_id), code=303)
 
 
 @admin_bp.route("/admin/registry/<int:entry_id>/approve", methods=["POST"])

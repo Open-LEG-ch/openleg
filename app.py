@@ -27,6 +27,7 @@ from werkzeug.http import parse_date
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import access_token  # noqa: F401
+import agentmail_sender
 import app_config
 import clustering_run
 import dashboard as dashboard_module  # noqa: F401
@@ -53,6 +54,7 @@ import verein_commands
 from admin import admin_bp, require_admin
 from advisory_routes import advisory_bp
 from api_public import public_api_bp
+from contact_routes import contact_bp
 from cron import cron_bp
 from email_utils import send_email
 from equipment_routes import equipment_bp
@@ -1126,8 +1128,10 @@ def create_app(config=None, *, load_environment=True, check_database=True):
         events_bp,
         finance_bp,
         payments_bp,
+        contact_bp,
     ):
         application.register_blueprint(blueprint)
+    agentmail_sender.init_app(application)
     tenant_module.init_tenant_middleware(application, db=db)
 
     limiter.init_app(application)
