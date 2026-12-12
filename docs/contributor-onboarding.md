@@ -210,8 +210,11 @@ mypy --ignore-missing-imports --follow-imports=skip app.py database.py api_publi
 
 `doctor` reports `node`, `npm`, and `mypy` for this reason. Missing CI-only
 tools produce warnings, not a failing doctor result. The separate `ci/security`
-job runs gitleaks over Git history and checks the forbidden-path policy in
-`.github/forbidden-paths.txt`. Neither local gate runs those security checks.
+job runs gitleaks and checks the forbidden-path policy in
+`.github/forbidden-paths.txt`. On a pull request gitleaks scans only the PR's
+own commits; on a push to `main` it scans main's history. A nightly workflow,
+`secret-scan-all-branches.yml`, scans every branch without blocking merges.
+Neither local gate runs those security checks.
 Use the current workflows as the source of truth.
 
 ## PostgreSQL validation
