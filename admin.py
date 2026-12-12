@@ -97,6 +97,7 @@ _ADMIN_BROWSER_ENDPOINTS = frozenset(
         "admin.admin_insert_contact_case_template",
         "admin.admin_resend_contact_case_confirmation",
         "admin.admin_close_contact_case",
+        "admin.admin_apply_contact_case_fact",
         "admin.admin_logout",
     }
 )
@@ -948,10 +949,12 @@ def admin_unlink_vnb_process_entry(entry_id):
 
 
 def _require_contact_case_admin():
+    # The case pages also read the VNB process directory, so the admin
+    # session check comes first, like on every directory page.
+    require_admin(session_only=True)
     # Without AgentMail sending there are no contact cases to administer.
     if not contact_cases.enabled():
         abort(404)
-    require_admin(session_only=True)
 
 
 def _contact_case_or_404(case_id):
@@ -972,11 +975,18 @@ def _contact_case_with_submitter_or_409(case_id):
     return case
 
 
-def _contact_case_page(case, *, error=None, status=200, draft="", template=None):
+def _contact_case_page(
+    case, *, error=None, status=200, draft="", template=None, fact_form=None
+):
     try:
         messages = contact_case.list_messages(case["id"])
         events = contact_case.list_events(case["id"])
     except contact_case.ContactCaseStoreError:
+        abort(503)
+    try:
+        entries = db.list_vnb_process_entries()
+        cited_facts = db.list_vnb_process_facts_citing_case(case["id"])
+    except psycopg2.Error:
         abort(503)
     return render_template(
         "admin/contact_case.html",
@@ -989,6 +999,11 @@ def _contact_case_page(case, *, error=None, status=200, draft="", template=None)
         csrf_token=session["admin_csrf"],
         error=error,
         draft=draft,
+        directory=directory,
+        vnb_entries=entries,
+        cited_facts=cited_facts,
+        fact_form=fact_form or {},
+        today=_zurich_today().isoformat(),
     ), status
 
 
@@ -1111,6 +1126,36 @@ def admin_reply_contact_case(case_id):
         )
     except contact_case.ContactCaseStoreError:
         abort(503)
+    return redirect(url_for("admin.admin_contact_case", case_id=case_id), code=303)
+
+
+@admin_bp.post("/admin/contact-cases/<int:case_id>/facts")
+def admin_apply_contact_case_fact(case_id):
+    """Record what a case says as a directory fact, citing the case.
+
+    This admin action is the only way a contact case reaches the directory.
+    The case's status and message log stay as they are.
+    """
+    _require_contact_case_admin()
+    case = _contact_case_or_404(case_id)
+    try:
+        entry_id = directory.parse_entry_id(request.form)
+        fact = directory.parse_fact(
+            request.form, today=_zurich_today(), case_id=case_id
+        )
+        version = db.record_vnb_process_fact(
+            entry_id, fact, recorded_by=_admin_grant_identity()
+        )
+    except directory.InvalidInput as exc:
+        version, error = None, _(str(exc))
+    except db.VnbProcessSourceCaseMissing:
+        abort(404)
+    except psycopg2.Error:
+        abort(503)
+    else:
+        error = _("Bitte wählen Sie gültige Werte aus.") if version is None else None
+    if error:
+        return _contact_case_page(case, error=error, status=400, fact_form=request.form)
     return redirect(url_for("admin.admin_contact_case", case_id=case_id), code=303)
 
 

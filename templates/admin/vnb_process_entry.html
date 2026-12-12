@@ -31,7 +31,7 @@
             <th scope="row" class="px-4 py-2 text-left">{{ fact.version }}{% if loop.first %} ({{ _('aktuell') }}){% endif %}</th>
             <td>{{ _(directory.display_value(kind, fact.value)) if directory.FACT_KINDS[kind].choices else fact.value }}</td>
             <td>{{ _(directory.SOURCE_KINDS[fact.source_kind]) }}:
-              {% if fact.source_kind == 'url' %}{{ fact.source_url }}{% elif fact.source_kind == 'admin_note' %}{{ fact.source_note }}{% else %}{{ fact.source_case_id }}{% endif %}</td>
+              {% if fact.source_kind == 'url' %}{{ fact.source_url }}{% elif fact.source_kind == 'admin_note' %}{{ fact.source_note }}{% else %}<a class="text-brand underline" href="{{ url_for('admin.admin_contact_case', case_id=fact.source_case_id | int) }}">{{ fact.source_case_reference or fact.source_case_id }}</a>{% endif %}</td>
             <td><time datetime="{{ fact.observed_on.isoformat() }}">{{ fact.observed_on.strftime('%d.%m.%Y') }}</time></td>
             <td>{{ _(directory.VERIFICATION_STATUSES[fact.verification_status]) }}</td>
           </tr>

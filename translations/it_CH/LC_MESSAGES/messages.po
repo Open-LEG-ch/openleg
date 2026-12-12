@@ -24998,3 +24998,28 @@ msgstr "Il caso è stato chiuso nel frattempo. La sua bozza non è stata inviata
 #: templates/admin/contact_case.html:60
 msgid "Nicht gesendeter Entwurf"
 msgstr "Bozza non inviata"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:58
+msgid "Fakten aus diesem Fall"
+msgstr "Fatti da questa richiesta"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:71
+msgid "Dieser Fall belegt noch keine Fakten."
+msgstr "Questa richiesta non è ancora la fonte di alcun fatto."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:77
+msgid "VNB-Prozesseintrag"
+msgstr "Voce dell’elenco dei processi GRD"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:96
+msgid "Als Fakt mit diesem Fall als Quelle speichern"
+msgstr "Salva come fatto con questa richiesta come fonte"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:99
+msgid "Legen Sie zuerst einen VNB-Prozesseintrag an."
+msgstr "Crei prima una voce nell’elenco dei processi GRD."

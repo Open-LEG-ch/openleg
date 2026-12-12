@@ -21012,3 +21012,23 @@ msgstr ""
 #: templates/admin/contact_case.html:60
 msgid "Nicht gesendeter Entwurf"
 msgstr "Nicht gesendeter Entwurf"
+
+#: templates/admin/contact_case.html:58
+msgid "Fakten aus diesem Fall"
+msgstr "Fakten aus diesem Fall"
+
+#: templates/admin/contact_case.html:71
+msgid "Dieser Fall belegt noch keine Fakten."
+msgstr "Dieser Fall belegt noch keine Fakten."
+
+#: templates/admin/contact_case.html:77
+msgid "VNB-Prozesseintrag"
+msgstr "VNB-Prozesseintrag"
+
+#: templates/admin/contact_case.html:96
+msgid "Als Fakt mit diesem Fall als Quelle speichern"
+msgstr "Als Fakt mit diesem Fall als Quelle speichern"
+
+#: templates/admin/contact_case.html:99
+msgid "Legen Sie zuerst einen VNB-Prozesseintrag an."
+msgstr "Legen Sie zuerst einen VNB-Prozesseintrag an."

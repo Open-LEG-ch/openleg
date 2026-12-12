@@ -55,6 +55,50 @@
   </ul>
   {% endif %}
 
+  <h2 class="text-xl font-semibold mb-2">{{ _('Fakten aus diesem Fall') }}</h2>
+  {% if cited_facts %}
+  <ul class="mb-4 text-sm">
+    {% for fact in cited_facts %}
+    <li>
+      <a class="text-brand underline" href="{{ url_for('admin.admin_vnb_process_entry', entry_id=fact.entry_id) }}">{{ fact.vnb_name }}</a>:
+      {{ _(directory.FACT_KINDS[fact.kind].label) }} = {{ _(directory.display_value(fact.kind, fact.value)) if directory.FACT_KINDS[fact.kind].choices else fact.value }}
+      ({{ _('Version') }} {{ fact.version }}, {{ _(directory.VERIFICATION_STATUSES[fact.verification_status]) }},
+      <time datetime="{{ fact.observed_on.isoformat() }}">{{ fact.observed_on.strftime('%d.%m.%Y') }}</time>)
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="mb-4 text-sm">{{ _('Dieser Fall belegt noch keine Fakten.') }}</p>
+  {% endif %}
+  {% if vnb_entries %}
+  {# Only this admin action turns a case into a directory fact. #}
+  <form method="post" action="{{ url_for('admin.admin_apply_contact_case_fact', case_id=case.id) }}" class="grid gap-2 max-w-xl mb-8 text-sm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="fact-entry">{{ _('VNB-Prozesseintrag') }}</label>
+    <select id="fact-entry" name="entry_id" class="border rounded px-3 py-2">
+      {% for entry in vnb_entries %}<option value="{{ entry.entry_id }}"{% if fact_form.get('entry_id') == entry.entry_id | string %} selected{% endif %}>{{ entry.vnb_name }}</option>{% endfor %}
+    </select>
+    <label for="fact-kind">{{ _('Faktenart') }}</label>
+    <select id="fact-kind" name="kind" class="border rounded px-3 py-2">
+      {% for kind, spec in directory.FACT_KINDS.items() %}<option value="{{ kind }}"{% if fact_form.get('kind') == kind %} selected{% endif %}>{{ _(spec.label) }}</option>{% endfor %}
+    </select>
+    <label for="fact-value">{{ _('Wert') }}</label>
+    <input id="fact-value" name="value" required maxlength="500" list="case-fact-choices" value="{{ fact_form.get('value', '') }}" class="border rounded px-3 py-2">
+    <datalist id="case-fact-choices">
+      {% for kind, spec in directory.FACT_KINDS.items() %}{% for value, label in spec.choices %}<option value="{{ value }}">{% endfor %}{% endfor %}
+    </datalist>
+    <label for="fact-observed-on">{{ _('Beobachtet am') }}</label>
+    <input id="fact-observed-on" name="observed_on" type="date" required max="{{ today }}" value="{{ fact_form.get('observed_on', today) }}" class="border rounded px-3 py-2">
+    <label for="fact-status">{{ _('Verifizierung') }}</label>
+    <select id="fact-status" name="verification_status" class="border rounded px-3 py-2">
+      {% for status, label in directory.VERIFICATION_STATUSES.items() %}<option value="{{ status }}"{% if fact_form.get('verification_status') == status %} selected{% endif %}>{{ _(label) }}</option>{% endfor %}
+    </select>
+    <p><button type="submit" class="underline">{{ _('Als Fakt mit diesem Fall als Quelle speichern') }}</button></p>
+  </form>
+  {% else %}
+  <p class="mb-8 text-sm"><a class="text-brand underline" href="{{ url_for('admin.admin_vnb_process_directory') }}">{{ _('Legen Sie zuerst einen VNB-Prozesseintrag an.') }}</a></p>
+  {% endif %}
+
   {% if case.status == 'closed' and draft %}
   {# A draft from a form sent after the case closed stays readable. #}
   <label for="unsent-draft" class="block text-sm font-medium">{{ _('Nicht gesendeter Entwurf') }}</label>

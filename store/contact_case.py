@@ -500,11 +500,11 @@ def close_case(case_id, *, seen_through=None):
 def cited_case_ids(cur, case_ids):
     """Return the ids among ``case_ids`` that a directory fact cites as evidence.
 
-    The retention purge never deletes a cited case. No directory facts exist
-    yet, so nothing is cited; the VNB process directory answers this from
-    its facts' source case once it ships.
+    The retention purge never deletes a cited case.
     """
-    return set()
+    from store import vnb_process_directory
+
+    return vnb_process_directory.cited_case_ids(cur, case_ids)
 
 
 def purge_closed_cases(now=None):

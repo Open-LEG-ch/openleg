@@ -16,6 +16,10 @@ class DuplicateEntry(Exception):
     """Another entry already uses this VNB name."""
 
 
+class SourceCaseMissing(Exception):
+    """The contact case a fact would cite no longer exists."""
+
+
 def _get_connection():
     import database
 
@@ -76,11 +80,14 @@ def get_entry(entry_id):
         if entry is None:
             return None
         cur.execute(
-            """SELECT kind, version, value, source_kind, source_url, source_note,
-                source_case_id, observed_on, verification_status, recorded_by,
-                recorded_at
-            FROM vnb_process_facts WHERE entry_id = %s
-            ORDER BY kind, version DESC""",
+            """SELECT f.kind, f.version, f.value, f.source_kind, f.source_url,
+                f.source_note, f.source_case_id, c.reference AS source_case_reference,
+                f.observed_on, f.verification_status, f.recorded_by, f.recorded_at
+            FROM vnb_process_facts f
+            LEFT JOIN contact_cases c
+                ON f.source_kind = 'contact_case' AND c.id::text = f.source_case_id
+            WHERE f.entry_id = %s
+            ORDER BY f.kind, f.version DESC""",
             (entry_id,),
         )
         facts = [dict(row) for row in cur.fetchall()]
@@ -109,6 +116,15 @@ def record_fact(entry_id, fact, *, recorded_by):
         )
         if cur.fetchone() is None:
             return None
+        if fact.get("source_kind") == "contact_case":
+            # Holding the case until commit keeps the retention purge, which
+            # skips locked cases, from deleting the evidence under this fact.
+            cur.execute(
+                "SELECT 1 FROM contact_cases WHERE id::text = %s FOR KEY SHARE",
+                (fact["source_case_id"],),
+            )
+            if cur.fetchone() is None:
+                raise SourceCaseMissing
         cur.execute(
             """INSERT INTO vnb_process_facts
             (entry_id, kind, version, value, source_kind, source_url, source_note,
@@ -128,6 +144,33 @@ def record_fact(entry_id, fact, *, recorded_by):
             },
         )
         return cur.fetchone()["version"]
+
+
+def facts_citing_case(case_id):
+    """Fact versions that name this contact case as their source, oldest first."""
+    with _get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """SELECT f.entry_id, e.vnb_name, f.kind, f.version, f.value,
+                f.observed_on, f.verification_status, f.recorded_at
+            FROM vnb_process_facts f
+            JOIN vnb_process_entries e ON e.entry_id = f.entry_id
+            WHERE f.source_kind = 'contact_case' AND f.source_case_id = %s
+            ORDER BY f.recorded_at, f.fact_id""",
+            (str(case_id),),
+        )
+        return [dict(row) for row in cur.fetchall()]
+
+
+def cited_case_ids(cur, case_ids):
+    """The ids among ``case_ids`` that a fact version names as its source."""
+    if not case_ids:
+        return set()
+    cur.execute(
+        """SELECT DISTINCT source_case_id FROM vnb_process_facts
+        WHERE source_kind = 'contact_case' AND source_case_id = ANY(%s)""",
+        ([str(case_id) for case_id in case_ids],),
+    )
+    return {int(row["source_case_id"]) for row in cur.fetchall()}
 
 
 def link_community(community_id, entry_id, *, linked_by):

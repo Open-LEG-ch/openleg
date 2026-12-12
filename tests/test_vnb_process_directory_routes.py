@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The VNB process directory has no public route (#1170, #1174).
+"""The VNB process directory has no public route (#1170, #1174, #1175).
 
 The route inventory walks the URL map. Every view that reaches the directory
-store must be a session-only OpenLEG admin page. The one exception is the
+store must be a session-only OpenLEG admin page: a directory page, or a
+contact case page, which lists the entries a case can be applied to. The one exception is the
 formation view of the LEG workspace, which reads the linked entry of the
 viewer's own LEG through a single store read; no other module may read the
 directory at all.
@@ -33,12 +34,21 @@ DIRECTORY_NAMES = {
         "link_vnb_process_entry",
         "unlink_vnb_process_entry",
         "get_linked_vnb_process_facts",
+        "VnbProcessSourceCaseMissing",
+        "list_vnb_process_facts_citing_case",
     )
 }
 # The formation view's only read and the one function that calls it.
 FORMATION_READ = "get_linked_vnb_process_facts"
 FORMATION_HELPER = "_formation_vnb_process"
-DIRECTORY_HELPERS = {"_vnb_process_directory_page", "_vnb_process_entry_page"}
+DIRECTORY_HELPERS = {
+    "_vnb_process_directory_page",
+    "_vnb_process_entry_page",
+    "_contact_case_page",
+}
+# Contact case pages check the admin session in this helper before anything
+# else; test_the_contact_case_guard_checks_the_admin_session_first pins that.
+CONTACT_CASE_GUARD = "_require_contact_case_admin()"
 EXPECTED_ENDPOINTS = {
     "admin.admin_vnb_process_directory",
     "admin.admin_create_vnb_process_entry",
@@ -47,6 +57,12 @@ EXPECTED_ENDPOINTS = {
     "admin.admin_record_vnb_process_fact",
     "admin.admin_link_vnb_process_entry",
     "admin.admin_unlink_vnb_process_entry",
+    "admin.admin_contact_case",
+    "admin.admin_insert_contact_case_template",
+    "admin.admin_reply_contact_case",
+    "admin.admin_resend_contact_case_confirmation",
+    "admin.admin_apply_contact_case_fact",
+    "admin.admin_close_contact_case",
 }
 # Modules allowed to name the directory store or its tables.
 _DIRECTORY_IDENTIFIER = re.compile(r"vnb_process_|_vnb_process")
@@ -58,6 +74,8 @@ OWNERS = {
     "store/schema.py",
     "store/schema_migrations.py",
     "store/vnb_process_directory.py",
+    # The retention purge asks which cases a fact cites.
+    "store/contact_case.py",
 }
 
 
@@ -116,14 +134,16 @@ def _directory_rules(web):
 
 
 def _path(rule):
-    return rule.rule.replace("<int:entry_id>", "1")
+    return rule.rule.replace("<int:entry_id>", "1").replace("<int:case_id>", "1")
 
 
 def test_route_inventory_finds_only_the_admin_directory_pages(web):
     rules = _directory_rules(web)
     assert {rule.endpoint for rule in rules} == EXPECTED_ENDPOINTS
     for rule in rules:
-        assert rule.rule.startswith("/admin/vnb-process-directory")
+        assert rule.rule.startswith(
+            ("/admin/vnb-process-directory", "/admin/contact-cases/")
+        )
 
 
 def test_every_directory_route_requires_an_admin_session_first(web):
@@ -131,8 +151,18 @@ def test_every_directory_route_requires_an_admin_session_first(web):
 
     for rule in _directory_rules(web):
         view = web.view_functions[rule.endpoint]
-        assert _first_statement(view) == "require_admin(session_only=True)"
+        assert _first_statement(view) in {
+            "require_admin(session_only=True)",
+            CONTACT_CASE_GUARD,
+        }
         assert rule.endpoint in admin._ADMIN_BROWSER_ENDPOINTS
+
+
+def test_the_contact_case_guard_checks_the_admin_session_first():
+    import admin
+
+    guard = admin._require_contact_case_admin
+    assert _first_statement(guard) == "require_admin(session_only=True)"
 
 
 @pytest.mark.parametrize(
@@ -189,6 +219,7 @@ def test_no_other_module_names_the_directory():
         "admin/ops.html",
         "admin/vnb_process_directory.html",
         "admin/vnb_process_entry.html",
+        "admin/contact_case.html",
     }
 
 

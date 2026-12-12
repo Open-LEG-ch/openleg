@@ -22401,3 +22401,28 @@ msgstr "Le cas a été fermé entre-temps. Votre brouillon n’a pas été envoy
 #: templates/admin/contact_case.html:60
 msgid "Nicht gesendeter Entwurf"
 msgstr "Brouillon non envoyé"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:58
+msgid "Fakten aus diesem Fall"
+msgstr "Faits issus de cette demande"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:71
+msgid "Dieser Fall belegt noch keine Fakten."
+msgstr "Cette demande n’est encore la source d’aucun fait."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:77
+msgid "VNB-Prozesseintrag"
+msgstr "Entrée du répertoire des processus GRD"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:96
+msgid "Als Fakt mit diesem Fall als Quelle speichern"
+msgstr "Enregistrer comme fait avec cette demande comme source"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:99
+msgid "Legen Sie zuerst einen VNB-Prozesseintrag an."
+msgstr "Créez d’abord une entrée dans le répertoire des processus GRD."
