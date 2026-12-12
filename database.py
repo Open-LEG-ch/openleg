@@ -114,7 +114,8 @@ def get_connection():
         yield conn
         conn.commit()
     except Exception:
-        if conn:
+        # A caller may close a connection it cannot return safely.
+        if conn and not conn.closed:
             conn.rollback()
         raise
     finally:
@@ -451,6 +452,7 @@ from store.sdat_ingestion import (  # noqa: F401
     set_sdat_sender_eics,
     upsert_sdat_ingestion_schedule,
 )
+from store.sdat_replies import reply_summary as sdat_reply_summary  # noqa: F401
 from store.tenant import (  # noqa: F401
     get_all_active_tenants,
     get_tenant_by_territory,

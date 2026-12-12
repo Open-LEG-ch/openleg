@@ -182,8 +182,9 @@ Application and API routes:
   than rendering an invented value, and renders the identical PDF through the
   public `document_generator.render_pdf_html` seam.
 - `sdat_datahub.py`, `sdat_e66.py`, `sdat_import.py`, `sdat_ingestion.py`,
-  `meter_data.py`: meter data retrieval, SDAT parsing, the shared SDAT import,
-  scheduled orchestration, and upload ingestion.
+  `sdat_replies.py`, `meter_data.py`: meter data retrieval, SDAT parsing, the
+  shared SDAT import, scheduled orchestration, protocol replies, and upload
+  ingestion.
 - `templates/`, `static/`, `tests/`, `scripts/`.
 
 ## Data layer
@@ -202,8 +203,8 @@ Shipped stores: `store/access_token`, `store/analytics`, `store/api_client`,
 `store/email_queue`, `store/equipment`, `store/formation_documents`, `store/meter`,
 `store/metering`, `store/municipality`, `store/ops`, `store/profile`,
 `store/ranking`, `store/referral`, `store/registry`, `store/sdat_ingestion`,
-`store/tenant`, `store/token`, `store/utility`, `store/utility_intake`,
-`store/vnb_process_directory`.
+`store/sdat_replies`, `store/tenant`, `store/token`, `store/utility`,
+`store/utility_intake`, `store/vnb_process_directory`.
 
 New storage code for a cohesive domain goes into `store/`, not into
 `database.py`.

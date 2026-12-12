@@ -21,6 +21,7 @@ import email_automation
 import leg_registry
 import operator_api
 import sdat_ingestion
+import sdat_replies
 import solar_forecast_cache
 from cantons import SWISS_CANTONS
 from security_utils import log_security_event
@@ -65,7 +66,13 @@ def api_cron_process_operator_webhooks():
 @cron_bp.route("/api/cron/import-sdat", methods=["POST"])
 def api_cron_import_sdat():
     _require_cron_secret()
-    return jsonify(sdat_ingestion.run_due(db.list_sdat_ingestion_schedules()))
+    result = sdat_ingestion.run_due(db.list_sdat_ingestion_schedules())
+    try:
+        result["replies"] = sdat_replies.send_configured()
+    except Exception as exc:
+        logger.warning("SDAT replies not sent: %s", type(exc).__name__)
+        result["replies"] = {"status": "error"}
+    return jsonify(result)
 
 
 @cron_bp.route("/api/cron/cleanup-interest", methods=["POST"])

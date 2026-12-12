@@ -64,6 +64,7 @@ specific statement. It does not prescribe a legal basis or retention period.
 | store/operator_api | No specific statement. Review revoked credential hashes and delivery audit records. |
 | store/operator_operations | No specific statement. Review minimal idempotency records and the absence of automated expiry. |
 | store/sdat_ingestion | No specific statement. Review schedules and safe aggregate run metadata; they contain no source documents or meter IDs. |
+| store/sdat_replies | No specific statement. Review the reply ledger; it holds market partner EICs and document IDs, no readings or meter IDs. |
 | store/meter | No specific statement. CSV readings cascade on profile deletion; distinguish them from retained SDAT readings. |
 | store/billing | Section 6 reserves accounting retention. Confirm its period and scope; the matrix's ten-year period is a policy statement, with no implemented expiry. |
 | store/battery | No specific statement. Review community configuration and cost shares, including retained billing snapshots. |

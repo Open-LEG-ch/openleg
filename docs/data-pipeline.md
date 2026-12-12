@@ -315,6 +315,92 @@ tenant-scoped path permits same-day recovery; the automatic cron still runs at
 most once per local day. Ledger replay prevents duplicate documents and
 readings. Do not use `--force` for routine recovery.
 
+### SDAT replies
+
+Where OpenLEG is the responsible SDAT receiver, it owes the sender a reply
+(SDAT-CH Annex 1):
+
+- a 313 Model Error Report for a structurally invalid message whose header can
+  be read;
+- a 312 Acknowledgement of Acceptance for an accepted message whose sender
+  requested one;
+- nothing for an accepted message without such a request.
+
+Two limits apply today. No schema validation runs yet, so a 313 is recorded
+only when the E66 parser itself rejects or cannot read a file. Detecting a 312
+request is deferred to the renderer follow-up, so current imports never record
+a 312.
+
+A delivery whose envelope or header cannot be read goes to the manual
+syntax-error process, since the sender cannot be identified from it. This
+covers XML files the importer skips because they are cut off before their
+type, and `.xml.gz` files that cannot be unpacked. Non-XML files get no reply.
+Such a case is identified by the SHA-256 of the file as stored, so a second
+download of the same file adds no row.
+
+A reply is due one working day after receipt: at the same local time on the
+next working day at OpenLEG's seat, not at the end of that day. A file
+received on a weekend or holiday is due at the end of the next working day.
+Receipt time is the file's modification time in the download directory.
+
+`OPENLEG_SDAT_REPLY_EXCHANGES` lists the exchanges OpenLEG answers as
+`RECEIVER_EIC:DOCUMENT_TYPE` pairs. While it is empty, the import records no
+replies. Each scheduled import records owed replies in `sdat_replies`, keyed by
+territory, original sender, original document ID and reply type, so a replayed
+file adds no second reply. A fault on one file is logged by error type and the
+rest of the batch is still recorded. The deadline skips weekends and the dates
+in `OPENLEG_SDAT_REPLY_HOLIDAYS`.
+
+`POST /api/cron/import-sdat` then sends pending and failed replies to
+`OPENLEG_SDAT_REPLY_DIR` (default `/out`) on the Datahub FTPES channel. Each
+reply is uploaded under a `.part` name. Before the rename to the final name, the
+reply is marked `publishing`. From then on it is never uploaded again, and the
+sender moves it only to `sent`: when the rename succeeds, or when a later run
+lists the final file as a regular file. If the rename fails, or a later listing
+does not show the file or is unclear, the reply stays `publishing` with the
+error type in `last_error` (`publish_unconfirmed` when the file is absent).
+Absence proves nothing here: the receiver may already have taken the file, or
+a rename from a lost connection may still arrive. A file counts as present or
+absent only from a successful listing of the reply directory. MLSD is sent
+without `OPTS MLST`; an MLSD entry with the reply's name that is not typed as a
+regular file, or has no type, leaves the answer unknown. NLST is used only when
+the server does not implement MLSD. It shows no file types, so a matching name
+leaves the answer unknown and only a missing name counts as absent. Any error,
+including `550`, also leaves the answer unknown: a pending reply is marked
+failed without an upload, and a `publishing` reply stays `publishing`. One send pass runs at a time: it holds a PostgreSQL advisory lock
+and does every ledger change on the connection that holds it, so it needs no
+second pooled connection. A run that cannot take the lock does nothing and
+reports `busy`. A connection that may still hold the lock after an error is
+closed instead of returned to the pool. Every state change also checks the
+state the pass read, so a reply that changed in the meantime is skipped
+instead of renamed. The reply XML renderer is not configured yet, so
+replies stay pending and the cron response reports `renderer_unavailable`.
+
+`GET /admin/ops` returns `sdat_replies` with counts of pending, publishing,
+sent, failed, manual and overdue replies, plus the oldest overdue ones. Its
+`needs_attention` count and list show `publishing` replies with a `last_error`,
+due or not. Handle overdue `manual` syntax-error rows through the syntax-error
+process with the sender. Each pass reads two bounded batches: pending and failed replies by deadline,
+and `publishing` replies least recently checked first. Rows that stay
+`publishing` therefore never hold back a reply still to send.
+
+A `needs_attention` row may still be delivered by the original attempt: an FTP
+session that lost its connection can complete the rename later. Resending
+before that is ruled out can deliver the reply twice. For such a row, in this
+order:
+
+1. Ask the Datahub/Swisseldex operator to confirm that no session from the
+   original attempt can still complete the rename, or wait until the FTP
+   server confirms that no such session remains.
+2. List the reply directory again and ask the receiver whether a receipt for
+   the reply exists.
+3. Only then update the row. There is no admin action for this yet, so the
+   operator changes it in the database: to `sent` with `remote_name` and
+   `sent_at` when the reply arrived. When it did not, resend it by hand and,
+   once the resent file is confirmed, set it to `sent` with that file's name
+   and delivery time. Use `manual` only for a row that still needs an
+   operator, since overdue `manual` rows keep counting as owed.
+
 ## SDAT Metering Data
 
 Citizen smart meter data is a separate pipeline from the public open data

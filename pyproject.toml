@@ -197,6 +197,7 @@ also_copy = [
     "sdat_datahub.py",
     "sdat_import.py",
     "sdat_ingestion.py",
+    "sdat_replies.py",
     "sdat_e66.py",
     "sdat_eic.py",
     "sandbox_mail.py",

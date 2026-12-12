@@ -108,3 +108,19 @@ def test_authorized_operator_can_retry_failed_tenant_same_day(application):
         )
     assert response.status_code == 200
     run.assert_called_once_with("dietikon", schedule)
+
+
+def test_cron_reports_reply_sending_without_failing_the_import(application):
+    with (
+        patch("database.list_sdat_ingestion_schedules", return_value=[]),
+        patch(
+            "sdat_ingestion.run_due",
+            return_value={"due": 0, "succeeded": 0, "failed": 0, "locked": 0},
+        ),
+        patch("sdat_replies.send_configured", side_effect=RuntimeError("boom")),
+    ):
+        response = application.test_client().post(
+            "/api/cron/import-sdat", headers={"X-Cron-Secret": "cron-secret"}
+        )
+    assert response.status_code == 200
+    assert response.get_json()["replies"] == {"status": "error"}

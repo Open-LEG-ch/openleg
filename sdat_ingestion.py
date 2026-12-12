@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import sdat_datahub
 import sdat_eic
 import sdat_import
+import sdat_replies
 
 logger = logging.getLogger(__name__)
 DEFAULT_LOCAL_DIR = "data/sdat"
@@ -111,6 +112,7 @@ def _default_import(directory: str, *, territory: str) -> dict:
         "files_existing": report.count(sdat_import.ALREADY),
         "readings_imported": readings.new + readings.corrected,
     }
+    _record_replies(report, territory)
     if not report.succeeded:
         for file in report.files:
             for diagnostic in file.diagnostics:
@@ -144,6 +146,23 @@ def _default_import(directory: str, *, territory: str) -> dict:
             raise IngestionError(sdat_import.TERRITORY_BINDING_FAILED, counts)
         raise IngestionError("import_failed", counts)
     return counts
+
+
+def _record_replies(report, territory: str) -> None:
+    """Record owed SDAT replies; a ledger fault never fails the import."""
+    try:
+        config = sdat_replies.load_config()
+        if not config.exchanges:
+            return
+        from store.sdat_replies import DatabaseReplyStore
+
+        sdat_replies.record_for_report(
+            DatabaseReplyStore(), config, report, territory=territory
+        )
+    except Exception as exc:
+        logger.warning(
+            "SDAT replies not recorded for tenant %s: %s", territory, type(exc).__name__
+        )
 
 
 def run(
