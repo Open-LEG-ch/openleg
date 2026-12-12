@@ -1746,6 +1746,55 @@ def test_inserting_a_template_after_another_admin_closed_keeps_the_draft(contact
     assert contact.sender.replies == []
 
 
+def test_a_placeholder_inside_the_submitter_name_does_not_block_a_reply(contact):
+    _submit(contact.web.test_client(), name="Erika Muster [Ihre Frage]")
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    template = _template_with_placeholder(case["topic"])
+    draft = contact_cases.render_reply_template(case, template.key)
+    head, marker, tail = draft.rpartition("[Ihre Frage]")
+    filled = head + "Bitte senden Sie uns den Link." + tail
+    assert marker and "Erika Muster [Ihre Frage]" in filled
+
+    response = operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": filled, "csrf_token": csrf},
+    )
+
+    assert response.status_code == 303
+
+
+def test_a_closed_case_ignores_a_template_link(contact):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, _csrf = _operator(contact.web)
+    template = _template_with_placeholder(case["topic"])
+    contact_case.close_case(case["id"])
+
+    page = operator.get(f"/admin/contact-cases/{case['id']}?template={template.key}")
+
+    assert page.status_code == 200
+    assert "unsent-draft" not in page.text
+
+
+def test_inserting_a_template_keeps_the_drafts_leading_indentation(contact):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    template = _template_with_placeholder(case["topic"])
+
+    page = operator.post(
+        f"/admin/contact-cases/{case['id']}/template",
+        data={
+            "body": "  - eingerückt\r\n",
+            "template": template.key,
+            "csrf_token": csrf,
+        },
+    )
+
+    assert _textarea(page).startswith("  - eingerückt\n\nGuten Tag")
+
+
 def test_closing_needs_an_admin_session_and_csrf(contact):
     _submit(contact.web.test_client())
     case = _only_case()

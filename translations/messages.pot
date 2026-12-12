@@ -3629,7 +3629,7 @@ msgstr ""
 msgid "Der Entwurf wurde zur Freigabe vorbereitet."
 msgstr ""
 
-#: admin.py:1029
+#: admin.py:1034
 msgid ""
 "Der Fall wurde inzwischen geschlossen. Ihr Entwurf wurde nicht gesendet und steht unten zum "
 "Kopieren bereit."
@@ -4083,7 +4083,7 @@ msgstr ""
 msgid "Die Anteile müssen zusammen 100 Prozent ergeben."
 msgstr ""
 
-#: admin.py:1090
+#: admin.py:1095
 msgid "Die Antwort konnte nicht gesendet werden."
 msgstr ""
 
@@ -4116,7 +4116,7 @@ msgid ""
 "Die zweite Prüfung ist keine gesetzliche Revision. Eine Buchung belegt keine Ausgabenfreigabe."
 msgstr ""
 
-#: admin.py:1134
+#: admin.py:1139
 msgid "Die Bestätigung konnte nicht gesendet werden."
 msgstr ""
 
@@ -5121,7 +5121,7 @@ msgstr ""
 msgid "Dieser Teilnehmer führt Ladung und Entladung des Speichers über seinen eigenen Messpunkt."
 msgstr ""
 
-#: contact_cases.py:539
+#: contact_cases.py:544
 msgid "Dieser Text ist zu lang."
 msgstr ""
 
@@ -6436,7 +6436,7 @@ msgstr ""
 msgid "Ersatzstrom getrennt erfassen"
 msgstr ""
 
-#: admin.py:1068
+#: admin.py:1073
 #, python-format
 msgid "Ersetzen Sie den Platzhalter %(placeholder)s, bevor Sie die Antwort senden."
 msgstr ""
@@ -7037,7 +7037,7 @@ msgstr ""
 msgid "Förderbeitrag"
 msgstr ""
 
-#: contact_cases.py:535
+#: contact_cases.py:540
 msgid "Füllen Sie dieses Feld aus."
 msgstr ""
 
@@ -7209,7 +7209,7 @@ msgstr ""
 msgid "Für diese Route ist eine geprüfte Empfängeradresse in CH oder LI erforderlich."
 msgstr ""
 
-#: admin.py:1081
+#: admin.py:1086
 msgid "Für diesen Fall gibt es keinen offenen E-Mail-Verlauf. Senden Sie zuerst die Bestätigung erneut."
 msgstr ""
 
@@ -7365,7 +7365,7 @@ msgstr ""
 msgid "Geben Sie ein gültiges Buchungsdatum im Format 2026-07-02 an."
 msgstr ""
 
-#: contact_cases.py:553
+#: contact_cases.py:558
 msgid "Geben Sie ein gültiges Datum ein."
 msgstr ""
 
@@ -7377,7 +7377,7 @@ msgstr ""
 msgid "Geben Sie eine gültige BFS-Gemeindenummer ein."
 msgstr ""
 
-#: contact_cases.py:546
+#: contact_cases.py:551
 msgid "Geben Sie eine gültige E-Mail-Adresse ein."
 msgstr ""
 
@@ -7395,7 +7395,7 @@ msgid ""
 "ein oder lassen Sie das Feld leer."
 msgstr ""
 
-#: contact_cases.py:550
+#: contact_cases.py:555
 msgid "Geben Sie einen Link ein, der mit https:// beginnt."
 msgstr ""
 
@@ -8162,7 +8162,7 @@ msgstr ""
 msgid "Gründungsstand lesen"
 msgstr ""
 
-#: contact_cases.py:597
+#: contact_cases.py:602
 #, python-format
 msgid ""
 "Guten Tag\n"
@@ -8895,7 +8895,7 @@ msgstr ""
 msgid "Ihre LEG-Gründung wartet"
 msgstr ""
 
-#: contact_cases.py:592
+#: contact_cases.py:597
 #, python-format
 msgid "Ihre Meldung an OpenLEG: %(reference)s"
 msgstr ""
@@ -14265,7 +14265,7 @@ msgid ""
 "Messdaten."
 msgstr ""
 
-#: admin.py:1059
+#: admin.py:1064
 msgid "Schreiben Sie eine Antwort mit höchstens 10'000 Zeichen."
 msgstr ""
 
@@ -14400,7 +14400,7 @@ msgid ""
 "durch die Gründung. Kostenlos, Open Source, gehostet in der Schweiz."
 msgstr ""
 
-#: admin.py:1110
+#: admin.py:1115
 msgid ""
 "Seit dem Laden der Seite ist eine neue Nachricht eingegangen. Lesen Sie sie, bevor Sie den Fall "
 "schliessen."
@@ -17334,7 +17334,7 @@ msgstr ""
 msgid "Wählen Sie eine andere Oberflächensprache und laden Sie das Dashboard neu."
 msgstr ""
 
-#: contact_cases.py:555
+#: contact_cases.py:560
 msgid "Wählen Sie eine der Möglichkeiten."
 msgstr ""
 

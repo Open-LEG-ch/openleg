@@ -1010,6 +1010,8 @@ def admin_contact_case(case_id):
     case = _contact_case_or_404(case_id)
     # A chosen template prefills the reply; the admin edits it before sending.
     key = request.args.get("template") or None
+    if case["status"] == "closed":
+        key = None
     draft = contact_cases.render_reply_template(case, key) if key else None
     if draft is None:
         key, draft = None, ""
@@ -1021,7 +1023,10 @@ def admin_insert_contact_case_template(case_id):
     _require_contact_case_admin()
     case = _contact_case_or_404(case_id)
     # Inserting appends to what the admin already typed instead of replacing it.
-    typed = (request.form.get("body") or "").replace("\r\n", "\n").strip()
+    # Keep leading indentation; only trailing blank space goes.
+    typed = (request.form.get("body") or "").replace("\r\n", "\n").rstrip()
+    if not typed.strip():
+        typed = ""
     if case["status"] == "closed":
         return _contact_case_page(
             case,
