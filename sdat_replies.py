@@ -209,9 +209,14 @@ def read_header(content: bytes | str) -> ReceivedHeader | None:
     root and never reads more than ``HEADER_SCAN_BYTES``. Earlier siblings are
     cleared as they end, so the body is never held in memory.
     """
+    # Read as UTF-8 text like the importer, so the encoding the XML
+    # declaration names cannot change which header is found.
     if isinstance(content, str):
-        content = content.encode("utf-8")
-    source = io.BytesIO(content[:HEADER_SCAN_BYTES])
+        source = io.StringIO(content[:HEADER_SCAN_BYTES])
+    else:
+        source = io.TextIOWrapper(
+            io.BytesIO(content[:HEADER_SCAN_BYTES]), encoding="utf-8", newline=""
+        )
     depth = 0
     try:
         for event, element in _safe_iterparse(source, events=("start", "end")):
@@ -573,8 +578,12 @@ def _send_with_channel(store, config: ReplyConfig, renderer, connect, env) -> di
             store, DatahubTransport(client, config.reply_dir), renderer=renderer
         )
     finally:
-        with contextlib.suppress(Exception):
+        # QUIT closes the socket only when it succeeds.
+        try:
             client.quit()
+        except Exception:
+            with contextlib.suppress(Exception):
+                client.close()
     return {"status": "ran", **counts}
 
 

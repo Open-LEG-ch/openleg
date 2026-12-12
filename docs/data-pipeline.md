@@ -396,8 +396,10 @@ order:
    the reply exists.
 3. Only then update the row. There is no admin action for this yet, so the
    operator changes it in the database: to `sent` with `remote_name` and
-   `sent_at` when the reply arrived, or resend it by hand and set it to
-   `manual` when it did not.
+   `sent_at` when the reply arrived. When it did not, resend it by hand and,
+   once the resent file is confirmed, set it to `sent` with that file's name
+   and delivery time. Use `manual` only for a row that still needs an
+   operator, since overdue `manual` rows keep counting as owed.
 
 ## SDAT Metering Data
 

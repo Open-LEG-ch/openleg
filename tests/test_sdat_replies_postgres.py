@@ -264,6 +264,29 @@ def test_unconfirmed_publishing_rows_do_not_starve_pending_replies(interest_data
     ) == 0
 
 
+def test_failed_replies_do_not_take_every_send_slot(interest_database):
+    assert interest_database.upsert_tenant("dietikon", {})
+    header = sdat_replies.read_header(SAMPLE)
+    earlier = RECEIVED - timedelta(days=30)
+    for index in range(3):
+        assert ledger.record_reply(
+            territory="dietikon",
+            kind=sdat_replies.MODEL_ERROR,
+            reason="E14",
+            original=replace(header, document_id=f"FAILING-{index}"),
+            received_at=earlier,
+            due_at=sdat_replies.due_at(earlier),
+        )
+    for reply in ledger.unsent_replies():
+        assert ledger.mark_failed(reply.id, "rejected", sdat_replies.PENDING)
+    assert _record(header) is True
+
+    batch = ledger.unsent_replies(limit=3)
+
+    assert batch[0].state == sdat_replies.PENDING
+    assert [r.state for r in batch].count(sdat_replies.FAILED) == 2
+
+
 def test_repeated_passes_check_every_publishing_reply_in_turn(interest_database):
     assert interest_database.upsert_tenant("dietikon", {})
     header = sdat_replies.read_header(SAMPLE)

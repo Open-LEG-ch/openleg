@@ -674,6 +674,37 @@ def test_sending_writes_due_replies_to_the_reply_directory_and_closes():
     assert store.unsent_replies() == []
 
 
+def test_a_failed_quit_still_closes_the_reply_channel():
+    store = MemoryStore()
+    _record(store)
+    client = FakeClient()
+
+    def broken_quit():
+        raise ftplib.error_temp("421 closing")
+
+    client.quit = broken_quit
+    client.close = lambda: setattr(client, "closed", True)
+
+    result = sdat_replies.send_configured(
+        store,
+        renderer=lambda reply: b"<x/>",
+        connect=lambda: client,
+        env=REPLY_ENV,
+    )
+
+    assert result["status"] == "ran"
+    assert client.closed
+
+
+def test_the_header_is_read_as_utf8_whatever_the_declaration_names():
+    assert SAMPLE.startswith(b"<?xml")
+    declared = SAMPLE.replace(b'encoding="utf-8"', b'encoding="UTF-16"', 1)
+    assert declared != SAMPLE
+
+    assert sdat_replies.read_header(declared) == sdat_replies.read_header(SAMPLE)
+    assert sdat_replies.read_header(declared.decode("utf-8")) is not None
+
+
 def test_an_unreachable_channel_leaves_replies_due(caplog):
     store = MemoryStore()
     _record(store)

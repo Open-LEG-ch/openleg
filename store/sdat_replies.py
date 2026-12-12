@@ -123,7 +123,8 @@ def _reply(row) -> Reply:
 def unsent_replies(limit: int = 200, *, conn=None) -> list[Reply]:
     """Replies to send, then publishing replies to check, each batch bounded.
 
-    Pending and failed replies come oldest deadline first. Publishing
+    Pending replies come first, then failed ones, each oldest deadline
+    first, so replies that keep failing never take every send slot. Publishing
     replies form their own batch, least recently checked first, and are
     stamped as checked when selected, so unconfirmed rows that stay
     publishing never hold back a reply still to send, and repeated passes
@@ -135,10 +136,10 @@ def unsent_replies(limit: int = 200, *, conn=None) -> list[Reply]:
             """
             SELECT * FROM sdat_replies
             WHERE state IN (%s, %s)
-            ORDER BY due_at, id
+            ORDER BY state = %s, due_at, id
             LIMIT %s
             """,
-            (PENDING, FAILED, limit),
+            (PENDING, FAILED, FAILED, limit),
         )
         to_send = cur.fetchall()
         cur.execute(
@@ -308,6 +309,8 @@ def reply_summary(now) -> dict:
     by finding the file, so an operator checks the server.
     """
     with _get_connection() as conn, conn.cursor() as cur:
+        # One snapshot, so the lists and counts agree with each other.
+        cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         cur.execute("SELECT state, COUNT(*) AS n FROM sdat_replies GROUP BY state")
         counts = {state: 0 for state in (PENDING, PUBLISHING, SENT, FAILED, MANUAL)}
         counts.update({row["state"]: row["n"] for row in cur.fetchall()})
