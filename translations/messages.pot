@@ -2930,7 +2930,8 @@ msgstr ""
 msgid "Bitte wählen Sie gültige Rollen aus."
 msgstr ""
 
-#: admin.py:1156 vnb_process_directory.py:119 vnb_process_directory.py:122 vnb_process_directory.py:151
+#: admin.py:1156 vnb_process_directory.py:119 vnb_process_directory.py:122 vnb_process_directory.py:155
+#: vnb_process_directory.py:158
 msgid "Bitte wählen Sie gültige Werte aus."
 msgstr ""
 

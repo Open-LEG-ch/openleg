@@ -61,7 +61,7 @@
     {% for fact in cited_facts %}
     <li>
       <a class="text-brand underline" href="{{ url_for('admin.admin_vnb_process_entry', entry_id=fact.entry_id) }}">{{ fact.vnb_name }}</a>:
-      {{ _(directory.FACT_KINDS[fact.kind].label) }} = {{ _(directory.display_value(fact.kind, fact.value)) }}
+      {{ _(directory.FACT_KINDS[fact.kind].label) }} = {{ _(directory.display_value(fact.kind, fact.value)) if directory.FACT_KINDS[fact.kind].choices else fact.value }}
       ({{ _('Version') }} {{ fact.version }}, {{ _(directory.VERIFICATION_STATUSES[fact.verification_status]) }},
       <time datetime="{{ fact.observed_on.isoformat() }}">{{ fact.observed_on.strftime('%d.%m.%Y') }}</time>)
     </li>

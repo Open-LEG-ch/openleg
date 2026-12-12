@@ -144,12 +144,19 @@ def parse_fact(form, *, today, case_id=None):
     return fact
 
 
+# vnb_process_entries.id is a PostgreSQL INTEGER.
+ENTRY_ID_MAX = 2**31 - 1
+
+
 def parse_entry_id(form):
     """The VNB process entry a case fact goes to."""
     value = form.get("entry_id", "")
-    if not (value.isascii() and value.isdigit() and len(value) <= 9):
+    if not (value.isascii() and value.isdigit() and len(value) <= 10):
         raise InvalidInput(gettext_noop("Bitte wählen Sie gültige Werte aus."))
-    return int(value)
+    entry_id = int(value)
+    if not 0 < entry_id <= ENTRY_ID_MAX:
+        raise InvalidInput(gettext_noop("Bitte wählen Sie gültige Werte aus."))
+    return entry_id
 
 
 def parse_community_id(form):

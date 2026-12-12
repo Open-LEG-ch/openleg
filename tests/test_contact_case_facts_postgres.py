@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """An admin turns what a contact case says into a VNB process directory fact."""
 
 import html
@@ -250,3 +251,47 @@ def test_the_case_page_offers_every_entry_and_fact_kind(contact):
         assert f'<option value="{entry_id}"' in form[0]
     for kind in ("filing_channel", "contact_page"):
         assert f'<option value="{kind}"' in form[0]
+
+
+def test_an_entry_id_past_nine_digits_is_accepted(contact):
+    with contact.db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT setval(pg_get_serial_sequence('vnb_process_entries', 'entry_id'),"
+            " 999999999)"
+        )
+        conn.commit()
+    entry_id = _entry()
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+
+    too_large = operator.post(
+        f"/admin/contact-cases/{case['id']}/facts",
+        data=_fact_form(2**31, csrf),
+    )
+    applied = operator.post(
+        f"/admin/contact-cases/{case['id']}/facts",
+        data=_fact_form(entry_id, csrf),
+    )
+
+    assert entry_id == 1000000000
+    assert too_large.status_code == 400
+    assert applied.status_code == 303
+    assert len(directory_store.get_entry(entry_id)["facts"]) == 1
+
+
+def test_free_text_that_matches_a_choice_label_stays_untranslated(contact):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    entry_id = _entry()
+    operator, csrf = _operator(contact.web)
+    response = operator.post(
+        f"/admin/contact-cases/{case['id']}/facts",
+        data=_fact_form(entry_id, csrf, kind="shared_portal", value="Portal"),
+    )
+
+    page = operator.get(f"/admin/contact-cases/{case['id']}?lang=fr-CH").text
+
+    assert response.status_code == 303
+    assert re.search(r"= Portal\b", page)
+    assert "= Portail" not in page
