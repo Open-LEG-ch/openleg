@@ -211,12 +211,15 @@ def read_header(content: bytes | str) -> ReceivedHeader | None:
     """
     # Read as UTF-8 text like the importer, so the encoding the XML
     # declaration names cannot change which header is found.
-    if isinstance(content, str):
-        source = io.StringIO(content[:HEADER_SCAN_BYTES])
-    else:
-        source = io.TextIOWrapper(
-            io.BytesIO(content[:HEADER_SCAN_BYTES]), encoding="utf-8", newline=""
-        )
+    # Parse only the valid UTF-8 prefix: a bad byte later, or a character cut
+    # at the scan limit, must not hide a header that came before it.
+    if isinstance(content, bytes):
+        prefix = content[:HEADER_SCAN_BYTES]
+        try:
+            content = prefix.decode("utf-8")
+        except UnicodeDecodeError as error:
+            content = prefix[: error.start].decode("utf-8")
+    source = io.StringIO(content[:HEADER_SCAN_BYTES])
     depth = 0
     try:
         for event, element in _safe_iterparse(source, events=("start", "end")):

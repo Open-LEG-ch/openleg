@@ -264,7 +264,7 @@ def test_unconfirmed_publishing_rows_do_not_starve_pending_replies(interest_data
     ) == 0
 
 
-def test_failed_replies_do_not_take_every_send_slot(interest_database):
+def test_pending_and_failed_replies_both_get_send_slots(interest_database):
     assert interest_database.upsert_tenant("dietikon", {})
     header = sdat_replies.read_header(SAMPLE)
     earlier = RECEIVED - timedelta(days=30)
@@ -279,12 +279,16 @@ def test_failed_replies_do_not_take_every_send_slot(interest_database):
         )
     for reply in ledger.unsent_replies():
         assert ledger.mark_failed(reply.id, "rejected", sdat_replies.PENDING)
-    assert _record(header) is True
+    for index in range(3):
+        assert _record(replace(header, document_id=f"NEW-{index}")) is True
 
-    batch = ledger.unsent_replies(limit=3)
-
-    assert batch[0].state == sdat_replies.PENDING
-    assert [r.state for r in batch].count(sdat_replies.FAILED) == 2
+    for limit in (2, 3, 4):
+        states = [r.state for r in ledger.unsent_replies(limit=limit)]
+        assert len(states) == limit
+        # Failing replies never take every slot, and a steady stream of new
+        # replies never stops older failed ones from being retried.
+        assert sdat_replies.PENDING in states
+        assert sdat_replies.FAILED in states
 
 
 def test_repeated_passes_check_every_publishing_reply_in_turn(interest_database):

@@ -123,8 +123,11 @@ def _reply(row) -> Reply:
 def unsent_replies(limit: int = 200, *, conn=None) -> list[Reply]:
     """Replies to send, then publishing replies to check, each batch bounded.
 
-    Pending replies come first, then failed ones, each oldest deadline
-    first, so replies that keep failing never take every send slot. Publishing
+    Pending and failed replies share the send batch, each oldest deadline
+    first. A quarter of it is kept for failed replies and the rest for
+    pending ones; slots one side leaves unused go to the other. So replies
+    that keep failing never take every slot, and a steady stream of new
+    replies never stops older failed ones from being retried. Publishing
     replies form their own batch, least recently checked first, and are
     stamped as checked when selected, so unconfirmed rows that stay
     publishing never hold back a reply still to send, and repeated passes
@@ -132,16 +135,23 @@ def unsent_replies(limit: int = 200, *, conn=None) -> list[Reply]:
     holds, such as an operator settling it, waits for a later pass.
     """
     with _connection(conn) as db, db.cursor() as cur:
-        cur.execute(
-            """
-            SELECT * FROM sdat_replies
-            WHERE state IN (%s, %s)
-            ORDER BY state = %s, due_at, id
-            LIMIT %s
-            """,
-            (PENDING, FAILED, FAILED, limit),
-        )
-        to_send = cur.fetchall()
+        by_state = {}
+        for state in (PENDING, FAILED):
+            cur.execute(
+                """
+                SELECT * FROM sdat_replies
+                WHERE state = %s
+                ORDER BY due_at, id
+                LIMIT %s
+                """,
+                (state, limit),
+            )
+            by_state[state] = cur.fetchall()
+        pending, failed = by_state[PENDING], by_state[FAILED]
+        retries = min(len(failed), max(1, limit // 4), limit)
+        first = pending[: limit - retries]
+        retried = failed[: limit - len(first)]
+        to_send = sorted((*first, *retried), key=lambda row: (row["due_at"], row["id"]))
         cur.execute(
             """
             UPDATE sdat_replies

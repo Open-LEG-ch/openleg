@@ -674,6 +674,18 @@ def test_sending_writes_due_replies_to_the_reply_directory_and_closes():
     assert store.unsent_replies() == []
 
 
+@pytest.mark.parametrize("tail", ["invalid", "split"])
+def test_a_bad_byte_after_the_header_keeps_the_header(tail):
+    if tail == "invalid":
+        content = SAMPLE + b"<!-- \xff -->"
+    else:
+        pad = sdat_replies.HEADER_SCAN_BYTES - len(SAMPLE) - 1
+        content = SAMPLE + b" " * pad + "é".encode()
+        assert content[: sdat_replies.HEADER_SCAN_BYTES].endswith(b"\xc3")
+
+    assert sdat_replies.read_header(content) == sdat_replies.read_header(SAMPLE)
+
+
 def test_a_failed_quit_still_closes_the_reply_channel():
     store = MemoryStore()
     _record(store)
