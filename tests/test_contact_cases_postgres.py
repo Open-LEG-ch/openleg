@@ -1764,6 +1764,23 @@ def test_a_placeholder_inside_the_submitter_name_does_not_block_a_reply(contact)
     assert response.status_code == 303
 
 
+@pytest.mark.parametrize("name", ["Ihre", "Frage", "["])
+def test_a_name_inside_a_placeholder_still_catches_the_placeholder(contact, name):
+    _submit(contact.web.test_client(), name=name)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    template = _template_with_placeholder(case["topic"])
+    draft = contact_cases.render_reply_template(case, template.key)
+
+    response = operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": draft, "csrf_token": csrf},
+    )
+
+    assert response.status_code == 422
+    assert contact.sender.replies == []
+
+
 def test_a_closed_case_ignores_a_template_link(contact):
     _submit(contact.web.test_client())
     case = _only_case()

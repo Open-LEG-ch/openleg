@@ -372,19 +372,20 @@ _PLACEHOLDER = re.compile(r"\[[^\[\]\n]{1,80}\]")
 
 def unfilled_placeholder(case, text):
     """A template placeholder still left in a reply, or None."""
-    # Case data may itself contain bracketed text; only the admin's own words
-    # can still hold an unedited placeholder.
-    for value in (case["submitter_name"], case["reference"]):
-        if value:
-            text = text.replace(value, "")
+    # Case data may itself contain a placeholder's text. Count how often each
+    # placeholder appears beyond what the name and reference account for;
+    # removing case data from the text instead could break a real marker.
+    values = [v for v in (case["submitter_name"], case["reference"]) if v]
     for template in reply_templates(case):
-        # Read placeholders before case data goes in: a submitter's name may
-        # contain brackets of its own.
+        # Read placeholders before case data goes in.
         bare = recipient_gettext(
             template.body, locale=case["locale"], name="", reference=""
         )
         for placeholder in _PLACEHOLDER.findall(bare):
-            if placeholder in text:
+            from_case_data = sum(
+                value.count(placeholder) * text.count(value) for value in values
+            )
+            if text.count(placeholder) > from_case_data:
                 return placeholder
     return None
 
