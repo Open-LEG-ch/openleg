@@ -764,11 +764,11 @@ def _gitleaks_step(workflow):
 def _run_gitleaks_step(workflow, repo, tmp_path, env=None):
     """Run a workflow's gitleaks step with a stand-in for gitleaks 8.21.2.
 
-    gitleaks runs `git log -p -U0` with --log-opts split on spaces, or with
-    `--full-history --all` when --log-opts is absent. When git log fails it
-    still exits 0, reporting no leaks. The stand-in does the same and prints
-    the patch instead of scanning it. An added `marker-leak` line counts as a
-    finding.
+    gitleaks runs `git -C . log -p -U0` with --log-opts split on spaces, or with
+    `--full-history --all` when --log-opts is absent. It logs each line git
+    writes to stderr as a colored ERR line, then exits as if git had read
+    everything. The stand-in does the same and prints the patch instead of
+    scanning it. An added `marker-leak` line counts as a finding.
     """
     _, _, step = _gitleaks_step(workflow)
     bin_dir = tmp_path / "bin"
@@ -779,10 +779,15 @@ def _run_gitleaks_step(workflow, repo, tmp_path, env=None):
         "import subprocess, sys\n"
         "opts = [a[len('--log-opts='):] for a in sys.argv if a.startswith('--log-opts=')]\n"
         "log = opts[0].split(' ') if opts else ['--full-history', '--all']\n"
-        "out = subprocess.run(['git', 'log', '-p', '-U0', *log],"
-        " capture_output=True, text=True).stdout\n"
-        "sys.stdout.write(out)\n"
-        "sys.exit(1 if '\\n+marker-leak\\n' in '\\n' + out else 0)\n"
+        "git = subprocess.run(['git', '-C', '.', 'log', '-p', '-U0', *log],"
+        " capture_output=True, text=True)\n"
+        "sys.stdout.write(git.stdout)\n"
+        "err = '\\x1b[90m5:16PM\\x1b[0m \\x1b[1m\\x1b[31mERR\\x1b[0m\\x1b[0m '\n"
+        "for line in git.stderr.splitlines():\n"
+        "    sys.stderr.write(err + '[git] ' + line + '\\n')\n"
+        "if git.stderr:\n"
+        "    sys.stderr.write(err + 'failed to scan Git repository\\n')\n"
+        "sys.exit(1 if '\\n+marker-leak\\n' in '\\n' + git.stdout else 0)\n"
     )
     gitleaks.chmod(0o755)
     return subprocess.run(
@@ -958,6 +963,39 @@ def test_a_scan_fails_when_git_cannot_read_what_it_covers(
     result = _run_gitleaks_step(workflow, repo, tmp_path, env)
 
     assert result.returncode != 0, result.stdout
+
+
+@pytest.mark.parametrize("scan", sorted(SCANS))
+@pytest.mark.parametrize("errors", [1, 5000])
+def test_a_scan_fails_when_git_log_reports_an_error_but_exits_0(
+    branches, tmp_path, scan, errors
+):
+    """git can skip a patch, print an error and still exit 0.
+
+    5000 error lines fill the pipe that the step reads gitleaks' log through.
+    """
+    repo, shas = branches
+    workflow, env = SCANS[scan]
+    env = {key: shas.get(value, value) for key, value in env.items()}
+    git_dir = tmp_path / "git"
+    git_dir.mkdir()
+    git = git_dir / "git"
+    git.write_text(
+        "#!/bin/sh\n"
+        f'"{shutil.which("git")}" "$@" || exit\n'
+        'case " $* " in *" log "*)\n'
+        f"  yes 'error: unable to read a blob for this patch' | head -n {errors} >&2;;\n"
+        "esac\n"
+    )
+    git.chmod(0o755)
+    env["PATH"] = os.pathsep.join(
+        [str(tmp_path / "bin"), str(git_dir), os.environ["PATH"]]
+    )
+
+    result = _run_gitleaks_step(workflow, repo, tmp_path, env)
+
+    assert result.returncode != 0, result.stdout + result.stderr
+    assert "gitleaks could not read all of" in result.stdout
 
 
 def test_every_branch_is_scanned_nightly_without_gating_merges(branches, tmp_path):
