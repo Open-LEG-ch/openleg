@@ -264,31 +264,72 @@ def test_unconfirmed_publishing_rows_do_not_starve_pending_replies(interest_data
     ) == 0
 
 
-def test_pending_and_failed_replies_both_get_send_slots(interest_database):
-    assert interest_database.upsert_tenant("dietikon", {})
+def _failing_and_new(count):
     header = sdat_replies.read_header(SAMPLE)
     earlier = RECEIVED - timedelta(days=30)
-    for index in range(3):
+    for index in range(count):
         assert ledger.record_reply(
             territory="dietikon",
             kind=sdat_replies.MODEL_ERROR,
             reason="E14",
             original=replace(header, document_id=f"FAILING-{index}"),
-            received_at=earlier,
-            due_at=sdat_replies.due_at(earlier),
+            received_at=earlier + timedelta(minutes=index),
+            due_at=sdat_replies.due_at(earlier + timedelta(minutes=index)),
         )
     for reply in ledger.unsent_replies():
         assert ledger.mark_failed(reply.id, "rejected", sdat_replies.PENDING)
-    for index in range(3):
+    for index in range(count):
         assert _record(replace(header, document_id=f"NEW-{index}")) is True
 
-    for limit in (2, 3, 4):
+
+def test_pending_and_failed_replies_both_get_send_slots(interest_database):
+    assert interest_database.upsert_tenant("dietikon", {})
+    _failing_and_new(3)
+
+    for limit in (4, 8):
         states = [r.state for r in ledger.unsent_replies(limit=limit)]
-        assert len(states) == limit
-        # Failing replies never take every slot, and a steady stream of new
-        # replies never stops older failed ones from being retried.
+        assert len(states) == min(limit, 6)
         assert sdat_replies.PENDING in states
         assert sdat_replies.FAILED in states
+
+
+def test_failed_replies_take_turns_for_the_retry_slots(interest_database):
+    assert interest_database.upsert_tenant("dietikon", {})
+    _failing_and_new(3)
+    retried = []
+
+    for _ in range(3):
+        failed = [
+            r for r in ledger.unsent_replies(limit=4) if r.state == sdat_replies.FAILED
+        ]
+        assert len(failed) == 1
+        retried.append(failed[0].original.document_id)
+        assert ledger.mark_failed(failed[0].id, "rejected", sdat_replies.FAILED)
+
+    assert sorted(retried) == ["FAILING-0", "FAILING-1", "FAILING-2"]
+
+
+def test_a_small_batch_follows_the_deadline(interest_database):
+    assert interest_database.upsert_tenant("dietikon", {})
+    header = sdat_replies.read_header(SAMPLE)
+    assert _record(replace(header, document_id="OLDER")) is True
+    later = RECEIVED + timedelta(days=1)
+    assert ledger.record_reply(
+        territory="dietikon",
+        kind=sdat_replies.MODEL_ERROR,
+        reason="E14",
+        original=replace(header, document_id="NEWER"),
+        received_at=later,
+        due_at=sdat_replies.due_at(later),
+    )
+    newer = next(
+        r for r in ledger.unsent_replies() if r.original.document_id == "NEWER"
+    )
+    assert ledger.mark_failed(newer.id, "rejected", sdat_replies.PENDING)
+
+    (only,) = ledger.unsent_replies(limit=1)
+
+    assert only.original.document_id == "OLDER"
 
 
 def test_repeated_passes_check_every_publishing_reply_in_turn(interest_database):

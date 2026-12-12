@@ -213,13 +213,15 @@ def read_header(content: bytes | str) -> ReceivedHeader | None:
     # declaration names cannot change which header is found.
     # Parse only the valid UTF-8 prefix: a bad byte later, or a character cut
     # at the scan limit, must not hide a header that came before it.
-    if isinstance(content, bytes):
-        prefix = content[:HEADER_SCAN_BYTES]
-        try:
-            content = prefix.decode("utf-8")
-        except UnicodeDecodeError as error:
-            content = prefix[: error.start].decode("utf-8")
-    source = io.StringIO(content[:HEADER_SCAN_BYTES])
+    # Text gets the same byte limit as delivered bytes.
+    if isinstance(content, str):
+        content = content.encode("utf-8")
+    prefix = content[:HEADER_SCAN_BYTES]
+    try:
+        text = prefix.decode("utf-8")
+    except UnicodeDecodeError as error:
+        text = prefix[: error.start].decode("utf-8")
+    source = io.StringIO(text)
     depth = 0
     try:
         for event, element in _safe_iterparse(source, events=("start", "end")):

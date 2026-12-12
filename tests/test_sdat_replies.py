@@ -686,6 +686,16 @@ def test_a_bad_byte_after_the_header_keeps_the_header(tail):
     assert sdat_replies.read_header(content) == sdat_replies.read_header(SAMPLE)
 
 
+def test_text_and_bytes_share_the_byte_scan_limit():
+    preamble = "<!--" + "é" * (sdat_replies.HEADER_SCAN_BYTES // 2) + "-->"
+    text = SAMPLE.decode("utf-8").replace("<!--", preamble + "\n<!--", 1)
+    assert len(text) < sdat_replies.HEADER_SCAN_BYTES
+    assert len(text.encode()) > sdat_replies.HEADER_SCAN_BYTES
+
+    assert sdat_replies.read_header(text) is None
+    assert sdat_replies.read_header(text.encode()) is None
+
+
 def test_a_failed_quit_still_closes_the_reply_channel():
     store = MemoryStore()
     _record(store)

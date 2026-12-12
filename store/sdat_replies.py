@@ -120,12 +120,17 @@ def _reply(row) -> Reply:
     )
 
 
+def _by_deadline(row):
+    return row["due_at"], row["id"]
+
+
 def unsent_replies(limit: int = 200, *, conn=None) -> list[Reply]:
     """Replies to send, then publishing replies to check, each batch bounded.
 
-    Pending and failed replies share the send batch, each oldest deadline
-    first. A quarter of it is kept for failed replies and the rest for
-    pending ones; slots one side leaves unused go to the other. So replies
+    Pending and failed replies share the send batch. A quarter of it is
+    kept for failed replies, least recently attempted first, and the rest
+    for pending ones, oldest deadline first; slots one side leaves unused go
+    to the other. A batch of fewer than four follows the deadline alone. So replies
     that keep failing never take every slot, and a steady stream of new
     replies never stops older failed ones from being retried. Publishing
     replies form their own batch, least recently checked first, and are
@@ -135,23 +140,27 @@ def unsent_replies(limit: int = 200, *, conn=None) -> list[Reply]:
     holds, such as an operator settling it, waits for a later pass.
     """
     with _connection(conn) as db, db.cursor() as cur:
+        # Failed replies take turns: least recently attempted first.
+        orders = {
+            PENDING: "due_at, id",
+            FAILED: "last_checked_at NULLS FIRST, due_at, id",
+        }
         by_state = {}
-        for state in (PENDING, FAILED):
+        for state, order in orders.items():
             cur.execute(
-                """
-                SELECT * FROM sdat_replies
-                WHERE state = %s
-                ORDER BY due_at, id
-                LIMIT %s
-                """,
+                f"SELECT * FROM sdat_replies WHERE state = %s ORDER BY {order} LIMIT %s",
                 (state, limit),
             )
             by_state[state] = cur.fetchall()
         pending, failed = by_state[PENDING], by_state[FAILED]
-        retries = min(len(failed), max(1, limit // 4), limit)
-        first = pending[: limit - retries]
-        retried = failed[: limit - len(first)]
-        to_send = sorted((*first, *retried), key=lambda row: (row["due_at"], row["id"]))
+        if limit < 4:
+            # Too small to split: the earliest deadlines go first.
+            chosen = sorted((*pending, *failed), key=_by_deadline)[:limit]
+        else:
+            retries = min(len(failed), limit // 4)
+            first = pending[: limit - retries]
+            chosen = [*first, *failed[: limit - len(first)]]
+        to_send = sorted(chosen, key=_by_deadline)
         cur.execute(
             """
             UPDATE sdat_replies
@@ -238,7 +247,8 @@ def mark_failed(reply_id: int, error_code: str, expected: str, *, conn=None) -> 
     return _transition(
         """
         UPDATE sdat_replies
-        SET state = %s, attempts = attempts + 1, last_error = %s
+        SET state = %s, attempts = attempts + 1, last_error = %s,
+            last_checked_at = clock_timestamp()
         WHERE id = %s AND state = %s
         """,
         (FAILED, error_code[:64], reply_id, expected),
