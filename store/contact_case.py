@@ -322,6 +322,12 @@ def record_reply(case_id, *, sender, body, provider_message_id, answered_through
         if row is None:
             return False
         if row["status"] == "closed":
+            # Stay closed, but keep the boundary: a later reopening must not
+            # count messages this reply already answered as waiting.
+            cur.execute(
+                "UPDATE contact_cases SET answered_through_id = %s WHERE id = %s",
+                (row["through"], case_id),
+            )
             _insert_outbound(cur, case_id, sender, body, provider_message_id)
             return True
         through = row["through"]

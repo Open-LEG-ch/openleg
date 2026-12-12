@@ -24980,3 +24980,9 @@ msgid ""
 "Seit dem Laden der Seite ist eine neue Nachricht eingegangen. Lesen Sie sie, bevor Sie den Fall "
 "schliessen."
 msgstr "Dopo il caricamento della pagina è arrivato un nuovo messaggio. Leggetelo prima di chiudere il caso."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:1058
+#, python-format
+msgid "Ersetzen Sie den Platzhalter %(placeholder)s, bevor Sie die Antwort senden."
+msgstr "Sostituisca il segnaposto %(placeholder)s prima di inviare la risposta."

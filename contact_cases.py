@@ -367,6 +367,19 @@ def render_reply_template(case, key):
     return None
 
 
+_PLACEHOLDER = re.compile(r"\[[^\[\]\n]{1,80}\]")
+
+
+def unfilled_placeholder(case, text):
+    """A template placeholder still left in a reply, or None."""
+    for template in reply_templates(case):
+        rendered = render_reply_template(case, template.key)
+        for placeholder in _PLACEHOLDER.findall(rendered):
+            if placeholder in text:
+                return placeholder
+    return None
+
+
 # --- Spam protection ---------------------------------------------------------
 
 

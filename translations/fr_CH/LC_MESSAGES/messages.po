@@ -22383,3 +22383,9 @@ msgid ""
 "Seit dem Laden der Seite ist eine neue Nachricht eingegangen. Lesen Sie sie, bevor Sie den Fall "
 "schliessen."
 msgstr "Un nouveau message est arrivé depuis le chargement de la page. Lisez-le avant de clore le dossier."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:1058
+#, python-format
+msgid "Ersetzen Sie den Platzhalter %(placeholder)s, bevor Sie die Antwort senden."
+msgstr "Remplacez l’espace réservé %(placeholder)s avant d’envoyer la réponse."

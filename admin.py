@@ -92,6 +92,7 @@ _ADMIN_BROWSER_ENDPOINTS = frozenset(
         "admin.admin_contact_cases",
         "admin.admin_contact_case",
         "admin.admin_reply_contact_case",
+        "admin.admin_insert_contact_case_template",
         "admin.admin_resend_contact_case_confirmation",
         "admin.admin_close_contact_case",
         "admin.admin_logout",
@@ -1015,6 +1016,20 @@ def admin_contact_case(case_id):
     return _contact_case_page(case, draft=draft, template=key)
 
 
+@admin_bp.post("/admin/contact-cases/<int:case_id>/template")
+def admin_insert_contact_case_template(case_id):
+    _require_contact_case_admin()
+    case = _contact_case_or_404(case_id)
+    # Inserting appends to what the admin already typed instead of replacing it.
+    typed = (request.form.get("body") or "").replace("\r\n", "\n").strip()
+    key = request.form.get("template") or None
+    text = contact_cases.render_reply_template(case, key) if key else None
+    if text is None:
+        return _contact_case_page(case, draft=typed)
+    draft = f"{typed}\n\n{text}" if typed else text
+    return _contact_case_page(case, draft=draft, template=key)
+
+
 def _answered_message_id():
     """The newest message log id the reply form showed, or None."""
     value = request.form.get("answers", "")
@@ -1032,6 +1047,18 @@ def admin_reply_contact_case(case_id):
         return _contact_case_page(
             case,
             error=_("Schreiben Sie eine Antwort mit höchstens 10'000 Zeichen."),
+            status=422,
+            draft=text,
+        )
+    placeholder = contact_cases.unfilled_placeholder(case, text)
+    if placeholder:
+        return _contact_case_page(
+            case,
+            error=_(
+                "Ersetzen Sie den Platzhalter %(placeholder)s, bevor Sie die "
+                "Antwort senden.",
+                placeholder=placeholder,
+            ),
             status=422,
             draft=text,
         )

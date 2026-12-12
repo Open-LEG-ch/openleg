@@ -899,6 +899,29 @@ def test_inbound_committed_while_a_reply_waits_for_the_case_stays_unanswered(
     assert case["awaiting_since"] is not None
 
 
+def test_a_reply_logged_on_a_closed_case_still_moves_the_answered_boundary(contact):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    through = contact_case.list_messages(case["id"])[-1]["id"]
+    # Another admin closes the case while this reply is sending.
+    assert contact_case.close_case(case["id"])
+
+    assert (
+        contact_case.record_reply(
+            case["id"],
+            sender="OpenLEG",
+            body="Danke",
+            provider_message_id="reply-after-close",
+            answered_through=through,
+        )
+        is True
+    )
+
+    case = contact_case.get_case(case["id"])
+    assert case["status"] == "closed"
+    assert case["answered_through_id"] == through
+
+
 def test_a_reply_from_an_older_page_keeps_a_newer_answer(contact):
     client = contact.web.test_client()
     _submit(client)
@@ -1621,7 +1644,8 @@ def test_a_template_prefills_the_reply_in_the_case_locale(
         assert foreign not in text
         assert case["reference"] in text
 
-    edited = text.replace("Erika Muster", "Frau Muster") + "\nP.S. Bearbeitet."
+    edited = re.sub(r"\[[^\]]+\]", "Bitte senden Sie uns die Unterlagen.", text)
+    edited = edited.replace("Erika Muster", "Frau Muster") + "\nP.S. Bearbeitet."
     response = operator.post(
         f"{detail}/reply", data={"body": edited, "csrf_token": csrf}
     )
@@ -1630,6 +1654,57 @@ def test_a_template_prefills_the_reply_in_the_case_locale(
     case = contact_case.get_case(case["id"])
     assert case["status"] == "answered"
     assert contact_case.list_messages(case["id"])[-1]["direction"] == "outbound"
+
+
+def _template_with_placeholder(topic_key):
+    for template in contact_cases.TOPICS[topic_key].reply_templates:
+        if "[" in template.body:
+            return template
+    raise AssertionError(topic_key)
+
+
+def test_inserting_a_template_keeps_the_typed_draft(contact):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    template = _template_with_placeholder(case["topic"])
+    path = f"/admin/contact-cases/{case['id']}/template"
+    form = {"body": "Schon notiert.", "template": template.key}
+
+    assert operator.post(path, data=form).status_code == 403
+    page = operator.post(path, data={**form, "csrf_token": csrf})
+
+    assert page.status_code == 200
+    text = _textarea(page)
+    assert text.startswith("Schon notiert.\n\n")
+    assert case["reference"] in text
+    assert contact.sender.replies == []
+    empty = operator.post(path, data={"template": template.key, "csrf_token": csrf})
+    assert _textarea(empty).startswith("Guten Tag")
+
+
+@pytest.mark.parametrize("lang", ["", "?lang=fr-CH"])
+def test_a_reply_with_an_unedited_template_placeholder_is_refused(contact, lang):
+    client = contact.web.test_client()
+    spec = PUBLIC_TOPICS["sdat_onboarding"]
+    token = _form_token(client, spec.path + lang)
+    client.post(
+        spec.path + lang, data={"form_token": token, "website": "", **spec.fields}
+    )
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    template = _template_with_placeholder("sdat_onboarding")
+    draft = contact_cases.render_reply_template(case, template.key)
+
+    response = operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": draft, "csrf_token": csrf},
+    )
+
+    assert response.status_code == 422
+    assert _textarea(response) == draft.strip()
+    assert contact.sender.replies == []
+    assert contact_case.get_case(case["id"])["status"] == "open"
 
 
 def test_closing_needs_an_admin_session_and_csrf(contact):
