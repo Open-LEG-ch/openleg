@@ -65,7 +65,7 @@ The monitor sends `POST /api/internal/website-changes` with the
 | Field | Required | Rule |
 |---|---|---|
 | `vnb_name` | yes | Text, 1 to 200 characters |
-| `page_url` | yes | `http` or `https` URL, at most 500 characters, no user name or password |
+| `page_url` | yes | `http` or `https` URL with a valid port if any, at most 500 characters, no user name or password |
 | `observed_at` | yes | ISO 8601 date and time with a UTC offset, at most 5 minutes in the future |
 | `content_fingerprint` | yes | 8 to 128 characters from `A-Z a-z 0-9 : _ + / = . -`, for example `sha256:<hex>` |
 | `summary` | yes | Short excerpt or summary of the change, 1 to 2000 characters |
@@ -80,7 +80,8 @@ Other fields are refused. Answers:
   malformed field.
 - `400 {"error": "unknown_entry", "field": "entry_id"}`: no such entry.
 - `422 {"error": "personal_data", "field": "..."}`: the name, summary or URL
-  holds an email address, or the name or summary a phone number. Website change
+  holds an email address or phone number (in the URL, a phone number counts in
+  the query or fragment, after percent-decoding). Website change
   cases hold no personal data; leave contact details out of the summary.
 - `403` without a valid internal token, `404` when contact cases are off
   because AgentMail sending is not configured.

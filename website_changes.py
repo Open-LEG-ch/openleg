@@ -31,13 +31,16 @@ LOCALE = "de_CH"
 REQUIRED = ("vnb_name", "page_url", "observed_at", "content_fingerprint", "summary")
 OPTIONAL = ("entry_id",)
 _FINGERPRINT = re.compile(r"[A-Za-z0-9:_+/=.-]{8,128}")
-_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+# Control characters and lone UTF-16 surrogates, which JSON can carry but
+# PostgreSQL text cannot store.
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\ud800-\udfff]")
 _EMAIL = re.compile(r"[^\s@<>()\[\],;:\"']+@[^\s@<>()\[\],;:\"']+\.[A-Za-z]{2,}")
-# Swiss numbers (044 123 45 67, 079 123 45 67) and international ones
-# (+41 44 123 45 67, 0041 44 ...). Dates and version numbers do not start
-# with 0 or + followed by at least nine digits.
+# Swiss numbers (044 123 45 67, (044) 123 45 67, 079 123 45 67) and
+# international ones (+41 44 123 45 67, 0041 44 ...). Dates and version
+# numbers do not start with 0 or + followed by at least nine digits.
 _PHONE = re.compile(
-    r"(?<![\w+])(?:(?:\+|00)\d{2}(?:[ ./-]?\d){7,12}|0\d{1,2}(?:[ ./-]?\d){7,10})(?!\w)"
+    r"(?<![\w+])(?:(?:\+|00)\d{2}(?:[ ./-]?\d){7,12}"
+    r"|(?:\(0\d{1,2}\)|0\d{1,2})(?:[ ./-]?\d){7,10})(?!\w)"
 )
 
 
@@ -62,6 +65,7 @@ def _page_url(report):
     value = _text(report, "page_url", PAGE_URL_MAX)
     try:
         parts = urlsplit(value)
+        parts.port  # noqa: B018 - raises ValueError for a bad port
     except ValueError as exc:
         raise InvalidReport("invalid_report", "page_url") from exc
     if (
@@ -85,7 +89,10 @@ def _observed_at(report, now):
         raise InvalidReport("invalid_report", "observed_at") from exc
     if observed.tzinfo is None or observed > now + CLOCK_SKEW:
         raise InvalidReport("invalid_report", "observed_at")
-    return observed.astimezone(datetime.UTC).isoformat()
+    try:
+        return observed.astimezone(datetime.UTC).isoformat()
+    except OverflowError as exc:
+        raise InvalidReport("invalid_report", "observed_at") from exc
 
 
 def _fingerprint(report):
@@ -130,7 +137,12 @@ def parse(report, *, now=None):
     for name in ("vnb_name", "summary"):
         if contains_personal_data(parsed[name]):
             raise InvalidReport("personal_data", name)
-    if _EMAIL.search(unquote(parsed["page_url"])):
+    url = urlsplit(parsed["page_url"])
+    # A path rarely holds contact data but often long digit runs; the query
+    # and fragment are where a page would carry a mail or phone parameter.
+    if _EMAIL.search(unquote(parsed["page_url"])) or _PHONE.search(
+        unquote(f"{url.query} {url.fragment}")
+    ):
         raise InvalidReport("personal_data", "page_url")
     return parsed
 

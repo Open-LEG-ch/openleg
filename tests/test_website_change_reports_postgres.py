@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The website monitor reports VNB page changes as contact cases (#1186)."""
 
+from datetime import date
+
 import pytest
 
 from store import contact_case
@@ -36,10 +38,27 @@ def _post(client, payload, token=INTERNAL_TOKEN):
     return client.post(PATH, json=payload, headers=headers)
 
 
-def _fact_count(db):
+def _facts(db):
     with db.get_connection() as conn, conn.cursor() as cur:
-        cur.execute("SELECT count(*) AS n FROM vnb_process_facts")
-        return cur.fetchone()["n"]
+        cur.execute("SELECT * FROM vnb_process_facts ORDER BY fact_id")
+        return [dict(row) for row in cur.fetchall()]
+
+
+def _seed_fact(entry_id):
+    directory_store.record_fact(
+        entry_id,
+        {
+            "kind": "filing_channel",
+            "value": "email",
+            "source_kind": "admin_note",
+            "source_url": None,
+            "source_note": "Telefonisch bestätigt.",
+            "source_case_id": None,
+            "observed_on": date(2026, 11, 1),
+            "verification_status": "confirmed_by_vnb",
+        },
+        recorded_by="test",
+    )
 
 
 def test_a_report_without_the_internal_token_creates_nothing(contact):
@@ -52,6 +71,8 @@ def test_a_report_without_the_internal_token_creates_nothing(contact):
 
 def test_a_valid_report_opens_one_website_change_case(contact):
     entry_id = directory_store.create_entry("Netz Beispiel AG", None, created_by="t")
+    _seed_fact(entry_id)
+    facts_before = _facts(contact.db)
     client = contact.web.test_client()
 
     response = _post(client, _report(entry_id=entry_id))
@@ -75,7 +96,8 @@ def test_a_valid_report_opens_one_website_change_case(contact):
     assert message["body"].startswith("Der Abschnitt zur LEG-Anmeldung")
     assert contact.sender.sent == []
     assert contact.sender.replies == []
-    assert _fact_count(contact.db) == 0
+    assert len(facts_before) == 1
+    assert _facts(contact.db) == facts_before
 
     operator, _csrf = _operator(contact.web)
     page = operator.get(f"/admin/contact-cases/{case['id']}").text
@@ -112,6 +134,11 @@ def test_the_same_page_and_fingerprint_opens_no_second_case(contact):
         ({"page_url": "ftp://netz.example.ch/leg"}, "page_url"),
         ({"page_url": "https://user@netz.example.ch/leg"}, "page_url"),
         ({"page_url": None}, "page_url"),
+        ({"page_url": "https://netz.example.ch:abc/leg"}, "page_url"),
+        ({"page_url": "https://netz.example.ch:65536/leg"}, "page_url"),
+        ({"page_url": "https://netz.example.ch/leg\ud800"}, "page_url"),
+        ({"observed_at": "0001-01-01T00:00:00+01:00"}, "observed_at"),
+        ({"summary": "Neu \ud800"}, "summary"),
         ({"observed_at": "2026-12-10"}, "observed_at"),
         ({"observed_at": "2026-12-10T06:00:00"}, "observed_at"),
         ({"observed_at": "2999-01-01T00:00:00+00:00"}, "observed_at"),
@@ -159,6 +186,9 @@ def test_an_unknown_entry_is_rejected(contact):
         {"summary": "Kontakt neu: anmeldung@netz.example.ch"},
         {"summary": "Fragen unter 044 123 45 67."},
         {"summary": "Telefon +41 44 123 45 67"},
+        {"summary": "Telefon (044) 123 45 67"},
+        {"page_url": "https://netz.example.ch/leg?tel=%2B41441234567"},
+        {"page_url": "https://netz.example.ch/leg#tel:0441234567"},
         {"vnb_name": "Netz AG, Tel. 0041 44 123 45 67"},
         {"page_url": "https://netz.example.ch/leg?mail=anmeldung@netz.example.ch"},
     ],
