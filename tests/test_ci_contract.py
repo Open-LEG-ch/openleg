@@ -714,10 +714,11 @@ def _commit(repo, name):
 
 @pytest.fixture
 def branches(tmp_path):
-    """main, a PR branch and an unrelated branch, as a full-depth checkout has them.
+    """main, a PR branch and unrelated branches, as a full-depth checkout has them.
 
     The PR branch ends in a merge of main whose resolution adds
-    `marker-merge-resolution`, a line neither parent has.
+    `marker-merge-resolution`, a line neither parent has. The octopus branch
+    ends in a three-parent merge that adds `marker-octopus-result` the same way.
     """
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -727,6 +728,8 @@ def branches(tmp_path):
     _commit(repo, "other-branch")
     _git(repo, "checkout", "-q", "main")
     shas["main"] = _commit(repo, "main-later")
+    _git(repo, "tag", "-a", "-m", "tag", "v0", shas["main"])
+    shas["tag"] = _git(repo, "rev-parse", "v0")
     _git(repo, "checkout", "-q", "-b", "pr", shas["base"])
     _commit(repo, "pr-change")
     _git(repo, "merge", "-q", "--no-commit", "main")
@@ -736,6 +739,18 @@ def branches(tmp_path):
     _git(repo, "add", "merge-resolution.txt")
     _git(repo, "commit", "-q", "-m", "merge main")
     shas["pr"] = _git(repo, "rev-parse", "HEAD")
+    for name in ("one", "two"):
+        _git(repo, "checkout", "-q", "-b", name, shas["main"])
+        _commit(repo, name)
+    _git(repo, "checkout", "-q", "-b", "octopus", shas["main"])
+    _git(repo, "merge", "-q", "--no-ff", "--no-commit", "one", "two")
+    (repo / "octopus-result.txt").write_text(
+        "marker-octopus-result\n", encoding="utf-8"
+    )
+    _git(repo, "add", "octopus-result.txt")
+    _git(repo, "commit", "-q", "-m", "octopus")
+    shas["octopus"] = _git(repo, "rev-parse", "HEAD")
+    assert len(_git(repo, "rev-list", "--parents", "-n1", "HEAD").split()) == 4
     _git(repo, "checkout", "-q", "main")
     return repo, shas
 
@@ -843,6 +858,8 @@ UNKNOWN_SHA = "f" * 40
         {"EVENT_NAME": "push", "RUN_SHA": ""},
         {"EVENT_NAME": "push", "RUN_SHA": UNKNOWN_SHA},
         {"EVENT_NAME": "merge_group", "RUN_SHA": ""},
+        {"EVENT_NAME": "pull_request", "PR_BASE_SHA": "main", "PR_HEAD_SHA": "tag"},
+        {"EVENT_NAME": "push", "RUN_SHA": "tag"},
     ],
     ids=[
         "pr-no-base",
@@ -854,6 +871,8 @@ UNKNOWN_SHA = "f" * 40
         "push-no-sha",
         "push-unknown-sha",
         "merge-group-no-sha",
+        "pr-head-is-a-tag",
+        "push-sha-is-a-tag",
     ],
 )
 def test_ci_security_fails_instead_of_scanning_nothing(branches, tmp_path, env):
@@ -867,31 +886,71 @@ def test_ci_security_fails_instead_of_scanning_nothing(branches, tmp_path, env):
     assert "diff --git" not in result.stdout
 
 
-def test_ci_security_refuses_an_octopus_merge(branches, tmp_path):
-    """A remerge diff shows nothing for an octopus merge, so it cannot be scanned."""
+def test_ci_security_scans_what_an_octopus_merge_adds(branches, tmp_path):
+    """A remerge diff is empty for an octopus, so it is diffed against each parent."""
     repo, shas = branches
-    for name in ("one", "two"):
-        _git(repo, "checkout", "-q", "-b", name, shas["main"])
-        _commit(repo, name)
-    _git(repo, "checkout", "-q", "-b", "octopus", shas["main"])
-    _git(repo, "merge", "-q", "--no-ff", "-m", "octopus", "one", "two")
-    octopus = _git(repo, "rev-parse", "HEAD")
-    assert len(_git(repo, "rev-list", "--parents", "-n1", octopus).split()) == 4
 
-    result = _run_gitleaks_step(
+    pull_request = _scanned_markers(
         "secret-scan.yml",
         repo,
         tmp_path,
         {
             "EVENT_NAME": "pull_request",
             "PR_BASE_SHA": shas["main"],
-            "PR_HEAD_SHA": octopus,
+            "PR_HEAD_SHA": shas["octopus"],
         },
     )
+    push = _scanned_markers(
+        "secret-scan.yml",
+        repo,
+        tmp_path,
+        {"EVENT_NAME": "push", "RUN_SHA": shas["octopus"]},
+    )
 
-    assert result.returncode != 0
-    assert "octopus merge" in result.stdout
-    assert "diff --git" not in result.stdout
+    assert pull_request == ["octopus-result", "one", "two"]
+    assert push == ["base", "main-later", "octopus-result", "one", "two"]
+
+
+SCANS = {
+    "pr": (
+        "secret-scan.yml",
+        {"EVENT_NAME": "pull_request", "PR_BASE_SHA": "main", "PR_HEAD_SHA": "pr"},
+    ),
+    "pr-octopus": (
+        "secret-scan.yml",
+        {"EVENT_NAME": "pull_request", "PR_BASE_SHA": "main", "PR_HEAD_SHA": "octopus"},
+    ),
+    "push": ("secret-scan.yml", {"EVENT_NAME": "push", "RUN_SHA": "main"}),
+    "nightly": ("secret-scan-all-branches.yml", {}),
+}
+
+
+@pytest.mark.parametrize(
+    "scan,missing",
+    [
+        ("pr", "pr:pr-change.txt"),
+        ("pr", "base"),
+        ("pr-octopus", "octopus:octopus-result.txt"),
+        ("push", "main:main-later.txt"),
+        ("push", "base"),
+        ("nightly", "other:other-branch.txt"),
+        ("nightly", "octopus:octopus-result.txt"),
+        ("nightly", "base"),
+    ],
+)
+def test_a_scan_fails_when_git_cannot_read_what_it_covers(
+    branches, tmp_path, scan, missing
+):
+    """gitleaks reports no leaks when git log fails, so the step must fail itself."""
+    repo, shas = branches
+    workflow, env = SCANS[scan]
+    env = {key: shas.get(value, value) for key, value in env.items()}
+    obj = _git(repo, "rev-parse", shas.get(missing, missing))
+    (repo / ".git" / "objects" / obj[:2] / obj[2:]).unlink()
+
+    result = _run_gitleaks_step(workflow, repo, tmp_path, env)
+
+    assert result.returncode != 0, result.stdout
 
 
 def test_every_branch_is_scanned_nightly_without_gating_merges(branches, tmp_path):
@@ -907,8 +966,11 @@ def test_every_branch_is_scanned_nightly_without_gating_merges(branches, tmp_pat
         "base",
         "main-later",
         "merge-resolution",
+        "octopus-result",
+        "one",
         "other-branch",
         "pr-change",
+        "two",
     ]
 
 
