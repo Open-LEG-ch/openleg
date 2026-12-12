@@ -24104,16 +24104,6 @@ msgstr ""
 "messages on our behalf."
 
 #. Draft translation; native language and domain review pending.
-#: templates/datenschutz.html:90
-#, python-format
-msgid ""
-"Wir löschen einen Kontaktfall %(months)s Monate nachdem wir ihn abgeschlossen haben. Offene Fälle"
-" bleiben gespeichert, bis wir sie abschliessen."
-msgstr ""
-"We delete a contact case %(months)s months after we close it. Open cases stay stored until we "
-"close them."
-
-#. Draft translation; native language and domain review pending.
 #: templates/admin/contact_case.html:3 templates/admin/contact_case.html:8
 #, python-format
 msgid "Kontaktfall %(reference)s"
@@ -24211,12 +24201,6 @@ msgstr ""
 "on our behalf."
 
 #. Draft translation; native language and domain review pending.
-#: templates/contact/topic_form.html:66
-#, python-format
-msgid "Wir löschen den Fall %(months)s Monate nachdem wir ihn abgeschlossen haben."
-msgstr "We delete the case %(months)s months after we close it."
-
-#. Draft translation; native language and domain review pending.
 #: templates/contact/topic_form.html:67
 msgid "Mehr in der Datenschutzerklärung"
 msgstr "More in the privacy notice"
@@ -24275,3 +24259,183 @@ msgid ""
 "Das Formular ist abgelaufen. Ihre Angaben sind noch da. Prüfen Sie sie und senden Sie die Meldung"
 " erneut."
 msgstr "This form has expired. Your entries are still here. Check them and send your report again."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:77
+msgid "Sie schreiben für"
+msgstr "You are writing for"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:80
+msgid "einen Verteilnetzbetreiber"
+msgstr "a distribution system operator"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:81
+msgid "eine LEG"
+msgstr "a LEG"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:85
+msgid "Name des Verteilnetzbetreibers oder der LEG"
+msgstr "Name of the distribution system operator or LEG"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:88
+msgid "Schreiben Sie keine Daten von Kundinnen und Kunden oder Messdaten in dieses Feld."
+msgstr "Do not enter customer data or metering data in this field."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:140
+msgid "Erfahrung mit einer LEG-Anmeldung melden"
+msgstr "Report how a LEG filing went"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:142
+msgid ""
+"Sie haben eine LEG bei Ihrem Verteilnetzbetreiber angemeldet? Melden Sie uns, wie die Anmeldung "
+"gelaufen ist. So weiss die nächste LEG in diesem Gebiet, was sie erwartet."
+msgstr ""
+"Have you filed a LEG with your distribution system operator? Tell us how the filing went, so the "
+"next LEG in that area knows what to expect."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:147
+msgid ""
+"Das OpenLEG-Team prüft Ihre Meldung. Wenn wir Fragen haben, antworten wir in diesem E-Mail-"
+"Verlauf."
+msgstr "The OpenLEG team reviews your report. If we have questions, we reply in this email thread."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:156
+msgid "Wie haben Sie die Anmeldung eingereicht?"
+msgstr "How did you file?"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:162
+msgid "Wann haben Sie die Anmeldung eingereicht?"
+msgstr "When did you file?"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:168
+msgid "Wie ist der Stand?"
+msgstr "What is the status?"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:172
+msgid "Unterlagen nachgefordert"
+msgstr "More documents requested"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:174
+msgid "Noch keine Antwort"
+msgstr "No answer yet"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:179
+msgid "Wie ist die Anmeldung gelaufen?"
+msgstr "How did the filing go?"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:189
+msgid "Frage zu SDAT und Messdaten stellen"
+msgstr "Ask about SDAT and metering data"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:191
+msgid ""
+"Sie möchten Messdaten für eine LEG über SDAT austauschen? Stellen Sie uns Ihre Frage zur "
+"Anbindung. Sie kommt direkt zu den Personen, die bei OpenLEG die Messdaten betreuen."
+msgstr ""
+"Do you want to exchange metering data for a LEG through SDAT? Send us your onboarding question. "
+"It goes straight to the people who handle metering data at OpenLEG."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:196
+msgid "Das OpenLEG-Team beantwortet Ihre Frage in diesem E-Mail-Verlauf."
+msgstr "The OpenLEG team answers your question in this email thread."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:205
+msgid "Ihre Frage"
+msgstr "Your question"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:215
+msgid "Das offene Anmeldepaket als Pilot testen"
+msgstr "Pilot the open filing packet"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:217
+msgid ""
+"Sie möchten das offene Anmeldepaket von OpenLEG als einer der Ersten einsetzen? Melden Sie sich "
+"als Pilot. Wir besprechen mit Ihnen die nächsten Schritte."
+msgstr ""
+"Would you like to be among the first to use OpenLEG's open filing packet? Sign up as a pilot "
+"partner and we will plan the next steps with you."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:222
+msgid "Das OpenLEG-Team meldet sich in diesem E-Mail-Verlauf, um den Pilot mit Ihnen zu besprechen."
+msgstr "The OpenLEG team will contact you in this email thread to plan the pilot with you."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:232
+msgid "Was möchten Sie im Pilot testen?"
+msgstr "What would you like to test in the pilot?"
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:330
+msgid "Geben Sie ein gültiges Datum ein."
+msgstr "Enter a valid date."
+
+#. Draft translation; native language and domain review pending.
+#: templates/datenschutz.html:87
+msgid ""
+"Je nach Formular sind Ihre Angaben: der Verteilnetzbetreiber und wie eine LEG bei ihm angemeldet "
+"wird; Kanal, Datum und Stand Ihrer eigenen Anmeldung; oder Ihre Organisation und ob sie ein "
+"Verteilnetzbetreiber oder eine LEG ist. Daten von Kundinnen und Kunden und Messdaten fragen wir "
+"nicht ab."
+msgstr ""
+"Depending on the form, your details are: the distribution system operator and how a LEG files "
+"with it; the channel, date and status of your own filing; or your organisation and whether it is "
+"a distribution system operator or a LEG. We do not ask for customer data or metering data."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:176
+msgid "Akzeptiert"
+msgstr "Accepted"
+
+#. Draft translation; native language and domain review pending.
+#: templates/datenschutz.html:93
+#, python-format
+msgid ""
+"Offene Fälle bleiben gespeichert, bis wir sie abschliessen. Abgeschlossene Fälle bleiben "
+"gespeichert, bis die automatische Löschung eingerichtet ist. Danach löschen wir einen Kontaktfall"
+" %(months)s Monate nachdem wir ihn abgeschlossen haben, ausser er ist im VNB-Prozessverzeichnis "
+"als Quelle angegeben."
+msgstr ""
+"Open cases are kept until we close them. Closed cases are kept until automatic deletion is in "
+"place. After that, we delete a contact case %(months)s months after we close it, unless it is "
+"cited as a source in the DSO process directory."
+
+#. Draft translation; native language and domain review pending.
+#: templates/contact/topic_form.html:70
+#, python-format
+msgid ""
+"Abgeschlossene Fälle bleiben gespeichert, bis die automatische Löschung eingerichtet ist. Danach "
+"löschen wir einen Fall %(months)s Monate nachdem wir ihn abgeschlossen haben, ausser er ist im "
+"VNB-Prozessverzeichnis als Quelle angegeben."
+msgstr ""
+"Closed cases are kept until automatic deletion is in place. After that, we delete a case "
+"%(months)s months after we close it, unless it is cited as a source in the DSO process directory."
+
+#. Draft translation; native language and domain review pending.
+#: templates/release/community.html:8
+msgid "Formulare für Verteilnetzbetreiber und LEGs"
+msgstr "Forms for distribution system operators and LEGs"
+
+#. Draft translation; native language and domain review pending.
+#: templates/release/community.html:8
+msgid "Wählen Sie das Formular, das zu Ihrem Anliegen passt. Wir antworten per E-Mail."
+msgstr "Choose the form that fits your request. We reply by email."

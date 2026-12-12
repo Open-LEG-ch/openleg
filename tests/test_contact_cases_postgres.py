@@ -249,6 +249,17 @@ def test_invalid_submission_shows_errors_and_saves_nothing(contact):
     assert contact.sender.sent == []
 
 
+def test_each_field_error_describes_its_input(contact):
+    page = _submit(contact.web.test_client(), email="kein-mail", message="").text
+
+    for name in ("email", "message"):
+        control = re.search(rf'<(?:input|textarea)[^>]*\bid="{name}"[^>]*>', page)
+        assert control, name
+        described = re.search(r'aria-describedby="([^"]+)"', control.group(0))
+        assert described and f"{name}-error" in described.group(1).split()
+        assert f'id="{name}-error"' in page
+
+
 def test_failed_confirmation_keeps_the_case_and_an_admin_can_resend(contact):
     contact.sender.fail = True
     response = _submit(contact.web.test_client())
@@ -1213,3 +1224,278 @@ def test_purge_failure_answers_503_without_details(contact, monkeypatch):
 
     assert response.status_code == 503
     assert response.get_json() == {"error": "contact_case_purge_failed"}
+
+
+# --- Every public topic ------------------------------------------------------------
+
+PUBLIC_TOPICS = {
+    "vnb_process": SimpleNamespace(
+        path=FORM,
+        title="LEG-Prozess beschreiben oder korrigieren",
+        fields=_fields(),
+        structured={
+            "vnb_name": "Netz Beispiel AG",
+            "filing_channel": "portal",
+            "source_url": "https://netz.example.ch/leg",
+        },
+    ),
+    "filing_report": SimpleNamespace(
+        path="/kontakt/anmeldung-melden",
+        title="Erfahrung mit einer LEG-Anmeldung melden",
+        fields={
+            "name": "Erika Muster",
+            "email": SUBMITTER,
+            "vnb_name": "Netz Beispiel AG",
+            "filing_channel": "email",
+            "filed_on": "2026-11-02",
+            "outcome": "more_requested",
+            "message": "Der VNB wollte zusätzlich eine Unterschrift.",
+        },
+        structured={
+            "vnb_name": "Netz Beispiel AG",
+            "filing_channel": "email",
+            "filed_on": "2026-11-02",
+            "outcome": "more_requested",
+        },
+    ),
+    "sdat_onboarding": SimpleNamespace(
+        path="/kontakt/sdat-onboarding",
+        title="Frage zu SDAT und Messdaten stellen",
+        fields={
+            "name": "Erika Muster",
+            "email": SUBMITTER,
+            "organisation_kind": "vnb",
+            "organisation": "Netz Beispiel AG",
+            "message": "Welches SDAT-Format braucht OpenLEG?",
+        },
+        structured={"organisation_kind": "vnb", "organisation": "Netz Beispiel AG"},
+    ),
+    "pilot_partner": SimpleNamespace(
+        path="/kontakt/pilot-anmeldepaket",
+        title="Das offene Anmeldepaket als Pilot testen",
+        fields={
+            "name": "Erika Muster",
+            "email": SUBMITTER,
+            "organisation_kind": "leg",
+            "organisation": "LEG Sonnenhalde",
+            "message": "Wir möchten unsere Anmeldung mit dem Paket einreichen.",
+        },
+        structured={"organisation_kind": "leg", "organisation": "LEG Sonnenhalde"},
+    ),
+}
+EACH_TOPIC = pytest.mark.parametrize("topic_key", sorted(PUBLIC_TOPICS))
+
+
+def _submit_topic(client, topic_key, environ_base=None, **overrides):
+    spec = PUBLIC_TOPICS[topic_key]
+    data = {
+        "form_token": _form_token(client, spec.path),
+        "website": "",
+        **spec.fields,
+        **overrides,
+    }
+    return client.post(spec.path, data=data, environ_base=environ_base or {})
+
+
+def test_the_public_topic_set_is_pinned():
+    assert set(contact_cases.TOPICS) == set(PUBLIC_TOPICS)
+    for key, spec in PUBLIC_TOPICS.items():
+        slug = spec.path.removeprefix("/kontakt/")
+        assert contact_cases.topic_for_slug(slug).key == key
+
+
+@EACH_TOPIC
+def test_each_topic_form_is_localized_with_its_privacy_notice(contact, topic_key):
+    spec = PUBLIC_TOPICS[topic_key]
+    client = contact.web.test_client()
+    german = client.get(spec.path)
+    assert german.status_code == 200
+    assert spec.title in german.text
+    assert "AgentMail" in german.text
+    assert "12 Monate" in german.text
+    assert 'href="/datenschutz#kontaktformulare"' in german.text
+
+    french = client.get(spec.path + "?lang=fr-CH")
+    assert french.status_code == 200
+    assert spec.title not in french.text
+    assert "AgentMail" in french.text
+    assert "12 mois" in french.text
+
+
+@EACH_TOPIC
+def test_each_topic_opens_a_filterable_case_with_only_its_fields(contact, topic_key):
+    spec = PUBLIC_TOPICS[topic_key]
+    response = _submit_topic(contact.web.test_client(), topic_key)
+
+    assert response.status_code == 200
+    assert "Vielen Dank für Ihre Meldung" in response.text
+    case = _only_case()
+    assert (case["topic"], case["status"]) == (topic_key, "open")
+    assert case["fields"] == spec.structured
+    assert contact_case.list_messages(case["id"])[0]["body"] == (spec.fields["message"])
+
+    operator, _csrf = _operator(contact.web)
+    own = operator.get(f"/admin/contact-cases?topic={topic_key}")
+    assert case["reference"] in own.text
+    other = next(key for key in PUBLIC_TOPICS if key != topic_key)
+    assert (
+        case["reference"]
+        not in operator.get(f"/admin/contact-cases?topic={other}").text
+    )
+
+
+@EACH_TOPIC
+def test_each_topic_confirmation_names_the_topic_without_submitted_text(
+    contact, topic_key
+):
+    spec = PUBLIC_TOPICS[topic_key]
+    written = {
+        name: f"{value} ZX{index}81"
+        for index, (name, value) in enumerate(spec.fields.items())
+        if name in ("name", "vnb_name", "organisation", "message")
+    }
+    _submit_topic(contact.web.test_client(), topic_key, **written)
+
+    (mail,) = contact.sender.sent
+    combined = mail["subject"] + "\n" + mail["text"]
+    for value in written.values():
+        assert value not in combined
+    for index in range(len(spec.fields)):
+        assert f"ZX{index}81" not in combined
+    assert spec.title in mail["text"]
+    assert _only_case()["reference"] in mail["subject"]
+
+
+@EACH_TOPIC
+def test_each_topic_ignores_honeypot_and_too_fast_submits(
+    contact, monkeypatch, topic_key
+):
+    client = contact.web.test_client()
+    trapped = _submit_topic(client, topic_key, website="https://spam.example.com")
+    monkeypatch.setattr(contact_cases, "MIN_FILL_SECONDS", 3600)
+    fast = _submit_topic(client, topic_key)
+
+    for response in (trapped, fast):
+        assert response.status_code == 200
+        assert "Vielen Dank für Ihre Meldung" in response.text
+    assert contact_case.list_cases() == []
+    assert contact.sender.sent == []
+
+
+@EACH_TOPIC
+def test_each_topic_is_rate_limited_per_client_address(limited, topic_key):
+    path = PUBLIC_TOPICS[topic_key].path
+    client = limited.web.test_client()
+    statuses = [
+        client.post(path, data={"website": "trap"}).status_code for _ in range(6)
+    ]
+    assert statuses == [200] * 5 + [429]
+
+
+@EACH_TOPIC
+def test_each_topic_confirmation_is_capped_per_recipient(limited, topic_key):
+    for number in range(4):
+        _submit_topic(
+            limited.web.test_client(),
+            topic_key,
+            environ_base={"REMOTE_ADDR": f"10.0.2.{number}"},
+            message=f"Meldung {number}",
+        )
+
+    states = sorted(
+        (case["confirmation_state"], case["confirmation_error"])
+        for case in contact_case.list_cases()
+    )
+    assert states == [("failed", "recipient_limit")] + [("sent", None)] * 3
+    assert len(limited.sender.sent) == 3
+
+
+@EACH_TOPIC
+def test_each_topic_threads_replies_like_the_first(contact, topic_key):
+    client = contact.web.test_client()
+    _submit_topic(client, topic_key)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+
+    operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": "Danke, eine Rückfrage.", "csrf_token": csrf},
+    )
+    assert contact.sender.replies == [
+        {"message_id": "msg-1", "to": SUBMITTER, "text": "Danke, eine Rückfrage."}
+    ]
+    assert contact_case.get_case(case["id"])["status"] == "answered"
+
+    _post_event(client, _inbound("thread-1"))
+    assert contact_case.get_case(case["id"])["status"] == "open"
+    assert [m["direction"] for m in contact_case.list_messages(case["id"])] == [
+        "inbound",
+        "outbound",
+        "inbound",
+    ]
+
+
+@pytest.mark.parametrize("filed_on", ["2026-13-01", "02.11.2026", "2999-01-01"])
+def test_filing_report_needs_a_past_iso_date(contact, filed_on):
+    response = _submit_topic(
+        contact.web.test_client(), "filing_report", filed_on=filed_on
+    )
+    assert response.status_code == 422
+    assert contact_case.list_cases() == []
+
+
+def test_filing_report_rejects_a_week_date(contact):
+    response = _submit_topic(
+        contact.web.test_client(), "filing_report", filed_on="2026-W01-1"
+    )
+    assert response.status_code == 422
+    assert contact_case.list_cases() == []
+
+
+def test_filing_report_shows_acceptance_as_accepted_in_english(contact, monkeypatch):
+    monkeypatch.setitem(contact.web.config, "SITE_RELEASE_ENABLED", True)
+    path = PUBLIC_TOPICS["filing_report"].path
+    page = contact.web.test_client().get(path + "?lang=en")
+    assert page.status_code == 200
+    assert '<option value="accepted"' in page.text
+    assert "Accepted" in page.text
+    assert "Adopted" not in page.text
+
+
+NEW_TOPIC_PATHS = (
+    "/kontakt/anmeldung-melden",
+    "/kontakt/sdat-onboarding",
+    "/kontakt/pilot-anmeldepaket",
+)
+
+
+def test_contact_page_links_the_topic_forms_only_while_sending_works(
+    contact, monkeypatch
+):
+    monkeypatch.setitem(contact.web.config, "SITE_RELEASE_ENABLED", True)
+    client = contact.web.test_client()
+    page = client.get("/kontakt")
+    assert page.status_code == 200
+    for path in NEW_TOPIC_PATHS:
+        assert f'href="{path}"' in page.text
+    assert "Erfahrung mit einer LEG-Anmeldung melden" in page.text
+
+    french = client.get("/kontakt?lang=fr-CH")
+    for path in NEW_TOPIC_PATHS:
+        assert f'href="{path}?lang=fr-CH"' in french.text
+    assert "Erfahrung mit einer LEG-Anmeldung melden" not in french.text
+
+    contact.web.extensions[agentmail_sender.EXTENSION] = None
+    off = client.get("/kontakt")
+    assert off.status_code == 200
+    for path in NEW_TOPIC_PATHS:
+        assert path not in off.text
+
+
+@pytest.mark.parametrize("path", [FORM, *NEW_TOPIC_PATHS, "/datenschutz"])
+def test_retention_notice_matches_the_unimplemented_purge(contact, path):
+    text = contact.web.test_client().get(path).text
+    assert "bis die automatische Löschung" in text
+    assert "VNB-Prozessverzeichnis" in text
+    assert "Wir löschen den Fall 12 Monate" not in text
+    assert "Wir löschen einen Kontaktfall 12 Monate" not in text

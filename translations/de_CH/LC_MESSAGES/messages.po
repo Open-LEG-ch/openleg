@@ -20457,15 +20457,6 @@ msgstr ""
 "E-Mails zu einem Kontaktfall versenden und empfangen wir über AgentMail. AgentMail bearbeitet die"
 " Nachrichten in unserem Auftrag."
 
-#: templates/datenschutz.html:90
-#, python-format
-msgid ""
-"Wir löschen einen Kontaktfall %(months)s Monate nachdem wir ihn abgeschlossen haben. Offene Fälle"
-" bleiben gespeichert, bis wir sie abschliessen."
-msgstr ""
-"Wir löschen einen Kontaktfall %(months)s Monate nachdem wir ihn abgeschlossen haben. Offene Fälle"
-" bleiben gespeichert, bis wir sie abschliessen."
-
 #: templates/admin/contact_case.html:3 templates/admin/contact_case.html:8
 #, python-format
 msgid "Kontaktfall %(reference)s"
@@ -20547,11 +20538,6 @@ msgstr ""
 "E-Mails zu diesem Fall versenden und empfangen wir über AgentMail. AgentMail bearbeitet die "
 "Nachrichten in unserem Auftrag."
 
-#: templates/contact/topic_form.html:66
-#, python-format
-msgid "Wir löschen den Fall %(months)s Monate nachdem wir ihn abgeschlossen haben."
-msgstr "Wir löschen den Fall %(months)s Monate nachdem wir ihn abgeschlossen haben."
-
 #: templates/contact/topic_form.html:67
 msgid "Mehr in der Datenschutzerklärung"
 msgstr "Mehr in der Datenschutzerklärung"
@@ -20607,3 +20593,159 @@ msgid ""
 msgstr ""
 "Das Formular ist abgelaufen. Ihre Angaben sind noch da. Prüfen Sie sie und senden Sie die Meldung"
 " erneut."
+
+#: contact_cases.py:77
+msgid "Sie schreiben für"
+msgstr "Sie schreiben für"
+
+#: contact_cases.py:80
+msgid "einen Verteilnetzbetreiber"
+msgstr "einen Verteilnetzbetreiber"
+
+#: contact_cases.py:81
+msgid "eine LEG"
+msgstr "eine LEG"
+
+#: contact_cases.py:85
+msgid "Name des Verteilnetzbetreibers oder der LEG"
+msgstr "Name des Verteilnetzbetreibers oder der LEG"
+
+#: contact_cases.py:88
+msgid "Schreiben Sie keine Daten von Kundinnen und Kunden oder Messdaten in dieses Feld."
+msgstr "Schreiben Sie keine Daten von Kundinnen und Kunden oder Messdaten in dieses Feld."
+
+#: contact_cases.py:140
+msgid "Erfahrung mit einer LEG-Anmeldung melden"
+msgstr "Erfahrung mit einer LEG-Anmeldung melden"
+
+#: contact_cases.py:142
+msgid ""
+"Sie haben eine LEG bei Ihrem Verteilnetzbetreiber angemeldet? Melden Sie uns, wie die Anmeldung "
+"gelaufen ist. So weiss die nächste LEG in diesem Gebiet, was sie erwartet."
+msgstr ""
+"Sie haben eine LEG bei Ihrem Verteilnetzbetreiber angemeldet? Melden Sie uns, wie die Anmeldung "
+"gelaufen ist. So weiss die nächste LEG in diesem Gebiet, was sie erwartet."
+
+#: contact_cases.py:147
+msgid ""
+"Das OpenLEG-Team prüft Ihre Meldung. Wenn wir Fragen haben, antworten wir in diesem E-Mail-"
+"Verlauf."
+msgstr ""
+"Das OpenLEG-Team prüft Ihre Meldung. Wenn wir Fragen haben, antworten wir in diesem E-Mail-"
+"Verlauf."
+
+#: contact_cases.py:156
+msgid "Wie haben Sie die Anmeldung eingereicht?"
+msgstr "Wie haben Sie die Anmeldung eingereicht?"
+
+#: contact_cases.py:162
+msgid "Wann haben Sie die Anmeldung eingereicht?"
+msgstr "Wann haben Sie die Anmeldung eingereicht?"
+
+#: contact_cases.py:168
+msgid "Wie ist der Stand?"
+msgstr "Wie ist der Stand?"
+
+#: contact_cases.py:172
+msgid "Unterlagen nachgefordert"
+msgstr "Unterlagen nachgefordert"
+
+#: contact_cases.py:174
+msgid "Noch keine Antwort"
+msgstr "Noch keine Antwort"
+
+#: contact_cases.py:179
+msgid "Wie ist die Anmeldung gelaufen?"
+msgstr "Wie ist die Anmeldung gelaufen?"
+
+#: contact_cases.py:189
+msgid "Frage zu SDAT und Messdaten stellen"
+msgstr "Frage zu SDAT und Messdaten stellen"
+
+#: contact_cases.py:191
+msgid ""
+"Sie möchten Messdaten für eine LEG über SDAT austauschen? Stellen Sie uns Ihre Frage zur "
+"Anbindung. Sie kommt direkt zu den Personen, die bei OpenLEG die Messdaten betreuen."
+msgstr ""
+"Sie möchten Messdaten für eine LEG über SDAT austauschen? Stellen Sie uns Ihre Frage zur "
+"Anbindung. Sie kommt direkt zu den Personen, die bei OpenLEG die Messdaten betreuen."
+
+#: contact_cases.py:196
+msgid "Das OpenLEG-Team beantwortet Ihre Frage in diesem E-Mail-Verlauf."
+msgstr "Das OpenLEG-Team beantwortet Ihre Frage in diesem E-Mail-Verlauf."
+
+#: contact_cases.py:205
+msgid "Ihre Frage"
+msgstr "Ihre Frage"
+
+#: contact_cases.py:215
+msgid "Das offene Anmeldepaket als Pilot testen"
+msgstr "Das offene Anmeldepaket als Pilot testen"
+
+#: contact_cases.py:217
+msgid ""
+"Sie möchten das offene Anmeldepaket von OpenLEG als einer der Ersten einsetzen? Melden Sie sich "
+"als Pilot. Wir besprechen mit Ihnen die nächsten Schritte."
+msgstr ""
+"Sie möchten das offene Anmeldepaket von OpenLEG als einer der Ersten einsetzen? Melden Sie sich "
+"als Pilot. Wir besprechen mit Ihnen die nächsten Schritte."
+
+#: contact_cases.py:222
+msgid "Das OpenLEG-Team meldet sich in diesem E-Mail-Verlauf, um den Pilot mit Ihnen zu besprechen."
+msgstr "Das OpenLEG-Team meldet sich in diesem E-Mail-Verlauf, um den Pilot mit Ihnen zu besprechen."
+
+#: contact_cases.py:232
+msgid "Was möchten Sie im Pilot testen?"
+msgstr "Was möchten Sie im Pilot testen?"
+
+#: contact_cases.py:330
+msgid "Geben Sie ein gültiges Datum ein."
+msgstr "Geben Sie ein gültiges Datum ein."
+
+#: templates/datenschutz.html:87
+msgid ""
+"Je nach Formular sind Ihre Angaben: der Verteilnetzbetreiber und wie eine LEG bei ihm angemeldet "
+"wird; Kanal, Datum und Stand Ihrer eigenen Anmeldung; oder Ihre Organisation und ob sie ein "
+"Verteilnetzbetreiber oder eine LEG ist. Daten von Kundinnen und Kunden und Messdaten fragen wir "
+"nicht ab."
+msgstr ""
+"Je nach Formular sind Ihre Angaben: der Verteilnetzbetreiber und wie eine LEG bei ihm angemeldet "
+"wird; Kanal, Datum und Stand Ihrer eigenen Anmeldung; oder Ihre Organisation und ob sie ein "
+"Verteilnetzbetreiber oder eine LEG ist. Daten von Kundinnen und Kunden und Messdaten fragen wir "
+"nicht ab."
+
+#: contact_cases.py:176
+msgid "Akzeptiert"
+msgstr "Akzeptiert"
+
+#: templates/datenschutz.html:93
+#, python-format
+msgid ""
+"Offene Fälle bleiben gespeichert, bis wir sie abschliessen. Abgeschlossene Fälle bleiben "
+"gespeichert, bis die automatische Löschung eingerichtet ist. Danach löschen wir einen Kontaktfall"
+" %(months)s Monate nachdem wir ihn abgeschlossen haben, ausser er ist im VNB-Prozessverzeichnis "
+"als Quelle angegeben."
+msgstr ""
+"Offene Fälle bleiben gespeichert, bis wir sie abschliessen. Abgeschlossene Fälle bleiben "
+"gespeichert, bis die automatische Löschung eingerichtet ist. Danach löschen wir einen Kontaktfall"
+" %(months)s Monate nachdem wir ihn abgeschlossen haben, ausser er ist im VNB-Prozessverzeichnis "
+"als Quelle angegeben."
+
+#: templates/contact/topic_form.html:70
+#, python-format
+msgid ""
+"Abgeschlossene Fälle bleiben gespeichert, bis die automatische Löschung eingerichtet ist. Danach "
+"löschen wir einen Fall %(months)s Monate nachdem wir ihn abgeschlossen haben, ausser er ist im "
+"VNB-Prozessverzeichnis als Quelle angegeben."
+msgstr ""
+"Abgeschlossene Fälle bleiben gespeichert, bis die automatische Löschung eingerichtet ist. Danach "
+"löschen wir einen Fall %(months)s Monate nachdem wir ihn abgeschlossen haben, ausser er ist im "
+"VNB-Prozessverzeichnis als Quelle angegeben."
+
+#: templates/release/community.html:8
+msgid "Formulare für Verteilnetzbetreiber und LEGs"
+msgstr "Formulare für Verteilnetzbetreiber und LEGs"
+
+#: templates/release/community.html:8
+msgid "Wählen Sie das Formular, das zu Ihrem Anliegen passt. Wir antworten per E-Mail."
+msgstr "Wählen Sie das Formular, das zu Ihrem Anliegen passt. Wir antworten per E-Mail."

@@ -41,13 +41,14 @@
       </div>
       {% for field in topic.fields %}
       {% set error = errors.get(field.name) %}
+      {% set described = ([field.name ~ '-hint'] if field.hint else []) + ([field.name ~ '-error'] if error else []) %}
       <div>
         <label class="block text-sm font-medium mb-1" for="{{ field.name }}">{{ _(field.label) }}{% if field.required %} *{% endif %}</label>
         {% if field.kind == "textarea" %}
-        <textarea id="{{ field.name }}" name="{{ field.name }}" rows="8" maxlength="{{ field.max_length }}"{% if field.required %} required{% endif %}{% if field.hint %} aria-describedby="{{ field.name }}-hint"{% endif %}{% if error %} aria-invalid="true"{% endif %}
+        <textarea id="{{ field.name }}" name="{{ field.name }}" rows="8" maxlength="{{ field.max_length }}"{% if field.required %} required{% endif %}{% if described %} aria-describedby="{{ described | join(' ') }}"{% endif %}{% if error %} aria-invalid="true"{% endif %}
           class="w-full border rounded-lg px-4 py-2 text-sm focus:outline-solid focus:outline-2 focus:outline-brand">{{ values.get(field.name, '') }}</textarea>
         {% elif field.kind == "choice" %}
-        <select id="{{ field.name }}" name="{{ field.name }}"{% if field.required %} required{% endif %}{% if error %} aria-invalid="true"{% endif %}
+        <select id="{{ field.name }}" name="{{ field.name }}"{% if field.required %} required{% endif %}{% if described %} aria-describedby="{{ described | join(' ') }}"{% endif %}{% if error %} aria-invalid="true"{% endif %}
           class="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:outline-solid focus:outline-2 focus:outline-brand">
           <option value="">{{ _("Bitte wählen") }}</option>
           {% for value, label in field.choices %}
@@ -55,11 +56,11 @@
           {% endfor %}
         </select>
         {% else %}
-        <input type="{{ 'email' if field.kind == 'email' else 'url' if field.kind == 'url' else 'text' }}" id="{{ field.name }}" name="{{ field.name }}" maxlength="{{ field.max_length }}" value="{{ values.get(field.name, '') }}"{% if field.required %} required{% endif %}{% if error %} aria-invalid="true"{% endif %}
+        <input type="{{ field.kind if field.kind in ('email', 'url', 'date') else 'text' }}" id="{{ field.name }}" name="{{ field.name }}" maxlength="{{ field.max_length }}" value="{{ values.get(field.name, '') }}"{% if field.required %} required{% endif %}{% if described %} aria-describedby="{{ described | join(' ') }}"{% endif %}{% if error %} aria-invalid="true"{% endif %}
           class="w-full border rounded-lg px-4 py-2 text-sm focus:outline-solid focus:outline-2 focus:outline-brand">
         {% endif %}
         {% if field.hint %}<p id="{{ field.name }}-hint" class="text-xs text-ink-muted mt-1">{{ _(field.hint) }}</p>{% endif %}
-        {% if error %}<p class="text-sm mt-1" role="alert">{{ _(error) }}</p>{% endif %}
+        {% if error %}<p id="{{ field.name }}-error" class="text-sm mt-1" role="alert">{{ _(error) }}</p>{% endif %}
       </div>
       {% endfor %}
 
@@ -67,7 +68,7 @@
         <h2 id="contact-privacy-heading" class="font-semibold mb-1">{{ _("Datenschutz") }}</h2>
         <p class="mb-2">{{ _("Wir nutzen Ihre Angaben nur, um Ihre Meldung zu bearbeiten und Ihnen zu antworten. Wir veröffentlichen sie nicht.") }}</p>
         <p class="mb-2">{{ _("E-Mails zu diesem Fall versenden und empfangen wir über AgentMail. AgentMail bearbeitet die Nachrichten in unserem Auftrag.") }}</p>
-        <p class="mb-2">{{ _("Wir löschen den Fall %(months)s Monate nachdem wir ihn abgeschlossen haben.", months=contact_case_retention_months) }}</p>
+        <p class="mb-2">{{ _("Abgeschlossene Fälle bleiben gespeichert, bis die automatische Löschung eingerichtet ist. Danach löschen wir einen Fall %(months)s Monate nachdem wir ihn abgeschlossen haben, ausser er ist im VNB-Prozessverzeichnis als Quelle angegeben.", months=contact_case_retention_months) }}</p>
         <p><a href="/datenschutz#kontaktformulare" class="text-brand underline">{{ _("Mehr in der Datenschutzerklärung") }}</a></p>
       </section>
 
