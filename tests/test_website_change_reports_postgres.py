@@ -202,6 +202,8 @@ def test_an_unknown_entry_is_rejected(contact):
         {"summary": "Zentrale 044 123 45 67 043 222 33 44"},
         {"summary": "Telefon +41.44.123.45.67"},
         {"summary": "Neu per WhatsApp: https://wa.me/41441234567"},
+        {"summary": "Anschlussfragen: 044 123 23.45 – 11.30 Uhr (Schalterschluss)."},
+        {"summary": "Anschlussfragen: 044 123 23.45 Uhr."},
         {"summary": "Anrufen: tel:+41441234567"},
         {"page_url": "https://wa.me/41441234567"},
         {"page_url": "https://api.whatsapp.com/send?phone=41441234567"},
@@ -238,6 +240,7 @@ def test_a_report_with_personal_data_is_rejected(contact, overrides):
         {"summary": "Abschnitt 4.2.1, Seite 12 von 30, Tarif 2026."},
         {"summary": "Schalter 08.00–11.30 / 13.30–17.00 Uhr, Sa 9.00 Uhr."},
         {"page_url": "https://netz.example.ch/leg?number=12"},
+        {"page_url": "https://netz.example.ch/leg?number=CHE-123.456.789"},
         {"content_fingerprint": "sha256:" + "0123456789abcdef" * 4},
     ],
 )

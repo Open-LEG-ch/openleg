@@ -46,9 +46,10 @@ _DATE_OR_TIME = re.compile(
     r"\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?=\b|T)"
     r"|(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])\.(?:\d{4}|\d{2})\b"
     r"|(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\b"
-    # Opening hours with dotted times: "08.00-11.30", "8.00 Uhr".
-    rf"|{_DOTTED_TIME}\s*-\s*{_DOTTED_TIME}(?![\d.])"
-    rf"|{_DOTTED_TIME}(?=\s*(?:Uhr|h)\b))"
+    # Opening hours with dotted times: "08.00-11.30", "8.00 Uhr". Not right
+    # after a digit group, where "23.45" may end "044 123 23.45".
+    rf"|(?<!\d\s){_DOTTED_TIME}\s*-\s*{_DOTTED_TIME}(?![\d.])"
+    rf"|(?<!\d\s){_DOTTED_TIME}(?=\s*(?:Uhr|h)\b))"
 )
 # A run of digits with the separators people write phone numbers with:
 # 044 123 45 67, (044) 123 45 67, +41 (0)44 123 45 67, 0041 44 123 45 67.
@@ -72,6 +73,9 @@ _PHONE_LINK = re.compile(
 )
 _PHONE_HOSTS = {"wa.me", "api.whatsapp.com", "whatsapp.com", "www.whatsapp.com"}
 _LONG_DIGITS = re.compile(r"\d(?:[ ./()-]?\d){8,14}")
+# A phone-named query field counts when its whole value is a number, so that
+# ?number=CHE-123.456.789 (a company UID) stays allowed.
+_FIELD_PHONE = re.compile(r"\+?\s*\(?\d(?:[ ./()-]?\d){8,14}")
 _HOST_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 _HOST = re.compile(rf"(?:{_HOST_LABEL}\.)*{_HOST_LABEL}")
 # ISO 8601 date and time with seconds optional and a valid UTC offset.
@@ -226,7 +230,7 @@ def _url_holds_personal_data(url):
     if any(contains_personal_data(text) for text in literal):
         return True
     if any(
-        key.lower() in _TEL_FIELDS and _LONG_DIGITS.search(value)
+        key.lower() in _TEL_FIELDS and _FIELD_PHONE.fullmatch(value.strip())
         for key, value in pairs
     ):
         return True
