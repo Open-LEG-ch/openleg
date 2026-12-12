@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Private VNB process entries, their versioned facts and LEG links.
+
+Only OpenLEG admin routes call these functions. No public page, API, sitemap,
+site search, registry page or export reads these tables.
+"""
+
+import psycopg2.errors
+
+_ENTRY_COLUMNS = "entry_id, vnb_name, elcom_operator_name, created_at, updated_at"
+
+
+class DuplicateEntry(Exception):
+    """Another entry already uses this VNB name."""
+
+
+def _get_connection():
+    import database
+
+    return database.get_connection()
+
+
+def create_entry(vnb_name, elcom_operator_name, *, created_by):
+    try:
+        with _get_connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO vnb_process_entries
+                (vnb_name, elcom_operator_name, created_by)
+                VALUES (%s, %s, %s) RETURNING entry_id""",
+                (vnb_name, elcom_operator_name, created_by),
+            )
+            return cur.fetchone()["entry_id"]
+    except psycopg2.errors.UniqueViolation as exc:
+        raise DuplicateEntry(vnb_name) from exc
+
+
+def update_entry(entry_id, vnb_name, elcom_operator_name):
+    """Rename an entry; return False when it does not exist."""
+    try:
+        with _get_connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                """UPDATE vnb_process_entries
+                SET vnb_name = %s, elcom_operator_name = %s, updated_at = now()
+                WHERE entry_id = %s""",
+                (vnb_name, elcom_operator_name, entry_id),
+            )
+            return cur.rowcount == 1
+    except psycopg2.errors.UniqueViolation as exc:
+        raise DuplicateEntry(vnb_name) from exc
+
+
+def list_entries():
+    with _get_connection() as conn, conn.cursor() as cur:
+        cur.execute(f"""
+            SELECT {_ENTRY_COLUMNS},
+                (SELECT count(DISTINCT f.kind) FROM vnb_process_facts f
+                 WHERE f.entry_id = e.entry_id) AS fact_kinds,
+                (SELECT count(*) FROM vnb_process_links l
+                 WHERE l.entry_id = e.entry_id) AS linked_legs
+            FROM vnb_process_entries e
+            ORDER BY lower(vnb_name), entry_id
+        """)
+        return [dict(row) for row in cur.fetchall()]
+
+
+def get_entry(entry_id):
+    """Return the entry with every fact version (newest first) and its LEGs."""
+    with _get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            f"SELECT {_ENTRY_COLUMNS} FROM vnb_process_entries WHERE entry_id = %s",
+            (entry_id,),
+        )
+        entry = cur.fetchone()
+        if entry is None:
+            return None
+        cur.execute(
+            """SELECT kind, version, value, source_kind, source_url, source_note,
+                source_case_id, observed_on, verification_status, recorded_by,
+                recorded_at
+            FROM vnb_process_facts WHERE entry_id = %s
+            ORDER BY kind, version DESC""",
+            (entry_id,),
+        )
+        facts = [dict(row) for row in cur.fetchall()]
+        cur.execute(
+            """SELECT l.community_id, c.name, l.linked_at
+            FROM vnb_process_links l
+            JOIN communities c ON c.community_id = l.community_id
+            WHERE l.entry_id = %s ORDER BY c.name, l.community_id""",
+            (entry_id,),
+        )
+        links = [dict(row) for row in cur.fetchall()]
+    return {**dict(entry), "facts": facts, "links": links}
+
+
+def record_fact(entry_id, fact, *, recorded_by):
+    """Append the next version of one fact kind; None when the entry is missing.
+
+    ``fact`` holds kind, value, source_kind, source_url, source_note,
+    source_case_id, observed_on and verification_status.
+    """
+    with _get_connection() as conn, conn.cursor() as cur:
+        # The entry lock serializes version numbers for all of its kinds.
+        cur.execute(
+            "SELECT 1 FROM vnb_process_entries WHERE entry_id = %s FOR NO KEY UPDATE",
+            (entry_id,),
+        )
+        if cur.fetchone() is None:
+            return None
+        cur.execute(
+            """INSERT INTO vnb_process_facts
+            (entry_id, kind, version, value, source_kind, source_url, source_note,
+             source_case_id, observed_on, verification_status, recorded_by)
+            SELECT %(entry_id)s, %(kind)s, COALESCE(max(version), 0) + 1, %(value)s,
+                %(source_kind)s, %(source_url)s, %(source_note)s, %(source_case_id)s,
+                %(observed_on)s, %(verification_status)s, %(recorded_by)s
+            FROM vnb_process_facts WHERE entry_id = %(entry_id)s AND kind = %(kind)s
+            RETURNING version""",
+            {
+                "source_url": None,
+                "source_note": None,
+                "source_case_id": None,
+                **fact,
+                "entry_id": entry_id,
+                "recorded_by": recorded_by,
+            },
+        )
+        return cur.fetchone()["version"]
+
+
+def link_community(community_id, entry_id, *, linked_by):
+    """Link a LEG to this entry, replacing any earlier link of that LEG.
+
+    Return False when the LEG or the entry does not exist.
+    """
+    try:
+        with _get_connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO vnb_process_links (community_id, entry_id, linked_by)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (community_id) DO UPDATE
+                SET entry_id = EXCLUDED.entry_id, linked_by = EXCLUDED.linked_by,
+                    linked_at = now()""",
+                (community_id, entry_id, linked_by),
+            )
+            return True
+    except psycopg2.errors.ForeignKeyViolation:
+        return False
+
+
+def unlink_community(community_id, entry_id):
+    with _get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "DELETE FROM vnb_process_links WHERE community_id = %s AND entry_id = %s",
+            (community_id, entry_id),
+        )
+        return cur.rowcount == 1

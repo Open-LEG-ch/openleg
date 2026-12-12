@@ -216,6 +216,7 @@ also_copy = [
     "utility_portal.py",
     "vnb_calculated_values.py",
     "vnb_exchange.py",
+    "vnb_process_directory.py",
     "wsgi.py",
 ]
 

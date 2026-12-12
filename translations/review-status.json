@@ -1,34 +1,34 @@
 {
   "schema": "openleg-translation-review/1",
-  "source_digest": "4f4e2442113742b042e83aedd8a69029ffcd01a1910e8327129e3acc2bd798cd",
-  "source_messages": 3990,
+  "source_digest": "c55c0be19c6929f42a2c8ef86418893aea2fe2fd3a926e3693957ef9817cf6c3",
+  "source_messages": 4039,
   "status": "draft",
   "native_approval": false,
   "legal_approval": false,
   "locales": {
     "de_CH": {
-      "catalog_digest": "1e89b56e21857fe11c1febcce3cf249cd9b5f4225e08333c8f8c9b34274a1066",
+      "catalog_digest": "3450d8f57be4b16917265e6c6a9367ba16f7d77ac1e154564ebdb271b45ddd4f",
       "native_review_status": "pending",
       "reviewer": null,
       "reviewed_at": null,
       "evidence_reference": null
     },
     "en": {
-      "catalog_digest": "126da3643aa70bcfac7862daa95b610d6a1d2f0f7d9bd54fcb60dabaf93110ee",
+      "catalog_digest": "7f881d56cecdf1b2659cbb7292b5e8e246be78b8b9f8eb630e64a376c945b620",
       "native_review_status": "pending",
       "reviewer": null,
       "reviewed_at": null,
       "evidence_reference": null
     },
     "fr_CH": {
-      "catalog_digest": "37634b11937149bbba730fe15291410542b5d2a698f242180820e687d87d84f7",
+      "catalog_digest": "e0a53080e73394604254fc24776d546082086de16abefa81791d446caa7ed76d",
       "native_review_status": "pending",
       "reviewer": null,
       "reviewed_at": null,
       "evidence_reference": null
     },
     "it_CH": {
-      "catalog_digest": "f5fb82c3db3b94c348cf0760ac500dbcdd8edecf27ab634907d29740ceb372c6",
+      "catalog_digest": "93ff7b63341c17961833625ce7358af47a2652f73c0696b7b7848468d6903d80",
       "native_review_status": "pending",
       "reviewer": null,
       "reviewed_at": null,

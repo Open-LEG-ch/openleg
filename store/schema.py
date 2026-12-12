@@ -2769,6 +2769,72 @@ def _create_base_schema(connection=None):
                 ALTER TABLE oauth_grants ADD COLUMN IF NOT EXISTS last_used_at TIMESTAMPTZ;
                 ALTER TABLE oauth_grants ADD COLUMN IF NOT EXISTS downstream_hash TEXT
             """)
+            # The VNB process directory is private to OpenLEG admins. Fact
+            # versions are append-only; a contact case source gains its
+            # foreign key when contact cases exist.
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS vnb_process_entries (
+                    entry_id SERIAL PRIMARY KEY,
+                    vnb_name TEXT NOT NULL CHECK (length(btrim(vnb_name)) BETWEEN 1 AND 200),
+                    elcom_operator_name TEXT
+                        CHECK (elcom_operator_name IS NULL
+                               OR length(btrim(elcom_operator_name)) BETWEEN 1 AND 200),
+                    created_by TEXT NOT NULL,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS vnb_process_entries_name_idx
+                    ON vnb_process_entries (lower(btrim(vnb_name)));
+                CREATE TABLE IF NOT EXISTS vnb_process_facts (
+                    fact_id SERIAL PRIMARY KEY,
+                    entry_id INTEGER NOT NULL REFERENCES vnb_process_entries(entry_id),
+                    kind TEXT NOT NULL CHECK (kind IN (
+                        'filing_channel','digital_filing_accepted',
+                        'digital_signature_accepted','sdat_capability','sdat_channel',
+                        'shared_portal','contact_page')),
+                    version INTEGER NOT NULL CHECK (version >= 1),
+                    value TEXT NOT NULL CHECK (length(btrim(value)) BETWEEN 1 AND 500),
+                    source_kind TEXT NOT NULL
+                        CHECK (source_kind IN ('url','admin_note','contact_case')),
+                    source_url TEXT CHECK (length(source_url) <= 500),
+                    source_note TEXT CHECK (length(source_note) <= 2000),
+                    source_case_id TEXT,
+                    observed_on DATE NOT NULL,
+                    verification_status TEXT NOT NULL
+                        CHECK (verification_status IN ('unverified','confirmed_by_vnb','outdated')),
+                    recorded_by TEXT NOT NULL,
+                    recorded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    UNIQUE (entry_id, kind, version),
+                    CHECK ((source_kind = 'url') = (source_url IS NOT NULL)),
+                    CHECK ((source_kind = 'admin_note') = (source_note IS NOT NULL)),
+                    CHECK ((source_kind = 'contact_case') = (source_case_id IS NOT NULL))
+                );
+                CREATE TABLE IF NOT EXISTS vnb_process_links (
+                    community_id VARCHAR(64) PRIMARY KEY
+                        REFERENCES communities(community_id) ON DELETE CASCADE,
+                    entry_id INTEGER NOT NULL REFERENCES vnb_process_entries(entry_id),
+                    linked_by TEXT NOT NULL,
+                    linked_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                );
+                CREATE INDEX IF NOT EXISTS vnb_process_links_entry_idx
+                    ON vnb_process_links (entry_id)
+            """)
+            cur.execute("""
+                CREATE OR REPLACE FUNCTION reject_vnb_process_fact_mutation()
+                RETURNS trigger AS $$
+                BEGIN
+                    RAISE EXCEPTION 'VNB process facts are append-only';
+                END;
+                $$ LANGUAGE plpgsql
+            """)
+            cur.execute(
+                "DROP TRIGGER IF EXISTS vnb_process_facts_append_only ON vnb_process_facts"
+            )
+            cur.execute("""
+                CREATE TRIGGER vnb_process_facts_append_only
+                BEFORE UPDATE OR DELETE OR TRUNCATE ON vnb_process_facts
+                FOR EACH STATEMENT EXECUTE FUNCTION reject_vnb_process_fact_mutation()
+            """)
             cur.execute("SELECT current_schema() = 'public' AS is_public")
             if cur.fetchone()["is_public"]:
                 install_archive_sequence_function(cur)

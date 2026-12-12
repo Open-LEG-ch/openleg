@@ -8,6 +8,7 @@ import os
 import re
 import secrets
 import time
+from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import psycopg2
@@ -36,9 +37,11 @@ import sdat_eic
 import sdat_ingestion
 import utility_intake
 import vnb_calculated_values
+import vnb_process_directory as directory
 from i18n import gettext as _
 from security_extensions import limiter
 from security_utils import log_security_event
+from translation_markers import gettext_noop
 
 try:
     from svix.webhooks import Webhook, WebhookVerificationError
@@ -76,6 +79,13 @@ _ADMIN_BROWSER_ENDPOINTS = frozenset(
         "admin.admin_municipality_claims",
         "admin.admin_review_municipality_claim",
         "admin.admin_resend_municipality_access",
+        "admin.admin_vnb_process_directory",
+        "admin.admin_create_vnb_process_entry",
+        "admin.admin_vnb_process_entry",
+        "admin.admin_update_vnb_process_entry",
+        "admin.admin_record_vnb_process_fact",
+        "admin.admin_link_vnb_process_entry",
+        "admin.admin_unlink_vnb_process_entry",
         "admin.admin_logout",
     }
 )
@@ -710,13 +720,9 @@ def admin_review_municipality_claim(claim_id, decision):
     if decision not in ("approve", "reject"):
         abort(404)
     approve = decision == "approve"
-    # The shared admin credential identifies a grant, not an individual operator.
-    reviewer = (
-        "admin:" + hashlib.sha256(session["admin_auth"].encode("ascii")).hexdigest()
-    )
     try:
         reviewed = db.review_municipality_claim(
-            claim_id, approve=approve, reviewed_by=reviewer
+            claim_id, approve=approve, reviewed_by=_admin_grant_identity()
         )
     except psycopg2.Error:
         abort(503)
@@ -751,6 +757,160 @@ def _send_claim_access_link(claim):
             error=_("Der Zugangslink konnte nicht gesendet werden."), status=503
         )
     return redirect(url_for("admin.admin_municipality_claims"))
+
+
+def _admin_grant_identity():
+    # The shared admin credential identifies a grant, not an individual operator.
+    return "admin:" + hashlib.sha256(session["admin_auth"].encode("ascii")).hexdigest()
+
+
+# The VNB process directory is private: only these session-only admin pages
+# read or write it.
+def _vnb_process_directory_page(*, error=None, status=200, form=None):
+    try:
+        entries = db.list_vnb_process_entries()
+    except psycopg2.Error:
+        abort(503)
+    return render_template(
+        "admin/vnb_process_directory.html",
+        entries=entries,
+        csrf_token=session["admin_csrf"],
+        error=error,
+        form=form or {},
+    ), status
+
+
+def _vnb_process_entry_page(entry_id, *, error=None, status=200, form=None):
+    try:
+        entry = db.get_vnb_process_entry(entry_id)
+    except psycopg2.Error:
+        abort(503)
+    if entry is None:
+        abort(404)
+    return render_template(
+        "admin/vnb_process_entry.html",
+        entry=entry,
+        facts=directory.current_facts(entry["facts"]),
+        directory=directory,
+        today=_zurich_today().isoformat(),
+        csrf_token=session["admin_csrf"],
+        error=error,
+        form=form or {},
+    ), status
+
+
+def _zurich_today():
+    return datetime.now(ZoneInfo("Europe/Zurich")).date()
+
+
+_DUPLICATE_VNB_ENTRY = gettext_noop("Für diesen VNB gibt es bereits einen Eintrag.")
+
+
+@admin_bp.route("/admin/vnb-process-directory")
+def admin_vnb_process_directory():
+    require_admin(session_only=True)
+    return _vnb_process_directory_page()
+
+
+@admin_bp.route("/admin/vnb-process-directory", methods=["POST"])
+def admin_create_vnb_process_entry():
+    require_admin(session_only=True)
+    try:
+        name, operator = directory.parse_entry(request.form)
+        entry_id = db.create_vnb_process_entry(
+            name, operator, created_by=_admin_grant_identity()
+        )
+    except directory.InvalidInput as exc:
+        return _vnb_process_directory_page(
+            error=_(str(exc)), status=400, form=request.form
+        )
+    except db.VnbProcessEntryExists:
+        return _vnb_process_directory_page(
+            error=_(_DUPLICATE_VNB_ENTRY), status=409, form=request.form
+        )
+    except psycopg2.Error:
+        abort(503)
+    return redirect(url_for("admin.admin_vnb_process_entry", entry_id=entry_id))
+
+
+@admin_bp.route("/admin/vnb-process-directory/<int:entry_id>")
+def admin_vnb_process_entry(entry_id):
+    require_admin(session_only=True)
+    return _vnb_process_entry_page(entry_id)
+
+
+@admin_bp.route("/admin/vnb-process-directory/<int:entry_id>", methods=["POST"])
+def admin_update_vnb_process_entry(entry_id):
+    require_admin(session_only=True)
+    try:
+        name, operator = directory.parse_entry(request.form)
+        updated = db.update_vnb_process_entry(entry_id, name, operator)
+    except directory.InvalidInput as exc:
+        return _vnb_process_entry_page(
+            entry_id, error=_(str(exc)), status=400, form=request.form
+        )
+    except db.VnbProcessEntryExists:
+        return _vnb_process_entry_page(
+            entry_id, error=_(_DUPLICATE_VNB_ENTRY), status=409, form=request.form
+        )
+    except psycopg2.Error:
+        abort(503)
+    if not updated:
+        abort(404)
+    return redirect(url_for("admin.admin_vnb_process_entry", entry_id=entry_id))
+
+
+@admin_bp.route("/admin/vnb-process-directory/<int:entry_id>/facts", methods=["POST"])
+def admin_record_vnb_process_fact(entry_id):
+    require_admin(session_only=True)
+    try:
+        fact = directory.parse_fact(request.form, today=_zurich_today())
+        version = db.record_vnb_process_fact(
+            entry_id, fact, recorded_by=_admin_grant_identity()
+        )
+    except directory.InvalidInput as exc:
+        return _vnb_process_entry_page(
+            entry_id, error=_(str(exc)), status=400, form=request.form
+        )
+    except psycopg2.Error:
+        abort(503)
+    if version is None:
+        abort(404)
+    return redirect(url_for("admin.admin_vnb_process_entry", entry_id=entry_id))
+
+
+@admin_bp.route("/admin/vnb-process-directory/<int:entry_id>/links", methods=["POST"])
+def admin_link_vnb_process_entry(entry_id):
+    require_admin(session_only=True)
+    try:
+        community_id = directory.parse_community_id(request.form)
+        linked = db.link_vnb_process_entry(
+            community_id, entry_id, linked_by=_admin_grant_identity()
+        )
+    except directory.InvalidInput as exc:
+        return _vnb_process_entry_page(entry_id, error=_(str(exc)), status=400)
+    except psycopg2.Error:
+        abort(503)
+    if not linked:
+        return _vnb_process_entry_page(
+            entry_id,
+            error=_("Diese LEG existiert nicht."),
+            status=400,
+        )
+    return redirect(url_for("admin.admin_vnb_process_entry", entry_id=entry_id))
+
+
+@admin_bp.route("/admin/vnb-process-directory/<int:entry_id>/unlink", methods=["POST"])
+def admin_unlink_vnb_process_entry(entry_id):
+    require_admin(session_only=True)
+    try:
+        community_id = directory.parse_community_id(request.form)
+        db.unlink_vnb_process_entry(community_id, entry_id)
+    except directory.InvalidInput as exc:
+        return _vnb_process_entry_page(entry_id, error=_(str(exc)), status=400)
+    except psycopg2.Error:
+        abort(503)
+    return redirect(url_for("admin.admin_vnb_process_entry", entry_id=entry_id))
 
 
 @admin_bp.route("/admin/registry/<int:entry_id>/approve", methods=["POST"])

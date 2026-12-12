@@ -23671,3 +23671,250 @@ msgstr "Revoke access?"
 #: templates/utility/dashboard.html:111 templates/utility/dashboard.html:205
 msgid "Nicht mehr gültig"
 msgstr "No longer valid"
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:810
+msgid "Für diesen VNB gibt es bereits einen Eintrag."
+msgstr "An entry already exists for this DSO."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:903
+msgid "Diese LEG existiert nicht."
+msgstr "This LEG does not exist."
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:27
+msgid "Einreichungskanal"
+msgstr "Filing channel"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:29
+msgid "Portal"
+msgstr "Portal"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:31
+msgid "PDF"
+msgstr "PDF"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:32
+msgid "API"
+msgstr "API"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:36
+msgid "Digitale Einreichung akzeptiert"
+msgstr "Digital filing accepted"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:39
+msgid "Digitale Signatur akzeptiert"
+msgstr "Digital signature accepted"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:41
+msgid "SDAT-fähig"
+msgstr "SDAT capable"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:42
+msgid "SDAT-Kanal"
+msgstr "SDAT channel"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:43
+msgid "Gemeinsames Portal"
+msgstr "Shared portal"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:44
+msgid "Kontaktseite"
+msgstr "Contact page"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:48
+msgid "Nicht verifiziert"
+msgstr "Unverified"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:49
+msgid "Vom VNB bestätigt"
+msgstr "Confirmed by the DSO"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:56
+msgid "URL"
+msgstr "URL"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:69 vnb_process_directory.py:57
+msgid "Admin-Notiz"
+msgstr "Admin note"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:58
+msgid "Kontaktfall"
+msgstr "Contact case"
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:77
+msgid "Bitte füllen Sie alle Pflichtfelder aus."
+msgstr "Please fill in all required fields."
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:80
+msgid "Eine Eingabe ist zu lang."
+msgstr "One entry is too long."
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:88
+msgid "Bitte geben Sie eine Adresse mit http:// oder https:// an."
+msgstr "Please enter an address starting with http:// or https://."
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:111 vnb_process_directory.py:114
+msgid "Bitte wählen Sie gültige Werte aus."
+msgstr "Please choose valid values."
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:120
+msgid "Bitte geben Sie ein gültiges Datum an."
+msgstr "Please enter a valid date."
+
+#. Draft translation; native language and domain review pending.
+#: vnb_process_directory.py:122
+msgid "Das Beobachtungsdatum liegt in der Zukunft."
+msgstr "The observation date is in the future."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/ops.html:14 templates/admin/vnb_process_directory.html:3 templates/admin/vnb_process_directory.html:8 templates/admin/vnb_process_directory.html:12 templates/admin/vnb_process_entry.html:3 templates/admin/vnb_process_entry.html:7
+msgid "VNB-Prozessverzeichnis"
+msgstr "DSO process directory"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_directory.html:9
+msgid ""
+"Internes Verzeichnis für OpenLEG-Admins. Keine öffentliche Seite, API oder Suche zeigt diese "
+"Einträge."
+msgstr "Internal directory for OpenLEG admins. No public page, API or search shows these entries."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_directory.html:17 templates/admin/vnb_process_entry.html:9
+msgid "Betreibername bei der ElCom"
+msgstr "Operator name at ElCom"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_directory.html:18
+msgid "Erfasste Faktenarten"
+msgstr "Recorded fact kinds"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_directory.html:19 templates/admin/vnb_process_entry.html:80
+msgid "Verknüpfte LEGs"
+msgstr "Linked LEGs"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_directory.html:35
+msgid "Noch keine Einträge."
+msgstr "No entries yet."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_directory.html:37 templates/admin/vnb_process_directory.html:44
+msgid "Eintrag erfassen"
+msgstr "Create entry"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_directory.html:40 templates/admin/vnb_process_entry.html:107
+msgid "VNB-Name"
+msgstr "DSO name"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_directory.html:42 templates/admin/vnb_process_entry.html:109
+msgid "Betreibername bei der ElCom (optional)"
+msgstr "Operator name at ElCom (optional)"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:12
+msgid "Fakten"
+msgstr "Facts"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:24 templates/admin/vnb_process_entry.html:71
+msgid "Beobachtet am"
+msgstr "Observed on"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:25 templates/admin/vnb_process_entry.html:73
+msgid "Verifizierung"
+msgstr "Verification"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:31
+msgid "aktuell"
+msgstr "current"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:43
+msgid "Noch nicht erfasst."
+msgstr "Not recorded yet."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:48
+msgid "Fakt erfassen oder ändern"
+msgstr "Record or change a fact"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:51
+msgid "Faktenart"
+msgstr "Fact kind"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:57
+msgid "Auswahlwerte"
+msgstr "Allowed values"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:59
+msgid "Die Kontaktseite braucht eine Adresse mit http:// oder https://."
+msgstr "The contact page needs an address starting with http:// or https://."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:63
+msgid "Quellenart"
+msgstr "Source kind"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:67
+msgid "Quellen-URL"
+msgstr "Source URL"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:77
+msgid "Neue Version speichern"
+msgstr "Save new version"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:81
+msgid "Eine LEG ist mit höchstens einem Eintrag verknüpft. Eine neue Verknüpfung ersetzt die bisherige."
+msgstr "A LEG links to at most one entry. A new link replaces the previous one."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:89
+msgid "Verknüpfung lösen"
+msgstr "Remove link"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:95
+msgid "Keine LEG verknüpft."
+msgstr "No LEG linked."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:101
+msgid "LEG verknüpfen"
+msgstr "Link LEG"
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/vnb_process_entry.html:104
+msgid "Eintrag bearbeiten"
+msgstr "Edit entry"

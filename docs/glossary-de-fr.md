@@ -10,6 +10,7 @@ French uses the `fr_CH` catalog; German remains the default (`de_CH`).
 | Gemeinde | commune | Political municipality, distinct from the energy community. |
 | Gemeinschaft | communauté | Group or energy community, according to context. |
 | Verteilnetzbetreiber (VNB) | gestionnaire de réseau de distribution (GRD) | Distribution operator. |
+| VNB-Prozessverzeichnis / VNB-Prozesseintrag | répertoire des processus GRD / fiche de processus GRD | Private admin directory of how each VNB handles LEG registration; never public. |
 | Verteilmodell | modèle de répartition | Allocation of energy, not the distribution network. |
 | Anschlussleistung | puissance de raccordement | Preserve the source definition and regulatory conditions. |
 | Eigenverbrauch | autoconsommation | Distinguish own consumption from shared allocation. |

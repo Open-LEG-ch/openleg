@@ -1,0 +1,114 @@
+{% extends "product_base.html" %}
+{% block meta %}
+<title>{{ entry.vnb_name }} - {{ _('VNB-Prozessverzeichnis') }}</title>
+{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8">
+  <a class="text-brand underline" href="{{ url_for('admin.admin_vnb_process_directory') }}">{{ _('VNB-Prozessverzeichnis') }}</a>
+  <h1 class="text-2xl font-bold mb-2">{{ entry.vnb_name }}</h1>
+  <p class="mb-6">{{ _('Betreibername bei der ElCom') }}: {{ entry.elcom_operator_name or '-' }}</p>
+  {% if error %}<p class="mb-4" role="alert">{{ error }}</p>{% endif %}
+
+  <h2 class="text-xl font-bold mb-4">{{ _('Fakten') }}</h2>
+  {% for kind, versions in facts %}
+  <section class="mb-6" aria-labelledby="fact-{{ kind }}">
+    <h3 id="fact-{{ kind }}" class="font-bold">{{ _(directory.FACT_KINDS[kind].label) }}</h3>
+    {% if versions %}
+    <div class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-brand focus-visible:-outline-offset-2" role="region" tabindex="0" aria-label="{{ _(directory.FACT_KINDS[kind].label) }}">
+      <table class="w-full text-sm bg-white">
+        <thead class="bg-sky">
+          <tr>
+            <th scope="col" class="px-4 py-2 text-left">{{ _('Version') }}</th>
+            <th scope="col" class="text-left">{{ _('Wert') }}</th>
+            <th scope="col" class="text-left">{{ _('Quelle') }}</th>
+            <th scope="col" class="text-left">{{ _('Beobachtet am') }}</th>
+            <th scope="col" class="text-left">{{ _('Verifizierung') }}</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200">
+        {% for fact in versions %}
+          <tr>
+            <th scope="row" class="px-4 py-2 text-left">{{ fact.version }}{% if loop.first %} ({{ _('aktuell') }}){% endif %}</th>
+            <td>{{ _(directory.display_value(kind, fact.value)) if directory.FACT_KINDS[kind].choices else fact.value }}</td>
+            <td>{{ _(directory.SOURCE_KINDS[fact.source_kind]) }}:
+              {% if fact.source_kind == 'url' %}{{ fact.source_url }}{% elif fact.source_kind == 'admin_note' %}{{ fact.source_note }}{% else %}{{ fact.source_case_id }}{% endif %}</td>
+            <td><time datetime="{{ fact.observed_on.isoformat() }}">{{ fact.observed_on.strftime('%d.%m.%Y') }}</time></td>
+            <td>{{ _(directory.VERIFICATION_STATUSES[fact.verification_status]) }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p>{{ _('Noch nicht erfasst.') }}</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+
+  <h2 class="text-xl font-bold mb-4">{{ _('Fakt erfassen oder ändern') }}</h2>
+  <form method="post" action="{{ url_for('admin.admin_record_vnb_process_fact', entry_id=entry.entry_id) }}" class="grid gap-3 max-w-xl mb-8">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="kind">{{ _('Faktenart') }}</label>
+    <select id="kind" name="kind" class="border rounded px-3 py-2">
+      {% for kind, spec in directory.FACT_KINDS.items() %}<option value="{{ kind }}"{% if form.get('kind') == kind %} selected{% endif %}>{{ _(spec.label) }}</option>{% endfor %}
+    </select>
+    <label for="value">{{ _('Wert') }}</label>
+    <input id="value" name="value" required maxlength="500" list="fact-choices" value="{{ form.get('value', '') }}" class="border rounded px-3 py-2">
+    <p class="text-sm">{{ _('Auswahlwerte') }}:
+      {% for kind, spec in directory.FACT_KINDS.items() if spec.choices %}{{ _(spec.label) }}: {% for value, label in spec.choices %}<code>{{ value }}</code> ({{ _(label) }}){% if not loop.last %}, {% endif %}{% endfor %}{% if not loop.last %}; {% endif %}{% endfor %}.
+      {{ _('Die Kontaktseite braucht eine Adresse mit http:// oder https://.') }}</p>
+    <datalist id="fact-choices">
+      {% for kind, spec in directory.FACT_KINDS.items() %}{% for value, label in spec.choices %}<option value="{{ value }}">{% endfor %}{% endfor %}
+    </datalist>
+    <label for="source_kind">{{ _('Quellenart') }}</label>
+    <select id="source_kind" name="source_kind" class="border rounded px-3 py-2">
+      {% for source in directory.FORM_SOURCE_KINDS %}<option value="{{ source }}"{% if form.get('source_kind') == source %} selected{% endif %}>{{ _(directory.SOURCE_KINDS[source]) }}</option>{% endfor %}
+    </select>
+    <label for="source_url">{{ _('Quellen-URL') }}</label>
+    <input id="source_url" name="source_url" type="url" maxlength="500" value="{{ form.get('source_url', '') }}" class="border rounded px-3 py-2">
+    <label for="source_note">{{ _('Admin-Notiz') }}</label>
+    <textarea id="source_note" name="source_note" maxlength="2000" class="border rounded px-3 py-2">{{ form.get('source_note', '') }}</textarea>
+    <label for="observed_on">{{ _('Beobachtet am') }}</label>
+    <input id="observed_on" name="observed_on" type="date" required max="{{ today }}" value="{{ form.get('observed_on', today) }}" class="border rounded px-3 py-2">
+    <label for="verification_status">{{ _('Verifizierung') }}</label>
+    <select id="verification_status" name="verification_status" class="border rounded px-3 py-2">
+      {% for status, label in directory.VERIFICATION_STATUSES.items() %}<option value="{{ status }}"{% if form.get('verification_status') == status %} selected{% endif %}>{{ _(label) }}</option>{% endfor %}
+    </select>
+    <p><button type="submit" class="underline">{{ _('Neue Version speichern') }}</button></p>
+  </form>
+
+  <h2 class="text-xl font-bold mb-4">{{ _('Verknüpfte LEGs') }}</h2>
+  <p class="mb-4">{{ _('Eine LEG ist mit höchstens einem Eintrag verknüpft. Eine neue Verknüpfung ersetzt die bisherige.') }}</p>
+  {% if entry.links %}
+  <ul class="mb-4">
+    {% for link in entry.links %}
+    <li>{{ link.name }} (<code>{{ link.community_id }}</code>)
+      <form method="post" action="{{ url_for('admin.admin_unlink_vnb_process_entry', entry_id=entry.entry_id) }}" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="community_id" value="{{ link.community_id }}">
+        <button type="submit" class="underline">{{ _('Verknüpfung lösen') }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="mb-4">{{ _('Keine LEG verknüpft.') }}</p>
+  {% endif %}
+  <form method="post" action="{{ url_for('admin.admin_link_vnb_process_entry', entry_id=entry.entry_id) }}" class="grid gap-3 max-w-xl mb-8">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="community_id">{{ _('LEG-ID') }}</label>
+    <input id="community_id" name="community_id" required maxlength="64" class="border rounded px-3 py-2">
+    <p><button type="submit" class="underline">{{ _('LEG verknüpfen') }}</button></p>
+  </form>
+
+  <h2 class="text-xl font-bold mb-4">{{ _('Eintrag bearbeiten') }}</h2>
+  <form method="post" action="{{ url_for('admin.admin_update_vnb_process_entry', entry_id=entry.entry_id) }}" class="grid gap-3 max-w-xl">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="vnb_name">{{ _('VNB-Name') }}</label>
+    <input id="vnb_name" name="vnb_name" required maxlength="200" value="{{ form.get('vnb_name', entry.vnb_name) }}" class="border rounded px-3 py-2">
+    <label for="elcom_operator_name">{{ _('Betreibername bei der ElCom (optional)') }}</label>
+    <input id="elcom_operator_name" name="elcom_operator_name" maxlength="200" value="{{ form.get('elcom_operator_name', entry.elcom_operator_name or '') }}" class="border rounded px-3 py-2">
+    <p><button type="submit" class="underline">{{ _('Speichern') }}</button></p>
+  </form>
+</div>
+{% endblock %}

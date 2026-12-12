@@ -26,3 +26,20 @@ review time. The shared credential represents the operator role.
 **Release step.** After deployment, an operator reviews and approves legitimate
 existing claims. The migration moves existing municipality email addresses into
 the review queue and invalidates the previous dashboard links and sessions.
+
+## VNB process directory
+
+Open **VNB-Prozessverzeichnis** from `/admin/ops` to keep one private entry per
+VNB. An entry has the VNB name and, where known, its ElCom operator name. For each
+fact kind (filing channel, digital filing, digital signature, SDAT capability, SDAT
+channel, shared portal, contact page) record a value, a source URL or admin note,
+the observation date and a verification status. Saving a fact adds a new version;
+earlier versions stay on the entry page.
+
+Link a LEG to its VNB's entry by entering the LEG ID on the entry page. A LEG has
+at most one link; a new link replaces the old one. The link is never inferred from
+the municipality.
+
+The directory pages accept only the admin browser session, not the
+`X-Admin-Token` header alone. No public page, API, sitemap, site search, registry
+page or community archive export reads the directory.

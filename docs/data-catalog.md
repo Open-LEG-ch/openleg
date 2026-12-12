@@ -872,6 +872,26 @@ Reset, discard and expiry remove the entire capture directory and database.
 - **Retention:** expiry retains the immutable request and attribution for replay
   and audit. This migration does not add automatic deletion.
 
+## store/vnb_process_directory
+
+- **Tables:** `vnb_process_entries`, `vnb_process_facts`, `vnb_process_links`.
+- **Holds:** one entry per VNB with its name and optional ElCom operator name;
+  append-only fact versions with kind, value, source (URL, admin note or contact
+  case reference), observation date, verification status, recording admin grant
+  and time; at most one entry link per LEG (`community_id`).
+- **Purpose:** the OpenLEG team's private record of how each VNB runs LEG
+  registration, so the team knows what it knows and how sure it is.
+- **Owner:** the OpenLEG operator.
+- **Sensitivity:** business process facts a VNB has not agreed to publish. Admin
+  notes can name a VNB contact. No resident data.
+- **Resident-visible:** no. Only session-only OpenLEG admin pages read or write
+  it. No public page, public API, sitemap, site search, registry page or
+  community archive export reads it.
+- **Consent gate:** none; access is the admin browser session and CSRF token.
+- **Retention:** no automatic deletion. Fact versions are never changed or
+  deleted, so earlier versions stay readable. Community deletion removes that
+  LEG's link.
+
 ## store/oauth
 
 - Tables: `oauth_codes`, `oauth_grants`, `oauth_refresh_tokens`.

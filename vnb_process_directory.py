@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The VNB process directory vocabulary and admin form validation.
+
+A VNB process entry records how one VNB runs LEG registration. Each fact kind
+is a closed choice or a short text, and each fact version names its source,
+observation date and verification status. Only OpenLEG admin pages use this.
+"""
+
+from dataclasses import dataclass
+from datetime import date
+from urllib.parse import urlsplit
+
+from translation_markers import gettext_noop
+
+YES_NO = (("yes", gettext_noop("Ja")), ("no", gettext_noop("Nein")))
+
+
+@dataclass(frozen=True)
+class FactKind:
+    label: str
+    choices: tuple = ()
+    url: bool = False
+
+
+FACT_KINDS = {
+    "filing_channel": FactKind(
+        gettext_noop("Einreichungskanal"),
+        (
+            ("portal", gettext_noop("Portal")),
+            ("email", gettext_noop("E-Mail")),
+            ("pdf", gettext_noop("PDF")),
+            ("api", gettext_noop("API")),
+        ),
+    ),
+    "digital_filing_accepted": FactKind(
+        gettext_noop("Digitale Einreichung akzeptiert"), YES_NO
+    ),
+    "digital_signature_accepted": FactKind(
+        gettext_noop("Digitale Signatur akzeptiert"), YES_NO
+    ),
+    "sdat_capability": FactKind(gettext_noop("SDAT-fähig"), YES_NO),
+    "sdat_channel": FactKind(gettext_noop("SDAT-Kanal")),
+    "shared_portal": FactKind(gettext_noop("Gemeinsames Portal")),
+    "contact_page": FactKind(gettext_noop("Kontaktseite"), url=True),
+}
+
+VERIFICATION_STATUSES = {
+    "unverified": gettext_noop("Nicht verifiziert"),
+    "confirmed_by_vnb": gettext_noop("Vom VNB bestätigt"),
+    "outdated": gettext_noop("Veraltet"),
+}
+
+# A contact case source is stored but not offered here; a moderated update
+# from a contact case records it.
+SOURCE_KINDS = {
+    "url": gettext_noop("URL"),
+    "admin_note": gettext_noop("Admin-Notiz"),
+    "contact_case": gettext_noop("Kontaktfall"),
+}
+FORM_SOURCE_KINDS = ("url", "admin_note")
+
+NAME_MAX = 200
+VALUE_MAX = 500
+URL_MAX = 500
+NOTE_MAX = 2000
+COMMUNITY_ID_MAX = 64
+
+
+class InvalidInput(ValueError):
+    """The submitted form cannot be stored; the message is a msgid."""
+
+
+def _text(form, name, limit, *, required=True):
+    value = " ".join((form.get(name) or "").split())
+    if not value:
+        if required:
+            raise InvalidInput(gettext_noop("Bitte füllen Sie alle Pflichtfelder aus."))
+        return None
+    if len(value) > limit:
+        raise InvalidInput(gettext_noop("Eine Eingabe ist zu lang."))
+    return value
+
+
+def _web_url(value):
+    try:
+        parts = urlsplit(value)
+        valid = parts.scheme in ("http", "https") and bool(parts.hostname)
+        parts.port  # noqa: B018 - raises ValueError for a malformed port
+    except ValueError:
+        valid = False
+    if not valid:
+        raise InvalidInput(
+            gettext_noop("Bitte geben Sie eine Adresse mit http:// oder https:// an.")
+        )
+    return value
+
+
+def parse_entry(form):
+    """Return (vnb_name, elcom_operator_name) from an entry form."""
+    return (
+        _text(form, "vnb_name", NAME_MAX),
+        _text(form, "elcom_operator_name", NAME_MAX, required=False),
+    )
+
+
+def parse_fact(form, *, today):
+    """Return the fact fields for ``store.vnb_process_directory.record_fact``."""
+    kind = FACT_KINDS.get(form.get("kind", ""))
+    status = form.get("verification_status", "")
+    source_kind = form.get("source_kind", "")
+    if (
+        kind is None
+        or status not in VERIFICATION_STATUSES
+        or source_kind not in FORM_SOURCE_KINDS
+    ):
+        raise InvalidInput(gettext_noop("Bitte wählen Sie gültige Werte aus."))
+    value = _text(form, "value", VALUE_MAX)
+    if kind.choices and value not in dict(kind.choices):
+        raise InvalidInput(gettext_noop("Bitte wählen Sie gültige Werte aus."))
+    if kind.url:
+        _web_url(value)
+    try:
+        observed_on = date.fromisoformat(form.get("observed_on", ""))
+    except ValueError:
+        raise InvalidInput(gettext_noop("Bitte geben Sie ein gültiges Datum an."))
+    if observed_on > today:
+        raise InvalidInput(gettext_noop("Das Beobachtungsdatum liegt in der Zukunft."))
+    fact = {
+        "kind": form["kind"],
+        "value": value,
+        "observed_on": observed_on,
+        "verification_status": status,
+        "source_kind": source_kind,
+    }
+    if source_kind == "url":
+        fact["source_url"] = _web_url(_text(form, "source_url", URL_MAX))
+    else:
+        fact["source_note"] = _text(form, "source_note", NOTE_MAX)
+    return fact
+
+
+def parse_community_id(form):
+    return _text(form, "community_id", COMMUNITY_ID_MAX)
+
+
+def current_facts(facts):
+    """Group fact versions by kind in vocabulary order, newest version first."""
+    return [
+        (kind, [fact for fact in facts if fact["kind"] == kind]) for kind in FACT_KINDS
+    ]
+
+
+def display_value(kind, value):
+    """The msgid for a choice value, or the stored text."""
+    return dict(FACT_KINDS[kind].choices).get(value, value)

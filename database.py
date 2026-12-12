@@ -639,4 +639,14 @@ refresh_oauth_token = _oauth.refresh
 list_oauth_grants = _oauth.list_grants
 revoke_oauth_grant = _oauth.revoke
 
+from store import vnb_process_directory as _vnb_process_directory
 from store.workspace_attention import get_workspace_attention  # noqa: F401
+
+VnbProcessEntryExists = _vnb_process_directory.DuplicateEntry
+create_vnb_process_entry = _vnb_process_directory.create_entry
+update_vnb_process_entry = _vnb_process_directory.update_entry
+list_vnb_process_entries = _vnb_process_directory.list_entries
+get_vnb_process_entry = _vnb_process_directory.get_entry
+record_vnb_process_fact = _vnb_process_directory.record_fact
+link_vnb_process_entry = _vnb_process_directory.link_community
+unlink_vnb_process_entry = _vnb_process_directory.unlink_community
