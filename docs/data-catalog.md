@@ -928,8 +928,8 @@ Reset, discard and expiry remove the entire capture directory and database.
 
 - **Tables:** `vnb_process_entries`, `vnb_process_facts`, `vnb_process_links`.
 - **Holds:** one entry per VNB with its name and optional ElCom operator name;
-  append-only fact versions with kind, value, source (URL, admin note or contact
-  case reference), observation date, verification status, recording admin grant
+  append-only fact versions with kind, value, source (URL, admin note or the id
+  of a contact case an admin applied the fact from), observation date, verification status, recording admin grant
   and time; at most one entry link per LEG (`community_id`).
 - **Purpose:** the OpenLEG team's private record of how each VNB runs LEG
   registration, so the team knows what it knows and how sure it is.
