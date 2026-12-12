@@ -52,6 +52,10 @@ _DATE_OR_TIME = re.compile(
 # stretch of up to _MAX_GROUPS digit groups inside it is judged on its own.
 _DIGIT_RUN = re.compile(r"(?<![\w+])[+(]?\d[\d ()./-]*\d(?!\w)")
 _GROUP = re.compile(r"\d+")
+# Web pages often write numbers with non-breaking or thin spaces, zero-width
+# characters and typographic hyphens; read them as plain separators.
+_SPACE_LIKE = re.compile(r"[\s\u200b-\u200d\u2060\ufeff]")
+_DASH_LIKE = re.compile(r"[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]")
 _MAX_GROUPS = 8
 _TEL_SEGMENTS = {"tel", "phone", "telefon", "telephone", "telefono", "fax"}
 _HOST_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
@@ -173,6 +177,7 @@ def _run_holds_phone(run, *, international_only):
 
 
 def _phone_numbers(text, *, international_only=False):
+    text = _DASH_LIKE.sub("-", _SPACE_LIKE.sub(" ", text))
     text = _DATE_OR_TIME.sub(" ", text)
     return any(
         _run_holds_phone(match.group(), international_only=international_only)
