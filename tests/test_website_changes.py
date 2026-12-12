@@ -57,6 +57,13 @@ def test_the_check_is_fast_on_hostile_text(text):
         ("Kontakt: info@beispiel.рф", True),
         ("Telefon: (212) 555-1234", True),
         ("Ausgabe (2026) 12", False),
+        ('Kontakt: "kontakt"@netz.example.ch', True),
+        ("Kontakt: 'info'@netz.example.ch", True),
+        ('Sie sagten "Hallo" @ Netz', False),
+        ("Telefon: 212-555-1234", True),
+        ("Telefon: 212.555.1234", True),
+        ("Telefon: 212 555 1234", True),
+        ("Referenz 2026-555-1234-7", False),
     ],
 )
 def test_personal_data_examples(text, expected):
@@ -72,6 +79,9 @@ def test_personal_data_examples(text, expected):
         ("https://netz.example.ch/docs/0441234567.pdf", False),
         ("https://netz.example.ch/docs/2026-12-10/bericht", False),
         ("https://netz.example.ch/leg", False),
+        ("https://netz.example.ch/kontakt/+41/44/123/45/67", True),
+        ("https://netz.example.ch/kontakt/0041/44/123/45/67", True),
+        ("https://netz.example.ch/archiv/2026/12/10/bericht", False),
     ],
 )
 def test_url_examples(url, expected):

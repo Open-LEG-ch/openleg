@@ -38,7 +38,8 @@ _FINGERPRINT = re.compile(r"[A-Za-z0-9:_+/=.-]{8,128}")
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\ud800-\udfff]")
 # Emails are found per token, split on "@" without backtracking, so the check
 # stays linear on hostile input.
-_TOKEN = re.compile(r"[^\s<>()\[\],;:\"']+")
+# Quotes stay inside a token so a quoted local part ("kontakt"@…) counts.
+_TOKEN = re.compile(r"[^\s<>()\[\],;:]+")
 # A top-level domain of two letters in any script (.ch, .рф).
 _DOMAIN = re.compile(r"[^.@]\.[^\W\d_]{2}")
 # Dates and times are removed before looking for phone numbers, so that
@@ -65,6 +66,8 @@ _DIGIT_RUN = re.compile(r"[+(]?\d[\d ()./-]*+")
 _SEPARATORS = " ()./-"
 _GROUP = re.compile(r"\d+")
 _AREA_CODE = re.compile(r"\(\d{2,4}\)")
+# North American numbers without brackets: 212-555-1234, 212.555.1234.
+_NANP = re.compile(r"\d{3}([-. ])\d{3}\1\d{4}")
 # Web pages often write numbers with non-breaking or thin spaces, zero-width
 # characters and typographic hyphens; read them as plain separators.
 _SPACE_LIKE = re.compile(r"[\s\u200b-\u200d\u2060\ufeff]")
@@ -189,6 +192,8 @@ def _is_phone(run, *, international_only=False, formatted_only=False):
     # such as (212) 555-1234.
     if _AREA_CODE.match(run):
         return 10 <= len(digits) <= 12
+    if _NANP.fullmatch(run):
+        return True
     return digits.startswith("0") and 10 <= len(digits) <= 12
 
 
@@ -267,6 +272,9 @@ def _url_holds_personal_data(url):
     # national one written with separators (044-123-45-67) and any number
     # after a segment such as /tel/ count.
     segments = [unquote(segment) for segment in parts.path.split("/")]
+    # An international number may also be spread over segments: /+41/44/123.
+    if _phone_numbers(" ".join(segments), international_only=True):
+        return True
     for before, segment in zip(["", *segments], segments, strict=False):
         if before.lower() in _TEL_SEGMENTS and (
             contains_personal_data(segment) or _FIELD_PHONE.fullmatch(segment.strip())
