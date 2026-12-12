@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Private VNB process entries, their versioned facts and LEG links.
 
-Only OpenLEG admin routes call these functions. No public page, API, sitemap,
-site search, registry page or export reads these tables.
+OpenLEG admin routes call these functions. The formation view of a LEG
+workspace reads only ``current_facts_for_community`` for its own LEG. No
+public page, API, sitemap, site search, registry page or export reads these
+tables.
 """
 
 import psycopg2.errors
@@ -155,3 +157,42 @@ def unlink_community(community_id, entry_id):
             (community_id, entry_id),
         )
         return cur.rowcount == 1
+
+
+def current_facts_for_community(community_id):
+    """The linked entry's current fact versions for one LEG, or None unlinked.
+
+    The caller passes the community id of an authorized LEG context; this read
+    never takes an entry id. Sources and admin notes stay out of the result.
+    """
+    # One statement, so the link and the facts come from the same snapshot.
+    with _get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """SELECT e.vnb_name, f.kind, f.value, f.observed_on,
+                f.verification_status
+            FROM vnb_process_links l
+            JOIN vnb_process_entries e ON e.entry_id = l.entry_id
+            LEFT JOIN LATERAL (
+                SELECT DISTINCT ON (kind) kind, value, observed_on,
+                    verification_status
+                FROM vnb_process_facts WHERE entry_id = e.entry_id
+                ORDER BY kind, version DESC
+            ) f ON true
+            WHERE l.community_id = %s
+            ORDER BY f.kind""",
+            (community_id,),
+        )
+        rows = cur.fetchall()
+    if not rows:
+        return None
+    facts = [
+        {
+            "kind": row["kind"],
+            "value": row["value"],
+            "observed_on": row["observed_on"],
+            "verification_status": row["verification_status"],
+        }
+        for row in rows
+        if row["kind"] is not None
+    ]
+    return {"vnb_name": rows[0]["vnb_name"], "facts": facts}

@@ -21582,3 +21582,30 @@ msgstr "Lier une CEL"
 #: templates/admin/vnb_process_entry.html:104
 msgid "Eintrag bearbeiten"
 msgstr "Modifier la fiche"
+
+#. Draft translation; native language and domain review pending.
+#: templates/leg_workspace/formation.html:67
+msgid "Vorgehen Ihres Netzbetreibers"
+msgstr "Procédure de votre gestionnaire de réseau"
+
+#. Draft translation; native language and domain review pending.
+#: templates/leg_workspace/formation.html:69
+#, python-format
+msgid ""
+"So läuft die Anmeldung einer LEG bei %(vnb)s nach dem Wissen von OpenLEG. Jede Angabe zeigt, wann"
+" sie beobachtet wurde und wie gut sie geprüft ist. Nur die LEG-Administration sieht diese "
+"Angaben."
+msgstr ""
+"Voici comment se déroule l’annonce d’une CEL auprès de %(vnb)s selon les informations d’OpenLEG. "
+"Chaque indication montre quand elle a été observée et dans quelle mesure elle est vérifiée. Seule"
+" l’administration de la CEL voit ces indications."
+
+#. Draft translation; native language and domain review pending.
+#: templates/leg_workspace/formation.html:81
+msgid "Für diesen Netzbetreiber sind noch keine Angaben erfasst."
+msgstr "Aucune indication n’est encore enregistrée pour ce gestionnaire de réseau."
+
+#. Draft translation; native language and domain review pending.
+#: templates/leg_workspace/formation.html:84
+msgid "Das Vorgehen Ihres Netzbetreibers ist noch nicht erfasst."
+msgstr "La procédure de votre gestionnaire de réseau n’est pas encore enregistrée."

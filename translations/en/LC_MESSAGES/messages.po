@@ -23918,3 +23918,29 @@ msgstr "Link LEG"
 #: templates/admin/vnb_process_entry.html:104
 msgid "Eintrag bearbeiten"
 msgstr "Edit entry"
+
+#. Draft translation; native language and domain review pending.
+#: templates/leg_workspace/formation.html:67
+msgid "Vorgehen Ihres Netzbetreibers"
+msgstr "Your grid operator's process"
+
+#. Draft translation; native language and domain review pending.
+#: templates/leg_workspace/formation.html:69
+#, python-format
+msgid ""
+"So läuft die Anmeldung einer LEG bei %(vnb)s nach dem Wissen von OpenLEG. Jede Angabe zeigt, wann"
+" sie beobachtet wurde und wie gut sie geprüft ist. Nur die LEG-Administration sieht diese "
+"Angaben."
+msgstr ""
+"This is how registering a LEG with %(vnb)s works, as far as OpenLEG knows. Each item shows when "
+"it was observed and how well it is verified. Only the LEG administration sees these items."
+
+#. Draft translation; native language and domain review pending.
+#: templates/leg_workspace/formation.html:81
+msgid "Für diesen Netzbetreiber sind noch keine Angaben erfasst."
+msgstr "No items have been recorded for this grid operator yet."
+
+#. Draft translation; native language and domain review pending.
+#: templates/leg_workspace/formation.html:84
+msgid "Das Vorgehen Ihres Netzbetreibers ist noch nicht erfasst."
+msgstr "Your grid operator's process has not been recorded yet."

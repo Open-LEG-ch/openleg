@@ -176,6 +176,7 @@ def test_formation_shows_unavailable_submission_data(
     _set_session(client, "b-admin")
     monkeypatch.setattr(dashboard.db, "is_db_available", lambda: True)
     monkeypatch.setattr(dashboard.db, "list_vnb_mutations", lambda _cid, **kwargs: [])
+    monkeypatch.setattr(dashboard.db, "get_linked_vnb_process_facts", lambda _c: None)
     monkeypatch.setattr(
         dashboard.db, "list_vnb_submission_cases", lambda _cid, **kwargs: []
     )

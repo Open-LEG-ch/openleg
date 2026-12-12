@@ -28,6 +28,7 @@ import quartierakku
 import security_utils
 import telemetry
 import vnb_exchange
+import vnb_process_directory
 from email_localization import gettext
 from i18n import format_date_label, format_period_label, localized_url, ngettext
 from i18n import gettext as _
@@ -105,6 +106,41 @@ def leg_dashboard_location(community_id: str) -> str:
 
 def leg_workspace_location(community_id: str, page: str) -> str:
     return "/leg/community/" + quote(community_id, safe="") + "/" + page
+
+
+def _formation_vnb_process(community_id: str) -> dict | None:
+    """The linked VNB process for the formation view of LEG administrators.
+
+    ``community_id`` comes from the membership check in ``leg_overview``; the
+    linked entry follows from it, never from the request. A failed read hides
+    the section instead of failing the workspace page.
+    """
+    try:
+        linked = db.get_linked_vnb_process_facts(community_id)
+    except psycopg2.Error:
+        logger.warning("VNB process facts unavailable for the formation view")
+        return None
+    if linked is None:
+        return {"linked": False, "vnb_name": None, "facts": []}
+    by_kind = {fact["kind"]: fact for fact in linked["facts"]}
+    return {
+        "linked": True,
+        "vnb_name": linked["vnb_name"],
+        "facts": [
+            {
+                "label": vnb_process_directory.FACT_KINDS[kind].label,
+                "value": vnb_process_directory.display_value(kind, fact["value"]),
+                "value_is_msgid": bool(vnb_process_directory.FACT_KINDS[kind].choices),
+                "observed_on": fact["observed_on"],
+                "status": fact["verification_status"],
+                "status_label": vnb_process_directory.VERIFICATION_STATUSES[
+                    fact["verification_status"]
+                ],
+            }
+            for kind in vnb_process_directory.FACT_KINDS
+            if (fact := by_kind.get(kind))
+        ],
+    }
 
 
 def leg_formation_page(community: dict | None) -> str:
@@ -353,6 +389,9 @@ def leg_overview(
     return {
         "error": None,
         "community": _with_german_labels(status),
+        "vnb_process": _formation_vnb_process(community_id)
+        if show_formation and is_admin and vnb_exchange_available
+        else None,
         "attention": attention,
         "agent_requests": _open_agent_requests(community_id)
         if workspace_page == "overview" and is_admin
