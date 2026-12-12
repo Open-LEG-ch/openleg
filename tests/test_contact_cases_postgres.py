@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Contact cases through Flask, real PostgreSQL and a recording AgentMail fake."""
 
+import contextlib
 import datetime
 import json
 import re
+import secrets
 from types import SimpleNamespace
 
 import pytest
@@ -1045,3 +1047,169 @@ def test_a_corrected_submission_keeps_its_fill_time(contact, clock):
     _post_form(client, fresh)
 
     assert len(contact_case.list_cases()) == 1
+
+
+# --- Retention purge -------------------------------------------------------------
+
+NOW = datetime.datetime(2026, 6, 1, 12, 0, tzinfo=datetime.UTC)
+PAST_HORIZON = datetime.datetime(2025, 5, 1, tzinfo=datetime.UTC)
+INSIDE_HORIZON = datetime.datetime(2025, 7, 1, tzinfo=datetime.UTC)
+
+
+def _case_with_status(db, status, *, at):
+    case = contact_case.create_case(
+        topic="vnb_process",
+        submitter_name="Erika Muster",
+        submitter_email=SUBMITTER,
+        locale="de-CH",
+        fields={"vnb_name": "Netz Beispiel AG"},
+        message="Ein Prozesshinweis.",
+        form_nonce=secrets.token_hex(8),
+    )
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE contact_cases
+            SET status = %s, created_at = %s, updated_at = %s,
+                closed_at = CASE WHEN %s = 'closed' THEN %s::timestamptz END
+            WHERE id = %s
+            """,
+            (status, at, at, status, at, case["id"]),
+        )
+    return case["id"]
+
+
+def _message_count(db, case_id):
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT count(*) AS n FROM contact_case_messages WHERE case_id = %s",
+            (case_id,),
+        )
+        return cur.fetchone()["n"]
+
+
+def test_purge_deletes_only_closed_cases_past_the_horizon(contact):
+    expired = _case_with_status(contact.db, "closed", at=PAST_HORIZON)
+    recent = _case_with_status(contact.db, "closed", at=INSIDE_HORIZON)
+    still_open = _case_with_status(contact.db, "open", at=PAST_HORIZON)
+    answered = _case_with_status(contact.db, "answered", at=PAST_HORIZON)
+    assert _message_count(contact.db, expired) == 1
+
+    assert contact_case.purge_closed_cases(now=NOW) == {
+        "cases_deleted": 1,
+        "cited_cases_kept": 0,
+    }
+
+    assert contact_case.get_case(expired) is None
+    assert _message_count(contact.db, expired) == 0
+    for kept in (recent, still_open, answered):
+        assert contact_case.get_case(kept) is not None
+        assert _message_count(contact.db, kept) == 1
+    assert contact_case.purge_closed_cases(now=NOW)["cases_deleted"] == 0
+
+
+def test_horizon_follows_the_named_constant(contact, monkeypatch):
+    case_id = _case_with_status(contact.db, "closed", at=INSIDE_HORIZON)
+    monkeypatch.setattr(contact_case, "CLOSED_CASE_RETENTION_MONTHS", 6)
+
+    assert contact_case.purge_closed_cases(now=NOW)["cases_deleted"] == 1
+    assert contact_case.get_case(case_id) is None
+
+
+def _utc(*parts):
+    return datetime.datetime(*parts, tzinfo=datetime.UTC)
+
+
+def test_leap_day_closing_expires_on_february_28_in_utc(contact):
+    # PostgreSQL maps 2024-02-29 + 12 months to 2025-02-28, so the case
+    # leaves on that day at its closing time.
+    case_id = _case_with_status(contact.db, "closed", at=_utc(2024, 2, 29, 12, 0))
+
+    before = contact_case.purge_closed_cases(now=_utc(2025, 2, 28, 11, 59))
+    assert before["cases_deleted"] == 0
+    assert contact_case.purge_closed_cases(now=_utc(2025, 2, 28, 12, 0)) == {
+        "cases_deleted": 1,
+        "cited_cases_kept": 0,
+    }
+    assert contact_case.get_case(case_id) is None
+
+
+def test_horizon_ignores_the_session_time_zone_across_dst(contact, monkeypatch):
+    original_cursor = contact_case._cursor
+
+    @contextlib.contextmanager
+    def zurich_cursor():
+        with original_cursor() as cur:
+            cur.execute("SET LOCAL TIME ZONE 'Europe/Zurich'")
+            yield cur
+
+    monkeypatch.setattr(contact_case, "_cursor", zurich_cursor)
+    # Zurich switches to summer time on 2026-03-29; the UTC anniversary decides.
+    case_id = _case_with_status(contact.db, "closed", at=_utc(2025, 3, 29, 12, 30))
+
+    for early in (_utc(2026, 3, 29, 11, 30), _utc(2026, 3, 29, 12, 29)):
+        assert contact_case.purge_closed_cases(now=early)["cases_deleted"] == 0
+    assert contact_case.get_case(case_id) is not None
+    exact = contact_case.purge_closed_cases(now=_utc(2026, 3, 29, 12, 30))
+    assert exact["cases_deleted"] == 1
+    assert contact_case.get_case(case_id) is None
+
+
+def test_purge_skips_a_case_cited_as_evidence(contact, monkeypatch):
+    cited = _case_with_status(contact.db, "closed", at=PAST_HORIZON)
+    uncited = _case_with_status(contact.db, "closed", at=PAST_HORIZON)
+    asked = []
+
+    def cited_case_ids(cur, case_ids):
+        asked.append(sorted(case_ids))
+        return {cited}
+
+    monkeypatch.setattr(contact_case, "cited_case_ids", cited_case_ids)
+
+    assert contact_case.purge_closed_cases(now=NOW) == {
+        "cases_deleted": 1,
+        "cited_cases_kept": 1,
+    }
+    assert asked == [sorted([cited, uncited])]
+    assert contact_case.get_case(cited) is not None
+    assert _message_count(contact.db, cited) == 1
+    assert contact_case.get_case(uncited) is None
+
+
+def test_purge_runs_behind_the_cron_secret_and_returns_counts_only(
+    contact, monkeypatch, caplog
+):
+    _case_with_status(
+        contact.db, "closed", at=datetime.datetime(2020, 1, 1, tzinfo=datetime.UTC)
+    )
+    monkeypatch.setitem(contact.web.config, "CRON_SECRET", "synthetic-cron-secret")
+    client = contact.web.test_client()
+
+    assert client.post("/api/cron/purge-contact-cases").status_code == 403
+    with caplog.at_level("INFO"):
+        response = client.post(
+            "/api/cron/purge-contact-cases",
+            headers={"X-Cron-Secret": "synthetic-cron-secret"},
+        )
+
+    assert response.status_code == 200
+    assert response.get_json() == {"cases_deleted": 1, "cited_cases_kept": 0}
+    assert SUBMITTER not in caplog.text
+    assert "Erika Muster" not in caplog.text
+    assert "Prozesshinweis" not in caplog.text
+
+
+def test_purge_failure_answers_503_without_details(contact, monkeypatch):
+    def unavailable(now=None):
+        raise contact_case.ContactCaseStoreError("Contact case storage unavailable")
+
+    monkeypatch.setattr(contact_case, "purge_closed_cases", unavailable)
+    monkeypatch.setitem(contact.web.config, "CRON_SECRET", "synthetic-cron-secret")
+
+    response = contact.web.test_client().post(
+        "/api/cron/purge-contact-cases",
+        headers={"X-Cron-Secret": "synthetic-cron-secret"},
+    )
+
+    assert response.status_code == 503
+    assert response.get_json() == {"error": "contact_case_purge_failed"}
