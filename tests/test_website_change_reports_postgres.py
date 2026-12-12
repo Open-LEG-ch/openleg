@@ -138,6 +138,9 @@ def test_the_same_page_and_fingerprint_opens_no_second_case(contact):
         ({"page_url": "https://netz.example.ch:65536/leg"}, "page_url"),
         ({"page_url": "https://netz.example.ch/leg\ud800"}, "page_url"),
         ({"observed_at": "0001-01-01T00:00:00+01:00"}, "observed_at"),
+        ({"observed_at": "2026-12-10T06:00:00+00:99"}, "observed_at"),
+        ({"page_url": "https://%/portal"}, "page_url"),
+        ({"page_url": "https://netz_beispiel.ch/portal"}, "page_url"),
         ({"summary": "Neu \ud800"}, "summary"),
         ({"observed_at": "2026-12-10"}, "observed_at"),
         ({"observed_at": "2026-12-10T06:00:00"}, "observed_at"),
@@ -189,6 +192,12 @@ def test_an_unknown_entry_is_rejected(contact):
         {"summary": "Telefon (044) 123 45 67"},
         {"page_url": "https://netz.example.ch/leg?tel=%2B41441234567"},
         {"page_url": "https://netz.example.ch/leg#tel:0441234567"},
+        {"summary": "Telefon +41 (0)44 123 45 67"},
+        {"summary": "Telefon 079 123 45 67"},
+        {"page_url": "https://netz.example.ch/tel/%2B41441234567"},
+        {"page_url": "https://netz.example.ch/tel/0441234567"},
+        {"page_url": "https://netz.example.ch/leg?tel=044+123+45+67"},
+        {"content_fingerprint": "+41441234567"},
         {"vnb_name": "Netz AG, Tel. 0041 44 123 45 67"},
         {"page_url": "https://netz.example.ch/leg?mail=anmeldung@netz.example.ch"},
     ],
@@ -201,11 +210,22 @@ def test_a_report_with_personal_data_is_rejected(contact, overrides):
     assert contact_case.list_cases() == []
 
 
-def test_dates_and_fingerprints_are_not_mistaken_for_phone_numbers(contact):
-    response = _post(
-        contact.web.test_client(),
-        _report(summary="Stand 2026-12-10 10:30, Version 20261210103000."),
-    )
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"summary": "Stand 2026-12-10 10:30, Version 20261210103000."},
+        {"summary": "Gültig ab 01.12.2026 10:30 bis 31.12.2026 23:59:59."},
+        {"summary": "Gültig ab 2026-12-10T06:00:00+01:00, Version 0.2.7."},
+        {"page_url": "https://netz.example.ch/docs/0441234567.pdf"},
+        {"page_url": "https://netz.example.ch/leg?document=0441234#567"},
+        {"page_url": "https://xn--bcher-kva.example.ch/leg"},
+        {"content_fingerprint": "sha256:" + "0123456789abcdef" * 4},
+    ],
+)
+def test_dates_documents_and_fingerprints_are_not_mistaken_for_phone_numbers(
+    contact, overrides
+):
+    response = _post(contact.web.test_client(), _report(**overrides))
 
     assert response.status_code == 201
 

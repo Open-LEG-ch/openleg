@@ -14,7 +14,7 @@ fingerprint open one case; the monitor may resend a report safely.
 import datetime
 import hashlib
 import re
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 import contact_cases
 from store import contact_case
@@ -35,12 +35,22 @@ _FINGERPRINT = re.compile(r"[A-Za-z0-9:_+/=.-]{8,128}")
 # PostgreSQL text cannot store.
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\ud800-\udfff]")
 _EMAIL = re.compile(r"[^\s@<>()\[\],;:\"']+@[^\s@<>()\[\],;:\"']+\.[A-Za-z]{2,}")
-# Swiss numbers (044 123 45 67, (044) 123 45 67, 079 123 45 67) and
-# international ones (+41 44 123 45 67, 0041 44 ...). Dates and version
-# numbers do not start with 0 or + followed by at least nine digits.
-_PHONE = re.compile(
-    r"(?<![\w+])(?:(?:\+|00)\d{2}(?:[ ./-]?\d){7,12}"
-    r"|(?:\(0\d{1,2}\)|0\d{1,2})(?:[ ./-]?\d){7,10})(?!\w)"
+# Dates and times are removed before looking for phone numbers, so that
+# "01.12.2026 10:30" or an ISO time is not read as one.
+_DATE_OR_TIME = re.compile(
+    r"\b\d{4}-\d{2}-\d{2}(?=\b|T)|\b\d{1,2}\.\d{1,2}\.\d{2,4}\b"
+    r"|\b\d{1,2}:\d{2}(?::\d{2})?\b"
+)
+# A run of digits with the separators people write phone numbers with:
+# 044 123 45 67, (044) 123 45 67, +41 (0)44 123 45 67, 0041 44 123 45 67.
+_DIGIT_RUN = re.compile(r"(?<![\w+])[+(]?\d[\d ()./-]*\d(?!\w)")
+_TEL_SEGMENTS = {"tel", "phone", "telefon", "telephone", "telefono", "fax"}
+_HOST_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+_HOST = re.compile(rf"(?:{_HOST_LABEL}\.)*{_HOST_LABEL}")
+# ISO 8601 date and time with seconds optional and a valid UTC offset.
+_OBSERVED_AT = re.compile(
+    r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?"
+    r"(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)"
 )
 
 
@@ -71,6 +81,7 @@ def _page_url(report):
     if (
         parts.scheme not in ("http", "https")
         or not parts.hostname
+        or not _valid_host(parts.hostname)
         or parts.username is not None
         or parts.password is not None
         or any(char.isspace() for char in value)
@@ -79,9 +90,17 @@ def _page_url(report):
     return value
 
 
+def _valid_host(host):
+    try:
+        ascii_host = host.encode("idna").decode("ascii")
+    except UnicodeError:
+        return False
+    return bool(_HOST.fullmatch(ascii_host))
+
+
 def _observed_at(report, now):
     value = report["observed_at"]
-    if not isinstance(value, str) or "T" not in value:
+    if not isinstance(value, str) or not _OBSERVED_AT.fullmatch(value):
         raise InvalidReport("invalid_report", "observed_at")
     try:
         observed = datetime.datetime.fromisoformat(value)
@@ -111,8 +130,47 @@ def _entry_id(report):
     return value
 
 
+def _is_phone(run, *, international_only=False):
+    digits = re.sub(r"\D", "", run)
+    if run.startswith("+"):
+        return 9 <= len(digits) <= 15
+    if digits.startswith("00"):
+        return 9 <= len(digits) - 2 <= 15
+    if international_only:
+        return False
+    return digits.startswith("0") and 10 <= len(digits) <= 12
+
+
+def _phone_numbers(text, *, international_only=False):
+    text = _DATE_OR_TIME.sub(" ", text)
+    return any(
+        _is_phone(match.group(), international_only=international_only)
+        for match in _DIGIT_RUN.finditer(text)
+    )
+
+
 def contains_personal_data(text):
-    return bool(_EMAIL.search(text) or _PHONE.search(text))
+    return bool(_EMAIL.search(text)) or _phone_numbers(text)
+
+
+def _url_holds_personal_data(url):
+    if _EMAIL.search(unquote(url)):
+        return True
+    parts = urlsplit(url)
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    if any(contains_personal_data(text) for pair in pairs for text in pair):
+        return True
+    if contains_personal_data(unquote(parts.fragment)):
+        return True
+    # Paths often hold long digit runs (document numbers), so a path segment
+    # counts only in international form or after a segment such as /tel/.
+    segments = [unquote(segment) for segment in parts.path.split("/")]
+    for before, segment in zip(["", *segments], segments, strict=False):
+        if before.lower() in _TEL_SEGMENTS and contains_personal_data(segment):
+            return True
+        if _phone_numbers(segment, international_only=True):
+            return True
+    return False
 
 
 def parse(report, *, now=None):
@@ -134,15 +192,10 @@ def parse(report, *, now=None):
         "summary": _text(report, "summary", SUMMARY_MAX),
         "entry_id": _entry_id(report),
     }
-    for name in ("vnb_name", "summary"):
+    for name in ("vnb_name", "summary", "content_fingerprint"):
         if contains_personal_data(parsed[name]):
             raise InvalidReport("personal_data", name)
-    url = urlsplit(parsed["page_url"])
-    # A path rarely holds contact data but often long digit runs; the query
-    # and fragment are where a page would carry a mail or phone parameter.
-    if _EMAIL.search(unquote(parsed["page_url"])) or _PHONE.search(
-        unquote(f"{url.query} {url.fragment}")
-    ):
+    if _url_holds_personal_data(parsed["page_url"]):
         raise InvalidReport("personal_data", "page_url")
     return parsed
 
