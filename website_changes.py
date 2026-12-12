@@ -83,7 +83,7 @@ _PHONE_HOSTS = {"wa.me", "api.whatsapp.com", "whatsapp.com", "www.whatsapp.com"}
 _LONG_DIGITS = re.compile(r"\d(?:[ ./()-]?\d){8,14}")
 # A phone-named query field counts when its whole value is a number, so that
 # ?number=CHE-123.456.789 (a company UID) stays allowed.
-_FIELD_PHONE = re.compile(r"\+?\s*\(?\d(?:[ ./()-]?\d){8,14}")
+_FIELD_PHONE = re.compile(r"\+?\(?\d(?:[ ./()-]?\d){8,14}")
 _HOST_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 _HOST = re.compile(rf"(?:{_HOST_LABEL}\.)*{_HOST_LABEL}")
 # ISO 8601 date and time with seconds optional and a valid UTC offset.

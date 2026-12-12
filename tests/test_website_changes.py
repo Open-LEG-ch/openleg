@@ -20,14 +20,27 @@ SIZE = 50_000
         "whatsapp.com/send?!" * (SIZE // 19),
         "a@" * (SIZE // 2),
         "1 " * (SIZE // 2) + "x",
+        "tel=+" + " " * SIZE + "x",
     ],
-    ids=["zeros", "bangs", "bangs-at", "whatsapp", "ats", "digit-groups"],
+    ids=["zeros", "bangs", "bangs-at", "whatsapp", "ats", "digit-groups", "spaces"],
 )
 def test_the_check_is_fast_on_hostile_text(text):
-    started = time.perf_counter()
-    website_changes.contains_personal_data(text)
-    website_changes._url_holds_personal_data("https://netz.example.ch/?q=" + text)
-    assert time.perf_counter() - started < 2
+    checks = [
+        lambda: website_changes.contains_personal_data(text),
+        lambda: website_changes._url_holds_personal_data(
+            "https://netz.example.ch/?q=" + text
+        ),
+        lambda: website_changes._url_holds_personal_data(
+            "https://netz.example.ch/tel/" + text
+        ),
+        lambda: website_changes._url_holds_personal_data(
+            "https://netz.example.ch/?" + text
+        ),
+    ]
+    for check in checks:
+        started = time.perf_counter()
+        check()
+        assert time.perf_counter() - started < 2
 
 
 @pytest.mark.parametrize(
