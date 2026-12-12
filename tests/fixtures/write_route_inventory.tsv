@@ -2,6 +2,7 @@ factories	endpoint	rule	methods	policy	reason
 default,oauth,worker	admin.admin_billing_workspace	/admin/abrechnungen	GET HEAD OPTIONS POST	session_csrf	Read-only billing form uses the admin session and CSRF, or X-Admin-Token.
 default,oauth,worker	admin.admin_calculated_meter_assignment	/admin/vnb-calculated-values/<territory>/mappings/<metering_point_id>	OPTIONS POST	token	X-Admin-Token required by require_admin for machine endpoints.
 default,oauth,worker	admin.admin_e66_calculated_values	/admin/vnb-calculated-values/<territory>/e66	OPTIONS POST	token	X-Admin-Token required by require_admin for machine endpoints.
+default,oauth,worker	admin.admin_insert_contact_case_template	/admin/contact-cases/<int:case_id>/template	OPTIONS POST	session_csrf	Read-only template insert in the operator browser session with CSRF token; not found without AgentMail sending.
 default,oauth,worker	admin.admin_utility_intake_credentials	/admin/utility-intake-credentials	GET HEAD OPTIONS POST	token	X-Admin-Token required by require_admin for machine endpoints.
 default,oauth,worker	admin.admin_revoke_utility_intake_credential	/admin/utility-intake-credentials/<key_id>/revoke	OPTIONS POST	token	X-Admin-Token required by require_admin for machine endpoints.
 default,oauth,worker	admin.admin_logout	/admin/logout	OPTIONS POST	session_csrf	Admin session and CSRF, or X-Admin-Token, through require_admin.
