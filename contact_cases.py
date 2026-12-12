@@ -17,6 +17,7 @@ import logging
 import re
 import secrets
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
@@ -376,6 +377,8 @@ def unfilled_placeholder(case, text):
     # carried by template lines that hold the name or reference and still
     # appear unchanged in the reply; a marker anywhere else counts as unfilled.
     values = {"name": case["submitter_name"] or "", "reference": case["reference"]}
+    # Whole lines only: a greeting copied into another line is not the greeting.
+    reply_lines = Counter(text.split("\n"))
     for template in reply_templates(case):
         bare = recipient_gettext(
             template.body, locale=case["locale"], name="", reference=""
@@ -390,7 +393,7 @@ def unfilled_placeholder(case, text):
         }
         for placeholder in _PLACEHOLDER.findall(bare):
             from_case_data = sum(
-                line.count(placeholder) * text.count(line) for line in data_lines
+                line.count(placeholder) * reply_lines[line] for line in data_lines
             )
             if text.count(placeholder) > from_case_data:
                 return placeholder

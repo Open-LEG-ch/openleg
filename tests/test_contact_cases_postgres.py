@@ -1783,6 +1783,25 @@ def test_a_name_inside_a_placeholder_still_catches_the_placeholder(contact, name
     assert contact.sender.replies == []
 
 
+def test_a_marker_name_repeated_inside_a_body_line_is_still_caught(contact):
+    name = "[Ihre Frage]"
+    _submit(contact.web.test_client(), name=name)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    template = _template_with_placeholder(case["topic"])
+    draft = contact_cases.render_reply_template(case, template.key)
+    head, _marker, tail = draft.rpartition(name)
+    body = head + f"Antwort: Guten Tag {name}?" + tail
+
+    response = operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": body, "csrf_token": csrf},
+    )
+
+    assert response.status_code == 422
+    assert contact.sender.replies == []
+
+
 def test_a_closed_case_ignores_a_template_link(contact):
     _submit(contact.web.test_client())
     case = _only_case()
