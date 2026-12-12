@@ -332,6 +332,46 @@ def test_a_small_batch_follows_the_deadline(interest_database):
     assert only.original.document_id == "OLDER"
 
 
+def test_a_small_batch_takes_an_earlier_failed_reply_first(interest_database):
+    assert interest_database.upsert_tenant("dietikon", {})
+    header = sdat_replies.read_header(SAMPLE)
+    earlier = RECEIVED - timedelta(days=30)
+    for index in range(2):
+        assert ledger.record_reply(
+            territory="dietikon",
+            kind=sdat_replies.MODEL_ERROR,
+            reason="E14",
+            original=replace(header, document_id=f"FAILED-{index}"),
+            received_at=earlier + timedelta(days=index),
+            due_at=sdat_replies.due_at(earlier + timedelta(days=index)),
+        )
+    first, second = ledger.unsent_replies()
+    # The earlier one failed more recently, so retry order would skip it.
+    assert ledger.mark_failed(second.id, "rejected", sdat_replies.PENDING)
+    assert ledger.mark_failed(first.id, "rejected", sdat_replies.PENDING)
+    assert _record(header) is True
+
+    (only,) = ledger.unsent_replies(limit=1)
+
+    assert only.original.document_id == "FAILED-0"
+
+
+def test_a_retried_reply_gets_its_first_publish_check_early(interest_database):
+    assert interest_database.upsert_tenant("dietikon", {})
+    header = sdat_replies.read_header(SAMPLE)
+    assert _record(header) is True
+    (reply,) = ledger.unsent_replies()
+    assert ledger.mark_failed(reply.id, "rejected", sdat_replies.PENDING)
+
+    assert ledger.mark_publishing(reply.id, sdat_replies.FAILED)
+
+    with interest_database.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT last_checked_at FROM sdat_replies WHERE id = %s", (reply.id,)
+        )
+        assert cur.fetchone()["last_checked_at"] is None
+
+
 def test_repeated_passes_check_every_publishing_reply_in_turn(interest_database):
     assert interest_database.upsert_tenant("dietikon", {})
     header = sdat_replies.read_header(SAMPLE)

@@ -140,23 +140,33 @@ def unsent_replies(limit: int = 200, *, conn=None) -> list[Reply]:
     holds, such as an operator settling it, waits for a later pass.
     """
     with _connection(conn) as db, db.cursor() as cur:
-        # Failed replies take turns: least recently attempted first.
-        orders = {
-            PENDING: "due_at, id",
-            FAILED: "last_checked_at NULLS FIRST, due_at, id",
-        }
-        by_state = {}
-        for state, order in orders.items():
-            cur.execute(
-                f"SELECT * FROM sdat_replies WHERE state = %s ORDER BY {order} LIMIT %s",
-                (state, limit),
-            )
-            by_state[state] = cur.fetchall()
-        pending, failed = by_state[PENDING], by_state[FAILED]
         if limit < 4:
             # Too small to split: the earliest deadlines go first.
-            chosen = sorted((*pending, *failed), key=_by_deadline)[:limit]
+            cur.execute(
+                """
+                SELECT * FROM sdat_replies
+                WHERE state IN (%s, %s)
+                ORDER BY due_at, id
+                LIMIT %s
+                """,
+                (PENDING, FAILED, limit),
+            )
+            chosen = cur.fetchall()
         else:
+            # Failed replies take turns: least recently attempted first.
+            orders = {
+                PENDING: "due_at, id",
+                FAILED: "last_checked_at NULLS FIRST, due_at, id",
+            }
+            by_state = {}
+            for state, order in orders.items():
+                cur.execute(
+                    f"SELECT * FROM sdat_replies WHERE state = %s "
+                    f"ORDER BY {order} LIMIT %s",
+                    (state, limit),
+                )
+                by_state[state] = cur.fetchall()
+            pending, failed = by_state[PENDING], by_state[FAILED]
             retries = min(len(failed), limit // 4)
             first = pending[: limit - retries]
             chosen = [*first, *failed[: limit - len(first)]]
@@ -198,7 +208,8 @@ def mark_publishing(reply_id: int, expected: str, *, conn=None) -> bool:
     return _transition(
         """
         UPDATE sdat_replies
-        SET state = %s, attempts = attempts + 1, last_error = NULL
+        SET state = %s, attempts = attempts + 1, last_error = NULL,
+            last_checked_at = NULL
         WHERE id = %s AND state = %s
         """,
         (PUBLISHING, reply_id, expected),
