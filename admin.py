@@ -1022,6 +1022,16 @@ def admin_insert_contact_case_template(case_id):
     case = _contact_case_or_404(case_id)
     # Inserting appends to what the admin already typed instead of replacing it.
     typed = (request.form.get("body") or "").replace("\r\n", "\n").strip()
+    if case["status"] == "closed":
+        return _contact_case_page(
+            case,
+            error=_(
+                "Der Fall wurde inzwischen geschlossen. Ihr Entwurf wurde nicht "
+                "gesendet und steht unten zum Kopieren bereit."
+            ),
+            status=409,
+            draft=typed,
+        )
     key = request.form.get("template") or None
     text = contact_cases.render_reply_template(case, key) if key else None
     if text is None:

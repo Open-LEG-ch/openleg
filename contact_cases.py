@@ -373,8 +373,12 @@ _PLACEHOLDER = re.compile(r"\[[^\[\]\n]{1,80}\]")
 def unfilled_placeholder(case, text):
     """A template placeholder still left in a reply, or None."""
     for template in reply_templates(case):
-        rendered = render_reply_template(case, template.key)
-        for placeholder in _PLACEHOLDER.findall(rendered):
+        # Read placeholders before case data goes in: a submitter's name may
+        # contain brackets of its own.
+        bare = recipient_gettext(
+            template.body, locale=case["locale"], name="", reference=""
+        )
+        for placeholder in _PLACEHOLDER.findall(bare):
             if placeholder in text:
                 return placeholder
     return None

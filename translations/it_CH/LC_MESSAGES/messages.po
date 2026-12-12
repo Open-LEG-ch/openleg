@@ -24986,3 +24986,15 @@ msgstr "Dopo il caricamento della pagina è arrivato un nuovo messaggio. Leggete
 #, python-format
 msgid "Ersetzen Sie den Platzhalter %(placeholder)s, bevor Sie die Antwort senden."
 msgstr "Sostituisca il segnaposto %(placeholder)s prima di inviare la risposta."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:1029
+msgid ""
+"Der Fall wurde inzwischen geschlossen. Ihr Entwurf wurde nicht gesendet und steht unten zum "
+"Kopieren bereit."
+msgstr "Il caso è stato chiuso nel frattempo. La sua bozza non è stata inviata e si trova qui sotto, pronta da copiare."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:60
+msgid "Nicht gesendeter Entwurf"
+msgstr "Bozza non inviata"

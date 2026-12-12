@@ -1707,6 +1707,45 @@ def test_a_reply_with_an_unedited_template_placeholder_is_refused(contact, lang)
     assert contact_case.get_case(case["id"])["status"] == "open"
 
 
+def test_brackets_in_the_submitter_name_are_not_a_placeholder(contact):
+    _submit(contact.web.test_client(), name="Erika Muster [Netz AG]")
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    template = _template_with_placeholder(case["topic"])
+    draft = contact_cases.render_reply_template(case, template.key)
+    filled = re.sub(r"\[Ihre [A-Za-z]+\]", "Bitte senden Sie uns den Link.", draft)
+    assert "[Netz AG]" in filled
+
+    response = operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": filled, "csrf_token": csrf},
+    )
+
+    assert response.status_code == 303
+    assert contact.sender.replies[-1]["text"] == filled.strip()
+
+
+def test_inserting_a_template_after_another_admin_closed_keeps_the_draft(contact):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    template = _template_with_placeholder(case["topic"])
+    contact_case.close_case(case["id"])
+
+    page = operator.post(
+        f"/admin/contact-cases/{case['id']}/template",
+        data={"body": "Mein Entwurf.", "template": template.key, "csrf_token": csrf},
+    )
+
+    assert page.status_code == 409
+    match = re.search(
+        r"<textarea[^>]*readonly[^>]*>(.*?)</textarea>", page.text, re.DOTALL
+    )
+    assert match and html.unescape(match[1]) == "Mein Entwurf."
+    assert 'id="body"' not in page.text
+    assert contact.sender.replies == []
+
+
 def test_closing_needs_an_admin_session_and_csrf(contact):
     _submit(contact.web.test_client())
     case = _only_case()

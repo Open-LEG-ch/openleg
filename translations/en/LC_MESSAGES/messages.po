@@ -24710,3 +24710,15 @@ msgstr "A new message arrived after this page loaded. Read it before you close t
 #, python-format
 msgid "Ersetzen Sie den Platzhalter %(placeholder)s, bevor Sie die Antwort senden."
 msgstr "Replace the placeholder %(placeholder)s before you send the reply."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:1029
+msgid ""
+"Der Fall wurde inzwischen geschlossen. Ihr Entwurf wurde nicht gesendet und steht unten zum "
+"Kopieren bereit."
+msgstr "The case has been closed in the meantime. Your draft was not sent and is shown below so you can copy it."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:60
+msgid "Nicht gesendeter Entwurf"
+msgstr "Unsent draft"

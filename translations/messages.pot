@@ -1612,7 +1612,7 @@ msgstr ""
 msgid "Anträge und Mitglieder filtern"
 msgstr ""
 
-#: templates/admin/contact_case.html:63 templates/api_docs.html:108
+#: templates/admin/contact_case.html:68 templates/api_docs.html:108
 #: templates/leg_invoice_detail.html:125 templates/leg_workspace/members.html:47
 #: templates/member_invoice_detail.html:196 templates/sandbox/questions.html:27
 msgid "Antwort"
@@ -1630,7 +1630,7 @@ msgstr ""
 msgid "Antwort oder Status ist erforderlich."
 msgstr ""
 
-#: templates/admin/contact_case.html:79
+#: templates/admin/contact_case.html:84
 msgid "Antwort senden"
 msgstr ""
 
@@ -3629,6 +3629,12 @@ msgstr ""
 msgid "Der Entwurf wurde zur Freigabe vorbereitet."
 msgstr ""
 
+#: admin.py:1029
+msgid ""
+"Der Fall wurde inzwischen geschlossen. Ihr Entwurf wurde nicht gesendet und steht unten zum "
+"Kopieren bereit."
+msgstr ""
+
 #: sandbox_telemetry.py:35
 msgid "Der Geräteschlüssel ist widerrufen oder nicht mehr gültig. Erneuern Sie ihn als Eigentümer."
 msgstr ""
@@ -4077,7 +4083,7 @@ msgstr ""
 msgid "Die Anteile müssen zusammen 100 Prozent ergeben."
 msgstr ""
 
-#: admin.py:1080
+#: admin.py:1090
 msgid "Die Antwort konnte nicht gesendet werden."
 msgstr ""
 
@@ -4110,7 +4116,7 @@ msgid ""
 "Die zweite Prüfung ist keine gesetzliche Revision. Eine Buchung belegt keine Ausgabenfreigabe."
 msgstr ""
 
-#: admin.py:1124
+#: admin.py:1134
 msgid "Die Bestätigung konnte nicht gesendet werden."
 msgstr ""
 
@@ -5115,7 +5121,7 @@ msgstr ""
 msgid "Dieser Teilnehmer führt Ladung und Entladung des Speichers über seinen eigenen Messpunkt."
 msgstr ""
 
-#: contact_cases.py:535
+#: contact_cases.py:539
 msgid "Dieser Text ist zu lang."
 msgstr ""
 
@@ -6430,7 +6436,7 @@ msgstr ""
 msgid "Ersatzstrom getrennt erfassen"
 msgstr ""
 
-#: admin.py:1058
+#: admin.py:1068
 #, python-format
 msgid "Ersetzen Sie den Platzhalter %(placeholder)s, bevor Sie die Antwort senden."
 msgstr ""
@@ -6593,7 +6599,7 @@ msgstr ""
 msgid "Faktenart"
 msgstr ""
 
-#: templates/admin/contact_case.html:85
+#: templates/admin/contact_case.html:90
 msgid "Fall schliessen"
 msgstr ""
 
@@ -7031,7 +7037,7 @@ msgstr ""
 msgid "Förderbeitrag"
 msgstr ""
 
-#: contact_cases.py:531
+#: contact_cases.py:535
 msgid "Füllen Sie dieses Feld aus."
 msgstr ""
 
@@ -7203,7 +7209,7 @@ msgstr ""
 msgid "Für diese Route ist eine geprüfte Empfängeradresse in CH oder LI erforderlich."
 msgstr ""
 
-#: admin.py:1071
+#: admin.py:1081
 msgid "Für diesen Fall gibt es keinen offenen E-Mail-Verlauf. Senden Sie zuerst die Bestätigung erneut."
 msgstr ""
 
@@ -7359,7 +7365,7 @@ msgstr ""
 msgid "Geben Sie ein gültiges Buchungsdatum im Format 2026-07-02 an."
 msgstr ""
 
-#: contact_cases.py:549
+#: contact_cases.py:553
 msgid "Geben Sie ein gültiges Datum ein."
 msgstr ""
 
@@ -7371,7 +7377,7 @@ msgstr ""
 msgid "Geben Sie eine gültige BFS-Gemeindenummer ein."
 msgstr ""
 
-#: contact_cases.py:542
+#: contact_cases.py:546
 msgid "Geben Sie eine gültige E-Mail-Adresse ein."
 msgstr ""
 
@@ -7389,7 +7395,7 @@ msgid ""
 "ein oder lassen Sie das Feld leer."
 msgstr ""
 
-#: contact_cases.py:546
+#: contact_cases.py:550
 msgid "Geben Sie einen Link ein, der mit https:// beginnt."
 msgstr ""
 
@@ -8156,7 +8162,7 @@ msgstr ""
 msgid "Gründungsstand lesen"
 msgstr ""
 
-#: contact_cases.py:593
+#: contact_cases.py:597
 #, python-format
 msgid ""
 "Guten Tag\n"
@@ -8889,7 +8895,7 @@ msgstr ""
 msgid "Ihre LEG-Gründung wartet"
 msgstr ""
 
-#: contact_cases.py:588
+#: contact_cases.py:592
 #, python-format
 msgid "Ihre Meldung an OpenLEG: %(reference)s"
 msgstr ""
@@ -11961,6 +11967,10 @@ msgstr ""
 msgid "Nicht geeignet"
 msgstr ""
 
+#: templates/admin/contact_case.html:60
+msgid "Nicht gesendeter Entwurf"
+msgstr ""
+
 #: templates/index.html:190
 msgid ""
 "Nicht jede VNB-Anbindung ist bereits umgesetzt. Anmeldung und Datenlieferung müssen deshalb pro "
@@ -14255,7 +14265,7 @@ msgid ""
 "Messdaten."
 msgstr ""
 
-#: admin.py:1049
+#: admin.py:1059
 msgid "Schreiben Sie eine Antwort mit höchstens 10'000 Zeichen."
 msgstr ""
 
@@ -14390,7 +14400,7 @@ msgid ""
 "durch die Gründung. Kostenlos, Open Source, gehostet in der Schweiz."
 msgstr ""
 
-#: admin.py:1100
+#: admin.py:1110
 msgid ""
 "Seit dem Laden der Seite ist eine neue Nachricht eingegangen. Lesen Sie sie, bevor Sie den Fall "
 "schliessen."
@@ -16529,11 +16539,11 @@ msgid ""
 "Nachbarschaft. Auf Anfrage."
 msgstr ""
 
-#: templates/admin/contact_case.html:68 templates/sandbox/manage.html:13
+#: templates/admin/contact_case.html:73 templates/sandbox/manage.html:13
 msgid "Vorlage"
 msgstr ""
 
-#: templates/admin/contact_case.html:76
+#: templates/admin/contact_case.html:81
 msgid "Vorlage einfügen"
 msgstr ""
 
@@ -17324,7 +17334,7 @@ msgstr ""
 msgid "Wählen Sie eine andere Oberflächensprache und laden Sie das Dashboard neu."
 msgstr ""
 
-#: contact_cases.py:551
+#: contact_cases.py:555
 msgid "Wählen Sie eine der Möglichkeiten."
 msgstr ""
 

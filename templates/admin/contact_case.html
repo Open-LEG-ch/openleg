@@ -55,6 +55,11 @@
   </ul>
   {% endif %}
 
+  {% if case.status == 'closed' and draft %}
+  {# A draft from a form sent after the case closed stays readable. #}
+  <label for="unsent-draft" class="block text-sm font-medium">{{ _('Nicht gesendeter Entwurf') }}</label>
+  <textarea id="unsent-draft" rows="8" readonly class="w-full border rounded-lg px-4 py-2 text-sm mb-6">{{ draft }}</textarea>
+  {% endif %}
   {% if case.status != 'closed' %}
   {% if case.submitter_email %}
   <form method="post" action="{{ url_for('admin.admin_reply_contact_case', case_id=case.id) }}" class="space-y-2">

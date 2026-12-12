@@ -22389,3 +22389,15 @@ msgstr "Un nouveau message est arrivé depuis le chargement de la page. Lisez-le
 #, python-format
 msgid "Ersetzen Sie den Platzhalter %(placeholder)s, bevor Sie die Antwort senden."
 msgstr "Remplacez l’espace réservé %(placeholder)s avant d’envoyer la réponse."
+
+#. Draft translation; native language and domain review pending.
+#: admin.py:1029
+msgid ""
+"Der Fall wurde inzwischen geschlossen. Ihr Entwurf wurde nicht gesendet und steht unten zum "
+"Kopieren bereit."
+msgstr "Le cas a été fermé entre-temps. Votre brouillon n’a pas été envoyé et figure ci-dessous pour que vous puissiez le copier."
+
+#. Draft translation; native language and domain review pending.
+#: templates/admin/contact_case.html:60
+msgid "Nicht gesendeter Entwurf"
+msgstr "Brouillon non envoyé"
