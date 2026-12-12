@@ -373,8 +373,8 @@ _PLACEHOLDER = re.compile(r"\[[^\[\]\n]{1,80}\]")
 def unfilled_placeholder(case, text):
     """A template placeholder still left in a reply, or None."""
     # Case data may itself contain a placeholder's text. Allow only the copies
-    # the template's own name and reference slots bring along; counting the
-    # data across the whole reply would also count the real marker.
+    # carried by template lines that hold the name or reference and still
+    # appear unchanged in the reply; a marker anywhere else counts as unfilled.
     values = {"name": case["submitter_name"] or "", "reference": case["reference"]}
     for template in reply_templates(case):
         bare = recipient_gettext(
@@ -383,15 +383,14 @@ def unfilled_placeholder(case, text):
         slots = recipient_gettext(
             template.body, locale=case["locale"], name="\0", reference="\1"
         )
-        allowed = {
-            key: slots.count(mark)
-            for key, mark in (("name", "\0"), ("reference", "\1"))
+        data_lines = {
+            line.replace("\0", values["name"]).replace("\1", values["reference"])
+            for line in slots.split("\n")
+            if "\0" in line or "\1" in line
         }
         for placeholder in _PLACEHOLDER.findall(bare):
             from_case_data = sum(
-                value.count(placeholder) * allowed[key]
-                for key, value in values.items()
-                if value
+                line.count(placeholder) * text.count(line) for line in data_lines
             )
             if text.count(placeholder) > from_case_data:
                 return placeholder

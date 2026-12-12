@@ -5121,7 +5121,7 @@ msgstr ""
 msgid "Dieser Teilnehmer führt Ladung und Entladung des Speichers über seinen eigenen Messpunkt."
 msgstr ""
 
-#: contact_cases.py:553
+#: contact_cases.py:552
 msgid "Dieser Text ist zu lang."
 msgstr ""
 
@@ -7037,7 +7037,7 @@ msgstr ""
 msgid "Förderbeitrag"
 msgstr ""
 
-#: contact_cases.py:549
+#: contact_cases.py:548
 msgid "Füllen Sie dieses Feld aus."
 msgstr ""
 
@@ -7365,7 +7365,7 @@ msgstr ""
 msgid "Geben Sie ein gültiges Buchungsdatum im Format 2026-07-02 an."
 msgstr ""
 
-#: contact_cases.py:567
+#: contact_cases.py:566
 msgid "Geben Sie ein gültiges Datum ein."
 msgstr ""
 
@@ -7377,7 +7377,7 @@ msgstr ""
 msgid "Geben Sie eine gültige BFS-Gemeindenummer ein."
 msgstr ""
 
-#: contact_cases.py:560
+#: contact_cases.py:559
 msgid "Geben Sie eine gültige E-Mail-Adresse ein."
 msgstr ""
 
@@ -7395,7 +7395,7 @@ msgid ""
 "ein oder lassen Sie das Feld leer."
 msgstr ""
 
-#: contact_cases.py:564
+#: contact_cases.py:563
 msgid "Geben Sie einen Link ein, der mit https:// beginnt."
 msgstr ""
 
@@ -8162,7 +8162,7 @@ msgstr ""
 msgid "Gründungsstand lesen"
 msgstr ""
 
-#: contact_cases.py:611
+#: contact_cases.py:610
 #, python-format
 msgid ""
 "Guten Tag\n"
@@ -8895,7 +8895,7 @@ msgstr ""
 msgid "Ihre LEG-Gründung wartet"
 msgstr ""
 
-#: contact_cases.py:606
+#: contact_cases.py:605
 #, python-format
 msgid "Ihre Meldung an OpenLEG: %(reference)s"
 msgstr ""
@@ -17334,7 +17334,7 @@ msgstr ""
 msgid "Wählen Sie eine andere Oberflächensprache und laden Sie das Dashboard neu."
 msgstr ""
 
-#: contact_cases.py:569
+#: contact_cases.py:568
 msgid "Wählen Sie eine der Möglichkeiten."
 msgstr ""
 

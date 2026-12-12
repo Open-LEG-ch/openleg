@@ -1771,13 +1771,15 @@ def test_a_name_inside_a_placeholder_still_catches_the_placeholder(contact, name
     operator, csrf = _operator(contact.web)
     template = _template_with_placeholder(case["topic"])
     draft = contact_cases.render_reply_template(case, template.key)
+    # Dropping the name from the greeting must not hide the body marker.
+    without_name = draft.replace(f"Guten Tag {name}", "Guten Tag", 1)
 
-    response = operator.post(
-        f"/admin/contact-cases/{case['id']}/reply",
-        data={"body": draft, "csrf_token": csrf},
-    )
-
-    assert response.status_code == 422
+    for body in (draft, without_name):
+        response = operator.post(
+            f"/admin/contact-cases/{case['id']}/reply",
+            data={"body": body, "csrf_token": csrf},
+        )
+        assert response.status_code == 422
     assert contact.sender.replies == []
 
 
