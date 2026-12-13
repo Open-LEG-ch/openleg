@@ -90,6 +90,17 @@ def _function(path, name):
     return function
 
 
+def _own_nodes(function):
+    """The function's nodes, without those of functions defined inside it."""
+    pending = list(function.body)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            continue
+        yield node
+        pending.extend(ast.iter_child_nodes(node))
+
+
 def _calls_open_case(function):
     return any(
         isinstance(node, ast.Call)
@@ -97,7 +108,7 @@ def _calls_open_case(function):
         and node.func.attr == "open_case"
         and isinstance(node.func.value, ast.Name)
         and node.func.value.id == "contact_cases"
-        for node in ast.walk(function)
+        for node in _own_nodes(function)
     )
 
 
@@ -126,11 +137,13 @@ def test_every_source_opens_a_case_through_one_operation(path, endpoint):
 
 
 def test_only_the_contact_case_module_opens_a_case_in_storage():
+    sources = [*ROOT.glob("*.py"), *ROOT.glob("store/*.py")]
     openers = {
         str(path.relative_to(ROOT))
-        for path in ROOT.glob("*.py")
+        for path in sources
         if CASE_STORE_WRITERS & _names(_tree(path.relative_to(ROOT)))
     }
+    # store/contact_case.py defines them; it names neither otherwise.
     assert openers == {"contact_cases.py"}
 
 
