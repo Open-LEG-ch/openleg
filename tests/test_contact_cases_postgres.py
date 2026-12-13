@@ -2399,3 +2399,11 @@ def test_inserting_a_template_on_an_open_case_without_a_submitter_is_no_conflict
 
     assert page.status_code == 200
     assert "inzwischen geschlossen" not in page.text
+
+    contact_case.close_case(case["id"])
+    closed = operator.post(
+        f"/admin/contact-cases/{case['id']}/template",
+        data={"body": "Notiz", "template": "question", "csrf_token": csrf},
+    )
+    assert closed.status_code == 409
+    assert "inzwischen geschlossen" in closed.text

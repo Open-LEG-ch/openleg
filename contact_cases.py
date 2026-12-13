@@ -752,9 +752,9 @@ CLOSE = "close"
 RESEND_CONFIRMATION = "resend_confirmation"
 # A reply is logged whole, so it may be as long as a message log entry.
 REPLY_MAX_CHARS = contact_case.MESSAGE_MAX_CHARS
-# What each case status allows. The store re-checks closing and replying
-# under the case lock, since another admin or inbound mail may change the
-# status in between.
+# What each case status allows. Another admin or inbound mail may change the
+# status after the case was loaded: closing is decided again under the case
+# lock, and a reply sent while the case closed is logged and leaves it closed.
 _STATUS_OPERATIONS = {
     "open": frozenset({REPLY, CLOSE, RESEND_CONFIRMATION}),
     "answered": frozenset({REPLY, CLOSE, RESEND_CONFIRMATION}),
@@ -799,10 +799,10 @@ def allowed_operations(case):
 
 def reply_refusal(case):
     """Why the case takes no reply now, or None when it does."""
+    if REPLY not in _STATUS_OPERATIONS[case["status"]]:
+        return Outcome.CASE_CLOSED
     if not case["submitter_email"]:
         return Outcome.NO_SUBMITTER
-    if REPLY not in allowed_operations(case):
-        return Outcome.CASE_CLOSED
     return None
 
 
