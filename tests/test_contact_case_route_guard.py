@@ -157,8 +157,7 @@ def test_only_the_contact_case_module_opens_a_case_in_storage():
     sources = [
         ROOT / name
         for name in set(listed.split("\0")) - {""}
-        if not {"tests", "mutants", "scratch", "work"} & set(Path(name).parts)
-        and (ROOT / name).is_file()
+        if "tests" not in Path(name).parts and (ROOT / name).is_file()
     ]
     openers = {
         str(path.relative_to(ROOT))
