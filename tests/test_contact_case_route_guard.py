@@ -2,6 +2,7 @@
 """Admin routes change a contact case only through the contact case module."""
 
 import ast
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -146,11 +147,18 @@ def test_every_source_opens_a_case_through_one_operation(path, endpoint):
 
 
 def test_only_the_contact_case_module_opens_a_case_in_storage():
-    # Every application module at any depth; only tests may name them.
+    # Every tracked or new application module at any depth, as git sees it,
+    # so ignored copies (mutants/, virtualenvs, scratch) don't count.
+    listed = subprocess.check_output(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
+        + ["--", "*.py"],
+        cwd=ROOT,
+    ).decode()
     sources = [
-        path
-        for path in ROOT.rglob("*.py")
-        if not {"tests", ".venv", "node_modules"} & set(path.relative_to(ROOT).parts)
+        ROOT / name
+        for name in set(listed.split("\0")) - {""}
+        if not {"tests", "mutants", "scratch", "work"} & set(Path(name).parts)
+        and (ROOT / name).is_file()
     ]
     openers = {
         str(path.relative_to(ROOT))
