@@ -71,3 +71,33 @@ def test_no_case_route_or_template_names_a_topic(path):
         assert f"'{key}'" not in source, (path, key)
         assert f'"{key}"' not in source, (path, key)
     assert "WEBSITE_CHANGE" not in source, path
+
+
+ROOT = Path(__file__).parents[1]
+
+
+def _calls(path, owner):
+    tree = ast.parse((ROOT / path).read_text(encoding="utf-8"))
+    return {
+        node.func.attr
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == owner
+    }
+
+
+def test_every_source_opens_a_case_through_one_operation():
+    for source in ("contact_routes.py", "admin.py"):
+        assert "open_case" in _calls(source, "contact_cases")
+    creators = {
+        str(path.relative_to(ROOT))
+        for path in ROOT.glob("*.py")
+        if {"create_case", "case_by_nonce"} & _calls(path, "contact_case")
+    }
+    assert creators == {"contact_cases.py"}
+    # Website change reports are parsed and validated there, nothing else.
+    assert "from store import" not in (ROOT / "website_changes.py").read_text(
+        encoding="utf-8"
+    )

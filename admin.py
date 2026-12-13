@@ -1014,20 +1014,14 @@ def api_internal_website_change():
     if not contact_cases.enabled():
         abort(404)
     try:
-        report = website_changes.parse(request.get_json(silent=True))
+        new = website_changes.accept(request.get_json(silent=True))
     except website_changes.InvalidReport as refused:
         status = 422 if refused.error == "personal_data" else 400
         return jsonify({"error": refused.error, "field": refused.field}), status
-    try:
-        # The monitor learns whether the entry exists and nothing else.
-        if report["entry_id"] is not None and not db.vnb_process_entry_exists(
-            report["entry_id"]
-        ):
-            return jsonify({"error": "unknown_entry", "field": "entry_id"}), 400
     except psycopg2.Error:
         abort(503)
     try:
-        case, created = website_changes.open_case(report)
+        case, created = contact_cases.open_case(new)
     except contact_case.ContactCaseStoreError:
         abort(503)
     return jsonify({"ok": True, "created": created, "reference": case["reference"]}), (

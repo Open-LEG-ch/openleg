@@ -300,3 +300,45 @@ def test_reports_do_not_exist_without_agentmail_sending(contact):
 
     assert _post(contact.web.test_client(), _report()).status_code == 404
     assert contact_case.list_cases() == []
+
+
+def test_a_report_whose_earlier_case_was_purged_opens_a_new_one(contact):
+    import datetime
+
+    client = contact.web.test_client()
+    first = _post(client, _report()).get_json()
+    (case,) = contact_case.list_cases()
+    with contact.db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE contact_cases
+            SET status = 'closed', closed_at = '2024-01-01T00:00:00+00:00'
+            WHERE id = %s
+            """,
+            (case["id"],),
+        )
+    now = datetime.datetime(2026, 12, 13, tzinfo=datetime.UTC)
+    assert contact_case.purge_closed_cases(now=now)["cases_deleted"] == 1
+
+    again = _post(client, _report())
+
+    assert again.status_code == 201
+    assert again.get_json()["created"] is True
+    assert again.get_json()["reference"] != first["reference"]
+    (reopened,) = contact_case.list_cases()
+    assert reopened["id"] != case["id"]
+
+
+def test_the_entry_check_runs_before_a_case_without_http(contact):
+    import website_changes
+
+    with pytest.raises(website_changes.InvalidReport) as refused:
+        website_changes.accept(_report(entry_id=999999))
+
+    assert (refused.value.error, refused.value.field) == ("unknown_entry", "entry_id")
+    entry_id = directory_store.create_entry("Netz Beispiel AG", None, created_by="t")
+    new = website_changes.accept(_report(entry_id=entry_id))
+    assert new.topic == "website_change"
+    assert new.fields["entry_id"] == entry_id
+    assert new.message.startswith("Der Abschnitt zur LEG-Anmeldung")
+    assert contact_case.list_cases() == []

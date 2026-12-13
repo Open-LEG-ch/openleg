@@ -3,7 +3,9 @@
 
 The route inventory walks the URL map. Every view that reaches the directory
 store must be a session-only OpenLEG admin page: a directory page, or a
-contact case page, which lists the entries a case can be applied to. The website monitor's internal endpoint may check that an entry exists.
+contact case page, which lists the entries a case can be applied to. The
+website change module may check that an entry exists, so its internal endpoint
+reaches no directory read itself.
 The one other exception is the
 formation view of the LEG workspace, which reads the linked entry of the
 viewer's own LEG through a single store read; no other module may read the
@@ -40,8 +42,8 @@ DIRECTORY_NAMES = {
         "vnb_process_entry_exists",
     )
 }
-# The website monitor's internal endpoint may ask whether an entry exists and
-# nothing else; test_the_website_monitor_only_checks_that_an_entry_exists.
+# The website change module may ask whether an entry exists and nothing else;
+# test_the_website_monitor_only_checks_that_an_entry_exists.
 EXISTENCE_CHECK = "vnb_process_entry_exists"
 INTERNAL_EXISTENCE_ENDPOINTS = {"admin.api_internal_website_change"}
 # The formation view's only read and the one function that calls it.
@@ -82,6 +84,8 @@ OWNERS = {
     "store/vnb_process_directory.py",
     # The retention purge asks which cases a fact cites.
     "store/contact_case.py",
+    # A website change report may name an entry that must exist.
+    "website_changes.py",
 }
 
 
@@ -169,7 +173,15 @@ def test_the_website_monitor_only_checks_that_an_entry_exists(web):
     for endpoint in INTERNAL_EXISTENCE_ENDPOINTS:
         view = web.view_functions[endpoint]
         assert _first_statement(view) == "require_internal_token()"
-        assert _names(view) & (DIRECTORY_NAMES | DIRECTORY_HELPERS) == {EXISTENCE_CHECK}
+        assert not _names(view) & (DIRECTORY_NAMES | DIRECTORY_HELPERS)
+    import website_changes
+
+    module_names = {
+        node.attr if isinstance(node, ast.Attribute) else node.id
+        for node in ast.walk(ast.parse(inspect.getsource(website_changes)))
+        if isinstance(node, (ast.Attribute, ast.Name))
+    }
+    assert module_names & (DIRECTORY_NAMES | DIRECTORY_HELPERS) == {EXISTENCE_CHECK}
     client = web.test_client()
     for headers in ({}, {"X-Internal-Token": "wrong"}):
         response = client.post("/api/internal/website-changes", headers=headers)

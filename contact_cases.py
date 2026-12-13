@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Contact cases: public topic forms, confirmation mail, replies and threading.
 
-A contact case is one submission from a public topic form plus the email
-exchange that follows. Topics form a closed registry; each declares its form
+A contact case is one submission from a public topic form, or one website
+change report, plus the email exchange that follows. Both open their case
+through ``open_case``: the source supplies a ``NewCase`` with its content and
+idempotency key, and this module handles deduplication. Topics form a closed registry; each declares its form
 fields, its German source labels, its reply templates and the mail its cases
 take. Internal topics take none, and every mail operation checks that. The case is saved
 before any mail goes out, and every outbound message goes through
@@ -665,25 +667,63 @@ def validate(topic, form):
     return values, errors
 
 
-def open_case(topic, values, *, locale, form_nonce):
-    """Save the case with the submission as its first message log entry.
+@dataclass(frozen=True)
+class NewCase:
+    """What a source supplies to open a case.
 
-    Returns None when the form token's nonce already opened a case.
+    ``idempotency_key`` opens at most one live case: a public form's token
+    nonce, or a website change report's page and fingerprint hash.
     """
-    structured = {
-        key: value
-        for key, value in values.items()
-        if key not in ("name", "email", "message")
-    }
-    return contact_case.create_case(
+
+    topic: str
+    submitter_name: str
+    submitter_email: str
+    locale: str
+    fields: dict
+    message: str
+    idempotency_key: str
+
+
+def form_case(topic, values, *, locale, form_nonce):
+    """The case a validated public form submission opens."""
+    return NewCase(
         topic=topic.key,
         submitter_name=values["name"],
         submitter_email=values["email"],
         locale=locale,
-        fields=structured,
+        fields={
+            key: value
+            for key, value in values.items()
+            if key not in ("name", "email", "message")
+        },
         message=values["message"],
-        form_nonce=form_nonce,
+        idempotency_key=form_nonce,
     )
+
+
+def open_case(new):
+    """Save the case with its message as the first log entry; (case, created).
+
+    A second call with the same idempotency key returns the case the first
+    one opened. Once that case is purged, the key opens a new one.
+    """
+    # The purge may delete the earlier case between the insert and the lookup.
+    for _attempt in range(2):
+        case = contact_case.create_case(
+            topic=new.topic,
+            submitter_name=new.submitter_name,
+            submitter_email=new.submitter_email,
+            locale=new.locale,
+            fields=new.fields,
+            message=new.message,
+            form_nonce=new.idempotency_key,
+        )
+        if case is not None:
+            return case, True
+        existing = contact_case.case_by_nonce(new.idempotency_key)
+        if existing is not None:
+            return existing, False
+    raise contact_case.ContactCaseStoreError("contact case not saved")
 
 
 # --- Outbound mail -------------------------------------------------------------

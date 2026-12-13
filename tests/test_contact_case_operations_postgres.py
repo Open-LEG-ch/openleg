@@ -458,3 +458,71 @@ def test_a_topic_that_takes_mail_still_shows_confirmation_and_reply(module):
     assert "Bestätigung" in page
     assert f'action="{path}/reply"' in page
     assert "<td>sent</td>" in listing
+
+
+# --- Opening a case --------------------------------------------------------------
+
+
+def _new_case(key, *, message="Erste Meldung"):
+    return contact_cases.NewCase(
+        topic=contact_cases.WEBSITE_CHANGE,
+        submitter_name="Website-Monitor",
+        submitter_email="",
+        locale="de_CH",
+        fields={"page_url": "https://netz.example.ch/leg"},
+        message=message,
+        idempotency_key=key,
+    )
+
+
+def test_the_same_idempotency_key_opens_one_case(module):
+    first, created = contact_cases.open_case(_new_case("key-1"))
+    again, created_again = contact_cases.open_case(_new_case("key-1", message="Neu"))
+
+    assert created is True
+    assert created_again is False
+    assert again["id"] == first["id"]
+    assert [m["body"] for m in contact_case.list_messages(first["id"])] == [
+        "Erste Meldung"
+    ]
+
+
+def test_a_case_purged_between_insert_and_lookup_is_opened_again(module, monkeypatch):
+    earlier, _created = contact_cases.open_case(_new_case("key-2"))
+    lookup = contact_case.case_by_nonce
+
+    def purged_first(key):
+        # The retention purge deletes the earlier case after the insert hit it.
+        with module.db.get_connection() as conn, conn.cursor() as cur:
+            cur.execute("DELETE FROM contact_cases WHERE id = %s", (earlier["id"],))
+        monkeypatch.setattr(contact_case, "case_by_nonce", lookup)
+        return lookup(key)
+
+    monkeypatch.setattr(contact_case, "case_by_nonce", purged_first)
+
+    case, created = contact_cases.open_case(_new_case("key-2"))
+
+    assert created is True
+    assert case["id"] != earlier["id"]
+    assert [c["id"] for c in contact_case.list_cases()] == [case["id"]]
+
+
+def test_a_public_form_submission_opens_its_case_through_the_same_operation(module):
+    topic = contact_cases.topic_for_slug("vnb-prozess")
+    values = {
+        "name": "Erika Muster",
+        "email": SUBMITTER,
+        "message": "Die LEG meldet sich über unser Portal an.",
+        "vnb_name": "Netz Beispiel AG",
+    }
+    new = contact_cases.form_case(topic, values, locale="de-CH", form_nonce="nonce-1")
+
+    case, created = contact_cases.open_case(new)
+    replay, replayed = contact_cases.open_case(new)
+
+    assert created is True
+    assert replayed is False
+    assert replay["id"] == case["id"]
+    assert case["topic"] == topic.key
+    assert case["submitter_email"] == SUBMITTER
+    assert case["fields"] == {"vnb_name": "Netz Beispiel AG"}
