@@ -609,7 +609,7 @@ def test_an_unlogged_attempt_keeps_its_target_while_the_provider_key_lives(
     with database.get_connection() as conn, conn.cursor() as cur:
         cur.execute(
             "UPDATE contact_case_reply_attempts "
-            "SET started_at = started_at - interval '23 hours 30 minutes'"
+            "SET attempted_at = attempted_at - interval '23 hours 30 minutes'"
         )
     _post_event(client, _inbound("thread-1", message_id="in-later"))
 
@@ -630,13 +630,107 @@ def test_the_same_text_a_day_later_is_sent_again(contact):
     with database.get_connection() as conn, conn.cursor() as cur:
         cur.execute(
             "UPDATE contact_case_reply_attempts "
-            "SET started_at = started_at - interval '26 hours'"
+            "SET attempted_at = attempted_at - interval '26 hours'"
         )
 
     operator.post(path, data={"body": "Danke", "csrf_token": csrf})
 
     assert len(contact.sender.replies) == 2
     assert _outbound(case["id"]) == ["Danke", "Danke"]
+
+
+def _age_attempts(interval):
+    import database
+
+    with database.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE contact_case_reply_attempts "
+            "SET attempted_at = attempted_at - %s::interval",
+            (interval,),
+        )
+
+
+def test_an_attempt_ages_from_its_last_send_not_its_first(contact, monkeypatch):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    contact.sender.fail = True
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+    contact.sender.fail = False
+    _age_attempts("24 hours")
+    _fail_logging_once(monkeypatch)
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+    _age_attempts("2 hours")
+    _post_event(client, _inbound("thread-1", message_id="in-later"))
+
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+
+    assert len(contact.sender.replies) == 1
+    assert _outbound(case["id"]) == ["Danke"]
+
+
+def test_another_reply_after_a_lost_acknowledgement_does_not_resend_it(
+    contact, monkeypatch
+):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    record_reply = contact_case.record_reply
+    calls = []
+
+    def logged_but_unacknowledged(*args, **kwargs):
+        calls.append(None)
+        logged = record_reply(*args, **kwargs)
+        if len(calls) == 1:
+            raise contact_case.ContactCaseStoreError("Contact case storage unavailable")
+        return logged
+
+    monkeypatch.setattr(contact_case, "record_reply", logged_but_unacknowledged)
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+    operator.post(path, data={"body": "Noch eine Frage", "csrf_token": csrf})
+
+    operator.post(
+        path,
+        data={
+            "body": "Danke",
+            "csrf_token": csrf,
+            "answers": _answers(operator, case["id"]),
+        },
+    )
+
+    assert [mail["text"] for mail in contact.sender.replies] == [
+        "Danke",
+        "Noch eine Frage",
+    ]
+    assert _outbound(case["id"]) == ["Danke", "Noch eine Frage"]
+
+
+def test_the_same_text_answers_mail_that_arrived_while_it_was_sending(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    contact.sender.during_send = lambda: _post_event(
+        client, _inbound("thread-1", message_id="in-late")
+    )
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+
+    operator.post(
+        path,
+        data={
+            "body": "Danke",
+            "csrf_token": csrf,
+            "answers": _answers(operator, case["id"]),
+        },
+    )
+
+    assert len(contact.sender.replies) == 2
+    assert _outbound(case["id"]) == ["Danke", "Danke"]
+    assert contact_case.get_case(case["id"])["status"] == "answered"
 
 
 def test_two_different_replies_to_one_case_are_both_sent(contact):

@@ -200,10 +200,11 @@ workspace reset or expiry; they do not enter regulated meter or billing tables.
   time. The submission is the first entry. The append-only event log records
   when an admin closed the case and when inbound mail reopened it. A reply
   attempt holds, per case and reply text, a hash of the recipient and text,
-  the provider message it answers, the log boundary, its start time and,
-  once logged, the outbound entry id. A retry of the same text reuses the
-  attempt's target and AgentMail idempotency key, or sends nothing when the
-  reply is already logged and nothing newer arrived. It is replaced by the
+  the provider message it answers, the log boundary, the time of its last
+  send attempt and, once logged, the outbound entry id. A retry of the same
+  text reuses the attempt's target and AgentMail idempotency key, or sends
+  nothing when the reply is already logged and the admin's page shows no
+  newer inbound mail. It is replaced by the
   next attempt with the same text and deleted with its case.
 - **Purpose:** answer the submitter, record what OpenLEG learns about VNB
   processes and filings, and follow up on SDAT onboarding questions and pilot

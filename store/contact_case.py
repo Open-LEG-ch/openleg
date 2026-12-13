@@ -103,7 +103,7 @@ def create_tables(cur):
             body_hash TEXT NOT NULL,
             message_id TEXT NOT NULL,
             answered_through BIGINT NOT NULL,
-            started_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            attempted_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
             logged_id BIGINT,
             UNIQUE (case_id, body_hash)
         );
@@ -330,10 +330,12 @@ def begin_reply(case_id, body_hash, message_id, answered_through):
 
     - An unlogged attempt keeps its first target while its provider key may
       still live, so a retry is deduplicated even after the thread moved on.
-    - A logged attempt whose entry is at or after the current target means the
-      reply already went out; ``logged_id`` is set and nothing is to be sent.
-    - Otherwise, or once ``REPLY_ATTEMPT_HOURS`` have passed, the attempt
-      starts over with the current target and a new id.
+      Resuming it counts as a new send attempt for its age.
+    - A logged attempt means the reply already went out (``logged_id`` is
+      set; nothing is to be sent) when the page predates the logged entry,
+      or shows no inbound mail newer than what the attempt answered.
+    - Otherwise, or ``REPLY_ATTEMPT_HOURS`` after the last send attempt, the
+      attempt starts over with the current target and a new id.
     """
     with _cursor() as cur:
         cur.execute(
@@ -351,25 +353,43 @@ def begin_reply(case_id, body_hash, message_id, answered_through):
             return row
         cur.execute(
             """
-            SELECT id, message_id, answered_through, logged_id,
-                   started_at < CURRENT_TIMESTAMP
-                                - make_interval(hours => %s) AS expired
-            FROM contact_case_reply_attempts
-            WHERE case_id = %s AND body_hash = %s
+            SELECT a.id, a.message_id, a.answered_through, a.logged_id,
+                   a.attempted_at < CURRENT_TIMESTAMP
+                                    - make_interval(hours => %(hours)s) AS expired,
+                   EXISTS (
+                       SELECT 1 FROM contact_case_messages m
+                       WHERE m.case_id = a.case_id AND m.direction = 'inbound'
+                         AND m.id > a.answered_through AND m.id <= %(through)s
+                   ) AS newer_inbound
+            FROM contact_case_reply_attempts a
+            WHERE a.case_id = %(case)s AND a.body_hash = %(hash)s
             FOR UPDATE
             """,
-            (REPLY_ATTEMPT_HOURS, case_id, body_hash),
+            {
+                "hours": REPLY_ATTEMPT_HOURS,
+                "through": answered_through,
+                "case": case_id,
+                "hash": body_hash,
+            },
         )
         row = cur.fetchone()
-        if row["expired"]:
-            pass
-        elif row["logged_id"] is None or answered_through <= row["logged_id"]:
-            return row
+        if not row["expired"]:
+            if row["logged_id"] is None:
+                cur.execute(
+                    """
+                    UPDATE contact_case_reply_attempts
+                    SET attempted_at = CURRENT_TIMESTAMP WHERE id = %s
+                    """,
+                    (row["id"],),
+                )
+                return row
+            if answered_through < row["logged_id"] or not row["newer_inbound"]:
+                return row
         cur.execute(
             """
             UPDATE contact_case_reply_attempts
             SET id = DEFAULT, message_id = %s, answered_through = %s,
-                started_at = CURRENT_TIMESTAMP, logged_id = NULL
+                attempted_at = CURRENT_TIMESTAMP, logged_id = NULL
             WHERE case_id = %s AND body_hash = %s
             RETURNING id, message_id, answered_through, logged_id
             """,
