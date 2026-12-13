@@ -709,29 +709,32 @@ def reply(case, text, *, answering=None):
     """Send a team reply in the case thread and log it as outbound.
 
     ``answering`` is the newest message log id the admin saw; inbound mail
-    logged after it stays unanswered. Until a reply is logged, sending the
-    same text again resumes that attempt: it answers the same message under
-    the same provider key, so the submitter gets it once.
+    logged after it stays unanswered. Sending the same text again resumes
+    the last attempt: until it is logged, the retry answers the same message
+    under the same provider key; once logged, a retry with nothing newer to
+    answer sends nothing. Either way the submitter gets the reply once.
     """
     sender = agentmail_sender.current()
     target = contact_case.reply_target(case["id"], answering)
     if sender is None or target is None or case["status"] == "closed":
         raise ReplyUnavailable
     body_hash = _reply_hash(case["submitter_email"], text)
-    message_id, through = contact_case.begin_reply(case["id"], body_hash, *target)
+    attempt = contact_case.begin_reply(case["id"], body_hash, *target)
+    if attempt["logged_id"] is not None:
+        return
     sent = sender.reply(
-        message_id=message_id,
+        message_id=attempt["message_id"],
         to=case["submitter_email"],
         text=text,
-        idempotency_key=reply_idempotency_key(case, message_id, text),
+        idempotency_key=reply_idempotency_key(case, attempt["message_id"], text),
     )
     if not contact_case.record_reply(
         case["id"],
         sender=TEAM_SENDER,
         body=text,
         provider_message_id=sent.message_id,
-        answered_through=through,
-        body_hash=body_hash,
+        answered_through=attempt["answered_through"],
+        attempt_id=attempt["id"],
     ):
         raise ReplyUnavailable
 
