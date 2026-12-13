@@ -84,9 +84,11 @@ OWNERS = {
     "store/vnb_process_directory.py",
     # The retention purge asks which cases a fact cites.
     "store/contact_case.py",
-    # A website change report may name an entry that must exist.
-    "website_changes.py",
 }
+# Modules that may name only these directory identifiers. A website change
+# report may name an entry that must exist.
+LIMITED_OWNERS = {"website_changes.py": {EXISTENCE_CHECK}}
+_DIRECTORY_WORD = re.compile(r"\w*(?:vnb_process_|_vnb_process)\w*")
 
 
 @pytest.fixture
@@ -238,7 +240,10 @@ def test_no_other_module_names_the_directory():
         for path in sources
         if _DIRECTORY_IDENTIFIER.search(path.read_text(encoding="utf-8"))
     }
-    assert readers == OWNERS
+    assert readers == OWNERS | set(LIMITED_OWNERS)
+    for path, allowed in LIMITED_OWNERS.items():
+        words = _DIRECTORY_WORD.findall((ROOT / path).read_text(encoding="utf-8"))
+        assert set(words) == allowed, path
     templates = {
         str(path.relative_to(ROOT / "templates"))
         for path in (ROOT / "templates").rglob("*")

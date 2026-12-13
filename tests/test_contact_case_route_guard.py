@@ -74,30 +74,72 @@ def test_no_case_route_or_template_names_a_topic(path):
 
 
 ROOT = Path(__file__).parents[1]
+CASE_STORE_WRITERS = {"create_case", "case_by_nonce"}
 
 
-def _calls(path, owner):
-    tree = ast.parse((ROOT / path).read_text(encoding="utf-8"))
-    return {
-        node.func.attr
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
+def _tree(path):
+    return ast.parse((ROOT / path).read_text(encoding="utf-8"))
+
+
+def _function(path, name):
+    (function,) = (
+        node
+        for node in ast.walk(_tree(path))
+        if isinstance(node, ast.FunctionDef) and node.name == name
+    )
+    return function
+
+
+def _calls_open_case(function):
+    return any(
+        isinstance(node, ast.Call)
         and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "open_case"
         and isinstance(node.func.value, ast.Name)
-        and node.func.value.id == owner
+        and node.func.value.id == "contact_cases"
+        for node in ast.walk(function)
+    )
+
+
+def _names(tree):
+    return {
+        node.attr if isinstance(node, ast.Attribute) else node.id
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.Attribute, ast.Name))
+    } | {
+        alias.name.rsplit(".", 1)[-1]
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+        for alias in node.names
     }
 
 
-def test_every_source_opens_a_case_through_one_operation():
-    for source in ("contact_routes.py", "admin.py"):
-        assert "open_case" in _calls(source, "contact_cases")
-    creators = {
+@pytest.mark.parametrize(
+    ("path", "endpoint"),
+    [
+        ("contact_routes.py", "topic_form"),
+        ("admin.py", "api_internal_website_change"),
+    ],
+)
+def test_every_source_opens_a_case_through_one_operation(path, endpoint):
+    assert _calls_open_case(_function(path, endpoint))
+
+
+def test_only_the_contact_case_module_opens_a_case_in_storage():
+    openers = {
         str(path.relative_to(ROOT))
         for path in ROOT.glob("*.py")
-        if {"create_case", "case_by_nonce"} & _calls(path, "contact_case")
+        if CASE_STORE_WRITERS & _names(_tree(path.relative_to(ROOT)))
     }
-    assert creators == {"contact_cases.py"}
+    assert openers == {"contact_cases.py"}
+
+
+def test_website_changes_reads_no_case_storage():
     # Website change reports are parsed and validated there, nothing else.
-    assert "from store import" not in (ROOT / "website_changes.py").read_text(
-        encoding="utf-8"
-    )
+    imported = {
+        node.module if isinstance(node, ast.ImportFrom) else alias.name
+        for node in ast.walk(_tree("website_changes.py"))
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+        for alias in node.names
+    }
+    assert not {name for name in imported if name and name.startswith("store")}
