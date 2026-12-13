@@ -4,6 +4,14 @@ This public document records the project rules that apply to every contribution.
 Local agent instructions may add workflow details, but they do not replace these
 requirements.
 
+## Issue and PR Scope
+
+- Scope each implementation issue to one independently verifiable outcome with clear acceptance criteria.
+- Usually deliver that outcome in one focused PR linked to the issue. Split by behavior and reviewability; file counts and generated output alone do not determine scope.
+- Keep coupled changes together when they need to ship together, and explain the dependency in the PR. Split unrelated fixes, features, and cleanup into separate PRs.
+- Track larger initiatives with a parent issue, sub-issues, and explicit dependencies.
+- Before closing an issue, check every acceptance criterion. Keep partial work open and link follow-up issues for deferred work. Close a parent initiative only when its scope is complete or explicitly revised to identify what was deferred and where it is tracked.
+
 ## Repository Boundary
 
 This repository owns the public product runtime, API, templates, static assets,
