@@ -12,8 +12,10 @@
   <dl class="grid grid-cols-2 gap-2 text-sm mb-6">
     <dt class="font-semibold">{{ _('Status') }}</dt>
     <dd>{{ case.status }}{% if case.attention %} · <strong>{{ _('Nachrichtentext fehlt') }}</strong>{% endif %}</dd>
+    {% if mail.submitter %}
     <dt class="font-semibold">{{ _('Name') }}</dt><dd>{{ case.submitter_name }}</dd>
     <dt class="font-semibold">{{ _('E-Mail') }}</dt><dd>{{ case.submitter_email }}</dd>
+    {% endif %}
     <dt class="font-semibold">{{ _('Sprache') }}</dt><dd>{{ case.locale }}</dd>
     {% for key, value in case.fields.items() %}
     <dt class="font-semibold">{{ key }}</dt>
@@ -25,6 +27,7 @@
     <dd>{{ value }}</dd>
     {% endif %}
     {% endfor %}
+    {% if mail.confirmation %}
     <dt class="font-semibold">{{ _('Bestätigung') }}</dt>
     <dd>
       {{ case.confirmation_state }}{% if case.confirmation_error %} ({{ case.confirmation_error }}){% endif %}
@@ -35,6 +38,7 @@
       </form>
       {% endif %}
     </dd>
+    {% endif %}
   </dl>
 
   <h2 class="text-xl font-semibold mb-2">{{ _('Nachrichten') }}</h2>

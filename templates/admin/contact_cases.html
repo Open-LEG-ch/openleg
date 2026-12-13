@@ -69,7 +69,7 @@
             <a class="text-brand underline" href="{{ case.fields.page_url }}" rel="noopener noreferrer">{{ case.fields.vnb_name }}</a>{% if case.fields.entry_id %}
             (<a class="text-brand underline" href="{{ url_for('admin.admin_vnb_process_entry', entry_id=case.fields.entry_id) }}">{{ _('VNB-Prozesseintrag') }}</a>){% endif %}{% endif %}</td>
           <td>{{ case.status }}{% if case.attention %} · <strong>{{ _('Nachrichtentext fehlt') }}</strong>{% endif %}</td>
-          <td>{{ case.confirmation_state }}</td>
+          <td>{{ case.confirmation_state if topic_mail(case.topic).confirmation else '-' }}</td>
           <td>{% if case.awaiting_since %}<time datetime="{{ case.awaiting_since.isoformat() }}">{{ case.awaiting_since.strftime('%d.%m.%Y %H:%M') }}</time>{% else %}-{% endif %}</td>
           <td><time datetime="{{ case.created_at.isoformat() }}">{{ case.created_at.strftime('%d.%m.%Y %H:%M') }}</time></td>
         </tr>

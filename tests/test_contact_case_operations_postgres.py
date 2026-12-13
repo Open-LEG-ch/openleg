@@ -292,3 +292,123 @@ def test_resending_without_a_submitter_is_refused(module):
 
     assert contact_cases.resend_confirmation(case).outcome is Outcome.NO_SUBMITTER
     assert _fresh(case)["confirmation_state"] == "pending"
+
+
+# --- Topics that take no mail --------------------------------------------------
+
+
+def _internal_case(topic=contact_cases.WEBSITE_CHANGE):
+    # An address on the case must not make an internal topic take mail.
+    return contact_case.create_case(
+        topic=topic,
+        submitter_name="",
+        submitter_email=SUBMITTER,
+        locale="de-CH",
+        fields={},
+        message="Die Seite zur LEG-Anmeldung hat sich geändert.",
+        form_nonce=secrets.token_hex(8),
+    )
+
+
+def _with_thread(case):
+    """Give the case a thread, so only its topic can stop a reply."""
+    assert contact_case.claim_confirmation(case["id"])
+    contact_case.record_confirmation_sent(
+        case["id"], thread_id=f"thread-{case['id']}", message_id=f"m-{case['id']}"
+    )
+    return _fresh(case)
+
+
+def _reply_attempts(db, case):
+    with db.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT count(*) AS n FROM contact_case_reply_attempts WHERE case_id = %s",
+            (case["id"],),
+        )
+        return cur.fetchone()["n"]
+
+
+def test_every_topic_declares_its_mail():
+    for topic in contact_cases.TOPICS.values():
+        assert topic.mail == contact_cases.SUBMITTER_MAIL, topic.key
+    for topic in contact_cases.INTERNAL_TOPICS.values():
+        assert topic.mail == contact_cases.NO_MAIL, topic.key
+    assert contact_cases.NO_MAIL == contact_cases.Mail(
+        submitter=False, confirmation=False, replies=False
+    )
+
+
+def test_confirming_a_case_whose_topic_takes_no_mail_claims_nothing(module):
+    case = _internal_case()
+
+    assert contact_cases.send_confirmation(case) is None
+    assert contact_cases.resend_confirmation(case).outcome is Outcome.NO_MAIL
+    fresh = _fresh(case)
+    assert (fresh["confirmation_state"], fresh["confirmation_error"]) == (
+        "pending",
+        None,
+    )
+    assert module.sender.sent == []
+
+
+def test_replying_on_a_case_whose_topic_takes_no_mail_sends_nothing(module):
+    case = _with_thread(_internal_case())
+
+    result = contact_cases.reply(case, "Danke für den Hinweis.")
+
+    assert result.outcome is Outcome.NO_MAIL
+    assert module.sender.replies == []
+    assert _reply_attempts(module.db, case) == 0
+    assert _fresh(case)["status"] == "open"
+    assert contact_cases.allowed_operations(case) == {contact_cases.CLOSE}
+
+
+@pytest.fixture
+def throwaway_topic(monkeypatch):
+    topic = contact_cases.Topic(
+        key="throwaway_internal",
+        slug="",
+        title="Wegwerfthema",
+        intro="",
+        next_step="",
+        fields=(),
+        mail=contact_cases.NO_MAIL,
+    )
+    monkeypatch.setitem(contact_cases.INTERNAL_TOPICS, topic.key, topic)
+    monkeypatch.setitem(contact_cases.ADMIN_TOPICS, topic.key, topic)
+    return topic
+
+
+def test_a_second_internal_topic_needs_only_a_registry_entry(module, throwaway_topic):
+    case = _with_thread(_internal_case(throwaway_topic.key))
+    operator, csrf = contact_tests._operator(module.web)
+    path = f"/admin/contact-cases/{case['id']}"
+
+    page = operator.get(path).text
+    listing = operator.get(f"/admin/contact-cases?topic={throwaway_topic.key}").text
+    replied = operator.post(f"{path}/reply", data={"body": "Hallo", "csrf_token": csrf})
+    resent = operator.post(f"{path}/resend-confirmation", data={"csrf_token": csrf})
+
+    assert "Wegwerfthema" in page
+    assert f'action="{path}/close"' in page
+    assert f'action="{path}/reply"' not in page
+    assert "resend-confirmation" not in page
+    assert "Bestätigung" not in page
+    assert f'<option value="{throwaway_topic.key}" selected>' in listing
+    assert "Wegwerfthema" in listing
+    assert "<td>sent</td>" not in listing
+    assert (replied.status_code, resent.status_code) == (409, 409)
+    assert module.sender.sent == [] and module.sender.replies == []
+
+
+def test_a_topic_that_takes_mail_still_shows_confirmation_and_reply(module):
+    case = _case()
+    operator, _csrf = contact_tests._operator(module.web)
+    path = f"/admin/contact-cases/{case['id']}"
+
+    page = operator.get(path).text
+    listing = operator.get("/admin/contact-cases").text
+
+    assert "Bestätigung" in page
+    assert f'action="{path}/reply"' in page
+    assert "<td>sent</td>" in listing

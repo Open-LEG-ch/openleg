@@ -233,14 +233,14 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: dashboard.py:601
+#: dashboard.py:598
 #, python-format
 msgid "%(period)s wartet auf Ihre Freigabe."
 msgid_plural "%(num)d Abrechnungsperioden warten auf Ihre Freigabe, zuerst %(period)s."
 msgstr[0] ""
 msgstr[1] ""
 
-#: dashboard.py:688
+#: dashboard.py:685
 #, python-format
 msgid "%(period)s wartet auf Ihre Vorbereitung."
 msgid_plural "%(num)d Abrechnungsperioden warten auf Ihre Vorbereitung, zuerst %(period)s."
@@ -769,7 +769,7 @@ msgstr ""
 msgid "Abgelaufen"
 msgstr ""
 
-#: contact_cases.py:216 formation_wizard.py:58 formation_wizard.py:75 sandbox_formation.py:187
+#: contact_cases.py:244 formation_wizard.py:58 formation_wizard.py:75 sandbox_formation.py:187
 #: templates/contact_requests.html:32 templates/leg_workspace/formation.html:97
 #: templates/leg_workspace/members.html:51 templates/release/homepage.html:64
 #: templates/sandbox/formation.html:37 templates/sandbox/formation.html:85
@@ -882,7 +882,7 @@ msgstr ""
 msgid "Abrechnung vorbereiten"
 msgstr ""
 
-#: dashboard.py:1682 templates/leg_workspace/attention.html:23
+#: dashboard.py:1679 templates/leg_workspace/attention.html:23
 msgid "Abrechnung vorübergehend nicht verfügbar."
 msgstr ""
 
@@ -934,7 +934,7 @@ msgstr ""
 msgid "Abrechnungsentwurf"
 msgstr ""
 
-#: dashboard.py:1634 dashboard.py:1676 dashboard.py:1688
+#: dashboard.py:1631 dashboard.py:1673 dashboard.py:1685
 msgid "Abrechnungsperiode nicht gefunden oder nicht mehr im Entwurf."
 msgstr ""
 
@@ -1200,7 +1200,7 @@ msgstr ""
 msgid "Aktueller Snapshot:"
 msgstr ""
 
-#: contact_cases.py:214
+#: contact_cases.py:242
 msgid "Akzeptiert"
 msgstr ""
 
@@ -1208,7 +1208,7 @@ msgstr ""
 msgid "All tariffs"
 msgstr ""
 
-#: dashboard.py:1008 templates/admin/contact_cases.html:34 templates/admin/contact_cases.html:43
+#: dashboard.py:1005 templates/admin/contact_cases.html:34 templates/admin/contact_cases.html:43
 msgid "Alle"
 msgstr ""
 
@@ -1308,7 +1308,7 @@ msgstr ""
 msgid "Alle offenen Rechnungen"
 msgstr ""
 
-#: templates/admin/contact_case.html:103
+#: templates/admin/contact_case.html:107
 msgid "Als Fakt mit diesem Fall als Quelle speichern"
 msgstr ""
 
@@ -1393,7 +1393,7 @@ msgstr ""
 msgid "Anderes"
 msgstr ""
 
-#: contact_cases.py:97
+#: contact_cases.py:124
 msgid "Anders oder noch nicht festgelegt"
 msgstr ""
 
@@ -1472,7 +1472,7 @@ msgstr ""
 msgid "Angaben stimmen nicht überein"
 msgstr ""
 
-#: contact_cases.py:171
+#: contact_cases.py:199
 msgid "Angaben übernommen"
 msgstr ""
 
@@ -1484,7 +1484,7 @@ msgstr ""
 msgid "Angenommen"
 msgstr ""
 
-#: dashboard.py:2247
+#: dashboard.py:2244
 msgid "Anhänge müssen PDF-Dateien sein."
 msgstr ""
 
@@ -1528,7 +1528,7 @@ msgstr ""
 msgid "Anmeldung beim Netzbetreiber"
 msgstr ""
 
-#: dashboard.py:711
+#: dashboard.py:708
 msgid "Anmeldung beim Netzbetreiber prüfen"
 msgstr ""
 
@@ -1616,7 +1616,7 @@ msgstr ""
 msgid "Anträge und Mitglieder filtern"
 msgstr ""
 
-#: templates/admin/contact_case.html:118 templates/api_docs.html:108
+#: templates/admin/contact_case.html:122 templates/api_docs.html:108
 #: templates/leg_invoice_detail.html:125 templates/leg_workspace/members.html:47
 #: templates/member_invoice_detail.html:196 templates/sandbox/questions.html:27
 msgid "Antwort"
@@ -1626,15 +1626,15 @@ msgstr ""
 msgid "Antwort auf Beitritt simulieren"
 msgstr ""
 
-#: contact_cases.py:277
+#: contact_cases.py:307
 msgid "Antwort auf die Frage"
 msgstr ""
 
-#: dashboard.py:1892
+#: dashboard.py:1889
 msgid "Antwort oder Status ist erforderlich."
 msgstr ""
 
-#: templates/admin/contact_case.html:134
+#: templates/admin/contact_case.html:138
 msgid "Antwort senden"
 msgstr ""
 
@@ -1858,7 +1858,7 @@ msgstr ""
 msgid "Ausgebucht"
 msgstr ""
 
-#: templates/admin/contact_case.html:45
+#: templates/admin/contact_case.html:49
 msgid "Ausgehend"
 msgstr ""
 
@@ -2299,7 +2299,7 @@ msgstr ""
 msgid "Benannte Fernzugänge und frühere Installateurkonten prüfen."
 msgstr ""
 
-#: templates/admin/contact_case.html:97 templates/admin/vnb_process_entry.html:24
+#: templates/admin/contact_case.html:101 templates/admin/vnb_process_entry.html:24
 #: templates/admin/vnb_process_entry.html:71 templates/leg_workspace/formation.html:76
 msgid "Beobachtet am"
 msgstr ""
@@ -2526,7 +2526,7 @@ msgid ""
 "die Löschung nicht angefordert haben, ignorieren Sie diese E-Mail."
 msgstr ""
 
-#: dashboard.py:1464
+#: dashboard.py:1461
 msgid "Bestätigen Sie die Prüfung mit dem Kontrollkästchen und senden Sie die Zuordnung erneut."
 msgstr ""
 
@@ -2588,11 +2588,11 @@ msgstr ""
 msgid "Bestätigtes Startdatum"
 msgstr ""
 
-#: templates/admin/contact_case.html:28 templates/admin/contact_cases.html:59
+#: templates/admin/contact_case.html:31 templates/admin/contact_cases.html:59
 msgid "Bestätigung"
 msgstr ""
 
-#: templates/admin/contact_case.html:34
+#: templates/admin/contact_case.html:37
 msgid "Bestätigung erneut senden"
 msgstr ""
 
@@ -2740,7 +2740,7 @@ msgstr ""
 msgid "Bewohner-Dashboard mit Bereitschaftsanzeige, Checkliste und Ersparnisrechner"
 msgstr ""
 
-#: billing_lifecycle.py:20 dashboard.py:523 dashboard.py:1010 templates/sandbox/payments.html:53
+#: billing_lifecycle.py:20 dashboard.py:520 dashboard.py:1007 templates/sandbox/payments.html:53
 #: templates/sandbox/payments.html:61 templates/verein/dues.html:2
 msgid "Bezahlt"
 msgstr ""
@@ -2819,7 +2819,7 @@ msgstr ""
 msgid "Bitte geben Sie eine E-Mail an."
 msgstr ""
 
-#: dashboard.py:1973 templates/partials/form_validation.html:3
+#: dashboard.py:1970 templates/partials/form_validation.html:3
 msgid "Bitte geben Sie eine gültige E-Mail-Adresse ein."
 msgstr ""
 
@@ -2827,7 +2827,7 @@ msgstr ""
 msgid "Bitte geben Sie eine gültige Schweizer PLZ an."
 msgstr ""
 
-#: dashboard.py:2409 dashboard.py:2412
+#: dashboard.py:2406 dashboard.py:2409
 msgid "Bitte geben Sie eine gültige Solarleistung ein."
 msgstr ""
 
@@ -2843,7 +2843,7 @@ msgstr ""
 msgid "Bitte geben Sie einen Wert im zulässigen Schrittintervall ein."
 msgstr ""
 
-#: dashboard.py:2396 dashboard.py:2404
+#: dashboard.py:2393 dashboard.py:2401
 msgid "Bitte geben Sie einen gültigen Jahresverbrauch ein."
 msgstr ""
 
@@ -2930,7 +2930,7 @@ msgstr ""
 msgid "Bitte wählen Sie gültige Rollen aus."
 msgstr ""
 
-#: admin.py:1176 vnb_process_directory.py:119 vnb_process_directory.py:122 vnb_process_directory.py:155
+#: admin.py:1175 vnb_process_directory.py:119 vnb_process_directory.py:122 vnb_process_directory.py:155
 #: vnb_process_directory.py:158
 msgid "Bitte wählen Sie gültige Werte aus."
 msgstr ""
@@ -3126,7 +3126,7 @@ msgstr ""
 msgid "Danke für die Bestätigung"
 msgstr ""
 
-#: contact_cases.py:240
+#: contact_cases.py:269
 msgid "Danke für die Meldung"
 msgstr ""
 
@@ -3196,7 +3196,7 @@ msgid ""
 "später."
 msgstr ""
 
-#: dashboard.py:2424
+#: dashboard.py:2421
 msgid "Das Energieprofil konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
 msgstr ""
 
@@ -3238,21 +3238,21 @@ msgid ""
 " Sie fehlen im Zähler und drücken den Score nach unten."
 msgstr ""
 
-#: contact_cases.py:259
+#: contact_cases.py:288
 msgid "Das OpenLEG-Team beantwortet Ihre Frage in diesem E-Mail-Verlauf."
 msgstr ""
 
-#: contact_cases.py:305
+#: contact_cases.py:335
 msgid "Das OpenLEG-Team meldet sich in diesem E-Mail-Verlauf, um den Pilot mit Ihnen zu besprechen."
 msgstr ""
 
-#: contact_cases.py:127
+#: contact_cases.py:154
 msgid ""
 "Das OpenLEG-Team prüft Ihre Angaben. Wenn wir Fragen haben, antworten wir in diesem E-Mail-"
 "Verlauf."
 msgstr ""
 
-#: contact_cases.py:190
+#: contact_cases.py:218
 msgid ""
 "Das OpenLEG-Team prüft Ihre Meldung. Wenn wir Fragen haben, antworten wir in diesem E-Mail-"
 "Verlauf."
@@ -3276,7 +3276,7 @@ msgid ""
 "über die Eignung einer Adresse aus."
 msgstr ""
 
-#: dashboard.py:2021
+#: dashboard.py:2018
 msgid "Das Vier-Augen-Prinzip konnte nicht geändert werden."
 msgstr ""
 
@@ -3306,7 +3306,7 @@ msgid ""
 "tief. Mit Batterien oder mehr Teilnehmern steigt er."
 msgstr ""
 
-#: dashboard.py:1144
+#: dashboard.py:1141
 msgid "Das ist eine Belastung, keine Gutschrift."
 msgstr ""
 
@@ -3314,7 +3314,7 @@ msgstr ""
 msgid "Das mögliche Gebiet feststeht."
 msgstr ""
 
-#: contact_cases.py:298 templates/release/community.html:8
+#: contact_cases.py:328 templates/release/community.html:8
 msgid "Das offene Anmeldepaket als Pilot testen"
 msgstr ""
 
@@ -3576,7 +3576,7 @@ msgstr ""
 msgid "Der Agent hat diese ID angegeben. OpenLEG prüft sie nicht gegen eine Vereinbarung."
 msgstr ""
 
-#: dashboard.py:2249
+#: dashboard.py:2246
 msgid "Der Anhang ist keine gültige PDF-Datei."
 msgstr ""
 
@@ -3584,11 +3584,11 @@ msgstr ""
 msgid "Der Austausch mit dem Netzbetreiber ist derzeit nicht verfügbar."
 msgstr ""
 
-#: dashboard.py:1178
+#: dashboard.py:1175
 msgid "Der Auszug belegt den Betrag für diesen Eintrag nicht eindeutig."
 msgstr ""
 
-#: dashboard.py:1174
+#: dashboard.py:1171
 msgid "Der Auszug weist keine definitive Buchung aus."
 msgstr ""
 
@@ -3610,11 +3610,11 @@ msgid ""
 " verschwinden. Ihre Eingaben bleiben erhalten."
 msgstr ""
 
-#: dashboard.py:1168
+#: dashboard.py:1165
 msgid "Der Betrag ist zu hoch."
 msgstr ""
 
-#: dashboard.py:1162
+#: dashboard.py:1159
 msgid "Der Betrag ist zu tief."
 msgstr ""
 
@@ -3634,7 +3634,7 @@ msgstr ""
 msgid "Der Entwurf wurde zur Freigabe vorbereitet."
 msgstr ""
 
-#: admin.py:1088
+#: admin.py:1087
 msgid ""
 "Der Fall wurde inzwischen geschlossen. Ihr Entwurf wurde nicht gesendet und steht unten zum "
 "Kopieren bereit."
@@ -3722,7 +3722,7 @@ msgid ""
 "gewählten Dienstleister betreiben können."
 msgstr ""
 
-#: dashboard.py:2251
+#: dashboard.py:2248
 msgid "Der PDF-Anhang darf höchstens 2 MB gross sein."
 msgstr ""
 
@@ -3974,12 +3974,12 @@ msgid ""
 "keine Aussage über die gesamte Stromrechnung."
 msgstr ""
 
-#: dashboard.py:826
+#: dashboard.py:823
 #, python-format
 msgid "Derzeit ist nichts offen, die nächste Abrechnungsperiode beginnt am %(date)s."
 msgstr ""
 
-#: dashboard.py:821
+#: dashboard.py:818
 #, python-format
 msgid "Derzeit ist nichts offen, die nächste Zahlung ist am %(date)s fällig."
 msgstr ""
@@ -4040,7 +4040,7 @@ msgid ""
 "entsprechen."
 msgstr ""
 
-#: dashboard.py:1195
+#: dashboard.py:1192
 msgid "Die Angaben zur Zahlung passen nicht zur Rechnung."
 msgstr ""
 
@@ -4088,7 +4088,7 @@ msgstr ""
 msgid "Die Anteile müssen zusammen 100 Prozent ergeben."
 msgstr ""
 
-#: admin.py:1142
+#: admin.py:1141
 msgid "Die Antwort konnte nicht gesendet werden."
 msgstr ""
 
@@ -4106,7 +4106,7 @@ msgid ""
 "einen externen Dienstleister beauftragen."
 msgstr ""
 
-#: dashboard.py:1148
+#: dashboard.py:1145
 msgid "Die Bank hat die Zahlung zurückgebucht."
 msgstr ""
 
@@ -4121,7 +4121,7 @@ msgid ""
 "Die zweite Prüfung ist keine gesetzliche Revision. Eine Buchung belegt keine Ausgabenfreigabe."
 msgstr ""
 
-#: admin.py:1215
+#: admin.py:1217
 msgid "Die Bestätigung konnte nicht gesendet werden."
 msgstr ""
 
@@ -4250,7 +4250,7 @@ msgstr ""
 msgid "Die Gruppenbildung ist fehlgeschlagen."
 msgstr ""
 
-#: dashboard.py:2064
+#: dashboard.py:2061
 msgid ""
 "Die Gründung lässt sich nur einmal, vor dem Betriebsstart und mit genügend bestätigten "
 "Mitgliedern starten."
@@ -4532,15 +4532,15 @@ msgstr ""
 msgid "Die Rechnung hat keine gültige lokale Energiemenge."
 msgstr ""
 
-#: dashboard.py:1188
+#: dashboard.py:1185
 msgid "Die Rechnung hat keinen gültigen Gesamtbetrag."
 msgstr ""
 
-#: dashboard.py:1182
+#: dashboard.py:1179
 msgid "Die Rechnung ist aktuell nicht zur Zahlung offen."
 msgstr ""
 
-#: dashboard.py:1552
+#: dashboard.py:1549
 msgid "Die Rechnung konnte nicht per E-Mail zugestellt werden."
 msgstr ""
 
@@ -4548,7 +4548,7 @@ msgstr ""
 msgid "Die Rechnungen wurden freigegeben."
 msgstr ""
 
-#: dashboard.py:1471
+#: dashboard.py:1468
 msgid "Die Rechnungsauswahl fehlt oder ist ungültig. Wählen Sie eine zugestellte Rechnung."
 msgstr ""
 
@@ -4556,11 +4556,11 @@ msgstr ""
 msgid "Die Rechnungsauswahl zeigt die offenen Rechnungen dieser Seite."
 msgstr ""
 
-#: dashboard.py:1193
+#: dashboard.py:1190
 msgid "Die Referenz passt zu keiner Rechnung."
 msgstr ""
 
-#: dashboard.py:1194
+#: dashboard.py:1191
 msgid "Die Referenz passt zu mehreren Rechnungen."
 msgstr ""
 
@@ -4584,7 +4584,7 @@ msgstr ""
 msgid "Die Richtlinien-Kopie ist unvollständig: "
 msgstr ""
 
-#: dashboard.py:2003
+#: dashboard.py:2000
 msgid "Die Rollen konnten nicht geändert werden. Mindestens eine Administration muss bestehen bleiben."
 msgstr ""
 
@@ -4678,15 +4678,15 @@ msgid ""
 "Schlüssel angezeigt."
 msgstr ""
 
-#: dashboard.py:1154
+#: dashboard.py:1151
 msgid "Die Währung ist nicht CHF."
 msgstr ""
 
-#: dashboard.py:1158
+#: dashboard.py:1155
 msgid "Die Zahlung hat keine Referenz."
 msgstr ""
 
-#: dashboard.py:1196
+#: dashboard.py:1193
 msgid "Die Zahlung ist verbucht."
 msgstr ""
 
@@ -5060,7 +5060,7 @@ msgstr ""
 msgid "Dieser Eintrag fehlt oder kann nicht bestätigt werden. Prüfen Sie Rechnung, Status und Auszug."
 msgstr ""
 
-#: dashboard.py:1509
+#: dashboard.py:1506
 msgid ""
 "Dieser Eintrag ist nicht mehr zur Zuordnung verfügbar. Prüfen Sie den aktuellen Zahlungsabgleich "
 "unten."
@@ -5076,7 +5076,7 @@ msgid ""
 "Freigabe ist erst nach einem vollständigen Abgleich möglich."
 msgstr ""
 
-#: templates/admin/contact_case.html:78
+#: templates/admin/contact_case.html:82
 msgid "Dieser Fall belegt noch keine Fakten."
 msgstr ""
 
@@ -5130,7 +5130,7 @@ msgstr ""
 msgid "Dieser Teilnehmer führt Ladung und Entladung des Speichers über seinen eigenen Messpunkt."
 msgstr ""
 
-#: contact_cases.py:579
+#: contact_cases.py:618
 msgid "Dieser Text ist zu lang."
 msgstr ""
 
@@ -5309,7 +5309,7 @@ msgstr ""
 msgid "Durchsuchen Sie Seiten, Wissen, Gemeinden und LEGs auf OpenLEG."
 msgstr ""
 
-#: billing_policy.py:100 templates/admin/contact_case.html:16
+#: billing_policy.py:100 templates/admin/contact_case.html:17
 #: templates/admin/municipality_claims.html:17 templates/admin/ops.html:102
 #: templates/leg_workspace/correspondence.html:19 templates/leg_workspace/correspondence.html:41
 #: templates/partials/address_intake.html:45 templates/partials/address_intake.html:71
@@ -5319,7 +5319,7 @@ msgstr ""
 msgid "E-Mail"
 msgstr ""
 
-#: dashboard.py:173 dashboard.py:175 dashboard.py:2364 verein_routes.py:256
+#: dashboard.py:170 dashboard.py:172 dashboard.py:2361 verein_routes.py:256
 msgid "E-Mail bestätigt"
 msgstr ""
 
@@ -5426,7 +5426,7 @@ msgstr ""
 msgid "EVU Registrierung"
 msgstr ""
 
-#: dashboard.py:183 dashboard.py:185 dashboard.py:2366
+#: dashboard.py:180 dashboard.py:182 dashboard.py:2363
 msgid "EVU-Einwilligung erteilt"
 msgstr ""
 
@@ -5629,7 +5629,7 @@ msgid ""
 " trägt."
 msgstr ""
 
-#: billing_lifecycle.py:53 dashboard.py:1579
+#: billing_lifecycle.py:53 dashboard.py:1576
 msgid "Ein gültiges Zahlungsdatum ist erforderlich."
 msgstr ""
 
@@ -5668,14 +5668,14 @@ msgstr ""
 msgid "Eine Abbildung auf dieser Seite zeigt die Oberfläche auf Deutsch."
 msgstr ""
 
-#: dashboard.py:703
+#: dashboard.py:700
 #, python-format
 msgid "Eine Anmeldung beim Netzbetreiber ist fehlgeschlagen."
 msgid_plural "%(num)d Anmeldungen beim Netzbetreiber sind fehlgeschlagen."
 msgstr[0] ""
 msgstr[1] ""
 
-#: dashboard.py:673
+#: dashboard.py:670
 #, python-format
 msgid "Eine Bankbuchung wartet auf Zuordnung."
 msgid_plural "%(num)d Bankbuchungen warten auf Zuordnung."
@@ -5771,49 +5771,49 @@ msgid ""
 "möglich. Rechtsgrundlage: Art. 17d und 17e StromVG sowie Art. 19e bis 19h StromVV."
 msgstr ""
 
-#: dashboard.py:717
+#: dashboard.py:714
 #, python-format
 msgid "Eine Mitgliedermutation beim Netzbetreiber ist fehlgeschlagen."
 msgid_plural "%(num)d Mitgliedermutationen beim Netzbetreiber sind fehlgeschlagen."
 msgstr[0] ""
 msgstr[1] ""
 
-#: dashboard.py:579
+#: dashboard.py:576
 #, python-format
 msgid "Eine Rechnung ist überfällig und ihr Betrag ist unlesbar."
 msgid_plural "%(num)d Rechnungen sind überfällig und ihr Gesamtbetrag ist unlesbar."
 msgstr[0] ""
 msgstr[1] ""
 
-#: dashboard.py:630
+#: dashboard.py:627
 #, python-format
 msgid "Eine Rechnung wartet auf Zustellung."
 msgid_plural "%(num)d Rechnungen warten auf Zustellung."
 msgstr[0] ""
 msgstr[1] ""
 
-#: dashboard.py:585
+#: dashboard.py:582
 #, python-format
 msgid "Eine Rechnung über CHF %(amount)s ist überfällig."
 msgid_plural "%(num)d Rechnungen über insgesamt CHF %(amount)s sind überfällig."
 msgstr[0] ""
 msgstr[1] ""
 
-#: dashboard.py:645
+#: dashboard.py:642
 #, python-format
 msgid "Eine Rechnungsfrage ist bis %(date)s zu beantworten."
 msgid_plural "Von %(num)d offenen Rechnungsfragen ist die nächste bis %(date)s zu beantworten."
 msgstr[0] ""
 msgstr[1] ""
 
-#: dashboard.py:652
+#: dashboard.py:649
 #, python-format
 msgid "Eine Rechnungsfrage ist offen."
 msgid_plural "%(num)d Rechnungsfragen sind offen."
 msgstr[0] ""
 msgstr[1] ""
 
-#: dashboard.py:616
+#: dashboard.py:613
 #, python-format
 msgid "Eine Rechnungszustellung muss geprüft werden."
 msgid_plural "%(num)d Rechnungszustellungen müssen geprüft werden."
@@ -5860,7 +5860,7 @@ msgstr ""
 msgid "Eine eigene LEG vorbereiten"
 msgstr ""
 
-#: dashboard.py:1607
+#: dashboard.py:1604
 msgid "Eine gültige Ersatzrechnung ist erforderlich."
 msgstr ""
 
@@ -5913,7 +5913,7 @@ msgstr ""
 msgid "Eingegangen, sofort wirksam"
 msgstr ""
 
-#: templates/admin/contact_case.html:45
+#: templates/admin/contact_case.html:49
 msgid "Eingehend"
 msgstr ""
 
@@ -5944,7 +5944,7 @@ msgid_plural "Einladungen"
 msgstr[0] ""
 msgstr[1] ""
 
-#: dashboard.py:1956
+#: dashboard.py:1953
 msgid "Einladung nicht möglich (bereits Mitglied?)."
 msgstr ""
 
@@ -6056,7 +6056,7 @@ msgstr ""
 msgid "Eintrag und Checkliste öffnen"
 msgstr ""
 
-#: dashboard.py:2266
+#: dashboard.py:2263
 msgid "Eintrag ungültig (Richtung oder Kanal unbekannt)."
 msgstr ""
 
@@ -6243,7 +6243,7 @@ msgstr ""
 msgid "Entwicklung"
 msgstr ""
 
-#: billing_workspace.py:201 dashboard.py:519 templates/verein/events.html:8 verein_routes.py:53
+#: billing_workspace.py:201 dashboard.py:516 templates/verein/events.html:8 verein_routes.py:53
 msgid "Entwurf"
 msgstr ""
 
@@ -6259,7 +6259,7 @@ msgstr ""
 msgid "Entwurf prüfen"
 msgstr ""
 
-#: billing_workspace.py:203 dashboard.py:525
+#: billing_workspace.py:203 dashboard.py:522
 msgid "Entwurf ungültig"
 msgstr ""
 
@@ -6287,7 +6287,7 @@ msgid ""
 "im Verzeichnis ersetzt diese Prüfung nicht."
 msgstr ""
 
-#: contact_cases.py:183 templates/release/community.html:8
+#: contact_cases.py:211 templates/release/community.html:8
 msgid "Erfahrung mit einer LEG-Anmeldung melden"
 msgstr ""
 
@@ -6445,7 +6445,7 @@ msgstr ""
 msgid "Ersatzstrom getrennt erfassen"
 msgstr ""
 
-#: admin.py:1136
+#: admin.py:1135
 #, python-format
 msgid "Ersetzen Sie den Platzhalter %(placeholder)s, bevor Sie die Antwort senden."
 msgstr ""
@@ -6604,15 +6604,15 @@ msgstr ""
 msgid "Fakten"
 msgstr ""
 
-#: templates/admin/contact_case.html:65
+#: templates/admin/contact_case.html:69
 msgid "Fakten aus diesem Fall"
 msgstr ""
 
-#: templates/admin/contact_case.html:88 templates/admin/vnb_process_entry.html:51
+#: templates/admin/contact_case.html:92 templates/admin/vnb_process_entry.html:51
 msgid "Faktenart"
 msgstr ""
 
-#: templates/admin/contact_case.html:141
+#: templates/admin/contact_case.html:145
 msgid "Fall schliessen"
 msgstr ""
 
@@ -6824,11 +6824,11 @@ msgid ""
 "%(platform)s zu löschen."
 msgstr ""
 
-#: dashboard.py:1159
+#: dashboard.py:1156
 msgid "Fordern Sie bei der Bank einen Kontoauszug mit Zahlungsreferenz an."
 msgstr ""
 
-#: dashboard.py:1179
+#: dashboard.py:1176
 msgid "Fordern Sie einen Kontoauszug mit Einzelbeträgen an."
 msgstr ""
 
@@ -6856,7 +6856,7 @@ msgstr ""
 msgid "Frage senden"
 msgstr ""
 
-#: contact_cases.py:252 templates/release/community.html:8
+#: contact_cases.py:281 templates/release/community.html:8
 msgid "Frage zu SDAT und Messdaten stellen"
 msgstr ""
 
@@ -6960,7 +6960,7 @@ msgstr ""
 msgid "Freigeben"
 msgstr ""
 
-#: billing_lifecycle.py:18 dashboard.py:521 templates/admin/municipality_claims.html:31
+#: billing_lifecycle.py:18 dashboard.py:518 templates/admin/municipality_claims.html:31
 #: templates/admin/public_data.html:47 templates/verein/recipient_edit.html:9
 msgid "Freigegeben"
 msgstr ""
@@ -7050,7 +7050,7 @@ msgstr ""
 msgid "Förderbeitrag"
 msgstr ""
 
-#: contact_cases.py:575
+#: contact_cases.py:614
 msgid "Füllen Sie dieses Feld aus."
 msgstr ""
 
@@ -7222,7 +7222,7 @@ msgstr ""
 msgid "Für diese Route ist eine geprüfte Empfängeradresse in CH oder LI erforderlich."
 msgstr ""
 
-#: admin.py:1145
+#: admin.py:1144
 msgid "Für diesen Fall gibt es keinen offenen E-Mail-Verlauf. Senden Sie zuerst die Bestätigung erneut."
 msgstr ""
 
@@ -7238,7 +7238,7 @@ msgstr ""
 msgid "Für diesen VNB gibt es bereits einen Eintrag."
 msgstr ""
 
-#: dashboard.py:1816
+#: dashboard.py:1813
 msgid "Für dieses Gültig-ab-Datum existiert bereits eine Version."
 msgstr ""
 
@@ -7378,7 +7378,7 @@ msgstr ""
 msgid "Geben Sie ein gültiges Buchungsdatum im Format 2026-07-02 an."
 msgstr ""
 
-#: contact_cases.py:593
+#: contact_cases.py:632
 msgid "Geben Sie ein gültiges Datum ein."
 msgstr ""
 
@@ -7390,7 +7390,7 @@ msgstr ""
 msgid "Geben Sie eine gültige BFS-Gemeindenummer ein."
 msgstr ""
 
-#: contact_cases.py:586
+#: contact_cases.py:625
 msgid "Geben Sie eine gültige E-Mail-Adresse ein."
 msgstr ""
 
@@ -7408,7 +7408,7 @@ msgid ""
 "ein oder lassen Sie das Feld leer."
 msgstr ""
 
-#: contact_cases.py:590
+#: contact_cases.py:629
 msgid "Geben Sie einen Link ein, der mit https:// beginnt."
 msgstr ""
 
@@ -7850,7 +7850,7 @@ msgstr ""
 msgid "Gesamter Code auf GitHub, AGPL-3.0-or-later"
 msgstr ""
 
-#: templates/admin/contact_case.html:58 templates/verein/events.html:9
+#: templates/admin/contact_case.html:62 templates/verein/events.html:9
 msgid "Geschlossen"
 msgstr ""
 
@@ -7936,7 +7936,7 @@ msgstr ""
 msgid "Gespeicherter Stand:"
 msgstr ""
 
-#: contact_cases.py:286 contact_cases.py:324
+#: contact_cases.py:316 contact_cases.py:355
 msgid "Gespräch vorschlagen"
 msgstr ""
 
@@ -7995,7 +7995,7 @@ msgstr ""
 msgid "Gleiche Netzebene"
 msgstr ""
 
-#: dashboard.py:1145
+#: dashboard.py:1142
 msgid "Gleichen Sie die Belastung separat mit der Bank ab."
 msgstr ""
 
@@ -8175,7 +8175,7 @@ msgstr ""
 msgid "Gründungsstand lesen"
 msgstr ""
 
-#: contact_cases.py:637
+#: contact_cases.py:676
 #, python-format
 msgid ""
 "Guten Tag\n"
@@ -8193,7 +8193,7 @@ msgid ""
 "OpenLEG"
 msgstr ""
 
-#: contact_cases.py:335
+#: contact_cases.py:366
 #, python-format
 msgid ""
 "Guten Tag %(name)s\n"
@@ -8207,7 +8207,7 @@ msgid ""
 "OpenLEG-Team"
 msgstr ""
 
-#: contact_cases.py:326
+#: contact_cases.py:357
 #, python-format
 msgid ""
 "Guten Tag %(name)s\n"
@@ -8222,7 +8222,7 @@ msgid ""
 "OpenLEG-Team"
 msgstr ""
 
-#: contact_cases.py:164
+#: contact_cases.py:192
 #, python-format
 msgid ""
 "Guten Tag %(name)s\n"
@@ -8236,7 +8236,7 @@ msgid ""
 "OpenLEG-Team"
 msgstr ""
 
-#: contact_cases.py:173
+#: contact_cases.py:201
 #, python-format
 msgid ""
 "Guten Tag %(name)s\n"
@@ -8250,7 +8250,7 @@ msgid ""
 "OpenLEG-Team"
 msgstr ""
 
-#: contact_cases.py:279
+#: contact_cases.py:309
 #, python-format
 msgid ""
 "Guten Tag %(name)s\n"
@@ -8265,7 +8265,7 @@ msgid ""
 "OpenLEG-Team"
 msgstr ""
 
-#: contact_cases.py:288
+#: contact_cases.py:318
 #, python-format
 msgid ""
 "Guten Tag %(name)s\n"
@@ -8279,7 +8279,7 @@ msgid ""
 "OpenLEG-Team"
 msgstr ""
 
-#: contact_cases.py:242
+#: contact_cases.py:271
 #, python-format
 msgid ""
 "Guten Tag %(name)s\n"
@@ -8293,7 +8293,7 @@ msgid ""
 "OpenLEG-Team"
 msgstr ""
 
-#: contact_cases.py:233
+#: contact_cases.py:262
 #, python-format
 msgid ""
 "Guten Tag %(name)s\n"
@@ -8749,7 +8749,7 @@ msgid ""
 "%(contact)s."
 msgstr ""
 
-#: contact_cases.py:90
+#: contact_cases.py:117
 msgid "Ihr Name"
 msgstr ""
 
@@ -8843,11 +8843,11 @@ msgstr ""
 msgid "Ihre Daten, Ihre Kontrolle"
 msgstr ""
 
-#: contact_cases.py:91
+#: contact_cases.py:118
 msgid "Ihre E-Mail-Adresse"
 msgstr ""
 
-#: contact_cases.py:268
+#: contact_cases.py:297
 msgid "Ihre Frage"
 msgstr ""
 
@@ -8908,7 +8908,7 @@ msgstr ""
 msgid "Ihre LEG-Gründung wartet"
 msgstr ""
 
-#: contact_cases.py:632
+#: contact_cases.py:671
 #, python-format
 msgid "Ihre Meldung an OpenLEG: %(reference)s"
 msgstr ""
@@ -8924,7 +8924,7 @@ msgstr ""
 msgid "Ihre Nachbarn bestätigen die Teilnahme. Wir koordinieren die Kontaktaufnahme."
 msgstr ""
 
-#: dashboard.py:1536
+#: dashboard.py:1533
 #, python-format
 msgid "Ihre Rechnung %(invoice_number)s"
 msgstr ""
@@ -8971,7 +8971,7 @@ msgstr ""
 msgid "Ihre letzte Stromrechnung von %(utility_name)s enthält die nötigen Angaben."
 msgstr ""
 
-#: dashboard.py:1541
+#: dashboard.py:1538
 #, python-format
 msgid "Ihre neue LEG-Rechnung ist im geschützten OpenLEG-Dashboard verfügbar: %(invoice_url)s"
 msgstr ""
@@ -9030,7 +9030,7 @@ msgid ""
 "SIMULATION, Zustellung per E-Mail."
 msgstr ""
 
-#: dashboard.py:1175
+#: dashboard.py:1172
 msgid "Importieren Sie den definitiven Kontoauszug."
 msgstr ""
 
@@ -9540,11 +9540,11 @@ msgstr ""
 msgid "Kein H4-Tarif gefunden. Aktualisieren Sie zuerst die Daten."
 msgstr ""
 
-#: dashboard.py:163
+#: dashboard.py:160
 msgid "Kein Profil angegeben."
 msgstr ""
 
-#: dashboard.py:1953
+#: dashboard.py:1950
 msgid "Kein Profil zum Einladen angegeben."
 msgstr ""
 
@@ -9564,11 +9564,11 @@ msgstr ""
 msgid "Kein Zugang angegeben"
 msgstr ""
 
-#: dashboard.py:283 dashboard.py:294 dashboard.py:303 dashboard.py:310 dashboard.py:894
-#: dashboard.py:1115 dashboard.py:1261 dashboard.py:1311 dashboard.py:1418 dashboard.py:1563
-#: dashboard.py:1574 dashboard.py:1591 dashboard.py:1602 dashboard.py:1625 dashboard.py:1666
-#: dashboard.py:1755 dashboard.py:1784 dashboard.py:1805 dashboard.py:1874 dashboard.py:1889
-#: dashboard.py:2047 dashboard.py:2243
+#: dashboard.py:280 dashboard.py:291 dashboard.py:300 dashboard.py:307 dashboard.py:891
+#: dashboard.py:1112 dashboard.py:1258 dashboard.py:1308 dashboard.py:1415 dashboard.py:1560
+#: dashboard.py:1571 dashboard.py:1588 dashboard.py:1599 dashboard.py:1622 dashboard.py:1663
+#: dashboard.py:1752 dashboard.py:1781 dashboard.py:1802 dashboard.py:1871 dashboard.py:1886
+#: dashboard.py:2044 dashboard.py:2240
 msgid "Kein Zugriff."
 msgstr ""
 
@@ -9614,15 +9614,15 @@ msgstr ""
 msgid "Keine Anmeldung"
 msgstr ""
 
-#: dashboard.py:2135
+#: dashboard.py:2132
 msgid "Keine Berechtigung für Mitgliedermutationen."
 msgstr ""
 
-#: dashboard.py:2089 store/vnb_exchange.py:463
+#: dashboard.py:2086 store/vnb_exchange.py:463
 msgid "Keine Berechtigung für die Netzbetreiber-Anmeldung."
 msgstr ""
 
-#: dashboard.py:2171
+#: dashboard.py:2168
 msgid "Keine Berechtigung."
 msgstr ""
 
@@ -9849,7 +9849,7 @@ msgstr ""
 msgid "Keine neue Kollektor-Lieferung"
 msgstr ""
 
-#: dashboard.py:2050
+#: dashboard.py:2047
 msgid "Keine offene Einladung gefunden."
 msgstr ""
 
@@ -9941,7 +9941,7 @@ msgstr ""
 msgid "Klären Sie Mitglieder, Verträge, Netzbetreiber und Abrechnung."
 msgstr ""
 
-#: dashboard.py:1155
+#: dashboard.py:1152
 msgid "Klären Sie die Währung mit der zahlenden Person."
 msgstr ""
 
@@ -10304,11 +10304,11 @@ msgstr ""
 msgid "LEG gründen: so geht es"
 msgstr ""
 
-#: dashboard.py:1940
+#: dashboard.py:1937
 msgid "LEG konnte nicht erstellt werden."
 msgstr ""
 
-#: dashboard.py:287 dashboard.py:1787
+#: dashboard.py:284 dashboard.py:1784
 msgid "LEG nicht gefunden."
 msgstr ""
 
@@ -10442,7 +10442,7 @@ msgstr ""
 msgid "LEG-Preis"
 msgstr ""
 
-#: contact_cases.py:119
+#: contact_cases.py:146
 msgid "LEG-Prozess beschreiben oder korrigieren"
 msgstr ""
 
@@ -10624,7 +10624,7 @@ msgstr ""
 msgid "Legen Sie das Aktivierungsdatum fest."
 msgstr ""
 
-#: templates/admin/contact_case.html:106
+#: templates/admin/contact_case.html:110
 msgid "Legen Sie zuerst einen VNB-Prozesseintrag an."
 msgstr ""
 
@@ -10718,7 +10718,7 @@ msgstr ""
 msgid "Link teilen, Interessierte sammeln"
 msgstr ""
 
-#: contact_cases.py:142
+#: contact_cases.py:169
 msgid "Link zur Seite mit Ihrem Prozess (optional)"
 msgstr ""
 
@@ -10899,7 +10899,7 @@ msgstr ""
 msgid "Manuell zugeordnet"
 msgstr ""
 
-#: dashboard.py:2201
+#: dashboard.py:2198
 msgid "Manuelle Zustellung fehlgeschlagen."
 msgstr ""
 
@@ -11101,7 +11101,7 @@ msgstr ""
 msgid "Menü"
 msgstr ""
 
-#: community_access.py:63 dashboard.py:518 templates/member_invoice_detail.html:207
+#: community_access.py:63 dashboard.py:515 templates/member_invoice_detail.html:207
 #: templates/release/how_it_works.html:47 templates/release/knowledge.html:14
 msgid "Messdaten"
 msgstr ""
@@ -11251,7 +11251,7 @@ msgid ""
 " und Smart-Meter-Kosten sind hier nicht eingerechnet."
 msgstr ""
 
-#: dashboard.py:1012
+#: dashboard.py:1009
 msgid "Mit Frage"
 msgstr ""
 
@@ -11307,7 +11307,7 @@ msgstr ""
 msgid "Mit einem prüfbaren Schritt beginnen"
 msgstr ""
 
-#: contact_cases.py:95
+#: contact_cases.py:122
 msgid "Mit einem unterschriebenen PDF"
 msgstr ""
 
@@ -11386,7 +11386,7 @@ msgstr ""
 msgid "Mitgliedermutationen lesen"
 msgstr ""
 
-#: dashboard.py:725
+#: dashboard.py:722
 msgid "Mitgliedermutationen prüfen"
 msgstr ""
 
@@ -11543,7 +11543,7 @@ msgstr ""
 msgid "MwSt-Satz (%)"
 msgstr ""
 
-#: dashboard.py:1238 dashboard.py:1439 dashboard.py:1489 sandbox_payments.py:151
+#: dashboard.py:1235 dashboard.py:1436 dashboard.py:1486 sandbox_payments.py:151
 msgid "Mögliche Doppelzahlung."
 msgstr ""
 
@@ -11591,7 +11591,7 @@ msgid ""
 "liefert sie Messdaten als CSV oder S-DAT."
 msgstr ""
 
-#: dashboard.py:188 dashboard.py:190 dashboard.py:2367
+#: dashboard.py:185 dashboard.py:187 dashboard.py:2364
 msgid "Nachbar-Einwilligung erteilt"
 msgstr ""
 
@@ -11623,7 +11623,7 @@ msgstr ""
 msgid "Nachricht"
 msgstr ""
 
-#: templates/admin/contact_case.html:40
+#: templates/admin/contact_case.html:44
 msgid "Nachrichten"
 msgstr ""
 
@@ -11644,7 +11644,7 @@ msgstr ""
 msgid "Nachweis PV-Anlage(n)"
 msgstr ""
 
-#: templates/admin/contact_case.html:15 templates/admin/ops.html:136
+#: templates/admin/contact_case.html:16 templates/admin/ops.html:136
 #: templates/documents/community_agreement.html:18 templates/documents/community_agreement.html:37
 #: templates/documents/dso_registration.html:23 templates/gemeinde/verzeichnis.html:51
 #: templates/sandbox/operator.html:13 templates/verein/join.html:9
@@ -11663,11 +11663,11 @@ msgstr ""
 msgid "Name des Netzbetreibers"
 msgstr ""
 
-#: contact_cases.py:133 contact_cases.py:196
+#: contact_cases.py:160 contact_cases.py:224
 msgid "Name des Verteilnetzbetreibers"
 msgstr ""
 
-#: contact_cases.py:109
+#: contact_cases.py:136
 msgid "Name des Verteilnetzbetreibers oder der LEG"
 msgstr ""
 
@@ -11679,7 +11679,7 @@ msgstr ""
 msgid "Name und Kontakt-E-Mail sind erforderlich."
 msgstr ""
 
-#: dashboard.py:1934
+#: dashboard.py:1931
 msgid "Name und Profil sind erforderlich."
 msgstr ""
 
@@ -11779,7 +11779,7 @@ msgstr ""
 msgid "Netzbetreiber und Stromlieferant stellen ihre eigenen Rechnungen."
 msgstr ""
 
-#: dashboard.py:2098
+#: dashboard.py:2095
 msgid "Netzbetreiber-Anmeldung vorübergehend nicht verfügbar."
 msgstr ""
 
@@ -11956,7 +11956,7 @@ msgid "Neueste offene Rechnungen"
 msgstr ""
 
 #: billing_workspace.py:323 billing_workspace.py:330 billing_workspace.py:377 billing_workspace.py:382
-#: dashboard.py:885 dashboard.py:1037 templates/leg_billing_period.html:110
+#: dashboard.py:882 dashboard.py:1034 templates/leg_billing_period.html:110
 #: templates/leg_invoice_detail.html:20 templates/leg_invoice_detail.html:22
 #: templates/leg_invoice_detail.html:27 templates/leg_invoices.html:45 templates/leg_invoices.html:48
 #: templates/leg_invoices.html:54 templates/leg_payments.html:138 templates/utility/dashboard.html:64
@@ -11984,7 +11984,7 @@ msgstr ""
 msgid "Nicht geeignet"
 msgstr ""
 
-#: templates/admin/contact_case.html:111
+#: templates/admin/contact_case.html:115
 msgid "Nicht gesendeter Entwurf"
 msgstr ""
 
@@ -12079,7 +12079,7 @@ msgid ""
 "Richtlinie gespeichert ist und Messdaten vorliegen."
 msgstr ""
 
-#: contact_cases.py:217
+#: contact_cases.py:245
 msgid "Noch keine Antwort"
 msgstr ""
 
@@ -12295,19 +12295,19 @@ msgid ""
 "Adressen."
 msgstr ""
 
-#: dashboard.py:1992
+#: dashboard.py:1989
 msgid "Nur die Administration kann Rollen ändern."
 msgstr ""
 
-#: dashboard.py:2018
+#: dashboard.py:2015
 msgid "Nur die Administration kann das Vier-Augen-Prinzip ändern."
 msgstr ""
 
-#: dashboard.py:2059
+#: dashboard.py:2056
 msgid "Nur die Administration kann die Gründung starten."
 msgstr ""
 
-#: dashboard.py:1951 dashboard.py:1969
+#: dashboard.py:1948 dashboard.py:1966
 msgid "Nur die Administration kann einladen."
 msgstr ""
 
@@ -12400,7 +12400,7 @@ msgstr ""
 msgid "Oder manuell aus dem Quellcode:"
 msgstr ""
 
-#: dashboard.py:1009 equipment.py:56 templates/contact_requests.html:32 templates/dashboard.html:118
+#: dashboard.py:1006 equipment.py:56 templates/contact_requests.html:32 templates/dashboard.html:118
 #: templates/verein/dues.html:2 templates/verein/events.html:9
 msgid "Offen"
 msgstr ""
@@ -12431,7 +12431,7 @@ msgstr ""
 msgid "Offene Anträge"
 msgstr ""
 
-#: dashboard.py:816
+#: dashboard.py:813
 msgid "Offene Aufgaben sind derzeit nicht verfügbar."
 msgstr ""
 
@@ -12996,7 +12996,7 @@ msgstr ""
 msgid "Passwort"
 msgstr ""
 
-#: contact_cases.py:94
+#: contact_cases.py:121
 msgid "Per E-Mail"
 msgstr ""
 
@@ -13276,7 +13276,7 @@ msgstr ""
 msgid "Profil löschen"
 msgstr ""
 
-#: dashboard.py:167
+#: dashboard.py:164
 msgid "Profil nicht gefunden."
 msgstr ""
 
@@ -13419,7 +13419,7 @@ msgstr ""
 msgid "Prüfen Sie den Kollektor und seine Verbindung."
 msgstr ""
 
-#: dashboard.py:1500
+#: dashboard.py:1497
 msgid "Prüfen Sie den Kontoauszug oder wählen Sie eine andere zugestellte Rechnung dieser LEG."
 msgstr ""
 
@@ -13441,7 +13441,7 @@ msgstr ""
 msgid "Prüfen Sie die Anzeige am Gerät und die Hinweise des Herstellers."
 msgstr ""
 
-#: dashboard.py:1437 store/billing.py:1875
+#: dashboard.py:1434 store/billing.py:1875
 msgid "Prüfen Sie die Buchung erneut."
 msgstr ""
 
@@ -13459,7 +13459,7 @@ msgid ""
 "Grossbuchstaben, Ziffern oder Bindestrichen."
 msgstr ""
 
-#: dashboard.py:1189
+#: dashboard.py:1186
 msgid "Prüfen Sie die Rechnung oder wählen Sie eine andere zugestellte Rechnung."
 msgstr ""
 
@@ -13483,7 +13483,7 @@ msgstr ""
 msgid "Prüfen Sie die markierten Felder."
 msgstr ""
 
-#: dashboard.py:1150
+#: dashboard.py:1147
 msgid "Prüfen Sie die ursprüngliche Zahlung und klären Sie die Rückbuchung mit der Bank."
 msgstr ""
 
@@ -13838,7 +13838,7 @@ msgstr ""
 msgid "Rechnung für die Übungsdateien"
 msgstr ""
 
-#: dashboard.py:1862 dashboard.py:1897 dashboard.py:1906 store/billing.py:1026
+#: dashboard.py:1859 dashboard.py:1894 dashboard.py:1903 store/billing.py:1026
 msgid "Rechnung nicht gefunden."
 msgstr ""
 
@@ -13847,7 +13847,7 @@ msgstr ""
 msgid "Rechnungen"
 msgstr ""
 
-#: dashboard.py:610 templates/leg_billing_period.html:144 templates/release/homepage.html:69
+#: dashboard.py:607 templates/leg_billing_period.html:144 templates/release/homepage.html:69
 #: templates/release/software.html:8
 msgid "Rechnungen freigeben"
 msgstr ""
@@ -13897,7 +13897,7 @@ msgstr ""
 msgid "Rechnungsfragen ausprobieren"
 msgstr ""
 
-#: dashboard.py:661
+#: dashboard.py:658
 msgid "Rechnungsfragen prüfen"
 msgstr ""
 
@@ -14080,7 +14080,7 @@ msgstr ""
 msgid "Rolle"
 msgstr ""
 
-#: dashboard.py:232
+#: dashboard.py:229
 msgid "Rolle wird geprüft"
 msgstr ""
 
@@ -14138,15 +14138,15 @@ msgstr ""
 msgid "Rückbuchung"
 msgstr ""
 
-#: contact_cases.py:333
+#: contact_cases.py:364
 msgid "Rückfrage zum Pilot"
 msgstr ""
 
-#: contact_cases.py:162
+#: contact_cases.py:190
 msgid "Rückfrage zum Prozess"
 msgstr ""
 
-#: contact_cases.py:231
+#: contact_cases.py:260
 msgid "Rückfrage zur Anmeldung"
 msgstr ""
 
@@ -14282,12 +14282,12 @@ msgid ""
 "Messdaten."
 msgstr ""
 
-#: admin.py:1130
+#: admin.py:1129
 #, python-format
 msgid "Schreiben Sie eine Antwort mit höchstens %(limit)s Zeichen."
 msgstr ""
 
-#: contact_cases.py:112
+#: contact_cases.py:139
 msgid "Schreiben Sie keine Daten von Kundinnen und Kunden oder Messdaten in dieses Feld."
 msgstr ""
 
@@ -14418,7 +14418,7 @@ msgid ""
 "durch die Gründung. Kostenlos, Open Source, gehostet in der Schweiz."
 msgstr ""
 
-#: admin.py:1194
+#: admin.py:1193
 msgid ""
 "Seit dem Laden der Seite ist eine neue Nachricht eingegangen. Lesen Sie sie, bevor Sie den Fall "
 "schliessen."
@@ -14523,7 +14523,7 @@ msgstr ""
 msgid "Sichtbare Profile: %(visible)s. Geeignete Profile: %(eligible)s. In der Summe: %(included)s."
 msgstr ""
 
-#: contact_cases.py:121
+#: contact_cases.py:148
 msgid ""
 "Sie arbeiten bei einem Verteilnetzbetreiber? Beschreiben Sie, wie eine LEG bei Ihnen angemeldet "
 "wird, oder korrigieren Sie, was OpenLEG darüber weiss. Wir nutzen Ihre Angaben, damit LEGs in "
@@ -14580,7 +14580,7 @@ msgstr ""
 msgid "Sie haben ein bestätigtes Profil und noch keine eigene LEG."
 msgstr ""
 
-#: contact_cases.py:185
+#: contact_cases.py:213
 msgid ""
 "Sie haben eine LEG bei Ihrem Verteilnetzbetreiber angemeldet? Melden Sie uns, wie die Anmeldung "
 "gelaufen ist. So weiss die nächste LEG in diesem Gebiet, was sie erwartet."
@@ -14638,13 +14638,13 @@ msgstr ""
 msgid "Sie liest die Daten ein und erstellt Rechnungsentwürfe. Verantwortliche prüfen das Ergebnis."
 msgstr ""
 
-#: contact_cases.py:254
+#: contact_cases.py:283
 msgid ""
 "Sie möchten Messdaten für eine LEG über SDAT austauschen? Stellen Sie uns Ihre Frage zur "
 "Anbindung. Sie kommt direkt zu den Personen, die bei OpenLEG die Messdaten betreuen."
 msgstr ""
 
-#: contact_cases.py:300
+#: contact_cases.py:330
 msgid ""
 "Sie möchten das offene Anmeldepaket von OpenLEG als einer der Ersten einsetzen? Melden Sie sich "
 "als Pilot. Wir besprechen mit Ihnen die nächsten Schritte."
@@ -14670,7 +14670,7 @@ msgid ""
 " was sich ändert."
 msgstr ""
 
-#: contact_cases.py:101
+#: contact_cases.py:128
 msgid "Sie schreiben für"
 msgstr ""
 
@@ -15059,7 +15059,7 @@ msgstr ""
 msgid "Spende"
 msgstr ""
 
-#: templates/admin/contact_case.html:17 templates/http_error.html:10
+#: templates/admin/contact_case.html:19 templates/http_error.html:10
 #: templates/partials/language_switcher.html:1 templates/product_base.html:21
 #: templates/release/navigation.html:23
 msgid "Sprache"
@@ -15167,7 +15167,7 @@ msgstr ""
 msgid "Status im Dashboard angeben"
 msgstr ""
 
-#: dashboard.py:220 dashboard.py:235 templates/leg_workspace/formation.html:45
+#: dashboard.py:217 dashboard.py:232 templates/leg_workspace/formation.html:45
 msgid "Status wird geprüft"
 msgstr ""
 
@@ -15187,7 +15187,7 @@ msgid ""
 "die vollständige Historie."
 msgstr ""
 
-#: dashboard.py:1184
+#: dashboard.py:1181
 msgid "Stellen Sie die Rechnung zuerst zu oder wählen Sie eine andere zugestellte Rechnung."
 msgstr ""
 
@@ -15216,7 +15216,7 @@ msgstr ""
 msgid "Stornieren"
 msgstr ""
 
-#: billing_lifecycle.py:21 dashboard.py:524 dashboard.py:1011
+#: billing_lifecycle.py:21 dashboard.py:521 dashboard.py:1008
 msgid "Storniert"
 msgstr ""
 
@@ -15510,7 +15510,7 @@ msgstr ""
 msgid "Teilzahlung"
 msgstr ""
 
-#: dashboard.py:1164
+#: dashboard.py:1161
 msgid "Teilzahlungen bleiben unverbucht. Klären Sie den offenen Betrag mit der zahlenden Person."
 msgstr ""
 
@@ -15803,8 +15803,8 @@ msgstr ""
 msgid "Ungültiges Token-Format"
 msgstr ""
 
-#: billing_workspace.py:65 dashboard.py:270 dashboard.py:551 dashboard.py:1004 dashboard.py:1204
-#: dashboard.py:1228 dashboard.py:1288 templates/leg_workspace/attention.html:45
+#: billing_workspace.py:65 dashboard.py:267 dashboard.py:548 dashboard.py:1001 dashboard.py:1201
+#: dashboard.py:1225 dashboard.py:1285 templates/leg_workspace/attention.html:45
 #: templates/leg_workspace/attention.html:53
 msgid "Unlesbar"
 msgstr ""
@@ -15813,7 +15813,7 @@ msgstr ""
 msgid "Unterlagen gezielt verwenden"
 msgstr ""
 
-#: contact_cases.py:215
+#: contact_cases.py:243
 msgid "Unterlagen nachgefordert"
 msgstr ""
 
@@ -15857,7 +15857,7 @@ msgstr ""
 msgid "Unveränderter Export"
 msgstr ""
 
-#: dashboard.py:364 dashboard.py:365
+#: dashboard.py:361 dashboard.py:362
 msgid "Unvollständig"
 msgstr ""
 
@@ -15898,7 +15898,7 @@ msgstr ""
 msgid "VNB-Abgleich"
 msgstr ""
 
-#: dashboard.py:2146
+#: dashboard.py:2143
 msgid "VNB-Mutation vorübergehend nicht verfügbar."
 msgstr ""
 
@@ -15910,7 +15910,7 @@ msgstr ""
 msgid "VNB-Plausibilität"
 msgstr ""
 
-#: templates/admin/contact_case.html:23 templates/admin/contact_case.html:84
+#: templates/admin/contact_case.html:25 templates/admin/contact_case.html:88
 #: templates/admin/contact_cases.html:70
 msgid "VNB-Prozesseintrag"
 msgstr ""
@@ -16003,7 +16003,7 @@ msgstr ""
 msgid "Verbrauchsdaten ergänzen"
 msgstr ""
 
-#: dashboard.py:178 dashboard.py:180 dashboard.py:2365
+#: dashboard.py:175 dashboard.py:177 dashboard.py:2362
 msgid "Verbrauchsdaten hinterlegt"
 msgstr ""
 
@@ -16126,7 +16126,7 @@ msgstr ""
 msgid "Verifiziert"
 msgstr ""
 
-#: templates/admin/contact_case.html:99 templates/admin/vnb_process_entry.html:25
+#: templates/admin/contact_case.html:103 templates/admin/vnb_process_entry.html:25
 #: templates/admin/vnb_process_entry.html:73
 msgid "Verifizierung"
 msgstr ""
@@ -16147,11 +16147,11 @@ msgstr ""
 msgid "Verknüpfung lösen"
 msgstr ""
 
-#: templates/admin/contact_case.html:54
+#: templates/admin/contact_case.html:58
 msgid "Verlauf"
 msgstr ""
 
-#: templates/admin/contact_case.html:72 templates/admin/vnb_process_entry.html:21
+#: templates/admin/contact_case.html:76 templates/admin/vnb_process_entry.html:21
 #: templates/release/finance.html:6 templates/release/finance.html:14 templates/release/finance.html:17
 #: templates/verein/events.html:11 templates/verein/finance_edit.html:13
 #: templates/verein/finance_review.html:3 templates/verein/recipient_edit.html:9
@@ -16188,7 +16188,7 @@ msgstr ""
 msgid "Verteilmodell"
 msgstr ""
 
-#: dashboard.py:225
+#: dashboard.py:222
 msgid "Verteilmodell wird geprüft"
 msgstr ""
 
@@ -16489,7 +16489,7 @@ msgstr ""
 msgid "Voraussetzungen"
 msgstr ""
 
-#: dashboard.py:520
+#: dashboard.py:517
 msgid "Vorbereitet"
 msgstr ""
 
@@ -16501,7 +16501,7 @@ msgstr ""
 msgid "Vorbereitete Berichte"
 msgstr ""
 
-#: dashboard.py:1614
+#: dashboard.py:1611
 msgid "Vorbereitung und Freigabe müssen durch verschiedene Personen erfolgen."
 msgstr ""
 
@@ -16564,11 +16564,11 @@ msgid ""
 "Nachbarschaft. Auf Anfrage."
 msgstr ""
 
-#: templates/admin/contact_case.html:123 templates/sandbox/manage.html:13
+#: templates/admin/contact_case.html:127 templates/sandbox/manage.html:13
 msgid "Vorlage"
 msgstr ""
 
-#: templates/admin/contact_case.html:131
+#: templates/admin/contact_case.html:135
 msgid "Vorlage einfügen"
 msgstr ""
 
@@ -16598,7 +16598,7 @@ msgstr ""
 msgid "Waadt"
 msgstr ""
 
-#: dashboard.py:1216
+#: dashboard.py:1213
 #, python-format
 msgid "Wahrscheinlich bereits auf Rechnung %(invoice)s gebucht."
 msgstr ""
@@ -16611,7 +16611,7 @@ msgstr ""
 msgid "Wann ein vZEV der einfachere Einstieg ist"
 msgstr ""
 
-#: contact_cases.py:205
+#: contact_cases.py:233
 msgid "Wann haben Sie die Anmeldung eingereicht?"
 msgstr ""
 
@@ -16739,7 +16739,7 @@ msgstr ""
 msgid "Was macht OpenLEG, was der Netzbetreiber?"
 msgstr ""
 
-#: contact_cases.py:315
+#: contact_cases.py:345
 msgid "Was möchten Sie im Pilot testen?"
 msgstr ""
 
@@ -16791,7 +16791,7 @@ msgstr ""
 msgid "Website-URL muss mit http:// oder https:// beginnen."
 msgstr ""
 
-#: contact_cases.py:352
+#: contact_cases.py:384
 msgid "Website-Änderung"
 msgstr ""
 
@@ -16948,7 +16948,7 @@ msgstr ""
 msgid "Werkzeuge und Betrieb"
 msgstr ""
 
-#: templates/admin/abrechnungen.html:112 templates/admin/contact_case.html:92
+#: templates/admin/abrechnungen.html:112 templates/admin/contact_case.html:96
 #: templates/admin/vnb_process_entry.html:22 templates/admin/vnb_process_entry.html:55
 msgid "Wert"
 msgstr ""
@@ -17011,15 +17011,15 @@ msgid ""
 "angebunden."
 msgstr ""
 
-#: contact_cases.py:199
+#: contact_cases.py:227
 msgid "Wie haben Sie die Anmeldung eingereicht?"
 msgstr ""
 
-#: contact_cases.py:211
+#: contact_cases.py:239
 msgid "Wie ist der Stand?"
 msgstr ""
 
-#: contact_cases.py:222
+#: contact_cases.py:250
 msgid "Wie ist die Anmeldung gelaufen?"
 msgstr ""
 
@@ -17028,7 +17028,7 @@ msgstr ""
 msgid "Wie legt eine LEG den internen Strompreis fest?"
 msgstr ""
 
-#: contact_cases.py:149
+#: contact_cases.py:176
 msgid "Wie läuft die Anmeldung einer LEG bei Ihnen ab?"
 msgstr ""
 
@@ -17036,7 +17036,7 @@ msgstr ""
 msgid "Wie möchten Sie OpenLEG nutzen?"
 msgstr ""
 
-#: contact_cases.py:136
+#: contact_cases.py:163
 msgid "Wie reicht eine LEG die Anmeldung ein?"
 msgstr ""
 
@@ -17061,7 +17061,7 @@ msgstr ""
 msgid "Wie wir diesen Wert herleiten"
 msgstr ""
 
-#: templates/admin/contact_case.html:58
+#: templates/admin/contact_case.html:62
 msgid "Wieder geöffnet"
 msgstr ""
 
@@ -17363,7 +17363,7 @@ msgstr ""
 msgid "Wählen Sie eine andere Oberflächensprache und laden Sie das Dashboard neu."
 msgstr ""
 
-#: contact_cases.py:595
+#: contact_cases.py:634
 msgid "Wählen Sie eine der Möglichkeiten."
 msgstr ""
 
@@ -17415,7 +17415,7 @@ msgstr ""
 msgid "Zahlung erfassen"
 msgstr ""
 
-#: dashboard.py:1220 templates/leg_payments.html:61
+#: dashboard.py:1217 templates/leg_payments.html:61
 msgid "Zahlung zugeordnet"
 msgstr ""
 
@@ -17428,7 +17428,7 @@ msgstr ""
 msgid "Zahlungen"
 msgstr ""
 
-#: dashboard.py:681 templates/leg_payments.html:17 templates/leg_payments.html:97
+#: dashboard.py:678 templates/leg_payments.html:17 templates/leg_payments.html:97
 msgid "Zahlungsabgleich prüfen"
 msgstr ""
 
@@ -17665,7 +17665,7 @@ msgstr ""
 msgid "Zugangslink erneut senden"
 msgstr ""
 
-#: billing_lifecycle.py:19 dashboard.py:522 sandbox_formation.py:185
+#: billing_lifecycle.py:19 dashboard.py:519 sandbox_formation.py:185
 #: templates/leg_workspace/formation.html:97 templates/leg_workspace/members.html:51
 #: templates/sandbox/formation.html:36
 msgid "Zugestellt"
@@ -17683,7 +17683,7 @@ msgstr ""
 msgid "Zuletzt verwendet"
 msgstr ""
 
-#: contact_cases.py:153
+#: contact_cases.py:180
 msgid ""
 "Zum Beispiel Unterlagen, Unterschriften, Fristen und Ansprechstellen. Schreiben Sie keine Daten "
 "von Kundinnen und Kunden in dieses Feld."
@@ -17749,7 +17749,7 @@ msgstr ""
 msgid "Zur Finanzverwaltung"
 msgstr ""
 
-#: dashboard.py:697 templates/leg_billing_period.html:153
+#: dashboard.py:694 templates/leg_billing_period.html:153
 msgid "Zur Freigabe vorbereiten"
 msgstr ""
 
@@ -17848,7 +17848,7 @@ msgstr ""
 msgid "Zustellart"
 msgstr ""
 
-#: dashboard.py:638 templates/leg_invoice_detail.html:40
+#: dashboard.py:635 templates/leg_invoice_detail.html:40
 msgid "Zustellen"
 msgstr ""
 
@@ -17868,7 +17868,7 @@ msgstr ""
 msgid "Zustellung mit Fehler simulieren"
 msgstr ""
 
-#: dashboard.py:624
+#: dashboard.py:621
 msgid "Zustellung prüfen"
 msgstr ""
 
@@ -17996,11 +17996,11 @@ msgstr ""
 msgid "der Anlagen; der Rest bleibt wegen ungelöster Orts- oder Fusionsnamen ungematcht."
 msgstr ""
 
-#: contact_cases.py:105
+#: contact_cases.py:132
 msgid "eine LEG"
 msgstr ""
 
-#: contact_cases.py:104
+#: contact_cases.py:131
 msgid "einen Verteilnetzbetreiber"
 msgstr ""
 
@@ -18641,11 +18641,11 @@ msgstr ""
 msgid "Über den VNB-Adapter senden"
 msgstr ""
 
-#: contact_cases.py:93
+#: contact_cases.py:120
 msgid "Über ein Online-Portal"
 msgstr ""
 
-#: contact_cases.py:96
+#: contact_cases.py:123
 msgid "Über eine Schnittstelle (API)"
 msgstr ""
 
@@ -18661,7 +18661,7 @@ msgstr ""
 msgid "Überfällige Rechnungen"
 msgstr ""
 
-#: dashboard.py:594
+#: dashboard.py:591
 msgid "Überfällige Rechnungen prüfen"
 msgstr ""
 
@@ -18707,7 +18707,7 @@ msgstr ""
 msgid "Überzahlung"
 msgstr ""
 
-#: dashboard.py:1170
+#: dashboard.py:1167
 msgid "Überzahlungen bleiben unverbucht. Klären Sie den überschüssigen Betrag mit der zahlenden Person."
 msgstr ""
 
