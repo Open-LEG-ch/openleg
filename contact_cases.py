@@ -8,11 +8,18 @@ before any mail goes out, and every outbound message goes through
 ``agentmail_sender``. A failed confirmation is recorded on the case and can be
 resent from the admin case page.
 
+Every admin operation on a case (reply, close, resend the confirmation) goes
+through this module. Each checks its own preconditions and returns a
+``Result`` whose ``Outcome`` the admin routes translate into a status code and
+a message. ``allowed_operations`` says which of them a case allows now; the
+case page asks it instead of reading the status itself.
+
 The confirmation never echoes text the submitter wrote, so a form cannot be
 used to send arbitrary content to a third party.
 """
 
 import datetime
+import enum
 import hashlib
 import logging
 import re
@@ -701,12 +708,12 @@ def reply_idempotency_key(case, message_id, text):
     return f"contact-case-{case['reference']}-reply-{digest}"
 
 
-class ReplyUnavailable(RuntimeError):
-    """The case has no thread to reply in, or it is closed."""
+def _reply_text(text):
+    return str(text or "").replace("\r\n", "\n").strip()
 
 
-def reply(case, text, *, answering=None):
-    """Send a team reply in the case thread and log it as outbound.
+def _send_reply(case, text, answering):
+    """Send ``text`` in the case thread and log it; False without a thread.
 
     ``answering`` is the newest message log id the admin saw; inbound mail
     logged after it stays unanswered. Sending the same text again resumes
@@ -716,27 +723,129 @@ def reply(case, text, *, answering=None):
     """
     sender = agentmail_sender.current()
     target = contact_case.reply_target(case["id"], answering)
-    if sender is None or target is None or case["status"] == "closed":
-        raise ReplyUnavailable
+    if sender is None or target is None:
+        return False
     body_hash = _reply_hash(case["submitter_email"], text)
     attempt = contact_case.begin_reply(case["id"], body_hash, *target)
     if attempt["logged_id"] is not None:
-        return
+        return True
     sent = sender.reply(
         message_id=attempt["message_id"],
         to=case["submitter_email"],
         text=text,
         idempotency_key=reply_idempotency_key(case, attempt["message_id"], text),
     )
-    if not contact_case.record_reply(
+    return contact_case.record_reply(
         case["id"],
         sender=TEAM_SENDER,
         body=text,
         provider_message_id=sent.message_id,
         answered_through=attempt["answered_through"],
         attempt_id=attempt["id"],
-    ):
-        raise ReplyUnavailable
+    )
+
+
+# --- Admin operations ------------------------------------------------------------
+
+REPLY = "reply"
+CLOSE = "close"
+RESEND_CONFIRMATION = "resend_confirmation"
+# A reply is logged whole, so it may be as long as a message log entry.
+REPLY_MAX_CHARS = contact_case.MESSAGE_MAX_CHARS
+# What each case status allows. The store re-checks closing and replying
+# under the case lock, since another admin or inbound mail may change the
+# status in between.
+_STATUS_OPERATIONS = {
+    "open": frozenset({REPLY, CLOSE, RESEND_CONFIRMATION}),
+    "answered": frozenset({REPLY, CLOSE, RESEND_CONFIRMATION}),
+    "closed": frozenset({RESEND_CONFIRMATION}),
+}
+# Operations that send mail to the submitter.
+_MAIL_OPERATIONS = frozenset({REPLY, RESEND_CONFIRMATION})
+
+
+class Outcome(enum.Enum):
+    """What an admin operation on a case did, or why it did nothing."""
+
+    DONE = "done"
+    # Nothing left to do: already closed, confirmation sent or being sent.
+    UNCHANGED = "unchanged"
+    NO_SUBMITTER = "no_submitter"
+    CASE_CLOSED = "case_closed"
+    REPLY_TEXT_INVALID = "reply_text_invalid"
+    UNFILLED_PLACEHOLDER = "unfilled_placeholder"
+    NO_THREAD = "no_thread"
+    NEWER_INBOUND = "newer_inbound"
+    SEND_FAILED = "send_failed"
+
+
+@dataclass(frozen=True)
+class Result:
+    outcome: Outcome
+    # The reply text as the module read it, to give back as the draft.
+    text: str = ""
+    placeholder: str | None = None
+
+
+def allowed_operations(case):
+    """The admin operations the case allows in its current state."""
+    allowed = set(_STATUS_OPERATIONS[case["status"]])
+    if not case["submitter_email"]:
+        allowed -= _MAIL_OPERATIONS
+    if case["confirmation_state"] == "sent":
+        allowed.discard(RESEND_CONFIRMATION)
+    return frozenset(allowed)
+
+
+def reply(case, text, *, last_seen=None):
+    """Send a team reply in the case thread and log it as outbound.
+
+    ``last_seen`` is the newest message log id the admin's page showed; a
+    reply answers up to it. Without it the reply answers everything logged,
+    the same rule ``close`` applies.
+    """
+    text = _reply_text(text)
+    if not case["submitter_email"]:
+        return Result(Outcome.NO_SUBMITTER, text)
+    if not text or len(text) > REPLY_MAX_CHARS:
+        return Result(Outcome.REPLY_TEXT_INVALID, text)
+    placeholder = unfilled_placeholder(case, text)
+    if placeholder:
+        return Result(Outcome.UNFILLED_PLACEHOLDER, text, placeholder)
+    if REPLY not in allowed_operations(case):
+        return Result(Outcome.CASE_CLOSED, text)
+    try:
+        sent = _send_reply(case, text, last_seen)
+    except agentmail_sender.AgentMailSendError:
+        return Result(Outcome.SEND_FAILED, text)
+    return Result(Outcome.DONE if sent else Outcome.NO_THREAD, text)
+
+
+def close(case, *, last_seen=None):
+    """Close the case unless inbound mail arrived after ``last_seen``.
+
+    Without ``last_seen`` closing covers everything logged, the same rule
+    ``reply`` applies.
+    """
+    if CLOSE not in allowed_operations(case):
+        return Result(Outcome.UNCHANGED)
+    try:
+        closed = contact_case.close_case(case["id"], seen_through=last_seen)
+    except contact_case.NewerInboundMessage:
+        return Result(Outcome.NEWER_INBOUND)
+    return Result(Outcome.DONE if closed else Outcome.UNCHANGED)
+
+
+def resend_confirmation(case):
+    """Send a confirmation that failed or was never sent."""
+    if not case["submitter_email"]:
+        return Result(Outcome.NO_SUBMITTER)
+    if RESEND_CONFIRMATION not in allowed_operations(case):
+        return Result(Outcome.UNCHANGED)
+    sent = send_confirmation(case)
+    if sent is None:
+        return Result(Outcome.UNCHANGED)
+    return Result(Outcome.DONE if sent else Outcome.SEND_FAILED)
 
 
 # --- Inbound mail --------------------------------------------------------------

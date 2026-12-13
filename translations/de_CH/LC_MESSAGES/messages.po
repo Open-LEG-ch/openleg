@@ -20324,8 +20324,8 @@ msgid "Das Vorgehen Ihres Netzbetreibers ist noch nicht erfasst."
 msgstr "Das Vorgehen Ihres Netzbetreibers ist noch nicht erfasst."
 
 #: admin.py:840
-msgid "Schreiben Sie eine Antwort mit höchstens 10'000 Zeichen."
-msgstr "Schreiben Sie eine Antwort mit höchstens 10'000 Zeichen."
+msgid "Schreiben Sie eine Antwort mit höchstens %(limit)s Zeichen."
+msgstr "Schreiben Sie eine Antwort mit höchstens %(limit)s Zeichen."
 
 #: admin.py:850
 msgid "Für diesen Fall gibt es keinen offenen E-Mail-Verlauf. Senden Sie zuerst die Bestätigung erneut."

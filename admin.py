@@ -28,7 +28,6 @@ from flask import (
 from redis.exceptions import RedisError
 
 import agentmail_event
-import agentmail_sender
 import billing_workspace
 import calculated_values_intake
 import contact_cases
@@ -42,6 +41,7 @@ import utility_intake
 import vnb_calculated_values
 import vnb_process_directory as directory
 import website_changes
+from i18n import format_number_label
 from i18n import gettext as _
 from security_extensions import limiter
 from security_utils import log_security_event
@@ -968,14 +968,6 @@ def _contact_case_or_404(case_id):
     return case
 
 
-def _contact_case_with_submitter_or_409(case_id):
-    # Cases opened without a submitter (no email) take no mail actions.
-    case = _contact_case_or_404(case_id)
-    if not case["submitter_email"]:
-        abort(409)
-    return case
-
-
 def _contact_case_page(
     case, *, error=None, status=200, draft="", template=None, fact_form=None
 ):
@@ -999,6 +991,8 @@ def _contact_case_page(
         events=events,
         topic_title=contact_cases.topic_title(case["topic"]),
         reply_templates=contact_cases.reply_templates(case),
+        operations=contact_cases.allowed_operations(case),
+        reply_max_chars=contact_cases.REPLY_MAX_CHARS,
         selected_template=template,
         csrf_token=session["admin_csrf"],
         error=error,
@@ -1070,7 +1064,7 @@ def admin_contact_case(case_id):
     case = _contact_case_or_404(case_id)
     # A chosen template prefills the reply; the admin edits it before sending.
     key = request.args.get("template") or None
-    if case["status"] == "closed":
+    if contact_cases.REPLY not in contact_cases.allowed_operations(case):
         key = None
     draft = contact_cases.render_reply_template(case, key) if key else None
     if draft is None:
@@ -1087,7 +1081,7 @@ def admin_insert_contact_case_template(case_id):
     typed = (request.form.get("body") or "").replace("\r\n", "\n").rstrip()
     if not typed.strip():
         typed = ""
-    if case["status"] == "closed":
+    if contact_cases.REPLY not in contact_cases.allowed_operations(case):
         return _contact_case_page(
             case,
             error=_(
@@ -1116,49 +1110,40 @@ def _answered_message_id():
 @admin_bp.post("/admin/contact-cases/<int:case_id>/reply")
 def admin_reply_contact_case(case_id):
     _require_contact_case_admin()
-    case = _contact_case_with_submitter_or_409(case_id)
-    text = (request.form.get("body") or "").replace("\r\n", "\n").strip()
-    if not text or len(text) > contact_case.MESSAGE_MAX_CHARS:
-        return _contact_case_page(
-            case,
-            error=_("Schreiben Sie eine Antwort mit höchstens 10'000 Zeichen."),
-            status=422,
-            draft=text,
-        )
-    placeholder = contact_cases.unfilled_placeholder(case, text)
-    if placeholder:
-        return _contact_case_page(
-            case,
-            error=_(
-                "Ersetzen Sie den Platzhalter %(placeholder)s, bevor Sie die "
-                "Antwort senden.",
-                placeholder=placeholder,
-            ),
-            status=422,
-            draft=text,
-        )
+    case = _contact_case_or_404(case_id)
     try:
-        contact_cases.reply(case, text, answering=_answered_message_id())
-    except contact_cases.ReplyUnavailable:
-        return _contact_case_page(
-            case,
-            error=_(
-                "Für diesen Fall gibt es keinen offenen E-Mail-Verlauf. Senden "
-                "Sie zuerst die Bestätigung erneut."
-            ),
-            status=409,
-            draft=text,
-        )
-    except agentmail_sender.AgentMailSendError:
-        return _contact_case_page(
-            case,
-            error=_("Die Antwort konnte nicht gesendet werden."),
-            status=503,
-            draft=text,
+        result = contact_cases.reply(
+            case, request.form.get("body"), last_seen=_answered_message_id()
         )
     except contact_case.ContactCaseStoreError:
         abort(503)
-    return redirect(url_for("admin.admin_contact_case", case_id=case_id), code=303)
+    outcome = result.outcome
+    if outcome is contact_cases.Outcome.DONE:
+        return redirect(url_for("admin.admin_contact_case", case_id=case_id), code=303)
+    if outcome is contact_cases.Outcome.NO_SUBMITTER:
+        abort(409)
+    if outcome is contact_cases.Outcome.REPLY_TEXT_INVALID:
+        error = _(
+            "Schreiben Sie eine Antwort mit höchstens %(limit)s Zeichen.",
+            limit=format_number_label(contact_cases.REPLY_MAX_CHARS),
+        )
+        status = 422
+    elif outcome is contact_cases.Outcome.UNFILLED_PLACEHOLDER:
+        error = _(
+            "Ersetzen Sie den Platzhalter %(placeholder)s, bevor Sie die "
+            "Antwort senden.",
+            placeholder=result.placeholder,
+        )
+        status = 422
+    elif outcome is contact_cases.Outcome.SEND_FAILED:
+        error, status = _("Die Antwort konnte nicht gesendet werden."), 503
+    else:  # CASE_CLOSED or NO_THREAD
+        error = _(
+            "Für diesen Fall gibt es keinen offenen E-Mail-Verlauf. Senden "
+            "Sie zuerst die Bestätigung erneut."
+        )
+        status = 409
+    return _contact_case_page(case, error=error, status=status, draft=result.text)
 
 
 @admin_bp.post("/admin/contact-cases/<int:case_id>/facts")
@@ -1194,11 +1179,12 @@ def admin_apply_contact_case_fact(case_id):
 @admin_bp.post("/admin/contact-cases/<int:case_id>/close")
 def admin_close_contact_case(case_id):
     _require_contact_case_admin()
-    _contact_case_or_404(case_id)
+    case = _contact_case_or_404(case_id)
     try:
-        # A form without the shown entry id counts as having seen none.
-        contact_case.close_case(case_id, seen_through=_answered_message_id() or 0)
-    except contact_case.NewerInboundMessage:
+        result = contact_cases.close(case, last_seen=_answered_message_id())
+    except contact_case.ContactCaseStoreError:
+        abort(503)
+    if result.outcome is contact_cases.Outcome.NEWER_INBOUND:
         return _contact_case_page(
             _contact_case_or_404(case_id),
             error=_(
@@ -1207,28 +1193,26 @@ def admin_close_contact_case(case_id):
             ),
             status=409,
         )
-    except contact_case.ContactCaseStoreError:
-        abort(503)
     return redirect(url_for("admin.admin_contact_case", case_id=case_id), code=303)
 
 
 @admin_bp.post("/admin/contact-cases/<int:case_id>/resend-confirmation")
 def admin_resend_contact_case_confirmation(case_id):
     _require_contact_case_admin()
-    case = _contact_case_with_submitter_or_409(case_id)
-    if case["confirmation_state"] == "sent":
-        return redirect(url_for("admin.admin_contact_case", case_id=case_id), code=303)
+    case = _contact_case_or_404(case_id)
     try:
-        sent = contact_cases.send_confirmation(case)
+        result = contact_cases.resend_confirmation(case)
     except contact_case.ContactCaseStoreError:
         abort(503)
-    # None: another attempt is sending right now; the case page shows it.
-    if sent is False:
+    if result.outcome is contact_cases.Outcome.NO_SUBMITTER:
+        abort(409)
+    if result.outcome is contact_cases.Outcome.SEND_FAILED:
         return _contact_case_page(
             _contact_case_or_404(case_id),
             error=_("Die Bestätigung konnte nicht gesendet werden."),
             status=503,
         )
+    # Done, or another attempt is sending right now; the case page shows it.
     return redirect(url_for("admin.admin_contact_case", case_id=case_id), code=303)
 
 

@@ -28,7 +28,7 @@
     <dt class="font-semibold">{{ _('Bestätigung') }}</dt>
     <dd>
       {{ case.confirmation_state }}{% if case.confirmation_error %} ({{ case.confirmation_error }}){% endif %}
-      {% if case.confirmation_state != 'sent' and case.submitter_email %}
+      {% if 'resend_confirmation' in operations %}
       <form method="post" action="{{ url_for('admin.admin_resend_contact_case_confirmation', case_id=case.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit" class="underline">{{ _('Bestätigung erneut senden') }}</button>
@@ -106,18 +106,17 @@
   <p class="mb-8 text-sm"><a class="text-brand underline" href="{{ url_for('admin.admin_vnb_process_directory') }}">{{ _('Legen Sie zuerst einen VNB-Prozesseintrag an.') }}</a></p>
   {% endif %}
 
-  {% if case.status == 'closed' and draft %}
+  {% if 'reply' not in operations and draft %}
   {# A draft from a form sent after the case closed stays readable. #}
   <label for="unsent-draft" class="block text-sm font-medium">{{ _('Nicht gesendeter Entwurf') }}</label>
   <textarea id="unsent-draft" rows="8" readonly class="w-full border rounded-lg px-4 py-2 text-sm mb-6">{{ draft }}</textarea>
   {% endif %}
-  {% if case.status != 'closed' %}
-  {% if case.submitter_email %}
+  {% if 'reply' in operations %}
   <form method="post" action="{{ url_for('admin.admin_reply_contact_case', case_id=case.id) }}" class="space-y-2">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if messages %}<input type="hidden" name="answers" value="{{ messages[-1].id }}">{% endif %}
     <label for="body" class="block text-sm font-medium">{{ _('Antwort') }}</label>
-    <textarea id="body" name="body" rows="8" maxlength="10000" required class="w-full border rounded-lg px-4 py-2 text-sm">{{ draft }}</textarea>
+    <textarea id="body" name="body" rows="8" maxlength="{{ reply_max_chars }}" required class="w-full border rounded-lg px-4 py-2 text-sm">{{ draft }}</textarea>
     {% if reply_templates %}
     <div class="flex flex-wrap gap-2 items-end">
       <div>
@@ -135,6 +134,7 @@
     <button type="submit" class="underline">{{ _('Antwort senden') }}</button>
   </form>
   {% endif %}
+  {% if 'close' in operations %}
   <form method="post" action="{{ url_for('admin.admin_close_contact_case', case_id=case.id) }}" class="mt-6">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if messages %}<input type="hidden" name="answers" value="{{ messages[-1].id }}">{% endif %}
