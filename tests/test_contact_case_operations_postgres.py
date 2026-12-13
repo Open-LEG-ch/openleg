@@ -383,6 +383,29 @@ def test_a_closed_case_whose_topic_takes_no_mail_refuses_replies_as_no_mail(
     assert module.sender.replies == []
 
 
+def test_a_template_insert_on_a_closed_internal_case_keeps_the_draft(module):
+    case = _internal_case()
+    contact_cases.close(case)
+    operator, csrf = contact_tests._operator(module.web)
+
+    response = operator.post(
+        f"/admin/contact-cases/{case['id']}/template",
+        data={"body": "Mein Entwurf", "template": "x", "csrf_token": csrf},
+    )
+
+    assert response.status_code == 409
+    assert "inzwischen geschlossen" in response.text
+    assert "Mein Entwurf" in response.text
+
+
+def test_the_admin_registry_holds_every_public_and_internal_topic():
+    # The throwaway topic below joins both; this pins how the admin one is built.
+    assert contact_cases.ADMIN_TOPICS == {
+        **contact_cases.TOPICS,
+        **contact_cases.INTERNAL_TOPICS,
+    }
+
+
 @pytest.fixture
 def throwaway_topic(monkeypatch):
     topic = contact_cases.Topic(
