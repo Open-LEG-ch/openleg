@@ -38,6 +38,7 @@ class RecordingSender:
         self.fail = False
         self.during_send = None
         self.stored = {}
+        self.reply_keys = {}
         self._count = 0
 
     def _next(self):
@@ -61,13 +62,19 @@ class RecordingSender:
         )
         return agentmail_sender.SentMessage(f"msg-{number}", f"thread-{number}")
 
-    def reply(self, *, message_id, to, text):
+    def reply(self, *, message_id, to, text, idempotency_key=None):
+        """Like the provider, a repeated key returns the first reply unsent."""
+        if idempotency_key in self.reply_keys:
+            return self.reply_keys[idempotency_key]
         if self.during_send is not None:
             hook, self.during_send = self.during_send, None
             hook()
         number = self._next()
         self.replies.append({"message_id": message_id, "to": to, "text": text})
-        return agentmail_sender.SentMessage(f"reply-{number}", "thread-reply")
+        sent = agentmail_sender.SentMessage(f"reply-{number}", "thread-reply")
+        if idempotency_key is not None:
+            self.reply_keys[idempotency_key] = sent
+        return sent
 
     def get_message(self, message_id):
         if message_id not in self.stored:
@@ -439,6 +446,82 @@ def test_a_failed_reply_changes_nothing(contact):
     assert response.status_code == 503
     assert contact_case.get_case(case["id"])["status"] == "open"
     assert len(contact_case.list_messages(case["id"])) == 1
+
+
+def _fail_logging_once(monkeypatch):
+    record_reply = contact_case.record_reply
+    calls = []
+
+    def record_reply_once_unavailable(*args, **kwargs):
+        calls.append(None)
+        if len(calls) == 1:
+            raise contact_case.ContactCaseStoreError("Contact case storage unavailable")
+        return record_reply(*args, **kwargs)
+
+    monkeypatch.setattr(contact_case, "record_reply", record_reply_once_unavailable)
+
+
+def _outbound(case_id):
+    return [
+        message["body"]
+        for message in contact_case.list_messages(case_id)
+        if message["direction"] == "outbound"
+    ]
+
+
+def test_a_reply_retried_after_logging_failed_reaches_the_submitter_once(
+    contact, monkeypatch
+):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    _fail_logging_once(monkeypatch)
+
+    first = operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+    retry = operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+
+    assert (first.status_code, retry.status_code) == (503, 303)
+    assert [mail["text"] for mail in contact.sender.replies] == ["Danke"]
+    assert _outbound(case["id"]) == ["Danke"]
+    assert contact_case.get_case(case["id"])["status"] == "answered"
+
+
+def test_two_different_replies_to_one_case_are_both_sent(contact):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    page = operator.get(f"/admin/contact-cases/{case['id']}")
+    answers = re.search(r'name="answers" value="(\d+)"', page.text)[1]
+
+    for text in ("Danke", "Noch eine Frage"):
+        operator.post(path, data={"body": text, "csrf_token": csrf, "answers": answers})
+
+    assert [mail["text"] for mail in contact.sender.replies] == [
+        "Danke",
+        "Noch eine Frage",
+    ]
+    assert _outbound(case["id"]) == ["Danke", "Noch eine Frage"]
+
+
+def test_a_reply_that_failed_before_sending_is_sent_on_retry(contact):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    contact.sender.fail = True
+    assert (
+        operator.post(path, data={"body": "Danke", "csrf_token": csrf}).status_code
+        == 503
+    )
+    contact.sender.fail = False
+
+    retry = operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+
+    assert retry.status_code == 303
+    assert [mail["text"] for mail in contact.sender.replies] == ["Danke"]
+    assert _outbound(case["id"]) == ["Danke"]
 
 
 # --- Webhook threading -------------------------------------------------------------

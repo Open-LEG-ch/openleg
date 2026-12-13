@@ -13,6 +13,7 @@ used to send arbitrary content to a third party.
 """
 
 import datetime
+import hashlib
 import logging
 import re
 import secrets
@@ -685,6 +686,19 @@ def send_confirmation(case):
     return True
 
 
+def reply_idempotency_key(case, message_id, text):
+    """One provider key per reply text to one message of the case.
+
+    A retry after the reply went out but was not logged reuses the key, so
+    the provider returns the first reply instead of sending it again. A
+    different text, or an answer to a newer message, gets its own key.
+    """
+    digest = hashlib.sha256(
+        "\0".join((message_id, case["submitter_email"], text)).encode()
+    ).hexdigest()
+    return f"contact-case-{case['reference']}-reply-{digest}"
+
+
 class ReplyUnavailable(RuntimeError):
     """The case has no thread to reply in, or it is closed."""
 
@@ -700,7 +714,12 @@ def reply(case, text, *, answering=None):
     if sender is None or target is None or case["status"] == "closed":
         raise ReplyUnavailable
     message_id, through = target
-    sent = sender.reply(message_id=message_id, to=case["submitter_email"], text=text)
+    sent = sender.reply(
+        message_id=message_id,
+        to=case["submitter_email"],
+        text=text,
+        idempotency_key=reply_idempotency_key(case, message_id, text),
+    )
     if not contact_case.record_reply(
         case["id"],
         sender=TEAM_SENDER,

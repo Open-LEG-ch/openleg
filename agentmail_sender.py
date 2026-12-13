@@ -51,15 +51,18 @@ class AgentMailSender:
             idempotency_key=idempotency_key,
         )
 
-    def reply(self, *, message_id, to, text):
+    def reply(self, *, message_id, to, text, idempotency_key=None):
         """Answer a message inside its existing thread.
 
         ``to`` is explicit: the provider default could address the sending
         inbox itself or follow a Reply-To header from an inbound message.
+        A retry with the same ``idempotency_key`` returns the first reply's
+        identifiers instead of sending a second message.
         """
         return self._post(
             "/messages/" + quote(message_id, safe="") + "/reply",
             {"to": [to], "text": text},
+            idempotency_key=idempotency_key,
         )
 
     def get_message(self, message_id):

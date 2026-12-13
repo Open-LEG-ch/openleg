@@ -81,6 +81,19 @@ def test_send_passes_an_idempotency_key_header(posts):
     }
 
 
+def test_reply_passes_an_idempotency_key_header(posts):
+    posts.reply["response"] = _Response(
+        ok=True, status_code=200, body={"message_id": "m2", "thread_id": "t1"}
+    )
+
+    _sender().reply(message_id="m1", to="a@example.ch", text="T", idempotency_key="k-2")
+
+    assert posts.calls[0]["headers"] == {
+        "Authorization": "Bearer key-123",
+        "Idempotency-Key": "k-2",
+    }
+
+
 @pytest.mark.parametrize(
     "response",
     [
