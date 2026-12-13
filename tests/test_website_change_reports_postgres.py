@@ -342,3 +342,28 @@ def test_the_entry_check_runs_before_a_case_without_http(contact):
     assert new.fields["entry_id"] == entry_id
     assert new.message.startswith("Der Abschnitt zur LEG-Anmeldung")
     assert contact_case.list_cases() == []
+
+
+@pytest.mark.parametrize("source", ["topic_form", "website_change"])
+def test_each_endpoint_opens_its_case_through_the_shared_operation(
+    contact, monkeypatch, source
+):
+    import contact_cases
+
+    calls = []
+    real = contact_cases.open_case
+
+    def spy(new):
+        calls.append(new)
+        return real(new)
+
+    monkeypatch.setattr(contact_cases, "open_case", spy)
+    client = contact.web.test_client()
+    if source == "topic_form":
+        assert contact_tests._submit(client).status_code == 200
+    else:
+        assert _post(client, _report()).status_code == 201
+
+    (opened,) = calls
+    (case,) = contact_case.list_cases()
+    assert case["form_nonce"] == opened.idempotency_key

@@ -146,7 +146,12 @@ def test_every_source_opens_a_case_through_one_operation(path, endpoint):
 
 
 def test_only_the_contact_case_module_opens_a_case_in_storage():
-    sources = [*ROOT.glob("*.py"), *ROOT.glob("store/*.py")]
+    # Every application module at any depth; only tests may name them.
+    sources = [
+        path
+        for path in ROOT.rglob("*.py")
+        if not {"tests", ".venv", "node_modules"} & set(path.relative_to(ROOT).parts)
+    ]
     openers = {
         str(path.relative_to(ROOT))
         for path in sources
