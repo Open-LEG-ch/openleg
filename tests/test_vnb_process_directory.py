@@ -70,6 +70,18 @@ def test_free_text_that_equals_a_choice_label_stays_free_text():
     assert shown["status_label"] == "Nicht verifiziert"
 
 
+def test_only_a_stored_choice_key_comes_as_a_msgid():
+    """Every kind, with each choice key, each choice label and plain text."""
+    for kind, spec in directory.FACT_KINDS.items():
+        choices = dict(spec.choices)
+        values = {*choices, *choices.values(), "Ja", "Portal", "Anderes"}
+        for value in values:
+            shown = directory.shown_fact(_version(kind, value))
+
+            assert shown["value_is_msgid"] is (value in choices), (kind, value)
+            assert shown["display_value"] == choices.get(value, value), (kind, value)
+
+
 def test_a_shown_fact_keeps_the_stored_version():
     stored = _version("contact_page", "https://vnb.example/kontakt")
 

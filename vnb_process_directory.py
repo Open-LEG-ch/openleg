@@ -168,7 +168,9 @@ def shown_fact(fact):
 
     ``label`` and ``status_label`` are msgids. ``display_value`` is a msgid
     when ``value_is_msgid`` is true and otherwise the stored text, so free text
-    that equals a choice label stays untranslated.
+    that equals a choice label stays untranslated. So does a stored value of
+    a choice kind that matches no choice, since the database does not check
+    values against the vocabulary.
     """
     kind = FACT_KINDS[fact["kind"]]
     choices = dict(kind.choices)
@@ -176,7 +178,7 @@ def shown_fact(fact):
         **fact,
         "label": kind.label,
         "display_value": choices.get(fact["value"], fact["value"]),
-        "value_is_msgid": bool(choices),
+        "value_is_msgid": fact["value"] in choices,
         "status_label": VERIFICATION_STATUSES[fact["verification_status"]],
     }
 
