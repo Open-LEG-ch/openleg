@@ -43,6 +43,10 @@ Small reproducible fixes can go straight to a focused PR with a regression
 test. Discuss changes to allocation, reconciliation or rounding, VNB formats,
 billing lifecycle, and schema or API contracts in an issue before implementation.
 
+Follow the [issue and PR scope rules](docs/engineering-contract.md#issue-and-pr-scope):
+keep each PR to one verifiable outcome, link its issue when there is one, and
+track remaining work explicitly.
+
 1. Fork the repository
 2. Create a branch: `git checkout -b fix/issue-description`
 3. Make your changes
@@ -85,7 +89,8 @@ will be revisited when a second person gets write access.
 
 - Use present tense: "Add feature" not "Added feature"
 - Be concise but descriptive
-- Reference issues: "Fix #123: Description"
+- Reference issues with `Refs #123`. Use a closing keyword such as
+  `Closes #123` only when the change completes the issue's acceptance criteria
 
 #### Code Style
 

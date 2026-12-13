@@ -1,8 +1,17 @@
 Closes #
 
+<!-- Use Closes only when the issue's acceptance criteria are complete. For partial progress, use Refs # and link the remaining work below. -->
+
 ## What changed
 
 <!-- State the user-visible or technical outcome. -->
+
+## Scope and remaining work
+
+- [ ] This PR covers one verifiable outcome, or explains why coupled changes must ship together
+- [ ] If this PR has an issue, I checked its acceptance criteria and linked any deferred or incomplete work
+
+<!-- Link parent issues, dependencies, and follow-up issues where relevant. -->
 
 ## TDD evidence
 
