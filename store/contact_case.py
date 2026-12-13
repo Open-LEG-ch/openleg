@@ -25,6 +25,9 @@ EVENT_ACTIONS = ("closed", "reopened")
 CONFIRMATION_STATES = ("pending", "sending", "sent", "failed")
 # A claim older than this belongs to an attempt that died mid-send.
 CONFIRMATION_CLAIM_MINUTES = 10
+# AgentMail forgets an idempotency key 24 hours after the send. An unlogged
+# reply attempt is reused only inside that window, with an hour to spare.
+REPLY_ATTEMPT_HOURS = 23
 _REFERENCE_PREFIX = "K-"
 
 
@@ -94,6 +97,14 @@ def create_tables(cur):
         );
         CREATE INDEX IF NOT EXISTS contact_case_events_case
             ON contact_case_events (case_id, id);
+        CREATE TABLE IF NOT EXISTS contact_case_reply_attempts (
+            case_id BIGINT NOT NULL REFERENCES contact_cases ON DELETE CASCADE,
+            body_hash TEXT NOT NULL,
+            message_id TEXT NOT NULL,
+            answered_through BIGINT NOT NULL,
+            started_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (case_id, body_hash)
+        );
     """)
 
 
@@ -308,13 +319,56 @@ def reply_target(case_id, answering=None):
     return row["message_id"], row["through_id"]
 
 
-def record_reply(case_id, *, sender, body, provider_message_id, answered_through):
+def begin_reply(case_id, body_hash, message_id, answered_through):
+    """Start a reply attempt, or resume the unlogged one with the same text.
+
+    Returns the ``(message_id, answered_through)`` the attempt answers. A
+    retry of a reply that may have gone out keeps the first attempt's target,
+    even after the thread moved on, so it reuses the same provider key.
+    """
+    with _cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO contact_case_reply_attempts
+                (case_id, body_hash, message_id, answered_through)
+            VALUES (%(case)s, %(hash)s, %(message)s, %(through)s)
+            ON CONFLICT (case_id, body_hash) DO UPDATE
+            SET message_id = EXCLUDED.message_id,
+                answered_through = EXCLUDED.answered_through,
+                started_at = CURRENT_TIMESTAMP
+            WHERE contact_case_reply_attempts.started_at
+                  < CURRENT_TIMESTAMP - make_interval(hours => %(hours)s)
+            """,
+            {
+                "case": case_id,
+                "hash": body_hash,
+                "message": message_id,
+                "through": answered_through,
+                "hours": REPLY_ATTEMPT_HOURS,
+            },
+        )
+        cur.execute(
+            """
+            SELECT message_id, answered_through FROM contact_case_reply_attempts
+            WHERE case_id = %s AND body_hash = %s
+            """,
+            (case_id, body_hash),
+        )
+        row = cur.fetchone()
+    return row["message_id"], row["answered_through"]
+
+
+def record_reply(
+    case_id, *, sender, body, provider_message_id, answered_through, body_hash=None
+):
     """Log a sent team reply; mark the case answered up to ``answered_through``.
 
     Inbound entries logged after the highest id any reply answered stay
     unanswered: the case remains open and waits since the oldest of them. A
     reply from an older page never lowers that id. A case closed while the
-    reply was sending stays closed, but the sent reply is still logged.
+    reply was sending stays closed, but the sent reply is still logged. A
+    reply already logged under the same provider message id is left as it is,
+    and the reply attempt ``body_hash`` names ends.
     """
     with _cursor() as cur:
         # Lock first: the pending query below then sees every inbound entry
@@ -329,6 +383,23 @@ def record_reply(case_id, *, sender, body, provider_message_id, answered_through
         row = cur.fetchone()
         if row is None:
             return False
+        if body_hash is not None:
+            cur.execute(
+                """
+                DELETE FROM contact_case_reply_attempts
+                WHERE case_id = %s AND body_hash = %s
+                """,
+                (case_id, body_hash),
+            )
+        cur.execute(
+            """
+            SELECT 1 FROM contact_case_messages
+            WHERE case_id = %s AND provider_message_id = %s
+            """,
+            (case_id, provider_message_id),
+        )
+        if cur.fetchone() is not None:
+            return True
         if row["status"] == "closed":
             # Stay closed, but keep the boundary: a later reopening must not
             # count messages this reply already answered as waiting.

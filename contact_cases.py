@@ -686,6 +686,10 @@ def send_confirmation(case):
     return True
 
 
+def _reply_hash(*parts):
+    return hashlib.sha256("\0".join(parts).encode()).hexdigest()
+
+
 def reply_idempotency_key(case, message_id, text):
     """One provider key per reply text to one message of the case.
 
@@ -693,9 +697,7 @@ def reply_idempotency_key(case, message_id, text):
     the provider returns the first reply instead of sending it again. A
     different text, or an answer to a newer message, gets its own key.
     """
-    digest = hashlib.sha256(
-        "\0".join((message_id, case["submitter_email"], text)).encode()
-    ).hexdigest()
+    digest = _reply_hash(message_id, case["submitter_email"], text)
     return f"contact-case-{case['reference']}-reply-{digest}"
 
 
@@ -707,13 +709,16 @@ def reply(case, text, *, answering=None):
     """Send a team reply in the case thread and log it as outbound.
 
     ``answering`` is the newest message log id the admin saw; inbound mail
-    logged after it stays unanswered.
+    logged after it stays unanswered. Until a reply is logged, sending the
+    same text again resumes that attempt: it answers the same message under
+    the same provider key, so the submitter gets it once.
     """
     sender = agentmail_sender.current()
     target = contact_case.reply_target(case["id"], answering)
     if sender is None or target is None or case["status"] == "closed":
         raise ReplyUnavailable
-    message_id, through = target
+    body_hash = _reply_hash(case["submitter_email"], text)
+    message_id, through = contact_case.begin_reply(case["id"], body_hash, *target)
     sent = sender.reply(
         message_id=message_id,
         to=case["submitter_email"],
@@ -726,6 +731,7 @@ def reply(case, text, *, answering=None):
         body=text,
         provider_message_id=sent.message_id,
         answered_through=through,
+        body_hash=body_hash,
     ):
         raise ReplyUnavailable
 

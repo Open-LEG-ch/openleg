@@ -487,6 +487,61 @@ def test_a_reply_retried_after_logging_failed_reaches_the_submitter_once(
     assert contact_case.get_case(case["id"])["status"] == "answered"
 
 
+@pytest.mark.parametrize("reloaded", [True, False])
+def test_a_reply_retried_after_the_thread_moved_on_is_still_sent_once(
+    contact, monkeypatch, reloaded
+):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    _fail_logging_once(monkeypatch)
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+    _post_event(client, _inbound("thread-1", message_id="in-later"))
+    retry = {"body": "Danke", "csrf_token": csrf}
+    if reloaded:
+        page = operator.get(f"/admin/contact-cases/{case['id']}")
+        retry["answers"] = re.search(r'name="answers" value="(\d+)"', page.text)[1]
+
+    assert operator.post(path, data=retry).status_code == 303
+
+    assert contact.sender.replies == [
+        {"message_id": "msg-1", "to": SUBMITTER, "text": "Danke"}
+    ]
+    assert _outbound(case["id"]) == ["Danke"]
+    # The retry answers only what the first attempt answered.
+    assert contact_case.get_case(case["id"])["status"] == "open"
+
+
+def test_a_retry_after_the_reply_was_logged_reports_success_once(contact, monkeypatch):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    page = operator.get(f"/admin/contact-cases/{case['id']}")
+    answers = re.search(r'name="answers" value="(\d+)"', page.text)[1]
+    record_reply = contact_case.record_reply
+    calls = []
+
+    def logged_but_unacknowledged(*args, **kwargs):
+        calls.append(None)
+        logged = record_reply(*args, **kwargs)
+        if len(calls) == 1:
+            raise contact_case.ContactCaseStoreError("Contact case storage unavailable")
+        return logged
+
+    monkeypatch.setattr(contact_case, "record_reply", logged_but_unacknowledged)
+    data = {"body": "Danke", "csrf_token": csrf, "answers": answers}
+
+    first = operator.post(path, data=data)
+    retry = operator.post(path, data=data)
+
+    assert (first.status_code, retry.status_code) == (503, 303)
+    assert [mail["text"] for mail in contact.sender.replies] == ["Danke"]
+    assert _outbound(case["id"]) == ["Danke"]
+
+
 def test_two_different_replies_to_one_case_are_both_sent(contact):
     _submit(contact.web.test_client())
     case = _only_case()
