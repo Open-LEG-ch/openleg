@@ -41,6 +41,7 @@ import sdat_ingestion
 import utility_intake
 import vnb_calculated_values
 import vnb_process_directory as directory
+import website_changes
 from i18n import gettext as _
 from security_extensions import limiter
 from security_utils import log_security_event
@@ -1007,6 +1008,34 @@ def _contact_case_page(
     ), status
 
 
+@admin_bp.post("/api/internal/website-changes")
+def api_internal_website_change():
+    require_internal_token()
+    # Without AgentMail sending there are no contact cases to open.
+    if not contact_cases.enabled():
+        abort(404)
+    try:
+        report = website_changes.parse(request.get_json(silent=True))
+    except website_changes.InvalidReport as refused:
+        status = 422 if refused.error == "personal_data" else 400
+        return jsonify({"error": refused.error, "field": refused.field}), status
+    try:
+        # The monitor learns whether the entry exists and nothing else.
+        if report["entry_id"] is not None and not db.vnb_process_entry_exists(
+            report["entry_id"]
+        ):
+            return jsonify({"error": "unknown_entry", "field": "entry_id"}), 400
+    except psycopg2.Error:
+        abort(503)
+    try:
+        case, created = website_changes.open_case(report)
+    except contact_case.ContactCaseStoreError:
+        abort(503)
+    return jsonify({"ok": True, "created": created, "reference": case["reference"]}), (
+        201 if created else 200
+    )
+
+
 @admin_bp.get("/admin/contact-cases")
 def admin_contact_cases():
     _require_contact_case_admin()
@@ -1014,7 +1043,7 @@ def admin_contact_cases():
     topic = request.args.get("topic") or None
     if status not in (None, *contact_case.STATUSES):
         status = None
-    if topic not in (None, *contact_cases.TOPICS):
+    if topic not in (None, *contact_cases.ADMIN_TOPICS):
         topic = None
     try:
         cases = contact_case.list_cases(status=status, topic=topic)
@@ -1025,7 +1054,7 @@ def admin_contact_cases():
         "admin/contact_cases.html",
         cases=cases,
         counts=counts,
-        topics=contact_cases.TOPICS,
+        topics=contact_cases.ADMIN_TOPICS,
         statuses=contact_case.STATUSES,
         selected_status=status,
         selected_topic=topic,

@@ -144,7 +144,7 @@ def parse_fact(form, *, today, case_id=None):
     return fact
 
 
-# vnb_process_entries.id is a PostgreSQL INTEGER.
+# vnb_process_entries.entry_id is a PostgreSQL INTEGER.
 ENTRY_ID_MAX = 2**31 - 1
 
 

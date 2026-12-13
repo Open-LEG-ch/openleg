@@ -24747,3 +24747,8 @@ msgstr "Save as a fact with this case as its source"
 #: templates/admin/contact_case.html:99
 msgid "Legen Sie zuerst einen VNB-Prozesseintrag an."
 msgstr "Create a DSO process entry first."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:344
+msgid "Website-Änderung"
+msgstr "Website change"

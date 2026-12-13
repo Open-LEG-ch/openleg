@@ -221,6 +221,7 @@ also_copy = [
     "vnb_calculated_values.py",
     "vnb_exchange.py",
     "vnb_process_directory.py",
+    "website_changes.py",
     "wsgi.py",
 ]
 

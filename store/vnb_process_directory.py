@@ -69,6 +69,15 @@ def list_entries():
         return [dict(row) for row in cur.fetchall()]
 
 
+def entry_exists(entry_id):
+    """Whether the entry exists; tells an internal job nothing else."""
+    with _get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT 1 FROM vnb_process_entries WHERE entry_id = %s", (entry_id,)
+        )
+        return cur.fetchone() is not None
+
+
 def get_entry(entry_id):
     """Return the entry with every fact version (newest first) and its LEGs."""
     with _get_connection() as conn, conn.cursor() as cur:

@@ -179,14 +179,18 @@ workspace reset or expiry; they do not enter regulated meter or billing tables.
 
 - **Tables:** `contact_cases`, `contact_case_messages`, `contact_case_events`
   (schema in `store/contact_case.py`, called by `store/schema.py`).
-- **Holds:** one case per public topic-form submission: `topic`, `status`
+- **Holds:** one case per public topic-form submission or website change
+  report: `topic`, `status`
   (`open`, `answered`, `closed`), `submitter_name`, `submitter_email`, `locale`,
   the topic's structured `fields` (VNB process: VNB, filing channel, source
   link; filing report: VNB, filing channel, filing date, outcome; SDAT
-  onboarding and pilot partner: organisation and whether it is a VNB or a LEG),
+  onboarding and pilot partner: organisation and whether it is a VNB or a LEG;
+  website change: VNB name, page URL, observation time, content fingerprint
+  and the optional directory entry ID),
   the AgentMail `thread_id`, the confirmation delivery state and timestamps,
   and `form_nonce`, the random one-time value from the signed form token that
-  stops a token opening a second case, `answered_through_id`, the newest
+  stops a token opening a second case (for a website change, a hash of page
+  URL and fingerprint, so a resent report opens no second case), `answered_through_id`, the newest
   message log entry a team reply has answered, and `attention`
   (`body_unavailable` when an inbound body above the webhook's inline limit
   could not be loaded from AgentMail, or its HTML held no readable text within
@@ -200,7 +204,9 @@ workspace reset or expiry; they do not enter regulated meter or billing tables.
   `agentmail_sender.py`; inbound replies arrive through the verified AgentMail webhook, matched by thread.
 - **Owner:** the platform operator.
 - **Sensitivity:** personal contact data and free text the submitter chose to
-  send. The confirmation email never repeats submitted text. Unmatched inbound
+  send. Website change cases, opened by the internal website monitor through
+  `POST /api/internal/website-changes`, have no submitter email and refuse
+  reports holding an email address or phone number. The confirmation email never repeats submitted text. Unmatched inbound
   mail stays in `store/ops` with only the short preview.
 - **Resident-visible:** no; the public form writes, only OpenLEG admin pages read.
 - **Consent gate:** none; the form names the purpose, AgentMail as processor

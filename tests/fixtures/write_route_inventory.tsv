@@ -29,6 +29,7 @@ default,oauth,worker	admin.admin_withdraw_calculated_values	/admin/vnb-calculate
 default,oauth,worker	admin.api_internal_agentmail	/api/internal/agentmail	OPTIONS POST	token	Svix webhook signature, or X-Internal-Token when signing is unconfigured.
 default,oauth,worker	admin.api_internal_lea_report	/api/internal/lea-report	OPTIONS POST	token	X-Internal-Token from an internal job.
 default,oauth,worker	admin.api_internal_ops_snapshot	/api/internal/ops-snapshot	OPTIONS POST	token	X-Internal-Token from an internal job.
+default,oauth,worker	admin.api_internal_website_change	/api/internal/website-changes	OPTIONS POST	token	X-Internal-Token from the website monitor.
 default,oauth,worker	advisories.catalog	/api/admin/advisories/v1/catalog	GET HEAD OPTIONS POST	token	X-Admin-Token required by the advisory catalog admin gate.
 default,oauth,worker	advisories.owner_action	/api/equipment/v1/records/<uuid:equipment_id>/advisories/<uuid:advisory_id>/<int:revision>/actions	OPTIONS POST	session_csrf	Dashboard owner session and advisory _actor CSRF check.
 default,oauth,worker	advisories.owner_form_action	/dashboard/equipment/<uuid:equipment_id>/advisories/<uuid:advisory_id>/<int:revision>/actions	OPTIONS POST	session_csrf	Dashboard owner session and advisory _actor CSRF check.

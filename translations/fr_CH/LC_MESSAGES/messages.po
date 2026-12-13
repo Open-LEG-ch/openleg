@@ -22426,3 +22426,8 @@ msgstr "Enregistrer comme fait avec cette demande comme source"
 #: templates/admin/contact_case.html:99
 msgid "Legen Sie zuerst einen VNB-Prozesseintrag an."
 msgstr "Créez d’abord une entrée dans le répertoire des processus GRD."
+
+#. Draft translation; native language and domain review pending.
+#: contact_cases.py:344
+msgid "Website-Änderung"
+msgstr "Modification du site web"
