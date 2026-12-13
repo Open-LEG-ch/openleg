@@ -854,10 +854,11 @@ def allowed_operations(case):
 
 def reply_refusal(case):
     """Why the case takes no reply now, or None when it does."""
-    if REPLY not in _STATUS_OPERATIONS[case["status"]]:
-        return Outcome.CASE_CLOSED
+    # A topic without replies never takes one, open or closed.
     if not topic_mail(case["topic"]).replies:
         return Outcome.NO_MAIL
+    if REPLY not in _STATUS_OPERATIONS[case["status"]]:
+        return Outcome.CASE_CLOSED
     if not case["submitter_email"]:
         return Outcome.NO_SUBMITTER
     return None

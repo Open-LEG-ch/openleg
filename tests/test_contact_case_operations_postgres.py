@@ -363,6 +363,26 @@ def test_replying_on_a_case_whose_topic_takes_no_mail_sends_nothing(module):
     assert contact_cases.allowed_operations(case) == {contact_cases.CLOSE}
 
 
+@pytest.mark.parametrize("body", ["Danke.", "", "x" * 20000])
+def test_a_closed_case_whose_topic_takes_no_mail_refuses_replies_as_no_mail(
+    module, body
+):
+    case = _with_thread(_internal_case())
+    contact_cases.close(case)
+    operator, csrf = contact_tests._operator(module.web)
+
+    result = contact_cases.reply(_fresh(case), body)
+    replied = operator.post(
+        f"/admin/contact-cases/{case['id']}/reply",
+        data={"body": body, "csrf_token": csrf},
+    )
+
+    assert result.outcome is Outcome.NO_MAIL
+    assert replied.status_code == 409
+    assert "Bestätigung erneut" not in replied.text
+    assert module.sender.replies == []
+
+
 @pytest.fixture
 def throwaway_topic(monkeypatch):
     topic = contact_cases.Topic(
