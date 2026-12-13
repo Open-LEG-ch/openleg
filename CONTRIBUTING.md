@@ -89,7 +89,8 @@ will be revisited when a second person gets write access.
 
 - Use present tense: "Add feature" not "Added feature"
 - Be concise but descriptive
-- Reference issues: "Fix #123: Description"
+- Reference issues with `Refs #123`. Use a closing keyword such as
+  `Closes #123` only when the change completes the issue's acceptance criteria
 
 #### Code Style
 

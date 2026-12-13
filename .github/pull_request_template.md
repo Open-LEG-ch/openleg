@@ -9,7 +9,7 @@ Closes #
 ## Scope and remaining work
 
 - [ ] This PR covers one verifiable outcome, or explains why coupled changes must ship together
-- [ ] I checked the issue's acceptance criteria and linked any deferred or incomplete work
+- [ ] If this PR has an issue, I checked its acceptance criteria and linked any deferred or incomplete work
 
 <!-- Link parent issues, dependencies, and follow-up issues where relevant. -->
 
