@@ -97,6 +97,9 @@ Storage lives in `store/`, one module per self-contained domain:
 | `store/access_token` | Hashed, single-use magic-link tokens, dashboard and municipality |
 | `store/advisories` | Immutable reviewed source revisions, source-review policy/history and private equipment acknowledgements |
 | `store/vnb_process_directory` | Private VNB process entries, append-only fact versions and LEG links |
+| `store/contact_case` | Contact cases with their append-only message and close/reopen logs, confirmation delivery state, reply attempts, AgentMail thread lookup, and the purge of closed cases after 12 months unless a directory fact cites them |
+| `store/sdat_replies` | Ledger of the SDAT replies OpenLEG owes as receiver, one row per territory, sender, DocumentID and reply kind, with send states and the admin summary |
+| `store/utility_intake` | Territory-scoped Netzbetreiber intake credentials (public key ID, secret digest, capabilities), rotation, revocation and the intake audit trail |
 
 The extraction is finished. `database.py` owns the connection pool,
 `get_connection`, the schema call, and the re-export block, and nothing else.
@@ -131,6 +134,10 @@ Domain logic sits above storage and stays free of SQL:
 | `interest_confirmation.py` | Building and coverage confirmation outcomes, then mail scheduling, deferred clustering, and municipality notification |
 | `vnb_process_directory.py` | VNB process fact kinds, verification statuses, source kinds and admin form validation |
 | `advisories.py` | Exact reviewed device identity, conservative version profiles, source-review freshness and private notice presentation |
+| `contact_cases.py` | The topic registry (form fields, reply templates, the mail each topic takes), opening every case through `open_case`, confirmation mail, inbound threading, and the reply, close and resend operations with their preconditions and `allowed_operations` |
+| `website_changes.py` | Website monitor reports: parsing, refusing personal data, checking the named VNB process entry, and building the case for the internal `website_change` topic. Writes no directory fact |
+| `sdat_replies.py` | Which SDAT reply a received delivery is owed (313, 312 or manual syntax-error handling), its working-day deadline, and sending due replies to the Datahub |
+| `utility_intake.py` | Netzbetreiber intake tokens and the E66 and calculated-values intake endpoints, each limited to the credential's territory and capabilities |
 
 ## Naming Rules
 
