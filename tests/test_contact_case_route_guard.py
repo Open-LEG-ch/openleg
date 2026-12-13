@@ -91,11 +91,20 @@ def _function(path, name):
 
 
 def _own_nodes(function):
-    """The function's nodes, without those of functions defined inside it."""
+    """The nodes the function runs itself.
+
+    Functions defined inside it are skipped, and so is a generator
+    expression's lazy part: only its first iterable runs right away.
+    """
     pending = list(function.body)
     while pending:
         node = pending.pop()
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+        if isinstance(
+            node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
+        ):
+            continue
+        if isinstance(node, ast.GeneratorExp):
+            pending.append(node.generators[0].iter)
             continue
         yield node
         pending.extend(ast.iter_child_nodes(node))
