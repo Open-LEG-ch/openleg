@@ -74,7 +74,7 @@ The version numbers can change when the repository updates its pins. The status 
 
 ## Getting oriented
 
-Start with [the architecture overview](architecture.md). It names the entry points, the connection seam and every shipped store module. [The German and French terminology table](glossary-de-fr.md) explains the domain terms you will meet in templates and messages.
+Start with [the architecture overview](architecture.md). It names the entry points, the connection seam and the store layout. [The German and French terminology table](glossary-de-fr.md) explains the domain terms you will meet in templates and messages.
 
 `scripts/contribute tour` and `scripts/contribute glossary` read a local glossary file. The domain glossary and module map are maintained privately and the repository does not ship them, so in a fresh clone both commands report that the file is missing.
 
