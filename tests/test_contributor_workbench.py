@@ -21,6 +21,29 @@ pytestmark = pytest.mark.contract
 _MATCH_MODULE_RUFF = object()
 
 
+# CONTEXT.md is maintained privately and not shipped, so the glossary and tour
+# commands are exercised against this synthetic copy.
+FIXTURE_CONTEXT = (
+    "# Context\n\n"
+    "## Domain Terms\n\n"
+    "| Term | Meaning |\n| --- | --- |\n"
+    "| LEG | Lokale Elektrizitaetsgemeinschaft |\n"
+    "| VNB | Verteilnetzbetreiber |\n\n"
+    "## Seams\n\n"
+    "- **`database.get_connection`** is the connection seam\n"
+    "- **`tenant.get_tenant_config`** is the tenant seam\n\n"
+    "## Module Names\n\n"
+    "| Module | Owns |\n| --- | --- |\n"
+    "| `store/building` | Building registrations |\n"
+    "| `store/billing` | LEG communities and invoices |\n"
+)
+
+
+@pytest.fixture
+def context_checkout(tmp_path):
+    return _context_checkout(tmp_path, FIXTURE_CONTEXT)
+
+
 def _fake_python(
     tmp_path,
     version,
@@ -81,7 +104,7 @@ def _ruff_pin(root=PROJECT_ROOT):
     )
 
 
-def _domain_terms(root=PROJECT_ROOT):
+def _domain_terms(root):
     context = (root / "CONTEXT.md").read_text(encoding="utf-8")
     section = context.split("## Domain Terms", 1)[1].split("\n## ", 1)[0]
     rows = [line for line in section.splitlines() if line.startswith("|")]
@@ -92,7 +115,7 @@ def _domain_terms(root=PROJECT_ROOT):
     }
 
 
-def _store_modules(root=PROJECT_ROOT):
+def _store_modules(root):
     context = (root / "CONTEXT.md").read_text(encoding="utf-8")
     section = context.split("## Module Names", 1)[1].split("\n## ", 1)[0]
     rows = [line for line in section.splitlines() if line.startswith("|")]
@@ -399,46 +422,46 @@ def test_doctor_reports_a_missing_ruff_pin_instead_of_crashing(tmp_path):
     assert "requirements-dev.txt" in output, output
 
 
-def test_glossary_term_prints_context_meaning():
+def test_glossary_term_prints_context_meaning(context_checkout):
     result = subprocess.run(
-        [CONTRIBUTE, "glossary", "LEG"],
-        cwd=PROJECT_ROOT,
+        [context_checkout / "scripts" / "contribute", "glossary", "LEG"],
+        cwd=context_checkout,
         capture_output=True,
         text=True,
         check=False,
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert result.stdout.strip() == _domain_terms()["LEG"]
+    assert result.stdout.strip() == _domain_terms(context_checkout)["LEG"]
 
 
-def test_bare_glossary_lists_every_context_term():
+def test_bare_glossary_lists_every_context_term(context_checkout):
     result = subprocess.run(
-        [CONTRIBUTE, "glossary"],
-        cwd=PROJECT_ROOT,
+        [context_checkout / "scripts" / "contribute", "glossary"],
+        cwd=context_checkout,
         capture_output=True,
         text=True,
         check=False,
     )
 
-    terms = _domain_terms()
+    terms = _domain_terms(context_checkout)
     output_lines = result.stdout.splitlines()
     assert result.returncode == 0, result.stdout + result.stderr
     assert len(output_lines) == len(terms)
     assert output_lines == [f"{term}: {meaning}" for term, meaning in terms.items()]
 
 
-def test_glossary_term_matching_is_case_insensitive():
+def test_glossary_term_matching_is_case_insensitive(context_checkout):
     uppercase = subprocess.run(
-        [CONTRIBUTE, "glossary", "LEG"],
-        cwd=PROJECT_ROOT,
+        [context_checkout / "scripts" / "contribute", "glossary", "LEG"],
+        cwd=context_checkout,
         capture_output=True,
         text=True,
         check=False,
     )
     lowercase = subprocess.run(
-        [CONTRIBUTE, "glossary", "leg"],
-        cwd=PROJECT_ROOT,
+        [context_checkout / "scripts" / "contribute", "glossary", "leg"],
+        cwd=context_checkout,
         capture_output=True,
         text=True,
         check=False,
@@ -448,10 +471,10 @@ def test_glossary_term_matching_is_case_insensitive():
     assert lowercase.stdout == uppercase.stdout
 
 
-def test_unknown_glossary_term_suggests_a_context_term():
+def test_unknown_glossary_term_suggests_a_context_term(context_checkout):
     result = subprocess.run(
-        [CONTRIBUTE, "glossary", "ZZZNOTATERM"],
-        cwd=PROJECT_ROOT,
+        [context_checkout / "scripts" / "contribute", "glossary", "ZZZNOTATERM"],
+        cwd=context_checkout,
         capture_output=True,
         text=True,
         check=False,
@@ -459,7 +482,7 @@ def test_unknown_glossary_term_suggests_a_context_term():
 
     output = result.stdout + result.stderr
     assert result.returncode != 0
-    assert any(term in output for term in _domain_terms())
+    assert any(term in output for term in _domain_terms(context_checkout))
 
 
 def test_glossary_command_result_drives_human_and_json_renderings(tmp_path):
@@ -613,10 +636,10 @@ def test_doctor_command_result_drives_human_and_json_renderings():
     }
 
 
-def test_tour_names_both_context_seams():
+def test_tour_names_both_context_seams(context_checkout):
     result = subprocess.run(
-        [CONTRIBUTE, "tour"],
-        cwd=PROJECT_ROOT,
+        [context_checkout / "scripts" / "contribute", "tour"],
+        cwd=context_checkout,
         capture_output=True,
         text=True,
         check=False,
@@ -628,10 +651,10 @@ def test_tour_names_both_context_seams():
     assert "tenant.get_tenant_config" in output
 
 
-def test_tour_lists_every_context_store_module():
+def test_tour_lists_every_context_store_module(context_checkout):
     result = subprocess.run(
-        [CONTRIBUTE, "tour"],
-        cwd=PROJECT_ROOT,
+        [context_checkout / "scripts" / "contribute", "tour"],
+        cwd=context_checkout,
         capture_output=True,
         text=True,
         check=False,
@@ -639,7 +662,7 @@ def test_tour_lists_every_context_store_module():
 
     output = result.stdout + result.stderr
     assert result.returncode == 0, output
-    assert all(module in output for module in _store_modules())
+    assert all(module in output for module in _store_modules(context_checkout))
 
 
 def test_missing_context_sections_are_reported_without_tracebacks(tmp_path):
@@ -1634,17 +1657,17 @@ def test_json_and_human_commands_use_identical_exit_codes(tmp_path):
     assert check_json.returncode == check_human.returncode
 
 
-def test_glossary_and_tour_json_emit_context_data():
+def test_glossary_and_tour_json_emit_context_data(context_checkout):
     glossary = subprocess.run(
-        [CONTRIBUTE, "glossary", "--json"],
-        cwd=PROJECT_ROOT,
+        [context_checkout / "scripts" / "contribute", "glossary", "--json"],
+        cwd=context_checkout,
         capture_output=True,
         text=True,
         check=False,
     )
     tour = subprocess.run(
-        [CONTRIBUTE, "tour", "--json"],
-        cwd=PROJECT_ROOT,
+        [context_checkout / "scripts" / "contribute", "tour", "--json"],
+        cwd=context_checkout,
         capture_output=True,
         text=True,
         check=False,
@@ -1657,10 +1680,11 @@ def test_glossary_and_tour_json_emit_context_data():
     assert glossary.stderr == ""
     assert tour.stderr == ""
     assert glossary_payload["terms"] == [
-        {"term": term, "meaning": meaning} for term, meaning in _domain_terms().items()
+        {"term": term, "meaning": meaning}
+        for term, meaning in _domain_terms(context_checkout).items()
     ]
     assert [item["module"] for item in tour_payload["store_modules"]] == (
-        _store_modules()
+        _store_modules(context_checkout)
     )
     assert all("purpose" in item for item in tour_payload["store_modules"])
 

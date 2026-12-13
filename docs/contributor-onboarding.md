@@ -74,51 +74,9 @@ The version numbers can change when the repository updates its pins. The status 
 
 ## Getting oriented
 
-Both orientation commands read `CONTEXT.md` when you run them. Start with the tour:
+Start with [the architecture overview](architecture.md). It names the entry points, the connection seam and every shipped store module. [The German and French terminology table](glossary-de-fr.md) explains the domain terms you will meet in templates and messages.
 
-```console
-$ scripts/contribute tour
-OpenLEG orientation
-Entry points
-- app.py: application factory and local development server
-- wsgi.py: production WSGI entry point
-- api_public.py: public JSON API
-Named seams
-- database.get_connection
-- tenant.get_tenant_config
-Store modules
-- store/building: Building registrations, consent-gated building reads, dashboard building data
-- store/cluster: Provisional cluster assignments and cluster metadata
-- store/ranking: PV snapshots, the ten-year panel, Rangliste read models
-- store/profile: Gemeindeprofil: ElCom tariffs, profiles, Sonnendach
-- store/billing: LEG communities, billing periods, versioned billing policies, atomic invoice approval snapshots, append-only invoice lifecycle audit
-- store/email_queue: Outbound mail queue
-- store/utility: EVU/VNB utility clients
-- store/utility_intake: territory-scoped utility intake credentials and audit
-- store/metering: Messpunkte, 15-minute E66 readings, SDAT import ledger
-- store/meter: Per-building meter readings from the upload path
-- store/registry: LEG registry entries and verification
-- store/tenant: White-label tenant configs
-- store/token: Auth and claim tokens
-- store/analytics: Event log and the aggregate counts the dashboards read
-- store/consent: The consent record a resident gives and can revoke
-- store/document: Generated LEG documents and their signing status
-- store/ops: LEA job reports and operational snapshots
-- store/access_token: Hashed, single-use magic-link tokens, dashboard and municipality
-Tests
-- tests/: pytest tests and contract tests
-Gate
-- scripts/test.sh gate
-```
-
-Ask the glossary for a domain term when a name is unfamiliar:
-
-```console
-$ scripts/contribute glossary LEG
-Lokale Elektrizitätsgemeinschaft. Neighbours who share locally produced electricity over the public grid at a reduced network fee. The product's reason to exist.
-```
-
-Run `scripts/contribute glossary` without a term to list every term.
+`scripts/contribute tour` and `scripts/contribute glossary` read a local glossary file. The domain glossary and module map are maintained privately and the repository does not ship them, so in a fresh clone both commands report that the file is missing.
 
 ## The rules that are not negotiable
 
