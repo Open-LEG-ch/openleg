@@ -1081,7 +1081,7 @@ def admin_insert_contact_case_template(case_id):
     typed = (request.form.get("body") or "").replace("\r\n", "\n").rstrip()
     if not typed.strip():
         typed = ""
-    if contact_cases.REPLY not in contact_cases.allowed_operations(case):
+    if contact_cases.reply_refusal(case) is contact_cases.Outcome.CASE_CLOSED:
         return _contact_case_page(
             case,
             error=_(
@@ -1102,8 +1102,11 @@ def admin_insert_contact_case_template(case_id):
 def _answered_message_id():
     """The newest message log id the reply form showed, or None."""
     value = request.form.get("answers", "")
-    if value.isascii() and value.isdigit() and len(value) <= 18:
-        return int(value)
+    # Any id the BIGINT log id column can hold.
+    if value.isascii() and value.isdigit() and len(value) <= 19:
+        number = int(value)
+        if number < 2**63:
+            return number
     return None
 
 

@@ -203,6 +203,19 @@ def test_closing_from_a_page_that_missed_new_mail_is_refused(module):
     assert _fresh(case)["status"] == "open"
 
 
+def test_closing_a_case_mail_reopened_after_loading_checks_the_new_mail(module):
+    case = _case()
+    seen = contact_case.list_messages(case["id"])[-1]["id"]
+    contact_cases.close(case)
+    loaded = _fresh(case)
+    _inbound(case)
+
+    result = contact_cases.close(loaded, last_seen=seen)
+
+    assert result.outcome is Outcome.NEWER_INBOUND
+    assert _fresh(case)["status"] == "open"
+
+
 def test_a_case_without_a_submitter_can_be_closed(module):
     case = _case(email="", confirmed=False)
 

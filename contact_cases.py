@@ -797,6 +797,15 @@ def allowed_operations(case):
     return frozenset(allowed)
 
 
+def reply_refusal(case):
+    """Why the case takes no reply now, or None when it does."""
+    if not case["submitter_email"]:
+        return Outcome.NO_SUBMITTER
+    if REPLY not in allowed_operations(case):
+        return Outcome.CASE_CLOSED
+    return None
+
+
 def reply(case, text, *, last_seen=None):
     """Send a team reply in the case thread and log it as outbound.
 
@@ -805,15 +814,16 @@ def reply(case, text, *, last_seen=None):
     the same rule ``close`` applies.
     """
     text = _reply_text(text)
-    if not case["submitter_email"]:
-        return Result(Outcome.NO_SUBMITTER, text)
+    refusal = reply_refusal(case)
+    if refusal is Outcome.NO_SUBMITTER:
+        return Result(refusal, text)
     if not text or len(text) > REPLY_MAX_CHARS:
         return Result(Outcome.REPLY_TEXT_INVALID, text)
     placeholder = unfilled_placeholder(case, text)
     if placeholder:
         return Result(Outcome.UNFILLED_PLACEHOLDER, text, placeholder)
-    if REPLY not in allowed_operations(case):
-        return Result(Outcome.CASE_CLOSED, text)
+    if refusal is not None:
+        return Result(refusal, text)
     try:
         sent = _send_reply(case, text, last_seen)
     except agentmail_sender.AgentMailSendError:
@@ -827,8 +837,8 @@ def close(case, *, last_seen=None):
     Without ``last_seen`` closing covers everything logged, the same rule
     ``reply`` applies.
     """
-    if CLOSE not in allowed_operations(case):
-        return Result(Outcome.UNCHANGED)
+    # The store decides under the case lock: inbound mail may have reopened
+    # a case this snapshot still shows as closed.
     try:
         closed = contact_case.close_case(case["id"], seen_through=last_seen)
     except contact_case.NewerInboundMessage:
