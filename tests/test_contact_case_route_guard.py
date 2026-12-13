@@ -50,3 +50,24 @@ def test_the_last_seen_message_accepts_every_log_id(answers, expected):
 
     with Flask(__name__).test_request_context(method="POST", data={"answers": answers}):
         assert admin._answered_message_id() == expected
+
+
+# Routes and templates that show or change a contact case.
+CASE_SOURCES = (
+    "admin.py",
+    "contact_routes.py",
+    "templates/admin/contact_case.html",
+    "templates/admin/contact_cases.html",
+)
+
+
+@pytest.mark.parametrize("path", CASE_SOURCES)
+def test_no_case_route_or_template_names_a_topic(path):
+    import contact_cases
+
+    source = (Path(__file__).parents[1] / path).read_text(encoding="utf-8")
+    # Behaviour per topic comes from the registry, never from a topic's name.
+    for key in contact_cases.ADMIN_TOPICS:
+        assert f"'{key}'" not in source, (path, key)
+        assert f'"{key}"' not in source, (path, key)
+    assert "WEBSITE_CHANGE" not in source, path

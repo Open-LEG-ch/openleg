@@ -100,6 +100,24 @@ SUBMITTER_MAIL = Mail(submitter=True, confirmation=True, replies=True)
 NO_MAIL = Mail(submitter=False, confirmation=False, replies=False)
 
 
+# Kinds of links a case field can be shown as on the admin pages.
+LINK_URL = "url"
+LINK_DIRECTORY_ENTRY = "directory_entry"
+
+
+@dataclass(frozen=True)
+class FieldLink:
+    """A case field the admin pages show as a link.
+
+    In the case list the link follows the topic's title, labelled with the
+    value of ``label_field`` when the topic gives one.
+    """
+
+    field: str
+    kind: str  # LINK_URL or LINK_DIRECTORY_ENTRY
+    label_field: str = ""
+
+
 @dataclass(frozen=True)
 class Topic:
     key: str
@@ -111,6 +129,7 @@ class Topic:
     # Every topic declares this; nothing infers it from the case data.
     mail: Mail
     reply_templates: tuple = field(default=())
+    field_links: tuple = field(default=())
 
 
 # Every public topic starts with the submitter and ends with the message.
@@ -386,6 +405,10 @@ INTERNAL_TOPICS = {
         next_step="",
         fields=(),
         mail=NO_MAIL,
+        field_links=(
+            FieldLink("page_url", LINK_URL, label_field="vnb_name"),
+            FieldLink("entry_id", LINK_DIRECTORY_ENTRY),
+        ),
     ),
 }
 # Every topic the admin case list can filter by.
@@ -404,6 +427,12 @@ def topic_for_slug(slug):
 def topic_title(key):
     topic = ADMIN_TOPICS.get(key)
     return topic.title if topic else key
+
+
+def field_links(key):
+    """The topic's linked case fields by field name; none for an unknown topic."""
+    topic = ADMIN_TOPICS.get(key)
+    return {link.field: link for link in topic.field_links} if topic else {}
 
 
 def topic_mail(key):

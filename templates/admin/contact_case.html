@@ -19,9 +19,10 @@
     <dt class="font-semibold">{{ _('Sprache') }}</dt><dd>{{ case.locale }}</dd>
     {% for key, value in case.fields.items() %}
     <dt class="font-semibold">{{ key }}</dt>
-    {% if case.topic == 'website_change' and key == 'page_url' %}
+    {% set link = field_links.get(key) %}
+    {% if link and link.kind == 'url' %}
     <dd><a class="text-brand underline" href="{{ value }}" rel="noopener noreferrer">{{ value }}</a></dd>
-    {% elif case.topic == 'website_change' and key == 'entry_id' %}
+    {% elif link and link.kind == 'directory_entry' %}
     <dd><a class="text-brand underline" href="{{ url_for('admin.admin_vnb_process_entry', entry_id=value) }}">{{ _('VNB-Prozesseintrag') }} {{ value }}</a></dd>
     {% else %}
     <dd>{{ value }}</dd>

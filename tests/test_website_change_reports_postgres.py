@@ -263,6 +263,7 @@ def test_the_case_list_filters_and_links_website_changes(contact):
 
     assert '<option value="website_change" selected>' in page
     assert page.count('href="/admin/contact-cases/') == 1
+    assert 'rel="noopener noreferrer">Netz Beispiel AG</a>' in page
     assert 'href="https://netz.example.ch/leg"' in page
     assert f'href="/admin/vnb-process-directory/{entry_id}"' in page
     assert "Website-Änderung" in page

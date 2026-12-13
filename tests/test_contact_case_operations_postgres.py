@@ -297,14 +297,14 @@ def test_resending_without_a_submitter_is_refused(module):
 # --- Topics that take no mail --------------------------------------------------
 
 
-def _internal_case(topic=contact_cases.WEBSITE_CHANGE):
+def _internal_case(topic=contact_cases.WEBSITE_CHANGE, fields=None):
     # An address on the case must not make an internal topic take mail.
     return contact_case.create_case(
         topic=topic,
         submitter_name="",
         submitter_email=SUBMITTER,
         locale="de-CH",
-        fields={},
+        fields=fields or {},
         message="Die Seite zur LEG-Anmeldung hat sich geändert.",
         form_nonce=secrets.token_hex(8),
     )
@@ -416,6 +416,7 @@ def throwaway_topic(monkeypatch):
         next_step="",
         fields=(),
         mail=contact_cases.NO_MAIL,
+        field_links=(contact_cases.FieldLink("source", contact_cases.LINK_URL),),
     )
     monkeypatch.setitem(contact_cases.INTERNAL_TOPICS, topic.key, topic)
     monkeypatch.setitem(contact_cases.ADMIN_TOPICS, topic.key, topic)
@@ -423,7 +424,8 @@ def throwaway_topic(monkeypatch):
 
 
 def test_a_second_internal_topic_needs_only_a_registry_entry(module, throwaway_topic):
-    case = _with_thread(_internal_case(throwaway_topic.key))
+    source = "https://quelle.example.ch/seite"
+    case = _with_thread(_internal_case(throwaway_topic.key, {"source": source}))
     operator, csrf = contact_tests._operator(module.web)
     path = f"/admin/contact-cases/{case['id']}"
 
@@ -439,6 +441,7 @@ def test_a_second_internal_topic_needs_only_a_registry_entry(module, throwaway_t
     assert "Bestätigung" not in page
     assert f'<option value="{throwaway_topic.key}" selected>' in listing
     assert "Wegwerfthema" in listing
+    assert page.count(f'href="{source}"') == listing.count(f'href="{source}"') == 1
     assert "<td>sent</td>" not in listing
     assert (replied.status_code, resent.status_code) == (409, 409)
     assert module.sender.sent == [] and module.sender.replies == []
