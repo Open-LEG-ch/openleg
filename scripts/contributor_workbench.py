@@ -715,6 +715,8 @@ def main() -> int:
             print(f"FAIL test: {error}")
             return 1
         return result.returncode
+    # CONTEXT.md is gitignored: the glossary and module map are maintained
+    # privately, so these two commands only work where a local copy exists.
     if args.command == "glossary":
         result = glossary_command(repo_root / "CONTEXT.md", args.term)
         print(result.render(args.json))

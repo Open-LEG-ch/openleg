@@ -32,7 +32,7 @@ def test_public_engineering_contract_keeps_project_rules_discoverable():
         assert section in content
 
     for reference in (
-        "CONTEXT.md",
+        "docs/architecture.md",
         "docs/frontend-build.md",
         "docs/public-site-release-contract.md",
         "scripts/tdd_cycle.sh gate",

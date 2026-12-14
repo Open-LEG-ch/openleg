@@ -104,7 +104,7 @@ infomaniak_*
 !/CONTRIBUTING.md
 !/SECURITY.md
 !/design.md
-!/CONTEXT.md
+/CONTEXT.md
 
 # Private planning, strategy, ops docs (explicit, defense in depth)
 archive/

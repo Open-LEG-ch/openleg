@@ -72,7 +72,9 @@ def test_onboarding_guide_links_only_tracked_public_files() -> None:
 
     assert resolved == {
         "CONTRIBUTING.md",
+        "docs/architecture.md",
         "docs/codex-execution.md",
+        "docs/glossary-de-fr.md",
         "docs/repo-boundary.md",
     }
     assert resolved <= tracked
