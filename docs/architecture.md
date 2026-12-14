@@ -5,7 +5,8 @@ This public repository contains product runtime code, tests, templates, public
 docs, and CI. Production operations and secret handling belong outside this
 repository.
 
-Domain vocabulary and seam names: `CONTEXT.md`.
+The domain glossary and module map are maintained privately. This document
+names the public seams and store modules.
 
 ## Runtime
 

@@ -33,7 +33,8 @@ All user-facing German text uses Schweizer Hochdeutsch:
 ## Architecture
 
 The backend is Flask on Python 3.11, with PostgreSQL 16, Redis 7, and Caddy.
-Domain vocabulary and module seam names live in `CONTEXT.md`.
+The domain glossary and module map are maintained privately. `docs/architecture.md`
+names the public seams and store modules.
 
 ## Data Layer
 
