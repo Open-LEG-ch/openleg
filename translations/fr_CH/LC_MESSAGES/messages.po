@@ -21612,8 +21612,8 @@ msgstr "La procédure de votre gestionnaire de réseau n’est pas encore enregi
 
 #. Draft translation; native language and domain review pending.
 #: admin.py:840
-msgid "Schreiben Sie eine Antwort mit höchstens 10'000 Zeichen."
-msgstr "Rédigez une réponse de 10'000 caractères au maximum."
+msgid "Schreiben Sie eine Antwort mit höchstens %(limit)s Zeichen."
+msgstr "Rédigez une réponse de %(limit)s caractères au maximum."
 
 #. Draft translation; native language and domain review pending.
 #: admin.py:850

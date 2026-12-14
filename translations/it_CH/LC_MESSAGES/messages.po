@@ -24212,8 +24212,8 @@ msgstr "La procedura del vostro gestore di rete non è ancora registrata."
 
 #. Draft translation; native language and domain review pending.
 #: admin.py:840
-msgid "Schreiben Sie eine Antwort mit höchstens 10'000 Zeichen."
-msgstr "Scrivete una risposta di al massimo 10'000 caratteri."
+msgid "Schreiben Sie eine Antwort mit höchstens %(limit)s Zeichen."
+msgstr "Scrivete una risposta di al massimo %(limit)s caratteri."
 
 #. Draft translation; native language and domain review pending.
 #: admin.py:850
