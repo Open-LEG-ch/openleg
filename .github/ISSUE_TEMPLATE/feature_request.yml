@@ -20,7 +20,17 @@ body:
     id: solution
     attributes:
       label: Proposed solution
-      description: How would this feature work?
+      description: Describe one independently verifiable outcome. Use a parent issue with sub-issues for a larger initiative.
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance criteria
+      description: What observable behavior will show this outcome is complete?
+      placeholder: |
+        - [ ] Given ..., when ..., then ...
     validations:
       required: true
 

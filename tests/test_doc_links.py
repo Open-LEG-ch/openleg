@@ -117,7 +117,6 @@ def _public_docs():
         "README.md",
         "CONTRIBUTING.md",
         "SECURITY.md",
-        "CONTEXT.md",
     ]
     docs_dir = os.path.join(PROJECT_ROOT, "docs")
     if os.path.isdir(docs_dir):
