@@ -163,13 +163,33 @@ def parse_community_id(form):
     return _text(form, "community_id", COMMUNITY_ID_MAX)
 
 
+def shown_fact(fact):
+    """A stored fact version with what every page shows for it.
+
+    ``label`` and ``status_label`` are msgids. ``display_value`` is a msgid
+    when ``value_is_msgid`` is true and otherwise the stored text, so free text
+    that equals a choice label stays untranslated. So does a stored value of
+    a choice kind that matches no choice, since the database does not check
+    values against the vocabulary.
+    """
+    kind = FACT_KINDS[fact["kind"]]
+    choices = dict(kind.choices)
+    return {
+        **fact,
+        "label": kind.label,
+        "display_value": choices.get(fact["value"], fact["value"]),
+        "value_is_msgid": fact["value"] in choices,
+        "status_label": VERIFICATION_STATUSES[fact["verification_status"]],
+    }
+
+
 def current_facts(facts):
-    """Group fact versions by kind in vocabulary order, newest version first."""
+    """Every fact kind in vocabulary order with its shown versions, newest first."""
     return [
-        (kind, [fact for fact in facts if fact["kind"] == kind]) for kind in FACT_KINDS
+        {
+            "kind": kind,
+            "label": spec.label,
+            "versions": [shown_fact(fact) for fact in facts if fact["kind"] == kind],
+        }
+        for kind, spec in FACT_KINDS.items()
     ]
-
-
-def display_value(kind, value):
-    """The msgid for a choice value, or the stored text."""
-    return dict(FACT_KINDS[kind].choices).get(value, value)

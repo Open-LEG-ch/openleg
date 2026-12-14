@@ -700,3 +700,65 @@ def test_only_the_leg_admin_overview_reads_the_directory(
         assert reads == [], path
     assert _overview(founder, own).status_code == 200
     assert reads == [own]
+
+
+def _record_rendered_facts(web, link_to=None):
+    from tests.test_vnb_process_directory import RECORDED_FACTS
+
+    client, csrf = _operator(web)
+    path = _entry_path(_create(client, csrf, "Netz Darstellung AG"))
+    for fact in RECORDED_FACTS:
+        response = _fact(
+            client,
+            csrf,
+            path,
+            **fact,
+            source_kind="admin_note",
+            source_url="",
+            source_note="Telefon",
+        )
+        assert response.status_code == 302
+    if link_to:
+        _link(client, csrf, path, link_to)
+    return client, path
+
+
+@pytest.mark.parametrize("lang", ["de-CH", "fr-CH", "it-CH", "en"])
+def test_the_entry_page_renders_each_fact_in_the_viewer_language(web, lang):
+    from tests.test_vnb_process_directory import RENDERED_FACTS
+
+    client, path = _record_rendered_facts(web)
+
+    page = client.get(path, query_string={"lang": lang})
+
+    assert page.status_code == 200
+    rows = []
+    for kind in ("filing_channel", "sdat_channel"):
+        section = page.text.split(f'aria-labelledby="fact-{kind}"', 1)[1]
+        section = section.split("</section>", 1)[0]
+        label = re.search(r"<h3[^>]*>(.*?)</h3>", section).group(1)
+        cells = re.findall(r"<td>(.*?)</td>", section, re.DOTALL)
+        rows.append((unescape(label), unescape(cells[0]), unescape(cells[-1])))
+    assert rows == RENDERED_FACTS[lang]
+
+
+@pytest.mark.parametrize("lang", ["de-CH", "fr-CH", "it-CH", "en"])
+def test_the_formation_view_renders_each_fact_in_the_viewer_language(web, legs, lang):
+    from tests.test_vnb_process_directory import RENDERED_FACTS
+
+    _record_rendered_facts(web, link_to=legs["own"])
+
+    page = _persona(web, "founder").get(
+        "/leg/dashboard", query_string={"cid": legs["own"], "lang": lang}
+    )
+
+    assert page.status_code == 200
+    section = page.text.split("data-vnb-process", 1)[1].split("</section>", 1)[0]
+    rows = re.findall(
+        r'<dt class="font-semibold">(.*?)</dt>\s*'
+        r'<dd class="break-words">(.*?)</dd>\s*'
+        r'<dd class="text-ink-muted">.*?· (.*?)</dd>',
+        section,
+        re.DOTALL,
+    )
+    assert [tuple(map(unescape, row)) for row in rows] == RENDERED_FACTS[lang]

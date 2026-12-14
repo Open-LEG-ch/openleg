@@ -122,23 +122,26 @@ def _formation_vnb_process(community_id: str) -> dict | None:
         return None
     if linked is None:
         return {"linked": False, "vnb_name": None, "facts": []}
-    by_kind = {fact["kind"]: fact for fact in linked["facts"]}
+    # The read holds only the current version of each kind.
+    facts = [
+        group["versions"][0]
+        for group in vnb_process_directory.current_facts(linked["facts"])
+        if group["versions"]
+    ]
     return {
         "linked": True,
         "vnb_name": linked["vnb_name"],
+        # Sources stay on the admin pages.
         "facts": [
             {
-                "label": vnb_process_directory.FACT_KINDS[kind].label,
-                "value": vnb_process_directory.display_value(kind, fact["value"]),
-                "value_is_msgid": bool(vnb_process_directory.FACT_KINDS[kind].choices),
+                "label": fact["label"],
+                "display_value": fact["display_value"],
+                "value_is_msgid": fact["value_is_msgid"],
                 "observed_on": fact["observed_on"],
                 "status": fact["verification_status"],
-                "status_label": vnb_process_directory.VERIFICATION_STATUSES[
-                    fact["verification_status"]
-                ],
+                "status_label": fact["status_label"],
             }
-            for kind in vnb_process_directory.FACT_KINDS
-            if (fact := by_kind.get(kind))
+            for fact in facts
         ],
     }
 

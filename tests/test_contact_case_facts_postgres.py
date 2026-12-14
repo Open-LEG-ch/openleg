@@ -295,3 +295,33 @@ def test_free_text_that_matches_a_choice_label_stays_untranslated(contact):
     assert response.status_code == 303
     assert re.search(r"= Portal\b", page)
     assert "= Portail" not in page
+
+
+@pytest.mark.parametrize("lang", ["de-CH", "fr-CH", "it-CH", "en"])
+def test_the_case_page_renders_each_cited_fact_in_the_viewer_language(
+    contact, lang, monkeypatch
+):
+    from tests.test_vnb_process_directory import RECORDED_FACTS, RENDERED_FACTS
+
+    # Italian and English need the released language set.
+    monkeypatch.setitem(contact.web.config, "SITE_RELEASE_ENABLED", True)
+    _submit(contact.web.test_client())
+    case = _only_case()
+    entry_id = _entry()
+    operator, csrf = _operator(contact.web)
+    for fact in RECORDED_FACTS:
+        response = operator.post(
+            f"/admin/contact-cases/{case['id']}/facts",
+            data=_fact_form(entry_id, csrf, **fact),
+        )
+        assert response.status_code == 303
+
+    page = operator.get(
+        f"/admin/contact-cases/{case['id']}", query_string={"lang": lang}
+    )
+
+    assert page.status_code == 200
+    rows = re.findall(
+        r"^\s*(.+?) = (.*?)\n\s*\([^,\n]*\d+, (.+?),\s*$", page.text, re.MULTILINE
+    )
+    assert [tuple(map(html.unescape, row)) for row in rows] == RENDERED_FACTS[lang]

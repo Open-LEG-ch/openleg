@@ -986,7 +986,10 @@ def _contact_case_page(
         abort(503)
     try:
         entries = db.list_vnb_process_entries()
-        cited_facts = db.list_vnb_process_facts_citing_case(case["id"])
+        cited_facts = [
+            directory.shown_fact(fact)
+            for fact in db.list_vnb_process_facts_citing_case(case["id"])
+        ]
     except psycopg2.Error:
         abort(503)
     return render_template(

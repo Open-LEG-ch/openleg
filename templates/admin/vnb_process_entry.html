@@ -10,11 +10,11 @@
   {% if error %}<p class="mb-4" role="alert">{{ error }}</p>{% endif %}
 
   <h2 class="text-xl font-bold mb-4">{{ _('Fakten') }}</h2>
-  {% for kind, versions in facts %}
+  {% for group in facts %}{% set kind = group.kind %}
   <section class="mb-6" aria-labelledby="fact-{{ kind }}">
-    <h3 id="fact-{{ kind }}" class="font-bold">{{ _(directory.FACT_KINDS[kind].label) }}</h3>
-    {% if versions %}
-    <div class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-brand focus-visible:-outline-offset-2" role="region" tabindex="0" aria-label="{{ _(directory.FACT_KINDS[kind].label) }}">
+    <h3 id="fact-{{ kind }}" class="font-bold">{{ _(group.label) }}</h3>
+    {% if group.versions %}
+    <div class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-brand focus-visible:-outline-offset-2" role="region" tabindex="0" aria-label="{{ _(group.label) }}">
       <table class="w-full text-sm bg-white">
         <thead class="bg-sky">
           <tr>
@@ -26,14 +26,14 @@
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200">
-        {% for fact in versions %}
+        {% for fact in group.versions %}
           <tr>
             <th scope="row" class="px-4 py-2 text-left">{{ fact.version }}{% if loop.first %} ({{ _('aktuell') }}){% endif %}</th>
-            <td>{{ _(directory.display_value(kind, fact.value)) if directory.FACT_KINDS[kind].choices else fact.value }}</td>
+            <td>{{ _(fact.display_value) if fact.value_is_msgid else fact.display_value }}</td>
             <td>{{ _(directory.SOURCE_KINDS[fact.source_kind]) }}:
               {% if fact.source_kind == 'url' %}{{ fact.source_url }}{% elif fact.source_kind == 'admin_note' %}{{ fact.source_note }}{% else %}<a class="text-brand underline" href="{{ url_for('admin.admin_contact_case', case_id=fact.source_case_id | int) }}">{{ fact.source_case_reference or fact.source_case_id }}</a>{% endif %}</td>
             <td><time datetime="{{ fact.observed_on.isoformat() }}">{{ fact.observed_on.strftime('%d.%m.%Y') }}</time></td>
-            <td>{{ _(directory.VERIFICATION_STATUSES[fact.verification_status]) }}</td>
+            <td>{{ _(fact.status_label) }}</td>
           </tr>
         {% endfor %}
         </tbody>

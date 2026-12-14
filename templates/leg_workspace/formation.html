@@ -72,7 +72,7 @@
     {% for fact in vnb_process.facts %}
     <div class="grid gap-1 py-3 sm:grid-cols-3" data-verification="{{ fact.status }}">
       <dt class="font-semibold">{{ _(fact.label) }}</dt>
-      <dd class="break-words">{{ _(fact.value) if fact.value_is_msgid else fact.value }}</dd>
+      <dd class="break-words">{{ _(fact.display_value) if fact.value_is_msgid else fact.display_value }}</dd>
       <dd class="text-ink-muted">{{ _('Beobachtet am') }} <time datetime="{{ fact.observed_on.isoformat() }}">{{ fact.observed_on.strftime('%d.%m.%Y') }}</time> · {{ _(fact.status_label) }}</dd>
     </div>
     {% endfor %}
