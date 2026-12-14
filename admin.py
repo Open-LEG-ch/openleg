@@ -990,6 +990,8 @@ def _contact_case_page(
         messages=messages,
         events=events,
         topic_title=contact_cases.topic_title(case["topic"]),
+        mail=contact_cases.topic_mail(case["topic"]),
+        field_links=contact_cases.field_links(case["topic"]),
         reply_templates=contact_cases.reply_templates(case),
         operations=contact_cases.allowed_operations(case),
         reply_max_chars=contact_cases.REPLY_MAX_CHARS,
@@ -1052,6 +1054,8 @@ def admin_contact_cases():
         cases=cases,
         counts=counts,
         topics=contact_cases.ADMIN_TOPICS,
+        topic_mail=contact_cases.topic_mail,
+        field_links=contact_cases.field_links,
         statuses=contact_case.STATUSES,
         selected_status=status,
         selected_topic=topic,
@@ -1123,7 +1127,7 @@ def admin_reply_contact_case(case_id):
     outcome = result.outcome
     if outcome is contact_cases.Outcome.DONE:
         return redirect(url_for("admin.admin_contact_case", case_id=case_id), code=303)
-    if outcome is contact_cases.Outcome.NO_SUBMITTER:
+    if outcome in (contact_cases.Outcome.NO_MAIL, contact_cases.Outcome.NO_SUBMITTER):
         abort(409)
     if outcome is contact_cases.Outcome.REPLY_TEXT_INVALID:
         error = _(
@@ -1207,7 +1211,10 @@ def admin_resend_contact_case_confirmation(case_id):
         result = contact_cases.resend_confirmation(case)
     except contact_case.ContactCaseStoreError:
         abort(503)
-    if result.outcome is contact_cases.Outcome.NO_SUBMITTER:
+    if result.outcome in (
+        contact_cases.Outcome.NO_MAIL,
+        contact_cases.Outcome.NO_SUBMITTER,
+    ):
         abort(409)
     if result.outcome is contact_cases.Outcome.SEND_FAILED:
         return _contact_case_page(

@@ -3,7 +3,8 @@
 
 A contact case is one submission from a public topic form plus the email
 exchange that follows. Topics form a closed registry; each declares its form
-fields, its German source labels and its reply templates. The case is saved
+fields, its German source labels, its reply templates and the mail its cases
+take. Internal topics take none, and every mail operation checks that. The case is saved
 before any mail goes out, and every outbound message goes through
 ``agentmail_sender``. A failed confirmation is recorded on the case and can be
 resent from the admin case page.
@@ -76,6 +77,48 @@ class ReplyTemplate:
 
 
 @dataclass(frozen=True)
+class Mail:
+    """What mail a topic's cases take.
+
+    ``submitter``: the case has a submitter with an email address.
+    ``confirmation``: the submitter gets a confirmation that starts the thread.
+    ``replies``: the team can reply in that thread.
+    """
+
+    submitter: bool
+    confirmation: bool
+    replies: bool
+
+    def __post_init__(self):
+        if (self.confirmation or self.replies) and not self.submitter:
+            raise ValueError("mail to a submitter needs a submitter")
+
+
+# Public topics: a submitter who gets a confirmation and team replies.
+SUBMITTER_MAIL = Mail(submitter=True, confirmation=True, replies=True)
+# Internal topics: opened by a job, no submitter and no mail.
+NO_MAIL = Mail(submitter=False, confirmation=False, replies=False)
+
+
+# Kinds of links a case field can be shown as on the admin pages.
+LINK_URL = "url"
+LINK_DIRECTORY_ENTRY = "directory_entry"
+
+
+@dataclass(frozen=True)
+class FieldLink:
+    """A case field the admin pages show as a link.
+
+    In the case list the link follows the topic's title, labelled with the
+    value of ``label_field`` when the topic gives one.
+    """
+
+    field: str
+    kind: str  # LINK_URL or LINK_DIRECTORY_ENTRY
+    label_field: str = ""
+
+
+@dataclass(frozen=True)
 class Topic:
     key: str
     slug: str
@@ -83,7 +126,10 @@ class Topic:
     intro: str
     next_step: str
     fields: tuple
+    # Every topic declares this; nothing infers it from the case data.
+    mail: Mail
     reply_templates: tuple = field(default=())
+    field_links: tuple = field(default=())
 
 
 # Every public topic starts with the submitter and ends with the message.
@@ -156,6 +202,7 @@ TOPICS = {
                 ),
             ),
         ),
+        mail=SUBMITTER_MAIL,
         reply_templates=(
             ReplyTemplate(
                 "question",
@@ -225,6 +272,7 @@ TOPICS = {
                 hint=_NO_CUSTOMER_DATA,
             ),
         ),
+        mail=SUBMITTER_MAIL,
         reply_templates=(
             ReplyTemplate(
                 "question",
@@ -271,6 +319,7 @@ TOPICS = {
                 hint=_NO_CUSTOMER_DATA,
             ),
         ),
+        mail=SUBMITTER_MAIL,
         reply_templates=(
             ReplyTemplate(
                 "answer",
@@ -318,6 +367,7 @@ TOPICS = {
                 hint=_NO_CUSTOMER_DATA,
             ),
         ),
+        mail=SUBMITTER_MAIL,
         reply_templates=(
             ReplyTemplate(
                 "call",
@@ -342,8 +392,9 @@ TOPICS = {
 }
 _BY_SLUG = {topic.slug: topic for topic in TOPICS.values()}
 
-# Topics that only internal jobs open. They have no public form, no submitter
-# email and therefore no confirmation or reply (see website_changes.py).
+# Topics that only internal jobs open. They have no public form and take no
+# mail (see website_changes.py). Another internal topic needs only an entry
+# here: the case pages and operations ask the topic's ``mail``.
 WEBSITE_CHANGE = "website_change"
 INTERNAL_TOPICS = {
     WEBSITE_CHANGE: Topic(
@@ -353,6 +404,11 @@ INTERNAL_TOPICS = {
         intro="",
         next_step="",
         fields=(),
+        mail=NO_MAIL,
+        field_links=(
+            FieldLink("page_url", LINK_URL, label_field="vnb_name"),
+            FieldLink("entry_id", LINK_DIRECTORY_ENTRY),
+        ),
     ),
 }
 # Every topic the admin case list can filter by.
@@ -371,6 +427,18 @@ def topic_for_slug(slug):
 def topic_title(key):
     topic = ADMIN_TOPICS.get(key)
     return topic.title if topic else key
+
+
+def field_links(key):
+    """The topic's linked case fields by field name; none for an unknown topic."""
+    topic = ADMIN_TOPICS.get(key)
+    return {link.field: link for link in topic.field_links} if topic else {}
+
+
+def topic_mail(key):
+    """The mail a topic's cases take; none for a topic the registry lacks."""
+    topic = ADMIN_TOPICS.get(key)
+    return topic.mail if topic else NO_MAIL
 
 
 def reply_templates(case):
@@ -661,8 +729,11 @@ def send_confirmation(case):
     """Send the confirmation that starts the case thread; record the outcome.
 
     Returns True when sent, False when the attempt failed and None when
-    another attempt holds the case's confirmation claim.
+    nothing was attempted: the topic sends no confirmation, or another
+    attempt holds the case's confirmation claim.
     """
+    if not topic_mail(case["topic"]).confirmation:
+        return None
     if not contact_case.claim_confirmation(case["id"]):
         return None
     sender = agentmail_sender.current()
@@ -764,12 +835,24 @@ _STATUS_OPERATIONS = {
 _MAIL_OPERATIONS = frozenset({REPLY, RESEND_CONFIRMATION})
 
 
+def _mail_operations(mail):
+    """The mail operations a topic's ``Mail`` declaration allows."""
+    allowed = set()
+    if mail.replies:
+        allowed.add(REPLY)
+    if mail.confirmation:
+        allowed.add(RESEND_CONFIRMATION)
+    return allowed
+
+
 class Outcome(enum.Enum):
     """What an admin operation on a case did, or why it did nothing."""
 
     DONE = "done"
     # Nothing left to do: already closed, confirmation sent or being sent.
     UNCHANGED = "unchanged"
+    # The case's topic takes no mail of this kind.
+    NO_MAIL = "no_mail"
     NO_SUBMITTER = "no_submitter"
     CASE_CLOSED = "case_closed"
     REPLY_TEXT_INVALID = "reply_text_invalid"
@@ -790,6 +873,7 @@ class Result:
 def allowed_operations(case):
     """The admin operations the case allows in its current state."""
     allowed = set(_STATUS_OPERATIONS[case["status"]])
+    allowed -= _MAIL_OPERATIONS - _mail_operations(topic_mail(case["topic"]))
     if not case["submitter_email"]:
         allowed -= _MAIL_OPERATIONS
     if case["confirmation_state"] == "sent":
@@ -801,6 +885,8 @@ def reply_refusal(case):
     """Why the case takes no reply now, or None when it does."""
     if REPLY not in _STATUS_OPERATIONS[case["status"]]:
         return Outcome.CASE_CLOSED
+    if not topic_mail(case["topic"]).replies:
+        return Outcome.NO_MAIL
     if not case["submitter_email"]:
         return Outcome.NO_SUBMITTER
     return None
@@ -814,6 +900,9 @@ def reply(case, text, *, last_seen=None):
     the same rule ``close`` applies.
     """
     text = _reply_text(text)
+    # A topic without replies refuses every reply, open or closed.
+    if not topic_mail(case["topic"]).replies:
+        return Result(Outcome.NO_MAIL, text)
     refusal = reply_refusal(case)
     if refusal is Outcome.NO_SUBMITTER:
         return Result(refusal, text)
@@ -848,6 +937,8 @@ def close(case, *, last_seen=None):
 
 def resend_confirmation(case):
     """Send a confirmation that failed or was never sent."""
+    if not topic_mail(case["topic"]).confirmation:
+        return Result(Outcome.NO_MAIL)
     if not case["submitter_email"]:
         return Result(Outcome.NO_SUBMITTER)
     if RESEND_CONFIRMATION not in allowed_operations(case):
