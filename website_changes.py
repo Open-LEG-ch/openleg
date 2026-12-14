@@ -9,6 +9,9 @@ A report writes no directory fact on its own.
 Reports carry no personal data: a field that looks like an email address or
 a phone number is refused instead of being stored. The same page and content
 fingerprint open one case; the monitor may resend a report safely.
+
+This module only parses and validates reports. ``contact_cases.open_case``
+opens the case and handles the resend.
 """
 
 import datetime
@@ -19,7 +22,7 @@ import re
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 import contact_cases
-from store import contact_case
+import database
 
 VNB_NAME_MAX = 200
 PAGE_URL_MAX = 500
@@ -312,36 +315,35 @@ def parse(report, *, now=None):
     return parsed
 
 
-def _nonce(report):
+def _idempotency_key(report):
     digest = hashlib.sha256(
         f"{report['page_url']}\n{report['content_fingerprint']}".encode()
     ).hexdigest()
     return f"website-change:{digest}"
 
 
-def open_case(report):
-    """Open the case for a parsed report; (case, created)."""
+def accept(payload, *, now=None):
+    """The case a valid report opens, or InvalidReport naming the bad field.
+
+    A named directory entry must exist. The check tells the monitor nothing
+    else about the directory; a storage outage raises psycopg2.Error.
+    """
+    report = parse(payload, now=now)
+    entry_id = report["entry_id"]
+    if entry_id is not None and not database.vnb_process_entry_exists(entry_id):
+        raise InvalidReport("unknown_entry", "entry_id")
     fields = {
         name: report[name]
         for name in ("vnb_name", "page_url", "observed_at", "content_fingerprint")
     }
-    if report["entry_id"] is not None:
-        fields["entry_id"] = report["entry_id"]
-    nonce = _nonce(report)
-    # A purge may remove the earlier case between the two statements.
-    for _attempt in range(2):
-        case = contact_case.create_case(
-            topic=contact_cases.WEBSITE_CHANGE,
-            submitter_name=SUBMITTER_NAME,
-            submitter_email="",
-            locale=LOCALE,
-            fields=fields,
-            message=report["summary"],
-            form_nonce=nonce,
-        )
-        if case is not None:
-            return case, True
-        existing = contact_case.case_by_nonce(nonce)
-        if existing is not None:
-            return existing, False
-    raise contact_case.ContactCaseStoreError("website change case not saved")
+    if entry_id is not None:
+        fields["entry_id"] = entry_id
+    return contact_cases.NewCase(
+        topic=contact_cases.WEBSITE_CHANGE,
+        submitter_name=SUBMITTER_NAME,
+        submitter_email="",
+        locale=LOCALE,
+        fields=fields,
+        message=report["summary"],
+        idempotency_key=_idempotency_key(report),
+    )

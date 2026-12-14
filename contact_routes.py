@@ -90,12 +90,14 @@ def topic_form(slug):
             status=422,
         )
     try:
-        case = contact_cases.open_case(
-            topic, values, locale=select_locale(), form_nonce=form_nonce
+        case, created = contact_cases.open_case(
+            contact_cases.form_case(
+                topic, values, locale=select_locale(), form_nonce=form_nonce
+            )
         )
     except contact_case.ContactCaseStoreError:
         raise ServiceUnavailable from None
-    if case is None:
+    if not created:
         # A replayed token: same page as a first submit, no case, no mail.
         return _page(topic, submitted=True)
     try:
