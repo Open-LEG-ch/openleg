@@ -13,6 +13,7 @@ used to send arbitrary content to a third party.
 """
 
 import datetime
+import hashlib
 import logging
 import re
 import secrets
@@ -685,6 +686,21 @@ def send_confirmation(case):
     return True
 
 
+def _reply_hash(*parts):
+    return hashlib.sha256("\0".join(parts).encode()).hexdigest()
+
+
+def reply_idempotency_key(case, message_id, text):
+    """One provider key per reply text to one message of the case.
+
+    A retry after the reply went out but was not logged reuses the key, so
+    the provider returns the first reply instead of sending it again. A
+    different text, or an answer to a newer message, gets its own key.
+    """
+    digest = _reply_hash(message_id, case["submitter_email"], text)
+    return f"contact-case-{case['reference']}-reply-{digest}"
+
+
 class ReplyUnavailable(RuntimeError):
     """The case has no thread to reply in, or it is closed."""
 
@@ -693,20 +709,32 @@ def reply(case, text, *, answering=None):
     """Send a team reply in the case thread and log it as outbound.
 
     ``answering`` is the newest message log id the admin saw; inbound mail
-    logged after it stays unanswered.
+    logged after it stays unanswered. Sending the same text again resumes
+    the last attempt: until it is logged, the retry answers the same message
+    under the same provider key; once logged, a retry with nothing newer to
+    answer sends nothing. Either way the submitter gets the reply once.
     """
     sender = agentmail_sender.current()
     target = contact_case.reply_target(case["id"], answering)
     if sender is None or target is None or case["status"] == "closed":
         raise ReplyUnavailable
-    message_id, through = target
-    sent = sender.reply(message_id=message_id, to=case["submitter_email"], text=text)
+    body_hash = _reply_hash(case["submitter_email"], text)
+    attempt = contact_case.begin_reply(case["id"], body_hash, *target)
+    if attempt["logged_id"] is not None:
+        return
+    sent = sender.reply(
+        message_id=attempt["message_id"],
+        to=case["submitter_email"],
+        text=text,
+        idempotency_key=reply_idempotency_key(case, attempt["message_id"], text),
+    )
     if not contact_case.record_reply(
         case["id"],
         sender=TEAM_SENDER,
         body=text,
         provider_message_id=sent.message_id,
-        answered_through=through,
+        answered_through=attempt["answered_through"],
+        attempt_id=attempt["id"],
     ):
         raise ReplyUnavailable
 

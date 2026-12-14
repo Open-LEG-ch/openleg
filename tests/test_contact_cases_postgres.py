@@ -38,6 +38,7 @@ class RecordingSender:
         self.fail = False
         self.during_send = None
         self.stored = {}
+        self.reply_keys = {}
         self._count = 0
 
     def _next(self):
@@ -61,13 +62,19 @@ class RecordingSender:
         )
         return agentmail_sender.SentMessage(f"msg-{number}", f"thread-{number}")
 
-    def reply(self, *, message_id, to, text):
+    def reply(self, *, message_id, to, text, idempotency_key=None):
+        """Like the provider, a repeated key returns the first reply unsent."""
+        if idempotency_key in self.reply_keys:
+            return self.reply_keys[idempotency_key]
         if self.during_send is not None:
             hook, self.during_send = self.during_send, None
             hook()
         number = self._next()
         self.replies.append({"message_id": message_id, "to": to, "text": text})
-        return agentmail_sender.SentMessage(f"reply-{number}", "thread-reply")
+        sent = agentmail_sender.SentMessage(f"reply-{number}", "thread-reply")
+        if idempotency_key is not None:
+            self.reply_keys[idempotency_key] = sent
+        return sent
 
     def get_message(self, message_id):
         if message_id not in self.stored:
@@ -439,6 +446,328 @@ def test_a_failed_reply_changes_nothing(contact):
     assert response.status_code == 503
     assert contact_case.get_case(case["id"])["status"] == "open"
     assert len(contact_case.list_messages(case["id"])) == 1
+
+
+def _fail_logging_once(monkeypatch):
+    record_reply = contact_case.record_reply
+    calls = []
+
+    def record_reply_once_unavailable(*args, **kwargs):
+        calls.append(None)
+        if len(calls) == 1:
+            raise contact_case.ContactCaseStoreError("Contact case storage unavailable")
+        return record_reply(*args, **kwargs)
+
+    monkeypatch.setattr(contact_case, "record_reply", record_reply_once_unavailable)
+
+
+def _outbound(case_id):
+    return [
+        message["body"]
+        for message in contact_case.list_messages(case_id)
+        if message["direction"] == "outbound"
+    ]
+
+
+def test_a_reply_retried_after_logging_failed_reaches_the_submitter_once(
+    contact, monkeypatch
+):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    _fail_logging_once(monkeypatch)
+
+    first = operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+    retry = operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+
+    assert (first.status_code, retry.status_code) == (503, 303)
+    assert [mail["text"] for mail in contact.sender.replies] == ["Danke"]
+    assert _outbound(case["id"]) == ["Danke"]
+    assert contact_case.get_case(case["id"])["status"] == "answered"
+
+
+@pytest.mark.parametrize("reloaded", [True, False])
+def test_a_reply_retried_after_the_thread_moved_on_is_still_sent_once(
+    contact, monkeypatch, reloaded
+):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    _fail_logging_once(monkeypatch)
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+    _post_event(client, _inbound("thread-1", message_id="in-later"))
+    retry = {"body": "Danke", "csrf_token": csrf}
+    if reloaded:
+        page = operator.get(f"/admin/contact-cases/{case['id']}")
+        retry["answers"] = re.search(r'name="answers" value="(\d+)"', page.text)[1]
+
+    assert operator.post(path, data=retry).status_code == 303
+
+    assert contact.sender.replies == [
+        {"message_id": "msg-1", "to": SUBMITTER, "text": "Danke"}
+    ]
+    assert _outbound(case["id"]) == ["Danke"]
+    # The retry answers only what the first attempt answered.
+    assert contact_case.get_case(case["id"])["status"] == "open"
+
+
+def _answers(operator, case_id):
+    page = operator.get(f"/admin/contact-cases/{case_id}")
+    return re.search(r'name="answers" value="(\d+)"', page.text)[1]
+
+
+@pytest.mark.parametrize("retry_from", ["same form", "reloaded page", "no answers"])
+def test_a_retry_after_the_reply_was_logged_reports_success_once(
+    contact, monkeypatch, retry_from
+):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    answers = _answers(operator, case["id"])
+    record_reply = contact_case.record_reply
+    calls = []
+
+    def logged_but_unacknowledged(*args, **kwargs):
+        calls.append(None)
+        logged = record_reply(*args, **kwargs)
+        if len(calls) == 1:
+            raise contact_case.ContactCaseStoreError("Contact case storage unavailable")
+        return logged
+
+    monkeypatch.setattr(contact_case, "record_reply", logged_but_unacknowledged)
+    data = {"body": "Danke", "csrf_token": csrf, "answers": answers}
+
+    first = operator.post(path, data=data)
+    if retry_from == "reloaded page":
+        data["answers"] = _answers(operator, case["id"])
+    elif retry_from == "no answers":
+        del data["answers"]
+    retry = operator.post(path, data=data)
+
+    assert (first.status_code, retry.status_code) == (503, 303)
+    assert [mail["text"] for mail in contact.sender.replies] == ["Danke"]
+    assert _outbound(case["id"]) == ["Danke"]
+
+
+def test_a_retry_racing_a_successful_retry_is_not_sent_again(contact, monkeypatch):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    _fail_logging_once(monkeypatch)
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+    _post_event(client, _inbound("thread-1", message_id="in-later"))
+    # A second tab loads the page before the first tab's retry succeeds.
+    second_tab = _answers(operator, case["id"])
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+
+    late = operator.post(
+        path, data={"body": "Danke", "csrf_token": csrf, "answers": second_tab}
+    )
+
+    assert late.status_code == 303
+    assert len(contact.sender.replies) == 1
+    assert _outbound(case["id"]) == ["Danke"]
+
+
+def test_the_same_text_answering_newer_mail_is_sent_again(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+    _post_event(client, _inbound("thread-1", message_id="in-later"))
+
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+
+    assert [mail["message_id"] for mail in contact.sender.replies] == [
+        "msg-1",
+        "in-later",
+    ]
+    assert _outbound(case["id"]) == ["Danke", "Danke"]
+    assert contact_case.get_case(case["id"])["status"] == "answered"
+
+
+def test_an_unlogged_attempt_keeps_its_target_while_the_provider_key_lives(
+    contact, monkeypatch
+):
+    import database
+
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    _fail_logging_once(monkeypatch)
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+    with database.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE contact_case_reply_attempts "
+            "SET attempted_at = attempted_at - interval '23 hours 30 minutes'"
+        )
+    _post_event(client, _inbound("thread-1", message_id="in-later"))
+
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+
+    assert len(contact.sender.replies) == 1
+    assert _outbound(case["id"]) == ["Danke"]
+
+
+def test_the_same_text_a_day_later_is_sent_again(contact):
+    import database
+
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+    with database.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE contact_case_reply_attempts "
+            "SET attempted_at = attempted_at - interval '26 hours'"
+        )
+
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+
+    assert len(contact.sender.replies) == 2
+    assert _outbound(case["id"]) == ["Danke", "Danke"]
+
+
+def _age_attempts(interval):
+    import database
+
+    with database.get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE contact_case_reply_attempts "
+            "SET attempted_at = attempted_at - %s::interval",
+            (interval,),
+        )
+
+
+def test_an_attempt_ages_from_its_last_send_not_its_first(contact, monkeypatch):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    contact.sender.fail = True
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+    contact.sender.fail = False
+    _age_attempts("24 hours")
+    _fail_logging_once(monkeypatch)
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+    _age_attempts("2 hours")
+    _post_event(client, _inbound("thread-1", message_id="in-later"))
+
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+
+    assert len(contact.sender.replies) == 1
+    assert _outbound(case["id"]) == ["Danke"]
+
+
+def test_another_reply_after_a_lost_acknowledgement_does_not_resend_it(
+    contact, monkeypatch
+):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    record_reply = contact_case.record_reply
+    calls = []
+
+    def logged_but_unacknowledged(*args, **kwargs):
+        calls.append(None)
+        logged = record_reply(*args, **kwargs)
+        if len(calls) == 1:
+            raise contact_case.ContactCaseStoreError("Contact case storage unavailable")
+        return logged
+
+    monkeypatch.setattr(contact_case, "record_reply", logged_but_unacknowledged)
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+    operator.post(path, data={"body": "Noch eine Frage", "csrf_token": csrf})
+
+    operator.post(
+        path,
+        data={
+            "body": "Danke",
+            "csrf_token": csrf,
+            "answers": _answers(operator, case["id"]),
+        },
+    )
+
+    assert [mail["text"] for mail in contact.sender.replies] == [
+        "Danke",
+        "Noch eine Frage",
+    ]
+    assert _outbound(case["id"]) == ["Danke", "Noch eine Frage"]
+
+
+def test_the_same_text_answers_mail_that_arrived_while_it_was_sending(contact):
+    client = contact.web.test_client()
+    _submit(client)
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    contact.sender.during_send = lambda: _post_event(
+        client, _inbound("thread-1", message_id="in-late")
+    )
+    operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+
+    operator.post(
+        path,
+        data={
+            "body": "Danke",
+            "csrf_token": csrf,
+            "answers": _answers(operator, case["id"]),
+        },
+    )
+
+    assert len(contact.sender.replies) == 2
+    assert _outbound(case["id"]) == ["Danke", "Danke"]
+    assert contact_case.get_case(case["id"])["status"] == "answered"
+
+
+def test_two_different_replies_to_one_case_are_both_sent(contact):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    page = operator.get(f"/admin/contact-cases/{case['id']}")
+    answers = re.search(r'name="answers" value="(\d+)"', page.text)[1]
+
+    for text in ("Danke", "Noch eine Frage"):
+        operator.post(path, data={"body": text, "csrf_token": csrf, "answers": answers})
+
+    assert [mail["text"] for mail in contact.sender.replies] == [
+        "Danke",
+        "Noch eine Frage",
+    ]
+    assert _outbound(case["id"]) == ["Danke", "Noch eine Frage"]
+
+
+def test_a_reply_that_failed_before_sending_is_sent_on_retry(contact):
+    _submit(contact.web.test_client())
+    case = _only_case()
+    operator, csrf = _operator(contact.web)
+    path = f"/admin/contact-cases/{case['id']}/reply"
+    contact.sender.fail = True
+    assert (
+        operator.post(path, data={"body": "Danke", "csrf_token": csrf}).status_code
+        == 503
+    )
+    contact.sender.fail = False
+
+    retry = operator.post(path, data={"body": "Danke", "csrf_token": csrf})
+
+    assert retry.status_code == 303
+    assert [mail["text"] for mail in contact.sender.replies] == ["Danke"]
+    assert _outbound(case["id"]) == ["Danke"]
 
 
 # --- Webhook threading -------------------------------------------------------------

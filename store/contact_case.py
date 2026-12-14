@@ -25,6 +25,9 @@ EVENT_ACTIONS = ("closed", "reopened")
 CONFIRMATION_STATES = ("pending", "sending", "sent", "failed")
 # A claim older than this belongs to an attempt that died mid-send.
 CONFIRMATION_CLAIM_MINUTES = 10
+# AgentMail forgets an idempotency key 24 hours after the send completes. An
+# unlogged reply attempt keeps its target until the key has surely expired.
+REPLY_ATTEMPT_HOURS = 25
 _REFERENCE_PREFIX = "K-"
 
 
@@ -94,6 +97,16 @@ def create_tables(cur):
         );
         CREATE INDEX IF NOT EXISTS contact_case_events_case
             ON contact_case_events (case_id, id);
+        CREATE TABLE IF NOT EXISTS contact_case_reply_attempts (
+            id BIGSERIAL PRIMARY KEY,
+            case_id BIGINT NOT NULL REFERENCES contact_cases ON DELETE CASCADE,
+            body_hash TEXT NOT NULL,
+            message_id TEXT NOT NULL,
+            answered_through BIGINT NOT NULL,
+            attempted_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            logged_id BIGINT,
+            UNIQUE (case_id, body_hash)
+        );
     """)
 
 
@@ -308,13 +321,95 @@ def reply_target(case_id, answering=None):
     return row["message_id"], row["through_id"]
 
 
-def record_reply(case_id, *, sender, body, provider_message_id, answered_through):
+def begin_reply(case_id, body_hash, message_id, answered_through):
+    """Start a reply attempt for one reply text, or resume the last one.
+
+    ``message_id`` and ``answered_through`` are the target the admin's page
+    resolves to now. Returns the attempt as a row with ``id``, ``message_id``,
+    ``answered_through`` and ``logged_id``:
+
+    - An unlogged attempt keeps its first target while its provider key may
+      still live, so a retry is deduplicated even after the thread moved on.
+      Resuming it counts as a new send attempt for its age.
+    - A logged attempt means the reply already went out (``logged_id`` is
+      set; nothing is to be sent) when the page predates the logged entry,
+      or shows no inbound mail newer than what the attempt answered.
+    - Otherwise, or ``REPLY_ATTEMPT_HOURS`` after the last send attempt, the
+      attempt starts over with the current target and a new id.
+    """
+    with _cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO contact_case_reply_attempts
+                (case_id, body_hash, message_id, answered_through)
+            VALUES (%s, %s, %s, %s)
+            ON CONFLICT (case_id, body_hash) DO NOTHING
+            RETURNING id, message_id, answered_through, logged_id
+            """,
+            (case_id, body_hash, message_id, answered_through),
+        )
+        row = cur.fetchone()
+        if row is not None:
+            return row
+        cur.execute(
+            """
+            SELECT a.id, a.message_id, a.answered_through, a.logged_id,
+                   a.attempted_at < CURRENT_TIMESTAMP
+                                    - make_interval(hours => %(hours)s) AS expired,
+                   EXISTS (
+                       SELECT 1 FROM contact_case_messages m
+                       WHERE m.case_id = a.case_id AND m.direction = 'inbound'
+                         AND m.id > a.answered_through AND m.id <= %(through)s
+                   ) AS newer_inbound
+            FROM contact_case_reply_attempts a
+            WHERE a.case_id = %(case)s AND a.body_hash = %(hash)s
+            FOR UPDATE
+            """,
+            {
+                "hours": REPLY_ATTEMPT_HOURS,
+                "through": answered_through,
+                "case": case_id,
+                "hash": body_hash,
+            },
+        )
+        row = cur.fetchone()
+        if not row["expired"]:
+            if row["logged_id"] is None:
+                cur.execute(
+                    """
+                    UPDATE contact_case_reply_attempts
+                    SET attempted_at = CURRENT_TIMESTAMP WHERE id = %s
+                    """,
+                    (row["id"],),
+                )
+                return row
+            if answered_through < row["logged_id"] or not row["newer_inbound"]:
+                return row
+        cur.execute(
+            """
+            UPDATE contact_case_reply_attempts
+            SET id = DEFAULT, message_id = %s, answered_through = %s,
+                attempted_at = CURRENT_TIMESTAMP, logged_id = NULL
+            WHERE case_id = %s AND body_hash = %s
+            RETURNING id, message_id, answered_through, logged_id
+            """,
+            (message_id, answered_through, case_id, body_hash),
+        )
+        return cur.fetchone()
+
+
+def record_reply(
+    case_id, *, sender, body, provider_message_id, answered_through, attempt_id=None
+):
     """Log a sent team reply; mark the case answered up to ``answered_through``.
 
     Inbound entries logged after the highest id any reply answered stay
     unanswered: the case remains open and waits since the oldest of them. A
     reply from an older page never lowers that id. A case closed while the
-    reply was sending stays closed, but the sent reply is still logged.
+    reply was sending stays closed, but the sent reply is still logged. A
+    reply already logged under the same provider message id is left as it is.
+    The reply attempt ``attempt_id`` remembers the entry, unless a newer
+    attempt replaced it.
     """
     with _cursor() as cur:
         # Lock first: the pending query below then sees every inbound entry
@@ -329,6 +424,17 @@ def record_reply(case_id, *, sender, body, provider_message_id, answered_through
         row = cur.fetchone()
         if row is None:
             return False
+        cur.execute(
+            """
+            SELECT id FROM contact_case_messages
+            WHERE case_id = %s AND provider_message_id = %s
+            """,
+            (case_id, provider_message_id),
+        )
+        logged = cur.fetchone()
+        if logged is not None:
+            _attempt_logged(cur, attempt_id, logged["id"])
+            return True
         if row["status"] == "closed":
             # Stay closed, but keep the boundary: a later reopening must not
             # count messages this reply already answered as waiting.
@@ -336,7 +442,8 @@ def record_reply(case_id, *, sender, body, provider_message_id, answered_through
                 "UPDATE contact_cases SET answered_through_id = %s WHERE id = %s",
                 (row["through"], case_id),
             )
-            _insert_outbound(cur, case_id, sender, body, provider_message_id)
+            entry = _insert_outbound(cur, case_id, sender, body, provider_message_id)
+            _attempt_logged(cur, attempt_id, entry)
             return True
         through = row["through"]
         cur.execute(
@@ -361,8 +468,17 @@ def record_reply(case_id, *, sender, body, provider_message_id, answered_through
             """,
             {"case": case_id, "through": through, "oldest": oldest},
         )
-        _insert_outbound(cur, case_id, sender, body, provider_message_id)
+        entry = _insert_outbound(cur, case_id, sender, body, provider_message_id)
+        _attempt_logged(cur, attempt_id, entry)
     return True
+
+
+def _attempt_logged(cur, attempt_id, entry_id):
+    if attempt_id is not None:
+        cur.execute(
+            "UPDATE contact_case_reply_attempts SET logged_id = %s WHERE id = %s",
+            (entry_id, attempt_id),
+        )
 
 
 def _insert_outbound(cur, case_id, sender, body, provider_message_id):
@@ -371,9 +487,11 @@ def _insert_outbound(cur, case_id, sender, body, provider_message_id):
         INSERT INTO contact_case_messages
             (case_id, direction, sender, body, provider_message_id)
         VALUES (%s, 'outbound', %s, %s, %s)
+        RETURNING id
         """,
         (case_id, sender, _cap(body), provider_message_id),
     )
+    return cur.fetchone()["id"]
 
 
 def _timestamp(value):

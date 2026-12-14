@@ -177,8 +177,9 @@ workspace reset or expiry; they do not enter regulated meter or billing tables.
 
 ## store/contact_case
 
-- **Tables:** `contact_cases`, `contact_case_messages`, `contact_case_events`
-  (schema in `store/contact_case.py`, called by `store/schema.py`).
+- **Tables:** `contact_cases`, `contact_case_messages`, `contact_case_events`,
+  `contact_case_reply_attempts` (schema in `store/contact_case.py`, called by
+  `store/schema.py`).
 - **Holds:** one case per public topic-form submission or website change
   report: `topic`, `status`
   (`open`, `answered`, `closed`), `submitter_name`, `submitter_email`, `locale`,
@@ -197,7 +198,14 @@ workspace reset or expiry; they do not enter regulated meter or billing tables.
   the cap, and a placeholder was stored). The append-only message log holds each
   entry's `direction`, `sender`, `body` (capped at `MESSAGE_MAX_CHARS`) and
   time. The submission is the first entry. The append-only event log records
-  when an admin closed the case and when inbound mail reopened it.
+  when an admin closed the case and when inbound mail reopened it. A reply
+  attempt holds, per case and reply text, a hash of the recipient and text,
+  the provider message it answers, the log boundary, the time of its last
+  send attempt and, once logged, the outbound entry id. A retry of the same
+  text reuses the attempt's target and AgentMail idempotency key, or sends
+  nothing when the reply is already logged and the admin's page shows no
+  newer inbound mail. It is replaced by the
+  next attempt with the same text and deleted with its case.
 - **Purpose:** answer the submitter, record what OpenLEG learns about VNB
   processes and filings, and follow up on SDAT onboarding questions and pilot
   offers for the open filing packet. Outbound mail goes only through
