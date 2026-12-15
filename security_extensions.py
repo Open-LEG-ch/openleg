@@ -8,7 +8,7 @@ from threading import Lock
 from time import monotonic
 from weakref import WeakKeyDictionary
 
-from flask import current_app, request
+from flask import current_app, has_request_context, request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from limits import RateLimitItemPerDay, RateLimitItemPerHour
@@ -226,6 +226,11 @@ class RecipientMailAttempt:
     def __exit__(self, *_exc):
         self.release()
 
+    def _log_target(self):
+        return self.purpose or (
+            request.endpoint if has_request_context() else "<no request>"
+        )
+
     def reserve(self, email: str, *, cursor=None) -> bool:
         """Reserve one mail delivery without exposing its quota in HTTP."""
         if not limiter.enabled or limiter not in current_app.extensions.get(
@@ -265,14 +270,14 @@ class RecipientMailAttempt:
                 self.capped = True
                 current_app.logger.warning(
                     "Recipient mail limit reached at %s",
-                    self.purpose or request.endpoint,
+                    self._log_target(),
                 )
                 return False
             self._storage = storage
         except (RedisError, StorageError, DatabaseError):
             current_app.logger.warning(
                 "Recipient mail limiter unavailable at %s",
-                self.purpose or request.endpoint,
+                self._log_target(),
             )
             if self.purpose:
                 raise RuntimeError("Recipient mail limiter unavailable") from None

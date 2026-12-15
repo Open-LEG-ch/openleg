@@ -10,6 +10,8 @@ import secrets
 from types import SimpleNamespace
 
 import pytest
+from flask import has_request_context
+from redis.exceptions import ConnectionError
 
 import agentmail_sender
 import contact_cases
@@ -376,6 +378,35 @@ def test_confirmation_mail_is_capped_per_recipient(limited):
     )
     assert states == [("failed", "recipient_limit")] + [("sent", None)] * 3
     assert len(limited.sender.sent) == 3
+
+
+def test_resend_records_limiter_failure_without_request(limited, monkeypatch):
+    import security_extensions
+
+    def unavailable(*args):
+        raise ConnectionError("storage unavailable")
+
+    monkeypatch.setattr(security_extensions, "_reserve_mail_windows", unavailable)
+    with limited.web.app_context():
+        assert not has_request_context()
+        case = contact_case.create_case(
+            topic="vnb_process",
+            submitter_name="Erika Muster",
+            submitter_email=SUBMITTER,
+            locale="de_CH",
+            fields={},
+            message="Testmeldung",
+            form_nonce="resend-without-request",
+        )
+        result = contact_cases.resend_confirmation(case)
+
+    assert result.outcome == contact_cases.Outcome.SEND_FAILED
+    saved = contact_case.get_case(case["id"])
+    assert (saved["confirmation_state"], saved["confirmation_error"]) == (
+        "failed",
+        "limit_unavailable",
+    )
+    assert limited.sender.sent == []
 
 
 # --- Admin pages -----------------------------------------------------------------
