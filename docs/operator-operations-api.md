@@ -4,8 +4,13 @@ The authoritative machine-readable contract for MCP and CLI consumers is
 [operator-v1.yaml](openapi/operator-v1.yaml). Route coverage and PostgreSQL-backed
 HTTP response tests check it against the running operator blueprint.
 
-All endpoints use `Authorization: Bearer …`, are scoped by the community in the
-path, and return `schema_version: operator-api/1`. A credential needs the
+Download the running build's contract with `GET /api/operator/v1/openapi.yaml`.
+Use the same path on your own instance. This public endpoint serves the committed
+YAML as `application/yaml` and ignores the `Authorization` header.
+[Download the hosted contract](https://openleg.ch/api/operator/v1/openapi.yaml).
+
+Operator operations use `Authorization: Bearer …`, are scoped by the community
+in the path, and return `schema_version: operator-api/1`. A credential needs the
 matching `*.read` or `*.mutate` capability. Cross-community access returns 404.
 
 Collections are available below
