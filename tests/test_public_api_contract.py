@@ -2,9 +2,11 @@
 """The committed public contract is served unchanged at the HTTP boundary."""
 
 import json
+import shlex
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import Mock, patch
+from urllib.parse import urlsplit
 
 import pytest
 import requests
@@ -25,6 +27,30 @@ def test_public_contract_is_served_as_json(client):
         (ROOT / "docs/openapi/public-v1.json").read_text()
     )
     assert response.get_json()["openapi"] == "3.1.0"
+
+
+def test_documented_municipality_tariff_example(client, mock_db):
+    examples = (ROOT / "docs/api-examples.md").read_text()
+    section = examples.split("## Tariffs\n", 1)[1].split("\n## ", 1)[0]
+    command, url = shlex.split(section.split("```bash\n", 1)[1].split("```", 1)[0])
+    assert command == "curl"
+    method = "get"  # curl with just a URL sends GET.
+    url = urlsplit(url)
+
+    spec_response = client.get("/api/v1/openapi.json")
+    assert spec_response.status_code == 200
+    spec = spec_response.get_json()
+    path = "/municipalities/{bfs}/tariffs"
+    assert method in spec["paths"][path]
+    assert url.path == spec["servers"][0]["url"] + path.format(bfs=261)
+
+    response = client.open(url.path, query_string=url.query, method=method.upper())
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["bfs_number"] == 261
+    assert payload["count"] == len(payload["tariffs"]) == 2
+    assert {row["year"] for row in payload["tariffs"]} == {2026}
+    mock_db.get_elcom_tariffs.assert_called_once_with(261, year=2026, strict=True)
 
 
 def test_public_routes_match_contract_in_both_directions(full_app_module):
