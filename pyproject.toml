@@ -10,6 +10,7 @@ markers = [
     "smoke: drives the running application end to end",
     "deploy: validates deployment artifacts (compose, Caddyfile, Dockerfile)",
     "contract: pins a repository boundary or policy invariant",
+    "fresh_village: the village fixture seeds from scratch instead of copying",
 ]
 
 [tool.ruff]

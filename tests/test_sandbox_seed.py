@@ -66,6 +66,7 @@ def test_lost_fixture_database_failure_cannot_start_seeding(tmp_path):
 
 
 @pytest.mark.integration
+@pytest.mark.fresh_village
 def test_new_village_has_august_draft_and_no_september_source(village):
     from datetime import datetime
 
@@ -118,6 +119,7 @@ def test_new_village_has_august_draft_and_no_september_source(village):
 
 
 @pytest.mark.integration
+@pytest.mark.fresh_village
 def test_seed_keeps_september_exercise_empty_and_august_approvable(village):
     from tests.test_sandbox_http import _csrf
     from tests.test_sandbox_metering import _workspace_connection

@@ -20,10 +20,12 @@ from psycopg2.extensions import make_dsn
 
 from sandbox_metering_fixtures import RECEIVER_EIC
 from sandbox_seed import SEED_VERSION
+from tests import golden_village
 
 
 @pytest.fixture
-def village(tmp_path, request):
+def village(tmp_path, request, monkeypatch):
+    """A gateway whose first villages are copies; see tests/golden_village.py."""
     from sandbox_runtime import create_gateway
 
     postgres_bin = os.environ.get(
@@ -31,6 +33,8 @@ def village(tmp_path, request):
     )
     if not (Path(postgres_bin) / "initdb").is_file():
         pytest.skip("requires local PostgreSQL 16 binaries")
+    if request.node.get_closest_marker("fresh_village") is None:
+        golden_village.install(monkeypatch, postgres_bin)
     gateway = create_gateway(
         tmp_path / "villages",
         postgres_bin=postgres_bin,
@@ -81,6 +85,7 @@ def test_gateway_restricts_objects_base_urls_forms_and_framing(village):
 
 
 @pytest.mark.integration
+@pytest.mark.fresh_village
 def test_gateway_and_product_worker_use_same_origin_styles(village):
     from sandbox_runtime import UnixConnection
 
@@ -389,6 +394,7 @@ def test_french_entry_keeps_the_selected_language_when_entering_the_village(vill
     assert "Village de démonstration" in response.text
 
 
+@pytest.mark.fresh_village
 @pytest.mark.integration
 @pytest.mark.parametrize("village", [{"site_release_enabled": True}], indirect=True)
 @pytest.mark.parametrize("language", ["en", "it-CH"])
@@ -425,6 +431,7 @@ def test_release_languages_survive_entry_management_and_reset(village, language)
     )
 
 
+@pytest.mark.fresh_village
 @pytest.mark.integration
 @pytest.mark.parametrize(
     "village", [{"origin": "https://sandbox.example.org"}], indirect=True
@@ -449,6 +456,7 @@ def test_https_gateway_enters_a_village_without_internal_redirects(village):
 
 
 @pytest.mark.integration
+@pytest.mark.fresh_village
 def test_restarting_a_product_worker_keeps_the_visitors_consent_choices(village):
     client = village.test_client()
     page = _enter(client)
@@ -481,6 +489,7 @@ def test_restarting_a_product_worker_keeps_the_visitors_consent_choices(village)
     assert profile["share_with_utility"] is True
 
 
+@pytest.mark.fresh_village
 @pytest.mark.integration
 @pytest.mark.parametrize("village", [{"max_upload_bytes": 65536}], indirect=True)
 def test_configured_upload_bound_is_enforced_before_forwarding_to_a_worker(village):
@@ -715,6 +724,7 @@ def test_proxy_preserves_encoded_path_characters(village):
         assert client.get(_path(client, path)).status_code == 404
 
 
+@pytest.mark.fresh_village
 @pytest.mark.integration
 def test_postgres_setup_failure_stops_the_cluster_it_started(
     village, tmp_path, monkeypatch
@@ -755,6 +765,7 @@ def test_postgres_setup_failure_stops_the_cluster_it_started(
 
 
 @pytest.mark.integration
+@pytest.mark.fresh_village
 def test_worker_tempfiles_stay_inside_the_disposable_workspace(village, monkeypatch):
     environment = {}
     original = subprocess.Popen
