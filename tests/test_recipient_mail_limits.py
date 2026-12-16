@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from flask import Flask, has_request_context
 from redis import Redis
 from redis.exceptions import ConnectionError
 
@@ -507,6 +508,62 @@ def test_ip_limit_still_applies_to_distinct_recipients(mail_app):
             == 200
         )
     assert _post_and_process(client, "/unsubscribe", 1, RECIPIENT).status_code == 429
+
+
+@pytest.fixture
+def reservation_app(monkeypatch):
+    from flask_limiter import Limiter
+    from flask_limiter.util import get_remote_address
+
+    import security_extensions
+
+    web = Flask(__name__)
+    web.config.update(
+        SECRET_KEY="synthetic-quota-key", RATELIMIT_STORAGE_URI="memory://"
+    )
+    monkeypatch.setattr(
+        security_extensions, "limiter", Limiter(get_remote_address, app=web)
+    )
+    return web
+
+
+def test_recipient_cap_without_request(reservation_app, caplog):
+    from security_extensions import RecipientMailAttempt
+
+    with reservation_app.app_context():
+        assert not has_request_context()
+        for _ in range(3):
+            with RecipientMailAttempt() as attempt:
+                assert attempt.reserve(RECIPIENT)
+                attempt.send(Mock())
+        with RecipientMailAttempt() as attempt:
+            assert attempt.reserve(RECIPIENT) is False
+            assert attempt.capped
+
+    assert "Recipient mail limit reached at <no request>" in caplog.messages
+
+
+def test_recipient_backend_error_without_request(reservation_app, monkeypatch, caplog):
+    import security_extensions as security
+
+    monkeypatch.setattr(
+        security,
+        "_reserve_mail_windows",
+        Mock(side_effect=ConnectionError("storage unavailable")),
+    )
+    with reservation_app.app_context():
+        assert not has_request_context()
+        with security.RecipientMailAttempt() as attempt:
+            assert attempt.reserve(RECIPIENT) is False
+            assert not attempt.capped
+        with security.RecipientMailAttempt(purpose="confirmation") as attempt:
+            with pytest.raises(
+                RuntimeError, match="^Recipient mail limiter unavailable$"
+            ):
+                attempt.reserve(RECIPIENT)
+
+    assert "Recipient mail limiter unavailable at <no request>" in caplog.messages
+    assert "Recipient mail limiter unavailable at confirmation" in caplog.messages
 
 
 def test_recipient_quota_uses_limiter_fallback(mail_app, monkeypatch, caplog):
