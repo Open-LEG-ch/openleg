@@ -660,7 +660,7 @@ def test_calculator_units_match_public_responses(client):
             "projections.items.annual_savings_chf": "Estimated household savings in CHF for this projection year.",
             "projections.items.cumulative_savings_chf": "Estimated household savings in CHF from year 1 through this projection year.",
             "grid_fee_savings_total_10y": "Total projected household savings in CHF over 10 years.",
-            "roi_years": "CHF 199 divided by the first year's household savings, in years. Null when those savings are zero or negative. Excludes the cost of the solar installation.",
+            "roi_years": "CHF 199 divided by the first year's household savings, in years, rounded to one decimal. Null when those savings are zero or negative. Excludes the cost of the solar installation.",
             "assumptions.community_size": "Number of households in the community.",
             "assumptions.grid_buy_price_rp": "Grid electricity purchase price in Rp./kWh.",
             "assumptions.grid_sell_price_rp": "Grid electricity sale price in Rp./kWh.",
