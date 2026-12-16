@@ -44,7 +44,9 @@ def test_documented_municipality_tariff_example(client, mock_db):
     assert method in spec["paths"][path]
     assert url.path == spec["servers"][0]["url"] + path.format(bfs=261)
 
-    response = client.open(url.path, query_string=url.query, method=method.upper())
+    # api_public keeps the database module it was first imported with.
+    with patch("api_public.db", mock_db):
+        response = client.open(url.path, query_string=url.query, method=method.upper())
     assert response.status_code == 200
     payload = response.get_json()
     assert payload["bfs_number"] == 261
