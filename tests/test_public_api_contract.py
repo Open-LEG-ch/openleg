@@ -594,3 +594,107 @@ def test_historical_municipality_rows_are_a_genuine_miss(client):
         )
 
     assert response.status_code != 503
+
+
+def test_calculator_units_match_public_responses(client):
+    from formation_wizard import calculate_savings_estimate
+
+    spec = client.get("/api/v1/openapi.json").get_json()
+    with patch(
+        "municipality_profile.db.get_elcom_tariffs",
+        return_value=[{"category": "H4", "grid_rp_kwh": 9.5, "total_rp_kwh": 27.5}],
+    ):
+        response = client.post(
+            "/api/v1/leg/value-gap",
+            json={
+                "bfs_number": 261,
+                "num_participants": 20,
+                "avg_consumption_kwh": 5000,
+            },
+        )
+    assert response.status_code == 200
+    gap = response.get_json()
+    assert gap["grid_fee_reduction"] == pytest.approx(3.8)
+    assert gap["annual_savings_per_household"] == pytest.approx(
+        gap["grid_fee_reduction"] * gap["avg_consumption_kwh"] / 100
+    )
+    assert gap["total_community_savings"] == pytest.approx(
+        gap["annual_savings_per_household"] * gap["num_participants"]
+    )
+
+    response = client.post(
+        "/api/v1/leg/financial-model",
+        json={
+            "bfs_number": 261,
+            "scenario": {"community_size": 10, "pv_kwp": 30, "consumption_kwh": 4500},
+        },
+    )
+    assert response.status_code == 200
+    model = response.get_json()
+    estimate = calculate_savings_estimate(4500, 30, 10)
+    assert model["assumptions"] == estimate["assumptions"]
+    projections = model["projections"]
+    assert [row["year"] for row in projections] == list(range(1, 11))
+    assert projections[0]["annual_savings_chf"] == estimate["annual_savings_chf"]
+    assert (
+        model["grid_fee_savings_total_10y"] == projections[-1]["cumulative_savings_chf"]
+    )
+    assert model["grid_fee_savings_total_10y"] == pytest.approx(
+        sum(row["annual_savings_chf"] for row in projections), abs=0.05
+    )
+
+    for path, descriptions in {
+        "/leg/value-gap": {
+            "bfs_number": "BFS municipality identifier.",
+            "annual_savings_per_household": "Estimated grid fee savings in CHF per household per year.",
+            "total_community_savings": "Estimated grid fee savings in CHF for all participants per year.",
+            "grid_fee_reduction": "Grid fee reduction in Rp./kWh for the requested tariff year.",
+            "num_participants": "Number of participating households.",
+            "avg_consumption_kwh": "Average annual consumption in kWh per household.",
+            "assumptions.grid_fee_rp_kwh": "H4 grid fee in Rp./kWh for the requested tariff year.",
+            "assumptions.assumed_consumption_kwh": "Typical H4 household consumption in kWh per year.",
+        },
+        "/leg/financial-model": {
+            "bfs_number": "BFS municipality identifier.",
+            "projections.items.year": "Projection year, counted from 1 to 10.",
+            "projections.items.annual_savings_chf": "Estimated household savings in CHF for this projection year.",
+            "projections.items.cumulative_savings_chf": "Estimated household savings in CHF from year 1 through this projection year.",
+            "grid_fee_savings_total_10y": "Total projected household savings in CHF over 10 years.",
+            "roi_years": "CHF 199 divided by the first year's household savings, in years, rounded to one decimal. Null when those savings are zero or negative. Excludes the cost of the solar installation.",
+            "assumptions.community_size": "Number of households in the community.",
+            "assumptions.grid_buy_price_rp": "Grid electricity purchase price in Rp./kWh.",
+            "assumptions.grid_sell_price_rp": "Grid electricity sale price in Rp./kWh.",
+            "assumptions.leg_price_rp": "LEG electricity price in Rp./kWh.",
+            "assumptions.solar_kwh_per_kwp": "Annual solar production in kWh per kWp of installed PV capacity.",
+        },
+    }.items():
+        content = spec["paths"][path]["post"]["responses"]["200"]["content"]
+        for field, description in descriptions.items():
+            schema = content["application/json"]["schema"]
+            for part in field.split("."):
+                schema = (
+                    schema["items"] if part == "items" else schema["properties"][part]
+                )
+                if "$ref" in schema:
+                    name = schema["$ref"].rsplit("/", 1)[-1]
+                    schema = spec["components"]["schemas"][name]
+            assert schema.get("description") == description, (path, field)
+
+
+@pytest.mark.parametrize(
+    ("annual_savings", "roi_years"),
+    [(-10, None), (0, None), (130, 1.5), (3015, 0.1)],
+)
+def test_roi_years_divides_the_fixed_amount_by_first_year_savings(
+    client, annual_savings, roi_years
+):
+    with patch(
+        "formation_wizard.calculate_savings_estimate",
+        return_value={"annual_savings_chf": annual_savings, "assumptions": {}},
+    ):
+        response = client.post("/api/v1/leg/financial-model", json={"bfs_number": 261})
+
+    assert response.status_code == 200
+    model = response.get_json()
+    assert model["projections"][0]["annual_savings_chf"] == annual_savings
+    assert model["roi_years"] == roi_years

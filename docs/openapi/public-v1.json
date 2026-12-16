@@ -1059,25 +1059,31 @@
                       "type": [
                         "integer",
                         "string"
-                      ]
+                      ],
+                      "description": "BFS municipality identifier."
                     },
                     "annual_savings_per_household": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "Estimated grid fee savings in CHF per household per year."
                     },
                     "total_community_savings": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "Estimated grid fee savings in CHF for all participants per year."
                     },
                     "grid_fee_reduction": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "Grid fee reduction in Rp./kWh for the requested tariff year."
                     },
                     "grid_level": {
                       "type": "string"
                     },
                     "num_participants": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "Number of participating households."
                     },
                     "avg_consumption_kwh": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "Average annual consumption in kWh per household."
                     },
                     "assumptions": {
                       "type": "object",
@@ -1086,7 +1092,8 @@
                           "type": [
                             "number",
                             "null"
-                          ]
+                          ],
+                          "description": "H4 grid fee in Rp./kWh for the requested tariff year."
                         },
                         "grid_reduction_pct": {
                           "type": [
@@ -1098,7 +1105,8 @@
                           "type": [
                             "number",
                             "null"
-                          ]
+                          ],
+                          "description": "Typical H4 household consumption in kWh per year."
                         }
                       },
                       "required": [
@@ -1415,7 +1423,8 @@
                         "integer",
                         "string",
                         "null"
-                      ]
+                      ],
+                      "description": "BFS municipality identifier."
                     },
                     "scenario": {
                       "type": "object"
@@ -1426,13 +1435,16 @@
                         "type": "object",
                         "properties": {
                           "year": {
-                            "type": "integer"
+                            "type": "integer",
+                            "description": "Projection year, counted from 1 to 10."
                           },
                           "annual_savings_chf": {
-                            "type": "number"
+                            "type": "number",
+                            "description": "Estimated household savings in CHF for this projection year."
                           },
                           "cumulative_savings_chf": {
-                            "type": "number"
+                            "type": "number",
+                            "description": "Estimated household savings in CHF from year 1 through this projection year."
                           }
                         },
                         "required": [
@@ -1449,13 +1461,15 @@
                       "type": [
                         "number",
                         "null"
-                      ]
+                      ],
+                      "description": "CHF 199 divided by the first year's household savings, in years, rounded to one decimal. Null when those savings are zero or negative. Excludes the cost of the solar installation."
                     },
                     "co2_reduction_kg_year": {
                       "type": "number"
                     },
                     "grid_fee_savings_total_10y": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "Total projected household savings in CHF over 10 years."
                     },
                     "assumptions": {
                       "$ref": "#/components/schemas/FormationAssumptions"
@@ -3049,19 +3063,24 @@
         "type": "object",
         "properties": {
           "grid_buy_price_rp": {
-            "type": "number"
+            "type": "number",
+            "description": "Grid electricity purchase price in Rp./kWh."
           },
           "grid_sell_price_rp": {
-            "type": "number"
+            "type": "number",
+            "description": "Grid electricity sale price in Rp./kWh."
           },
           "leg_price_rp": {
-            "type": "number"
+            "type": "number",
+            "description": "LEG electricity price in Rp./kWh."
           },
           "community_size": {
-            "type": "number"
+            "type": "number",
+            "description": "Number of households in the community."
           },
           "solar_kwh_per_kwp": {
-            "type": "number"
+            "type": "number",
+            "description": "Annual solar production in kWh per kWp of installed PV capacity."
           },
           "self_consumption_share_pct": {
             "type": "number"
