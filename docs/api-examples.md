@@ -25,10 +25,17 @@ amount. A null or missing flag means freshness is unknown.
 ## Tariffs
 
 ```bash
-curl "https://openleg.ch/api/v1/tariffs/261?year=2026"
+curl "https://openleg.ch/api/v1/municipalities/261/tariffs?year=2026"
 ```
 
-Returns public ElCom tariff rows for the municipality and year.
+The response includes the municipality's `bfs_number`, a list of ElCom
+`tariffs`, and their `count`. Each row includes the operator, municipality,
+year, consumer category, and total, energy, grid, municipal fee, and KEV
+amounts in Rp./kWh.
+
+`year=2026` returns only rows for 2026. Omit `year` to get all available
+years, newest first. If no rows match, the API returns HTTP 200 with an empty
+`tariffs` list and a `count` of 0.
 
 ## LEG Potential
 
