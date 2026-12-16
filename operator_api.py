@@ -18,10 +18,12 @@ import urllib.error
 from datetime import UTC, date, datetime
 from functools import wraps
 from ipaddress import IPv4Address, ip_address, ip_network
+from pathlib import Path
 from urllib.parse import urlparse
 
 from flask import (
     Blueprint,
+    Response,
     current_app,
     g,
     jsonify,
@@ -42,6 +44,7 @@ import payment_reconciliation
 import sdat_ingestion
 import vnb_exchange
 from operator_errors import ErrorCode
+from security_extensions import RATE_LIMIT_ANONYMOUS_READ, limiter
 
 logger = logging.getLogger(__name__)
 
@@ -194,6 +197,16 @@ def private_api_headers(response):
         {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
     )
     return response
+
+
+@operator_api_bp.get("/api/operator/v1/openapi.yaml")
+@limiter.limit(
+    RATE_LIMIT_ANONYMOUS_READ, methods=["GET", "HEAD"], override_defaults=False
+)
+def openapi_spec():
+    """Serve the committed operator API contract."""
+    path = Path(__file__).parent / "docs/openapi/operator-v1.yaml"
+    return Response(path.read_bytes(), content_type="application/yaml")
 
 
 @operator_api_bp.get("/api/operator/v1/communities/<community_id>/formation")

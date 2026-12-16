@@ -11,6 +11,7 @@ from flask import Flask
 from operator_api import operator_api_bp
 
 SPEC_PATH = Path(__file__).resolve().parents[1] / "docs/openapi/operator-v1.yaml"
+SPEC_URL = "/api/operator/v1/openapi.yaml"
 METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "trace"}
 
 
@@ -40,6 +41,37 @@ def full_operator_app():
         load_environment=False,
         check_database=False,
     )
+
+
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer invalid-token"}])
+def test_operator_contract_download_is_public(full_operator_app, monkeypatch, headers):
+    import database
+    import tenant
+
+    def unexpected_access(*args, **kwargs):
+        pytest.fail("The contract download must not access credentials or the DB")
+
+    monkeypatch.setattr(database, "get_connection", unexpected_access)
+    monkeypatch.setattr(
+        database, "get_operator_api_client_by_token_hash", unexpected_access
+    )
+    # Every request resolves its tenant first; keep that lookup out of this check.
+    monkeypatch.setattr(
+        tenant, "get_tenant_config", lambda *args, **kwargs: tenant.DEFAULT_TENANT
+    )
+
+    response = full_operator_app.test_client().get(SPEC_URL, headers=headers)
+    assert response.status_code == 200
+    assert response.content_type == "application/yaml"
+    assert response.data == SPEC_PATH.read_bytes()
+
+
+def test_operator_operations_still_require_credentials(full_operator_app):
+    response = full_operator_app.test_client().get(
+        "/api/operator/v1/communities/x/formation"
+    )
+    assert response.status_code == 401
+    assert response.get_json()["code"] == "authentication_required"
 
 
 def test_application_rate_limit_response_matches_contract(full_operator_app):
@@ -72,6 +104,8 @@ def assert_route_coverage(app, spec):
         for method in item
         if method in METHODS
     }
+    # The static download is outside the contract's CLI and MCP operations.
+    actual.discard(("get", SPEC_URL))
     assert actual == documented, (
         f"Undocumented: {actual - documented}; stale: {documented - actual}"
     )
