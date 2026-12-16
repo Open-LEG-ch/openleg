@@ -71,9 +71,11 @@ year and `cumulative_savings_chf` covers year 1 through that year.
 `grid_fee_savings_total_10y` is the total projected household savings in CHF
 over all ten years, equal to the final year's `cumulative_savings_chf`.
 
-`roi_years` is the number of years until the annual savings reach CHF 199, a
-fixed amount in the calculation. OpenLEG does not charge this amount, and it
-does not include the cost of the solar installation.
+`roi_years` is CHF 199 divided by the first year's household savings, rounded
+to one decimal. It is `null` when those savings are zero or negative. CHF 199 is
+a fixed amount in the calculation. OpenLEG does not charge it, and it does not
+include the cost of the solar installation.
+
 `co2_reduction_kg_year` estimates kilograms of CO2 avoided per year. The
 assumptions give electricity prices in Rp./kWh, community size in households,
 annual solar yield in kWh per kWp, and the self-consumption share as a

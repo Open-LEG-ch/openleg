@@ -660,6 +660,7 @@ def test_calculator_units_match_public_responses(client):
             "projections.items.annual_savings_chf": "Estimated household savings in CHF for this projection year.",
             "projections.items.cumulative_savings_chf": "Estimated household savings in CHF from year 1 through this projection year.",
             "grid_fee_savings_total_10y": "Total projected household savings in CHF over 10 years.",
+            "roi_years": "CHF 199 divided by the first year's household savings, in years. Null when those savings are zero or negative. Excludes the cost of the solar installation.",
             "assumptions.community_size": "Number of households in the community.",
             "assumptions.grid_buy_price_rp": "Grid electricity purchase price in Rp./kWh.",
             "assumptions.grid_sell_price_rp": "Grid electricity sale price in Rp./kWh.",
@@ -678,3 +679,22 @@ def test_calculator_units_match_public_responses(client):
                     name = schema["$ref"].rsplit("/", 1)[-1]
                     schema = spec["components"]["schemas"][name]
             assert schema.get("description") == description, (path, field)
+
+
+@pytest.mark.parametrize(
+    ("annual_savings", "roi_years"),
+    [(-10, None), (0, None), (130, 1.5), (3015, 0.1)],
+)
+def test_roi_years_divides_the_fixed_amount_by_first_year_savings(
+    client, annual_savings, roi_years
+):
+    with patch(
+        "formation_wizard.calculate_savings_estimate",
+        return_value={"annual_savings_chf": annual_savings, "assumptions": {}},
+    ):
+        response = client.post("/api/v1/leg/financial-model", json={"bfs_number": 261})
+
+    assert response.status_code == 200
+    model = response.get_json()
+    assert model["projections"][0]["annual_savings_chf"] == annual_savings
+    assert model["roi_years"] == roi_years

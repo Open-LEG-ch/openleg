@@ -1461,7 +1461,8 @@
                       "type": [
                         "number",
                         "null"
-                      ]
+                      ],
+                      "description": "CHF 199 divided by the first year's household savings, in years. Null when those savings are zero or negative. Excludes the cost of the solar installation."
                     },
                     "co2_reduction_kg_year": {
                       "type": "number"
