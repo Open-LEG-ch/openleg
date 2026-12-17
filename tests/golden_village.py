@@ -97,9 +97,32 @@ def _seed(root, postgres_bin):
             timeout=60,
         )
         shutil.copytree(postgres.data, root / "data")
+        _drop_spare_logs(postgres.bin, root / "data")
         return Golden(root / "data", postgres.password, manifests)
     finally:
         manager.close()
+
+
+def _drop_spare_logs(postgres_bin, data):
+    """Keep only the WAL segment a cleanly stopped cluster starts from.
+
+    The others are 16 MB each, and test runs may hold every copy in memory.
+    """
+    control = subprocess.run(
+        [str(postgres_bin / "pg_controldata"), "-D", str(data)],
+        check=True,
+        capture_output=True,
+        text=True,
+        env={**os.environ, "LC_ALL": "C"},
+        timeout=60,
+    ).stdout
+    needed = control.split("REDO WAL file:")[1].split()[0]
+    segments = [path for path in (data / "pg_wal").iterdir() if path.is_file()]
+    if needed not in {path.name for path in segments}:
+        raise RuntimeError(f"seeded cluster has no WAL segment {needed}")
+    for path in segments:
+        if path.name != needed:
+            path.unlink()
 
 
 def _keep_as_template(postgres, village, template):
@@ -110,10 +133,6 @@ def _keep_as_template(postgres, village, template):
             cursor.execute(sql.SQL("ALTER DATABASE {} RENAME TO {}").format(old, new))
             cursor.execute(sql.SQL("ALTER ROLE {} RENAME TO {}").format(old, new))
             cursor.execute(sql.SQL("ALTER ROLE {} NOLOGIN PASSWORD NULL").format(new))
-            # REASSIGN OWNED in a copy also hands over databases the role owns.
-            cursor.execute(
-                sql.SQL("ALTER DATABASE {} OWNER TO sandbox_admin").format(new)
-            )
     finally:
         admin.close()
 
@@ -137,14 +156,14 @@ class GoldenPostgres(sandbox_runtime.LocalPostgres):
         except IndexError:
             return super().create_database(cursor, workspace)
         source, village = sql.Identifier(template), sql.Identifier(workspace["name"])
+        # The cluster is already a copy, so its template can become the village.
         cursor.execute(
-            sql.SQL("CREATE DATABASE {} OWNER {} TEMPLATE {}").format(
-                village, village, source
-            )
+            sql.SQL("ALTER DATABASE {} RENAME TO {}").format(source, village)
         )
         connection = _admin(self, dbname=workspace["name"])
         try:
             with connection.cursor() as clone:
+                # This hands over the database as well as what is in it.
                 clone.execute(
                     sql.SQL("REASSIGN OWNED BY {} TO {}").format(source, village)
                 )
