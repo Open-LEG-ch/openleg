@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Verified-interest behavior through the real PostgreSQL connection seam."""
 
+import atexit
+import functools
 import os
 import secrets
 import threading
@@ -16,6 +18,69 @@ import psycopg2.pool
 import pytest
 
 import database as db
+from locale_policy import extended_locales_enabled
+
+
+def _admin(url):
+    connection = psycopg2.connect(urlunsplit(urlsplit(url)._replace(path="/postgres")))
+    connection.autocommit = True
+    return connection
+
+
+def _drop_database(url, name):
+    admin = _admin(url)
+    try:
+        with admin.cursor() as cur:
+            cur.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+    finally:
+        admin.close()
+
+
+@contextmanager
+def _database_pool(patch, url, name):
+    """Point the product's connection pool at one test database."""
+    pool = psycopg2.pool.ThreadedConnectionPool(
+        1,
+        6,
+        urlunsplit(urlsplit(url)._replace(path=f"/{name}")),
+        cursor_factory=psycopg2.extras.RealDictCursor,
+    )
+    try:
+        patch.setattr(db, "_connection_pool", pool)
+        patch.setattr(db, "_pool_pid", os.getpid())
+        yield
+    finally:
+        pool.closeall()
+
+
+@functools.cache
+def _schema_template(url, locale, _extended_locales):
+    """Run db.create_tables() once per process and schema variant.
+
+    Each test gets a copy of this database, which is far cheaper than the DDL.
+    """
+    name = f"openleg_template_{secrets.token_hex(6)}"
+    owner = os.getpid()
+    # A forked child inherits this hook but must not drop the parent's template.
+    atexit.register(lambda: os.getpid() == owner and _drop_database(url, name))
+    admin = _admin(url)
+    try:
+        with admin.cursor() as cur:
+            if locale:
+                cur.execute(
+                    f'CREATE DATABASE "{name}" TEMPLATE template0 LOCALE %s', (locale,)
+                )
+            else:
+                cur.execute(f'CREATE DATABASE "{name}"')
+    finally:
+        admin.close()
+    try:
+        with pytest.MonkeyPatch.context() as patch, _database_pool(patch, url, name):
+            db.create_tables()
+    except BaseException:
+        _drop_database(url, name)
+        raise
+    return name
 
 
 @pytest.fixture
@@ -23,37 +88,20 @@ def interest_database(monkeypatch, request):
     url = os.environ.get("DATABASE_URL")
     if not url:
         pytest.skip("requires PostgreSQL DATABASE_URL")
-    parsed = urlsplit(url)
+    template = _schema_template(
+        url, getattr(request, "param", None), extended_locales_enabled()
+    )
     name = f"openleg_interest_{secrets.token_hex(6)}"
-    admin = psycopg2.connect(urlunsplit(parsed._replace(path="/postgres")))
-    admin.autocommit = True
-    with admin.cursor() as cur:
-        locale = getattr(request, "param", None)
-        if locale:
-            cur.execute(
-                f'CREATE DATABASE "{name}" TEMPLATE template0 LOCALE %s', (locale,)
-            )
-        else:
-            cur.execute(f'CREATE DATABASE "{name}"')
-    pool = None
+    admin = _admin(url)
     try:
-        pool = psycopg2.pool.ThreadedConnectionPool(
-            1,
-            6,
-            urlunsplit(parsed._replace(path=f"/{name}")),
-            cursor_factory=psycopg2.extras.RealDictCursor,
-        )
-        monkeypatch.setattr(db, "_connection_pool", pool)
-        monkeypatch.setattr(db, "_pool_pid", os.getpid())
-        db.create_tables()
-        monkeypatch.setattr(db, "_db_initialized", True)
-        yield db
-    finally:
-        if pool:
-            pool.closeall()
         with admin.cursor() as cur:
-            cur.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
+            cur.execute(f'CREATE DATABASE "{name}" TEMPLATE "{template}"')
+        with _database_pool(monkeypatch, url, name):
+            monkeypatch.setattr(db, "_db_initialized", True)
+            yield db
+    finally:
         admin.close()
+        _drop_database(url, name)
 
 
 def save_registration(email="one@example.ch", **kwargs):

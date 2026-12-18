@@ -264,6 +264,8 @@ those databases. The example creates a superuser inside this disposable cluster
 only; do not grant these privileges on a production server.
 
 The fixtures create randomly named databases and drop them in `finally` blocks.
+Template databases, which tests copy instead of rebuilding the schema, are dropped
+when the test process exits.
 The subshell's exit trap stops the server and removes the disposable cluster,
 including databases left by an interrupted test, when stopping succeeds. If
 `pg_ctl ... stop` fails, the directory is retained. Stop the server before
