@@ -88,25 +88,7 @@ class LocalPostgres:
         self.socket_directory.mkdir(mode=0o700)
         self.password = secrets.token_urlsafe(32)
         self.data = self.directory / "data"
-        with (self.directory / "init.log").open("w") as output:
-            subprocess.run(
-                [
-                    str(self.bin / "initdb"),
-                    "-D",
-                    str(self.data),
-                    "--username=sandbox_admin",
-                    "--pwfile=/dev/stdin",
-                    "--auth=scram-sha-256",
-                    "--encoding=UTF8",
-                    "--locale=C",
-                    "--no-sync",
-                ],
-                input=(self.password + "\n").encode(),
-                stdout=output,
-                stderr=subprocess.STDOUT,
-                check=True,
-                timeout=POSTGRES_SETUP_TIMEOUT_SECONDS,
-            )
+        self._initialize_data()
         try:
             subprocess.run(
                 [
@@ -145,6 +127,28 @@ class LocalPostgres:
             self.close()
             raise
 
+    def _initialize_data(self):
+        """Create an empty cluster. Tests override this with a prepared copy."""
+        with (self.directory / "init.log").open("w") as output:
+            subprocess.run(
+                [
+                    str(self.bin / "initdb"),
+                    "-D",
+                    str(self.data),
+                    "--username=sandbox_admin",
+                    "--pwfile=/dev/stdin",
+                    "--auth=scram-sha-256",
+                    "--encoding=UTF8",
+                    "--locale=C",
+                    "--no-sync",
+                ],
+                input=(self.password + "\n").encode(),
+                stdout=output,
+                stderr=subprocess.STDOUT,
+                check=True,
+                timeout=POSTGRES_SETUP_TIMEOUT_SECONDS,
+            )
+
     def close(self):
         if (self.data / "postmaster.pid").exists():
             subprocess.run(
@@ -162,6 +166,15 @@ class LocalPostgres:
                 check=True,
                 timeout=POSTGRES_CONTROL_TIMEOUT_SECONDS,
             )
+
+    def create_database(self, cursor, workspace):
+        """Create one empty village database, owned by its private role."""
+        name = workspace["name"]
+        cursor.execute(
+            sql.SQL("CREATE DATABASE {} OWNER {}").format(
+                sql.Identifier(name), sql.Identifier(name)
+            )
+        )
 
 
 class UnixConnection(http.client.HTTPConnection):
@@ -361,11 +374,7 @@ class Villages:
                     ),
                     (password,),
                 )
-                cursor.execute(
-                    sql.SQL("CREATE DATABASE {} OWNER {}").format(
-                        sql.Identifier(name), sql.Identifier(name)
-                    )
-                )
+                self.postgres.create_database(cursor, workspace)
                 cursor.execute(
                     sql.SQL("REVOKE CONNECT ON DATABASE {} FROM PUBLIC").format(
                         sql.Identifier(name)
