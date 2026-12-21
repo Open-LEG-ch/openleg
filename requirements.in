@@ -24,7 +24,7 @@ psycopg2-binary==2.9.13
 weasyprint==70.0
 
 # Swiss QR payment symbols (pure Python, SVG output)
-qrcode==8.2
+qrcode==8.3.1
 
 # Optional: For production
 gunicorn==27.0.1
