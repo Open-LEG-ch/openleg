@@ -20,7 +20,7 @@ def test_ruff_017_is_pinned_with_reviewed_exceptions():
     requirements = _locked_pins("requirements-dev.txt")
     runtime_requirements = _locked_pins("requirements.txt")
 
-    assert "ruff==0.17.7" in requirements
+    assert "ruff==0.17.8" in requirements
     assert "tzdata==2026.6" in runtime_requirements
     # Catalogs and MO bytes are built with this Babel; 2.19 changes fr/it plurals.
     assert "babel==2.18.0" in runtime_requirements
