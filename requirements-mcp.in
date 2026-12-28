@@ -5,4 +5,4 @@ httpx2==2.18.1
 PyYAML==6.0.5
 jsonschema==4.26.0
 uvicorn==0.56.0
-starlette==1.10.0
+starlette==1.11.2
